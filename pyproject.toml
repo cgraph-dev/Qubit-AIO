@@ -1,0 +1,553 @@
+[project]
+name = "qubit-voicebridge"
+version = "0.0.1"
+description = "Qubit Agent (Qubit VoiceBridge) — local push-to-talk voice agent: Moonshine ASR, Silero VAD, voice-ID, local LLM, piper TTS — 5 GB VRAM budget."
+# The project's own LICENSE is the Qubit VoiceBridge Educational Project
+# License: it applies ONLY to original Qubit material (see the root LICENSE
+# file and docs/LICENSING.md). Third-party/upstream-derived material remains
+# under its original license and is recorded in THIRD_PARTY_NOTICES.md and
+# docs/UPSTREAM_REUSE.md. The repository as a whole is not an OSI-approved
+# open-source project.
+license = { text = "Qubit VoiceBridge Educational Project License — Copyright © 2026 Qubit by Tricky; applies only to original Qubit material. Third-party/upstream-derived material remains under its original license; see LICENSE, docs/LICENSING.md, and THIRD_PARTY_NOTICES.md." }
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+# Python floor is 3.12, not 3.11: the product uses PEP 701 f-strings (e.g.
+# voicebridge/local_llm.py) and scripts/install.sh creates the venv with
+# `uv venv --python 3.12`. Declaring 3.11 let pip/uv build a 3.11 environment
+# where `qubit run` dies at import with SyntaxError; the metadata now matches
+# the interpreter the product actually supports and installs.
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "sherpa-onnx>=1.13",      # Moonshine ASR + Silero VAD + eres2net voice-ID + Kokoro
+    "sounddevice>=0.4",       # mic capture + playback (PortAudio)
+    "numpy>=1.24",            # 2.5-safe audio handled by voicebridge/audio/sndcompat.py
+                              # (sounddevice 0.5.6 uses the deprecated in-place shape set)
+    "cloudpickle>=3.0",       # serialize broker callable-tool closures for forkserver isolation
+    "pyyaml>=6",
+    "piper-tts>=1.2",         # default TTS
+    "faster-whisper>=1.1,<2",  # ASR fallback (asr.provider: whisper) + accurate local STT (voice_edit)
+    "webrtcvad>=2.0.10",      # optional VAD fallback (vad.backend: webrtc)
+    # webrtcvad imports the legacy pkg_resources API at import time. The
+    # default VAD backend is silero, but when the silero model is absent (a
+    # stock install before model download) voicebridge/audio/vad.py falls back
+    # to webrtcvad, so the runtime import would fail with ModuleNotFoundError:
+    # pkg_resources. scripts/install.sh already installs setuptools<81 for
+    # exactly this reason; declare it here so every install path (pip/uv/wheel,
+    # not just the repo installer) gets a working runtime.
+    "setuptools<81",
+    "onnx>=1.14",             # Parakeet ONNX metadata patcher (scripts/install.sh) + guarded sherpa fallback
+    "playwright>=1.49",       # browser inbox reader (Gmail/IG/FB/TikTok via persistent profiles)
+
+    # --- Qubit-owned runtime (vendored fork in qubit_runtime/) ----------------
+    # The product's agent loop/CLI/dashboard execute from the vendored fork
+    # (docs/archive/2026-09-21/QUBIT_OWNER_AMENDMENT_2026-09-11_HERMES_RUNTIME.md). These are the
+    # pinned upstream core dependencies (qubit_runtime/pyproject.toml), declared
+    # here so a clean install runs the runtime with no external upstream install.
+    "openai==2.24.0",
+    "certifi==2026.5.20",
+    "python-dotenv==1.2.2",
+    # OS certificate-store trust injection at process start (agent/ssl_verify.py);
+    # certifi stays declared too, but truststore is the trust source.
+    "truststore==0.10.4",
+    "fire==0.7.1",
+    "httpx[socks]==0.28.1",
+    "rich==14.3.3",
+    "tenacity==9.1.4",
+    # Preserve relative dependency paths in staged plugin metadata (PM writes).
+    "tomli-w==1.2.0",
+    "ruamel.yaml==0.18.16",
+    "requests==2.33.0",
+    "jinja2==3.1.6",
+    "firecrawl-anydoc==0.2.4",
+    "pydantic==2.13.4",
+    "prompt_toolkit==3.0.52",
+    "croniter==6.0.0",
+    "snowballstemmer==3.1.1",
+    "packaging==26.0",
+    "Markdown==3.10.2",
+    "PyJWT[crypto]==2.13.0",
+    "urllib3>=2.7.0,<3",
+    "cryptography==50.0.1",
+    "psutil==7.2.2",
+    "pathspec==1.1.1",
+    "fastapi>=0.104.0,<1",
+    "uvicorn>=0.31.0,<1",
+    # uvicorn's [standard] extra is intentionally not used: uvloop cannot build
+    # on Android/Termux. Declare the working components inline (mirrors the
+    # vendored qubit_runtime/pyproject.toml and upstream's security model).
+    "httptools>=0.6.3,<0.9",
+    "watchfiles>=0.20,<2",
+    "python-multipart>=0.0.9,<1",
+    "ptyprocess>=0.7.0,<1; sys_platform != 'win32'",
+    "Pillow==12.3.0",
+    # HEIF/HEIC/AVIF decode for the vision tools (registers a Pillow opener).
+    "pillow-heif>=1.4.0,<2",
+    # SVG renderer for the icon generator used by source builds.
+    "resvg-py==0.4.0",
+    "websockets==15.0.1",
+    # PDF text-layer extraction (voicebridge/doc_extract.py::PDF_BACKENDS). The
+    # stdlib fallback (_extract_pdf_stdlib) only scrapes uncompressed / raw
+    # FlateDecode content streams and degrades or fails on real-world PDFs
+    # (reportlab/xref-offset streams, multi-page, object streams); pypdf is the
+    # preferred backend and pdf_backend() resolves it first. The stdlib path
+    # stays as the zero-dependency fallback for installs that lack pypdf.
+    "pypdf>=6,<7",
+]
+
+[project.optional-dependencies]
+hotkey = ["pynput>=1.7"]
+edge = ["edge-tts>=6"]
+kokoro = []                   # Kokoro TTS ships inside sherpa-onnx; model download only
+# Qt orb renderer (voicebridge/orb/qt_app.py): per-pixel alpha + QPainter
+# radial gradients on X11. Optional: the Tk view (stdlib) stays the
+# fallback when Qt is absent. Note Qt 6.5+ on X11 also needs the system
+# lib libxcb-cursor0 (no sudo here; qt_compat preloads runtime copies).
+orb-qt = ["PySide6-Essentials>=6.5"]
+# The v0.21.5 vendored runtime eagerly constructs a native Anthropic client in
+# `agent.agent_init._init_anthropic_client`, and the vendored test suite asserts
+# on real SDK client shape. The SDK is an optional *runtime* extra upstream
+# (`qubit_runtime/pyproject.toml` -> `anthropic = [anthropic==0.87.0]`), but the
+# test environment must carry it at the same reviewed pin or every
+# `AIAgent(provider="anthropic", ...)` test dies at
+# `agent/anthropic_adapter.py:63` (PM cannot lazy-install: `pm-runtime` is not in
+# the product venv). Keep the pin identical to the vendored extra/test group.
+#
+# The v0.21.5 vendored suite also imports, at module import time, three deps
+# that are optional at runtime and therefore absent from `[project].dependencies`:
+#   * `mcp` -- the MCP SDK (`qubit_runtime/pyproject.toml` -> `mcp` extra and the
+#     upstream `dev` dependency-group). `tools/mcp_tool.py` binds the sampling
+#     types lazily, so `tests/tools/test_mcp_tool.py` needs the real package.
+#   * `jsonschema` -- `tools/schema_sanitizer.py` selectors validate with it
+#     (`tools/tool_search_validation.py` / `delegation_output_schema.py` import it
+#     lazily with a fallback); `tests/tools/test_schema_boolean_required.py`
+#     imports it directly. Upstream declares it nowhere; the pin matches the
+#     version `mcp==2.0.0` resolves against.
+#   * `fal-client` -- the optional Fal image/video provider SDK
+#     (`qubit_runtime/pyproject.toml` -> `fal` extra), imported directly by
+#     `tests/tools/test_fal_sdk.py`.
+# Declaring them here keeps the vendored suite collectible without weakening the
+# tests (no `importorskip`) to match upstream's unconditional imports.
+#
+# The isolated PM worker (`qubit_runtime/pm/worker.py`) imports the PM runtime's
+# own dependency set at process start. `pm/client._request` spawns it with
+# `python -I` and `pm.runtime.runtime_environment()` strips every `PYTHON*`
+# variable, so the worker cannot see a `PYTHONPATH` test overlay and must import
+# `truststore`/`tomli-w` from the interpreter running the tests. They are
+# genuine runtime deps (`[project].dependencies`), but the raw worker-contract
+# test (`tests/pm/test_security_consumers.py`) executes under the *test*
+# interpreter, so the test environment must carry them too. Keep the pins
+# identical to the runtime declarations.
+test = [
+    "pytest>=8",
+    "anthropic==0.87.0",
+    "mcp==2.0.0",
+    "jsonschema==4.26.0",
+    "fal-client==0.13.1",
+    "truststore==0.10.4",
+    "tomli-w==1.2.0",
+]
+# ACP (Agent Client Protocol) server backend — mirrors the vendored
+# qubit-agent ``acp`` extra. The adapter is packaged in the runtime subset
+# (see force-include); the SDK only installs on demand.
+acp = ["agent-client-protocol==0.9.0"]
+# OPTIONAL GPU acceleration for the accurate local STT path
+# (voicebridge/voice_edit/asr_accurate.py preloads these via
+# voicebridge/asr/gpu.py::ensure_cuda_libraries before ctranslate2 imports).
+# NOT a core dependency: CPU-only installs work without this extra — the
+# accurate decoder stays on CPU and reports a typed fallback reason if a
+# library is missing. GPU here is best-effort. Install with: ``pip install
+# "qubit-voicebridge[accel]"``. Bounded on the cu12 line (<13).
+accel = [
+    "nvidia-cublas-cu12>=12.4,<13",
+    "nvidia-cudnn-cu12>=9,<13",
+    "nvidia-cuda-runtime-cu12>=12.4,<13",
+    "nvidia-cufft-cu12>=11.2,<13",
+    "nvidia-curand-cu12>=10.3,<13",
+    "nvidia-cuda-nvrtc-cu12>=12.4,<13",
+    "nvidia-nvjitlink-cu12>=12.4,<13",
+]
+
+[project.scripts]
+# Canonical public launcher: `qubit` (all user docs reference this name).
+# `voicebridge` remains only as a compatibility alias (same parser/backend).
+qubit = "voicebridge.cli:main"
+voicebridge = "voicebridge.cli:main"
+qubit-dev = "voicebridge.terminal:main"
+# Direct launcher for the vendored Qubit-owned runtime (same backend the
+# `qubit agent …` subcommand and the dashboard dispatch to). The legacy
+# single-query runner (upstream `hermes-agent`) honors argv
+# (`--help`/`--version`/`--query`); `qubit` remains the full CLI.
+qubit-agent = "voicebridge.qubit_runtime:legacy_entry"
+# Direct launcher for the vendored ACP adapter (upstream `hermes-acp`
+# equivalent); pins QUBIT_HOME/sys.path before importing `acp_adapter.entry`.
+qubit-acp = "voicebridge.qubit_runtime:acp_entry"
+# Global desktop voice typing / selected-text editing helper (opt-in; disabled
+# by default via the `voice_edit` feature flag).
+qubit-voice-typing = "voicebridge.desktop_helper:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["voicebridge"]
+# The built Qubit dashboard (frontend/qubit-dist) is generated from
+# frontend/qubit-web with `npm run build` (see frontend/qubit-app/
+# README.md and scripts/build_dashboard.sh). It is a build artifact, so it
+# is listed under `artifacts` (hatchling only ships VCS-ignored paths when
+# they are declared here) — a clean wheel install then serves the real
+# dashboard without any checkout or untracked file.
+#
+# Reproducibility (Wave 5): a clean git clone does NOT contain
+# frontend/qubit-dist (it is git-ignored), so a wheel/sdist built from a bare
+# clone is dashboard-less. scripts/install.sh and scripts/clean_install_check.sh
+# therefore build it deterministically when node/npm are available and fail
+# with a TYPED degradation otherwise; scripts/release_qualify.py rejects a
+# dashboard-less artifact. The release sdist (built from a tree that already
+# carries frontend/qubit-dist) ships the bundle, so downstream wheel rebuilds
+# need no npm. See docs/CLEAN_CLONE_AUDIT_WAVE5.md.
+artifacts = ["frontend/qubit-dist"]
+
+# The wheel force-includes the frontend tree for the packaged dashboard.
+# Hatchling `exclude` does not filter `force-include`, so a custom build hook
+# (scripts/hatch_build_qubit.py) stages `frontend/` as a filtered per-file
+# mapping. A dirty working-tree build must never embed node_modules (git-ignored
+# but walked by `force-include`) or its placeholder user-home paths into the wheel.
+[tool.hatch.build.targets.wheel.hooks.custom]
+path = "scripts/hatch_build_qubit.py"
+
+# Ship the runtime resources inside the wheel so a clean install (no checkout)
+# can resolve the dashboard frontend, config examples, prompt dialogs, task
+# templates, report templates, and systemd units (Packet 8K). voicebridge/
+# resources.py resolves package data first, then the checkout path when run
+# from a repository. No files are duplicated in the repo.
+[tool.hatch.build.targets.wheel.force-include]
+# NOTE: the ``frontend`` tree is force-included by the custom build hook
+# (scripts/hatch_build_qubit.py) as a filtered per-file mapping, because a raw
+# directory mapping would sweep the git-ignored node_modules tree into the wheel.
+"templates" = "voicebridge/_data/templates"
+"config/dialogs.md" = "voicebridge/_data/config/dialogs.md"
+# ship the PORTABLE example as the installed default; the developer's personal
+# task-templates.yaml is never shipped (Packet 8K private-state rule).
+"config/task-templates.example.yaml" = "voicebridge/_data/config/task-templates.yaml"
+"config/local-actions.example.yaml" = "voicebridge/_data/config/local-actions.example.yaml"
+"config/release-signer.example.fingerprint" = "voicebridge/_data/config/release-signer.example.fingerprint"
+"config/voice.example.yaml" = "voicebridge/_data/config/voice.example.yaml"
+# curated user guide for the dashboard /docs page (no secrets, no
+# machine-specific paths; secret-scanned like the rest of the tree).
+# The docs reorg (2026-09-21) moved the source docs under
+# docs/archive/2026-09-21/; the installed resource names/destinations are
+# unchanged so voicebridge/resources.py and install-time readers keep working.
+"systemd" = "voicebridge/_data/systemd"
+
+# --- Qubit-owned runtime (Packet 8U, owner amendment 2026-09-11) ----------
+# A clean install ships the runtime subset under
+# ``voicebridge/_data/qubit_runtime`` — the path
+# ``voicebridge.qubit_runtime.runtime_root()`` resolves first, before the
+# checkout. The fork's tests/, apps/, website/, contributors/, evals/,
+# lockfiles and other non-runtime material are intentionally NOT packaged.
+# Hatchling force-include walks each mapped directory recursively but does not
+# support globs, so the runtime dirs are mapped individually and the fork's
+# top-level modules are listed explicitly.
+"qubit_runtime/qubit_cli" = "voicebridge/_data/qubit_runtime/qubit_cli"
+"qubit_runtime/agent" = "voicebridge/_data/qubit_runtime/agent"
+"qubit_runtime/tools" = "voicebridge/_data/qubit_runtime/tools"
+"qubit_runtime/gateway" = "voicebridge/_data/qubit_runtime/gateway"
+"qubit_runtime/plugins" = "voicebridge/_data/qubit_runtime/plugins"
+"qubit_runtime/skills" = "voicebridge/_data/qubit_runtime/skills"
+"qubit_runtime/optional-skills" = "voicebridge/_data/qubit_runtime/optional-skills"
+# Optional MCP server packages (``qubit_cli.mcp_catalog``) and the shipped
+# plugin catalog (``qubit_cli.plugin_catalog``) are read from the installed
+# runtime tree; without these force-includes a clean wheel cannot list/install
+# optional MCPs or the plugin catalog and falls back (or degrades) silently.
+"qubit_runtime/optional-mcps" = "voicebridge/_data/qubit_runtime/optional-mcps"
+"qubit_runtime/plugin-catalog" = "voicebridge/_data/qubit_runtime/plugin-catalog"
+"qubit_runtime/cron" = "voicebridge/_data/qubit_runtime/cron"
+"qubit_runtime/providers" = "voicebridge/_data/qubit_runtime/providers"
+"qubit_runtime/ui-tui" = "voicebridge/_data/qubit_runtime/ui-tui"
+"qubit_runtime/tui_gateway" = "voicebridge/_data/qubit_runtime/tui_gateway"
+"qubit_runtime/native" = "voicebridge/_data/qubit_runtime/native"
+"qubit_runtime/locales" = "voicebridge/_data/qubit_runtime/locales"
+"qubit_runtime/assets" = "voicebridge/_data/qubit_runtime/assets"
+# v0.21.5 runtime packages the rebase added. ``pm/`` is imported by
+# ``qubit_bootstrap`` at CLI startup and ``acp_adapter/`` backs the ``qubit-acp``
+# entry point; omitting either breaks a clean install (VERIFY_CLEAN_INSTALL).
+"qubit_runtime/acp_adapter" = "voicebridge/_data/qubit_runtime/acp_adapter"
+"qubit_runtime/pm" = "voicebridge/_data/qubit_runtime/pm"
+# ``qubit_platform`` is imported by ``qubit_constants`` (platform default home).
+"qubit_runtime/qubit_platform" = "voicebridge/_data/qubit_runtime/qubit_platform"
+"qubit_runtime/web" = "voicebridge/_data/qubit_runtime/web"
+# ``scripts/releases`` and ``scripts/bundles`` are imported at runtime by
+# production code — ``qubit_cli/release_channels.py`` imports
+# ``scripts.releases.versioning`` (which itself imports ``scripts.releases.semver``)
+# and ``pm/cli.py`` imports ``scripts.bundles.native`` for ``qubit pm bundle``.
+# Both are PEP 420 namespace packages (no ``__init__.py``) resolved off the fork
+# root that ``qubit_runtime.ensure_path()`` puts on ``sys.path``; without these
+# mappings a clean wheel cannot import either path.
+"qubit_runtime/scripts/releases" = "voicebridge/_data/qubit_runtime/scripts/releases"
+"qubit_runtime/scripts/bundles" = "voicebridge/_data/qubit_runtime/scripts/bundles"
+# ``voicebridge/communications/monitor.py`` imports ``scripts.browser_auto`` (the
+# guarded CDP launch helper) off the same fork root. In a checkout the repo root
+# precedes the fork root on ``sys.path`` so the module resolves from the repo
+# root; in a clean wheel it must ship under the installed fork root for
+# ``import scripts.browser_auto`` to resolve. A wheel-root ``scripts/``
+# destination is forbidden by the package-data contract
+# (tests/test_packaging_wave3.py::test_force_include_destinations_live_under_package_data).
+"scripts/browser_auto.py" = "voicebridge/_data/qubit_runtime/scripts/browser_auto.py"
+"qubit_runtime/batch_runner.py" = "voicebridge/_data/qubit_runtime/batch_runner.py"
+"qubit_runtime/cli.py" = "voicebridge/_data/qubit_runtime/cli.py"
+"qubit_runtime/qubit_bootstrap.py" = "voicebridge/_data/qubit_runtime/qubit_bootstrap.py"
+"qubit_runtime/qubit_constants.py" = "voicebridge/_data/qubit_runtime/qubit_constants.py"
+"qubit_runtime/qubit_constants_scratch.py" = "voicebridge/_data/qubit_runtime/qubit_constants_scratch.py"
+"qubit_runtime/qubit_yaml.py" = "voicebridge/_data/qubit_runtime/qubit_yaml.py"
+"qubit_runtime/qubit_logging.py" = "voicebridge/_data/qubit_runtime/qubit_logging.py"
+"qubit_runtime/qubit_startup_watchdog.py" = "voicebridge/_data/qubit_runtime/qubit_startup_watchdog.py"
+"qubit_runtime/qubit_state.py" = "voicebridge/_data/qubit_runtime/qubit_state.py"
+"qubit_runtime/qubit_state_common.py" = "voicebridge/_data/qubit_runtime/qubit_state_common.py"
+"qubit_runtime/qubit_state_compression.py" = "voicebridge/_data/qubit_runtime/qubit_state_compression.py"
+"qubit_runtime/qubit_state_dbfile.py" = "voicebridge/_data/qubit_runtime/qubit_state_dbfile.py"
+"qubit_runtime/qubit_state_errors.py" = "voicebridge/_data/qubit_runtime/qubit_state_errors.py"
+"qubit_runtime/qubit_state_fts.py" = "voicebridge/_data/qubit_runtime/qubit_state_fts.py"
+"qubit_runtime/qubit_state_gateway.py" = "voicebridge/_data/qubit_runtime/qubit_state_gateway.py"
+"qubit_runtime/qubit_state_guard.py" = "voicebridge/_data/qubit_runtime/qubit_state_guard.py"
+"qubit_runtime/qubit_state_health.py" = "voicebridge/_data/qubit_runtime/qubit_state_health.py"
+"qubit_runtime/qubit_state_holders.py" = "voicebridge/_data/qubit_runtime/qubit_state_holders.py"
+"qubit_runtime/qubit_state_ids.py" = "voicebridge/_data/qubit_runtime/qubit_state_ids.py"
+"qubit_runtime/qubit_state_lockguard.py" = "voicebridge/_data/qubit_runtime/qubit_state_lockguard.py"
+"qubit_runtime/qubit_state_lockowners.py" = "voicebridge/_data/qubit_runtime/qubit_state_lockowners.py"
+"qubit_runtime/qubit_state_maintenance.py" = "voicebridge/_data/qubit_runtime/qubit_state_maintenance.py"
+"qubit_runtime/qubit_state_messages.py" = "voicebridge/_data/qubit_runtime/qubit_state_messages.py"
+"qubit_runtime/qubit_state_portability.py" = "voicebridge/_data/qubit_runtime/qubit_state_portability.py"
+"qubit_runtime/qubit_state_profile_repair.py" = "voicebridge/_data/qubit_runtime/qubit_state_profile_repair.py"
+"qubit_runtime/qubit_state_readpool.py" = "voicebridge/_data/qubit_runtime/qubit_state_readpool.py"
+"qubit_runtime/qubit_state_registry.py" = "voicebridge/_data/qubit_runtime/qubit_state_registry.py"
+"qubit_runtime/qubit_state_repair.py" = "voicebridge/_data/qubit_runtime/qubit_state_repair.py"
+"qubit_runtime/qubit_state_rewind.py" = "voicebridge/_data/qubit_runtime/qubit_state_rewind.py"
+"qubit_runtime/qubit_state_schema.py" = "voicebridge/_data/qubit_runtime/qubit_state_schema.py"
+"qubit_runtime/qubit_state_search.py" = "voicebridge/_data/qubit_runtime/qubit_state_search.py"
+"qubit_runtime/qubit_state_sessions.py" = "voicebridge/_data/qubit_runtime/qubit_state_sessions.py"
+"qubit_runtime/qubit_state_telegram.py" = "voicebridge/_data/qubit_runtime/qubit_state_telegram.py"
+"qubit_runtime/qubit_state_timeline.py" = "voicebridge/_data/qubit_runtime/qubit_state_timeline.py"
+"qubit_runtime/qubit_state_titles.py" = "voicebridge/_data/qubit_runtime/qubit_state_titles.py"
+"qubit_runtime/qubit_state_usage.py" = "voicebridge/_data/qubit_runtime/qubit_state_usage.py"
+"qubit_runtime/qubit_state_user_copy.py" = "voicebridge/_data/qubit_runtime/qubit_state_user_copy.py"
+"qubit_runtime/qubit_state_wal.py" = "voicebridge/_data/qubit_runtime/qubit_state_wal.py"
+"qubit_runtime/qubit_time.py" = "voicebridge/_data/qubit_runtime/qubit_time.py"
+"qubit_runtime/mcp_serve.py" = "voicebridge/_data/qubit_runtime/mcp_serve.py"
+"qubit_runtime/mini_swe_runner.py" = "voicebridge/_data/qubit_runtime/mini_swe_runner.py"
+"qubit_runtime/model_tools.py" = "voicebridge/_data/qubit_runtime/model_tools.py"
+"qubit_runtime/registration_lifecycle.py" = "voicebridge/_data/qubit_runtime/registration_lifecycle.py"
+"qubit_runtime/run_agent.py" = "voicebridge/_data/qubit_runtime/run_agent.py"
+"qubit_runtime/setup.py" = "voicebridge/_data/qubit_runtime/setup.py"
+"qubit_runtime/toolset_distributions.py" = "voicebridge/_data/qubit_runtime/toolset_distributions.py"
+"qubit_runtime/toolsets.py" = "voicebridge/_data/qubit_runtime/toolsets.py"
+"qubit_runtime/trajectory_compressor.py" = "voicebridge/_data/qubit_runtime/trajectory_compressor.py"
+"qubit_runtime/utils.py" = "voicebridge/_data/qubit_runtime/utils.py"
+"qubit_runtime/LICENSE" = "voicebridge/_data/qubit_runtime/LICENSE"
+"qubit_runtime/pyproject.toml" = "voicebridge/_data/qubit_runtime/pyproject.toml"
+# ``qubit_runtime.status()`` reads the provenance manifest from the canonical
+# generated location (docs/generated/) with the frozen archive as read-only
+# fallback (see voicebridge/qubit_runtime.manifest_path()); ship the canonical
+# manifest at the archive destination so a clean install reports
+# upstream_revision/patched/file_count.
+# Wave 5: ship the small, secret-free matrices/docs that install-time code
+# reads. They land under package data so the resolver can reach them with the
+# installed path preferred and the checkout as fallback. voicebridge/
+# capability_catalog.py and voicebridge/portable.py must resolve these through
+# ``voicebridge.resources`` (reported as a cross-boundary repair) — a wheel-root
+# ``docs/`` mapping is not permitted by the packaging contract. The source
+# docs moved under docs/archive/2026-09-21/ in the 2026-09-21 reorg; the
+# installed resource names (``docs/<name>``) are unchanged so
+# voicebridge/capability_catalog.py and voicebridge/portable.py resolve them.
+
+[tool.hatch.build.targets.sdist]
+# The generated dashboard build ships in the sdist too (reproducible build
+# from the sdist without a separate npm build). Requires the bundle to have
+# been built before packaging; scripts/install.sh builds it deterministically
+# from a clean clone when node/npm are available and otherwise fails typed
+# (see the wheel comment above and docs/CLEAN_CLONE_AUDIT_WAVE5.md).
+artifacts = ["frontend/qubit-dist"]
+# NEVER ship the developer's live config, private browser state, or accidental
+# dirty/untracked files (Packet 8K "no private developer state in the release").
+# The sdist carries the portable example config only.
+exclude = [
+  "config/voice.yaml",
+  "config/voice.local.yaml",
+  # the developer's personal template set stays out of the release
+  "config/task-templates.yaml",
+  # developer's personal knowledge + model file stay out of the release
+  "config/personal-knowledge.md",
+  "Modelfile.qubit",
+  # internal dev change reports carry machine-specific history; not needed to
+  # build, run, or test the release
+  # the 2026-09-22 docs reset archived the pre-reset docs here; they are
+  # internal history (some carry a developer home path) and must not ship.
+  # working-tree documents the developer edits in parallel with packaging; they
+  # carry machine-specific history and must not ship (Packet 8K sdist privacy)
+  # internal migration/audit/evidence notes that record the developer's real
+  # home path; excluded from the sdist so the release carries no developer
+  # home path (the repo retains the provenance records). Sanitizing the source
+  # docs remains the owning agent's follow-up.
+  # Wave 5: an untracked agent wave prompt is swept into the sdist by the
+  # working-tree build; it is internal and carries the developer home path, so
+  # exclude it (a clean release is built from a committed tree anyway).
+  # Wave 2 (full-parity): internal agent reports/evidence that are untracked
+  # working-tree artifacts. They are not product docs, and one carries a real
+  # developer home path, so they must never be swept into the release sdist.
+  # Wave 2 (Agent 5 re-audit): untracked internal evidence/allowlist docs swept
+  # into the sdist by a working-tree build. QUBIT_WAVE2_EVIDENCE.md carries a
+  # real developer home path, so the release must not ship either file.
+  # untracked agent execution prompt swept in by a working-tree build; carries
+  # a real developer home path, so the release must not ship it.
+  # Living docs and generated evidence that record the developer's real home
+  # path (reference install / project-root provenance). They stay in the repo;
+  # the release sdist must carry no developer home path (Packet 8K sdist
+  # privacy; enforced by tests/test_packaging_wave3.py).
+  # Generated audit evidence and the reference-pinned byte manifest record the
+  # developer's real home path; they are internal provenance records, never
+  # shipped (Packet 8K sdist privacy — enforced by
+  # tests/test_qbpv2_agent5_packaging.py).
+  # Newly generated controls E2E evidence (untracked working-tree artifact)
+  # also records the developer home path; exclude it like the other generated
+  # evidence (Packet 8K sdist privacy).
+  # The 2026-09-21 docs reorg relocated the internal evidence/prompt docs under
+  # docs/archive/2026-09-21/. These mirror the home-path-bearing entries above
+  # now that the working-tree build sweeps the archive location instead.
+  # The active 2026-09-21 execution brief is an internal contract that records
+  # the developer's repo path; it is not a shipped product doc.
+  # tests that reference a concrete developer home path as a fixture or
+  # scan pattern are source-only; keep the release sdist free of dev paths.
+  "tests/test_cli_chat_sessions_rebrand_9u.py",
+  "tests/test_foundation_gate.py",
+  "tests/test_host_hygiene_pra07.py",
+  "tests/test_new_features.py",
+  "tests/test_packet8r.py",
+  "tests/test_packet8s.py",
+  "tests/test_paths8tf.py",
+  "tests/test_source_inventory.py",
+  "scripts/browser_profiles",
+  "scripts/browser_auto_state",
+  "106",
+  "DESIGN.md",
+  "PRODUCT.md",
+  ".claude",
+  ".cursor",
+  ".gemini",
+  ".github",
+  ".kiro",
+  ".vscode",
+  ".windsurf",
+  ".adal",
+  ".pytest_cache",
+  "graft",
+  ".mcp.json",
+  "opencode.json",
+  # Agent-harness state swept into a working-tree sdist: .opencode ships a
+  # node_modules tree (3655 members), and the Playwright/agent scratch files
+  # are internal. None may enter the release (Packet 8K sdist privacy).
+  ".opencode",
+  ".playwright-mcp",
+  "opencode.json.backup",
+  "deintegratecuritate.md",
+  # The whole vendored fork is excluded from the default sdist tree walk; the
+  # runtime subset is force-included below at its original qubit_runtime/
+  # layout (mirrors the wheel subset) so the sdist still rebuilds the wheel
+  # without shipping the fork's tests/, apps/, website/, evals/, lockfiles, etc.
+  "qubit_runtime",
+]
+
+# Sdist mirror of the wheel's Qubit-owned runtime subset (Packet 8U).
+# Files land at their original qubit_runtime/ paths so a wheel can be rebuilt
+# from the sdist with the wheel force-include table above.
+[tool.hatch.build.targets.sdist.force-include]
+"qubit_runtime/qubit_cli" = "qubit_runtime/qubit_cli"
+"qubit_runtime/agent" = "qubit_runtime/agent"
+"qubit_runtime/tools" = "qubit_runtime/tools"
+"qubit_runtime/gateway" = "qubit_runtime/gateway"
+"qubit_runtime/plugins" = "qubit_runtime/plugins"
+"qubit_runtime/skills" = "qubit_runtime/skills"
+"qubit_runtime/optional-skills" = "qubit_runtime/optional-skills"
+# Mirror the wheel force-include: the sdist's default tree walk excludes
+# ``qubit_runtime`` wholesale, so these must be force-included here too or a
+# wheel rebuilt from the sdist loses optional MCPs and the plugin catalog.
+"qubit_runtime/optional-mcps" = "qubit_runtime/optional-mcps"
+"qubit_runtime/plugin-catalog" = "qubit_runtime/plugin-catalog"
+"qubit_runtime/cron" = "qubit_runtime/cron"
+"qubit_runtime/providers" = "qubit_runtime/providers"
+"qubit_runtime/ui-tui" = "qubit_runtime/ui-tui"
+"qubit_runtime/tui_gateway" = "qubit_runtime/tui_gateway"
+"qubit_runtime/native" = "qubit_runtime/native"
+"qubit_runtime/locales" = "qubit_runtime/locales"
+"qubit_runtime/assets" = "qubit_runtime/assets"
+# v0.21.5 runtime packages the rebase added; see the wheel force-include note.
+"qubit_runtime/acp_adapter" = "qubit_runtime/acp_adapter"
+"qubit_runtime/pm" = "qubit_runtime/pm"
+# ``qubit_platform`` is imported by ``qubit_constants`` (platform default home).
+"qubit_runtime/qubit_platform" = "qubit_runtime/qubit_platform"
+"qubit_runtime/web" = "qubit_runtime/web"
+# Mirror the wheel's production ``scripts.releases``/``scripts.bundles``
+# imports (``release_channels.py`` and ``pm/cli.py``); the sdist excludes
+# ``qubit_runtime`` wholesale so these must be force-included here too or a
+# wheel rebuilt from the sdist loses both paths.
+"qubit_runtime/scripts/releases" = "qubit_runtime/scripts/releases"
+"qubit_runtime/scripts/bundles" = "qubit_runtime/scripts/bundles"
+"qubit_runtime/batch_runner.py" = "qubit_runtime/batch_runner.py"
+"qubit_runtime/cli.py" = "qubit_runtime/cli.py"
+"qubit_runtime/qubit_bootstrap.py" = "qubit_runtime/qubit_bootstrap.py"
+"qubit_runtime/qubit_constants.py" = "qubit_runtime/qubit_constants.py"
+"qubit_runtime/qubit_constants_scratch.py" = "qubit_runtime/qubit_constants_scratch.py"
+"qubit_runtime/qubit_yaml.py" = "qubit_runtime/qubit_yaml.py"
+"qubit_runtime/qubit_logging.py" = "qubit_runtime/qubit_logging.py"
+"qubit_runtime/qubit_startup_watchdog.py" = "qubit_runtime/qubit_startup_watchdog.py"
+"qubit_runtime/qubit_state.py" = "qubit_runtime/qubit_state.py"
+"qubit_runtime/qubit_state_common.py" = "qubit_runtime/qubit_state_common.py"
+"qubit_runtime/qubit_state_compression.py" = "qubit_runtime/qubit_state_compression.py"
+"qubit_runtime/qubit_state_dbfile.py" = "qubit_runtime/qubit_state_dbfile.py"
+"qubit_runtime/qubit_state_errors.py" = "qubit_runtime/qubit_state_errors.py"
+"qubit_runtime/qubit_state_fts.py" = "qubit_runtime/qubit_state_fts.py"
+"qubit_runtime/qubit_state_gateway.py" = "qubit_runtime/qubit_state_gateway.py"
+"qubit_runtime/qubit_state_guard.py" = "qubit_runtime/qubit_state_guard.py"
+"qubit_runtime/qubit_state_health.py" = "qubit_runtime/qubit_state_health.py"
+"qubit_runtime/qubit_state_holders.py" = "qubit_runtime/qubit_state_holders.py"
+"qubit_runtime/qubit_state_ids.py" = "qubit_runtime/qubit_state_ids.py"
+"qubit_runtime/qubit_state_lockguard.py" = "qubit_runtime/qubit_state_lockguard.py"
+"qubit_runtime/qubit_state_lockowners.py" = "qubit_runtime/qubit_state_lockowners.py"
+"qubit_runtime/qubit_state_maintenance.py" = "qubit_runtime/qubit_state_maintenance.py"
+"qubit_runtime/qubit_state_messages.py" = "qubit_runtime/qubit_state_messages.py"
+"qubit_runtime/qubit_state_portability.py" = "qubit_runtime/qubit_state_portability.py"
+"qubit_runtime/qubit_state_profile_repair.py" = "qubit_runtime/qubit_state_profile_repair.py"
+"qubit_runtime/qubit_state_readpool.py" = "qubit_runtime/qubit_state_readpool.py"
+"qubit_runtime/qubit_state_registry.py" = "qubit_runtime/qubit_state_registry.py"
+"qubit_runtime/qubit_state_repair.py" = "qubit_runtime/qubit_state_repair.py"
+"qubit_runtime/qubit_state_rewind.py" = "qubit_runtime/qubit_state_rewind.py"
+"qubit_runtime/qubit_state_schema.py" = "qubit_runtime/qubit_state_schema.py"
+"qubit_runtime/qubit_state_search.py" = "qubit_runtime/qubit_state_search.py"
+"qubit_runtime/qubit_state_sessions.py" = "qubit_runtime/qubit_state_sessions.py"
+"qubit_runtime/qubit_state_telegram.py" = "qubit_runtime/qubit_state_telegram.py"
+"qubit_runtime/qubit_state_timeline.py" = "qubit_runtime/qubit_state_timeline.py"
+"qubit_runtime/qubit_state_titles.py" = "qubit_runtime/qubit_state_titles.py"
+"qubit_runtime/qubit_state_usage.py" = "qubit_runtime/qubit_state_usage.py"
+"qubit_runtime/qubit_state_user_copy.py" = "qubit_runtime/qubit_state_user_copy.py"
+"qubit_runtime/qubit_state_wal.py" = "qubit_runtime/qubit_state_wal.py"
+"qubit_runtime/qubit_time.py" = "qubit_runtime/qubit_time.py"
+"qubit_runtime/mcp_serve.py" = "qubit_runtime/mcp_serve.py"
+"qubit_runtime/mini_swe_runner.py" = "qubit_runtime/mini_swe_runner.py"
+"qubit_runtime/model_tools.py" = "qubit_runtime/model_tools.py"
+"qubit_runtime/registration_lifecycle.py" = "qubit_runtime/registration_lifecycle.py"
+"qubit_runtime/run_agent.py" = "qubit_runtime/run_agent.py"
+"qubit_runtime/setup.py" = "qubit_runtime/setup.py"
+"qubit_runtime/toolset_distributions.py" = "qubit_runtime/toolset_distributions.py"
+"qubit_runtime/toolsets.py" = "qubit_runtime/toolsets.py"
+"qubit_runtime/trajectory_compressor.py" = "qubit_runtime/trajectory_compressor.py"
+"qubit_runtime/utils.py" = "qubit_runtime/utils.py"
+"qubit_runtime/LICENSE" = "qubit_runtime/LICENSE"
+"qubit_runtime/pyproject.toml" = "qubit_runtime/pyproject.toml"
+
+# Sdist mirror of the wheel's dev-tree pruning. Hatchling force-include walks a
+# directory mapping recursively and only skips the names in its own
+# EXCLUDED_DIRECTORIES set (which omits ``node_modules``), so the git-ignored
+# ``qubit_runtime/ui-tui/node_modules`` tree would otherwise enter the sdist.
+# The shared hook extends that exclusion set for the build (and stages the
+# wheel's frontend tree per-file); it does not reparent the frontend for the
+# sdist, which keeps its normal layout.
+[tool.hatch.build.targets.sdist.hooks.custom]
+path = "scripts/hatch_build_qubit.py"
