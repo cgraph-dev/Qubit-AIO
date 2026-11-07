@@ -30177,6 +30177,7 @@ var init_clearTerminal = __esm({
 });
 
 // packages/qubit-ink/src/ink/terminal.ts
+import { appendFileSync as appendFileSync2 } from "node:fs";
 function isSynchronizedOutputSupported(env3 = process.env) {
   if (env3.TMUX) {
     return false;
@@ -30337,10 +30338,19 @@ function writeDiffToTerminal(terminal, diff2, skipSyncMarkers = false, onDrain) 
   if (useSync) {
     buffer += ESU;
   }
+  const dp = process.env.HERMES_INK_RESIZE_DEBUG;
+  if (dp) {
+    try {
+      appendFileSync2(dp, `W start=${dbgW} bytes=${Buffer.byteLength(buffer, "utf8")} reset=${buffer.startsWith("\x1B[2J\x1B[3J")} raw=${Buffer.from(buffer, "utf8").toString("base64")}
+`);
+    } catch {
+    }
+  }
+  dbgW += Buffer.byteLength(buffer, "utf8");
   const wrote = onDrain ? terminal.stdout.write(buffer, () => onDrain()) : terminal.stdout.write(buffer);
   return { bytes: Buffer.byteLength(buffer, "utf8"), backpressure: !wrote };
 }
-var import_semver, xtversionName, background, foreground, setTerminalBackgroundHex, terminalBackgroundHex, onTerminalBackground, setTerminalForegroundHex, terminalForegroundHex, onTerminalForeground, EXTENDED_KEYS_TERMINALS, SYNC_OUTPUT_SUPPORTED;
+var import_semver, xtversionName, background, foreground, setTerminalBackgroundHex, terminalBackgroundHex, onTerminalBackground, setTerminalForegroundHex, terminalForegroundHex, onTerminalForeground, EXTENDED_KEYS_TERMINALS, SYNC_OUTPUT_SUPPORTED, dbgW;
 var init_terminal = __esm({
   "packages/qubit-ink/src/ink/terminal.ts"() {
     "use strict";
@@ -30361,6 +30371,7 @@ var init_terminal = __esm({
     onTerminalForeground = (listener) => foreground.on(listener);
     EXTENDED_KEYS_TERMINALS = ["iTerm.app", "kitty", "WezTerm", "ghostty", "tmux", "windows-terminal", "vscode"];
     SYNC_OUTPUT_SUPPORTED = isSynchronizedOutputSupported();
+    dbgW = 0;
   }
 });
 
@@ -63669,6 +63680,7 @@ var init_hyperlinkHover = __esm({
 });
 
 // packages/qubit-ink/src/ink/log-update.ts
+import { appendFileSync as appendFileSync3 } from "node:fs";
 function transitionHyperlink(diff2, current, target) {
   if (current !== target) {
     diff2.push({ type: "hyperlink", uri: target ?? "" });
@@ -63802,7 +63814,7 @@ function needsWidthCompensation(char) {
   }
   return false;
 }
-var CARRIAGE_RETURN, NEWLINE, LogUpdate, VirtualScreen;
+var dbgBudget, dbg, CARRIAGE_RETURN, NEWLINE, LogUpdate, VirtualScreen;
 var init_log_update = __esm({
   "packages/qubit-ink/src/ink/log-update.ts"() {
     "use strict";
@@ -63813,13 +63825,24 @@ var init_log_update = __esm({
     init_csi();
     init_osc();
     init_parser();
+    dbgBudget = 0;
+    dbg = (m) => {
+      const p = process.env.HERMES_INK_RESIZE_DEBUG;
+      if (p) {
+        try {
+          appendFileSync3(p, m + "\n");
+        } catch {
+        }
+      }
+    };
     CARRIAGE_RETURN = { type: "carriageReturn" };
     NEWLINE = { type: "stdout", content: "\n" };
     LogUpdate = class {
       constructor(options) {
         this.options = options;
         this.state = {
-          previousOutput: ""
+          previousOutput: "",
+          mainScrollbackRows: 0
         };
       }
       options;
@@ -63833,6 +63856,17 @@ var init_log_update = __esm({
       // Called when process resumes from suspension (SIGCONT) to prevent clobbering terminal content
       reset() {
         this.state.previousOutput = "";
+        this.state.mainScrollbackRows = 0;
+      }
+      // A full reset writes the whole frame from the top of the screen. In
+      // main-screen mode the terminal has just scrolled everything that does not
+      // fit into its (now freshly cleared) scrollback, so the tracked depth is
+      // exactly the overflow of the reprinted frame. Alt-screen has no scrollback.
+      reseedMainScrollback(frame, altScreen) {
+        if (altScreen) {
+          return;
+        }
+        this.state.mainScrollbackRows = Math.max(0, frame.screen.height - frame.viewport.height + 1);
       }
       renderFullFrame(frame) {
         const { screen } = frame;
@@ -63892,6 +63926,14 @@ var init_log_update = __esm({
         const startTime = performance.now();
         const stylePool = this.options.stylePool;
         if (next.viewport.height !== prev.viewport.height || prev.viewport.width !== 0 && next.viewport.width !== prev.viewport.width) {
+          this.reseedMainScrollback(next, altScreen);
+          dbgBudget = 400;
+          dbg(`RESET alt=${altScreen} H=${next.screen.height} V=${next.viewport.height} S=${this.state.mainScrollbackRows}`);
+          for (let yy = 0; yy < next.screen.height; yy++) {
+            let l = "";
+            for (let xx = 0; xx < next.screen.width; xx++) l += charInCellAt(next.screen, xx, yy) ?? " ";
+            dbg(`F ${yy} ${JSON.stringify(l.trimEnd())}`);
+          }
           return fullResetSequence_CAUSES_FLICKER(next, "resize", stylePool);
         }
         let scrollPatch = [];
@@ -63916,6 +63958,7 @@ var init_log_update = __esm({
           logForDebugging(
             `Full reset (shrink->below): prevHeight=${prev.screen.height}, nextHeight=${next.screen.height}, viewport=${prev.viewport.height}`
           );
+          this.reseedMainScrollback(next, altScreen);
           return fullResetSequence_CAUSES_FLICKER(next, "offscreen", stylePool);
         }
         if (altScreen && prev.screen.height >= prev.viewport.height && prev.screen.height > 0 && cursorAtBottom && !isGrowing) {
@@ -63931,6 +63974,7 @@ var init_log_update = __esm({
           if (scrollbackChangeY >= 0) {
             const prevLine = readLine(prev.screen, scrollbackChangeY);
             const nextLine = readLine(next.screen, scrollbackChangeY);
+            this.reseedMainScrollback(next, altScreen);
             return fullResetSequence_CAUSES_FLICKER(next, "offscreen", stylePool, {
               triggerY: scrollbackChangeY,
               prevLine,
@@ -63945,6 +63989,7 @@ var init_log_update = __esm({
         if (shrinking) {
           const linesToClear = prev.screen.height - next.screen.height;
           if (linesToClear > prev.viewport.height) {
+            this.reseedMainScrollback(next, altScreen);
             return fullResetSequence_CAUSES_FLICKER(next, "offscreen", this.options.stylePool);
           }
           screen.txn((prev2) => [
@@ -63956,7 +64001,7 @@ var init_log_update = __esm({
           ]);
         }
         const cursorRestoreScroll = prevHadScrollback ? 1 : 0;
-        const viewportY = growing ? Math.max(0, prev.screen.height - prev.viewport.height + cursorRestoreScroll) : Math.max(prev.screen.height, next.screen.height) - next.viewport.height + cursorRestoreScroll;
+        const viewportY = altScreen ? growing ? Math.max(0, prev.screen.height - prev.viewport.height + cursorRestoreScroll) : Math.max(prev.screen.height, next.screen.height) - next.viewport.height + cursorRestoreScroll : this.state.mainScrollbackRows;
         let currentStyleId = stylePool.none;
         let currentHyperlink = void 0;
         let needsFullReset = false;
@@ -64010,6 +64055,7 @@ var init_log_update = __esm({
           }
         });
         if (needsFullReset) {
+          this.reseedMainScrollback(next, altScreen);
           return fullResetSequence_CAUSES_FLICKER(next, "offscreen", stylePool, {
             triggerY: resetTriggerY,
             prevLine: readLine(prev.screen, resetTriggerY),
@@ -64043,6 +64089,23 @@ var init_log_update = __esm({
           });
         } else {
           moveCursorTo(screen, next.cursor.x, next.cursor.y);
+        }
+        if (!altScreen) {
+          const viewportHeight = next.viewport.height;
+          const prevDepth = Math.max(0, prev.screen.height - viewportHeight + 1);
+          const nextDepth = Math.max(0, next.screen.height - viewportHeight + 1);
+          if (nextDepth > prevDepth) {
+            this.state.mainScrollbackRows += nextDepth - prevDepth;
+          }
+        }
+        if (dbgBudget > 0) {
+          dbgBudget--;
+          dbg(`D alt=${altScreen} H=${prev.screen.height}->${next.screen.height} V=${next.viewport.height} vY=${viewportY} S=${this.state.mainScrollbackRows} pc=${JSON.stringify(prev.cursor)} nc=${JSON.stringify(next.cursor)} pw=${screen.diff.length}`);
+          for (let yy = 0; yy < next.screen.height; yy++) {
+            let l = "";
+            for (let xx = 0; xx < next.screen.width; xx++) l += charInCellAt(next.screen, xx, yy) ?? " ";
+            dbg(`F ${yy} ${JSON.stringify(l.trimEnd())}`);
+          }
         }
         const elapsed = performance.now() - startTime;
         if (elapsed > 50) {
@@ -80099,7 +80162,7 @@ var init_useCompletion = __esm({
 });
 
 // src/lib/history.ts
-import { appendFileSync as appendFileSync2, existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync3 } from "node:fs";
+import { appendFileSync as appendFileSync4, existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync3 } from "node:fs";
 import { homedir as homedir6 } from "node:os";
 import { join as join7 } from "node:path";
 function load3() {
@@ -80149,7 +80212,7 @@ function append(line) {
     }
     const ts = (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").replace("Z", "");
     const encoded = trimmed.split("\n").map((l) => `+${l}`).join("\n");
-    appendFileSync2(file, `
+    appendFileSync4(file, `
 # ${ts}
 ${encoded}
 `);
@@ -83891,7 +83954,7 @@ __export(perfPane_exports, {
   PerfPane: () => PerfPane,
   logFrameEvent: () => logFrameEvent
 });
-import { appendFileSync as appendFileSync3, mkdirSync as mkdirSync3 } from "node:fs";
+import { appendFileSync as appendFileSync5, mkdirSync as mkdirSync3 } from "node:fs";
 import { homedir as homedir7 } from "node:os";
 import { dirname as dirname2, join as join10 } from "node:path";
 function PerfPane({ children, id }) {
@@ -83920,7 +83983,7 @@ var init_perfPane = __esm({
         }
       }
       try {
-        appendFileSync3(LOG_PATH, `${JSON.stringify(row)}
+        appendFileSync5(LOG_PATH, `${JSON.stringify(row)}
 `);
       } catch {
       }

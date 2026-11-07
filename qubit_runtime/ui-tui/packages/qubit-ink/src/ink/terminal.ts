@@ -5,6 +5,8 @@ import { coerce } from 'semver'
 import { env } from '../utils/env.js'
 import { gte } from '../utils/semver.js'
 
+import { appendFileSync } from 'node:fs'
+
 import { getClearTerminalSequence } from './clearTerminal.js'
 import type { Diff } from './frame.js'
 import { cursorMove, cursorTo, eraseLines } from './termio/csi.js'
@@ -355,6 +357,8 @@ export type Terminal = {
   stderr: Writable
 }
 
+let dbgW = 0
+
 export function writeDiffToTerminal(
   terminal: Terminal,
   diff: Diff,
@@ -441,6 +445,9 @@ export function writeDiffToTerminal(
   // The 2-arg form attaches a drain callback that fires once the chunk
   // is actually flushed to the OS socket/pipe — giving us end-to-end
   // drain timing, not just "queued in Node".
+  const dp = process.env.HERMES_INK_RESIZE_DEBUG
+  if (dp) { try { appendFileSync(dp, `W start=${dbgW} bytes=${Buffer.byteLength(buffer,'utf8')} reset=${buffer.startsWith('\x1b[2J\x1b[3J')} raw=${Buffer.from(buffer,'utf8').toString('base64')}\n`) } catch {} }
+  dbgW += Buffer.byteLength(buffer,'utf8')
   const wrote = onDrain ? terminal.stdout.write(buffer, () => onDrain()) : terminal.stdout.write(buffer)
 
   return { bytes: Buffer.byteLength(buffer, 'utf8'), backpressure: !wrote }

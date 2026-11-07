@@ -1,3 +1,5 @@
+import { appendFileSync } from 'node:fs'
+
 import { type AnsiCode, ansiCodesToString } from '@alcalzone/ansi-tokenize'
 
 import { logForDebugging } from '../utils/debug.js'
@@ -28,8 +30,23 @@ import {
 import { LINK_END, link as oscLink } from './termio/osc.js'
 import { hasMultipleCodepoints } from './termio/parser.js'
 
+let dbgBudget = 0
+
+const dbg = (m: string): void => {
+  const p = process.env.HERMES_INK_RESIZE_DEBUG
+  if (p) {
+    try { appendFileSync(p, m + '\n') } catch {}
+  }
+}
+
 type State = {
   previousOutput: string
+  // Main-screen (inline) only: how many content rows the real terminal has
+  // already pushed above its viewport. This is a physical fact — the terminal's
+  // scrollback is append-only and cannot shrink — so it must be tracked
+  // separately from screen.height. Recomputing it from the current frame height
+  // desyncs every diff by one row after a mid-stream shrink (#resize splice).
+  mainScrollbackRows: number
 }
 
 type Options = {
@@ -45,7 +62,8 @@ export class LogUpdate {
 
   constructor(private readonly options: Options) {
     this.state = {
-      previousOutput: ''
+      previousOutput: '',
+      mainScrollbackRows: 0
     }
   }
 
@@ -61,6 +79,21 @@ export class LogUpdate {
   // Called when process resumes from suspension (SIGCONT) to prevent clobbering terminal content
   reset(): void {
     this.state.previousOutput = ''
+    // The terminal was handed to another process; its scrollback depth is no
+    // longer ours to track. The next frame starts from an empty prev frame.
+    this.state.mainScrollbackRows = 0
+  }
+
+  // A full reset writes the whole frame from the top of the screen. In
+  // main-screen mode the terminal has just scrolled everything that does not
+  // fit into its (now freshly cleared) scrollback, so the tracked depth is
+  // exactly the overflow of the reprinted frame. Alt-screen has no scrollback.
+  private reseedMainScrollback(frame: Frame, altScreen: boolean): void {
+    if (altScreen) {
+      return
+    }
+
+    this.state.mainScrollbackRows = Math.max(0, frame.screen.height - frame.viewport.height + 1)
   }
 
   private renderFullFrame(frame: Frame): Diff {
@@ -151,6 +184,11 @@ export class LogUpdate {
       next.viewport.height !== prev.viewport.height ||
       (prev.viewport.width !== 0 && next.viewport.width !== prev.viewport.width)
     ) {
+      this.reseedMainScrollback(next, altScreen)
+      dbgBudget = 400
+      dbg(`RESET alt=${altScreen} H=${next.screen.height} V=${next.viewport.height} S=${this.state.mainScrollbackRows}`)
+      for (let yy=0; yy<next.screen.height; yy++) { let l=''; for (let xx=0; xx<next.screen.width; xx++) l += charInCellAt(next.screen,xx,yy) ?? ' '; dbg(`F ${yy} ${JSON.stringify(l.trimEnd())}`) }
+
       return fullResetSequence_CAUSES_FLICKER(next, 'resize', stylePool)
     }
 
@@ -226,6 +264,8 @@ export class LogUpdate {
         `Full reset (shrink->below): prevHeight=${prev.screen.height}, nextHeight=${next.screen.height}, viewport=${prev.viewport.height}`
       )
 
+      this.reseedMainScrollback(next, altScreen)
+
       return fullResetSequence_CAUSES_FLICKER(next, 'offscreen', stylePool)
     }
 
@@ -254,6 +294,8 @@ export class LogUpdate {
         const prevLine = readLine(prev.screen, scrollbackChangeY)
         const nextLine = readLine(next.screen, scrollbackChangeY)
 
+        this.reseedMainScrollback(next, altScreen)
+
         return fullResetSequence_CAUSES_FLICKER(next, 'offscreen', stylePool, {
           triggerY: scrollbackChangeY,
           prevLine,
@@ -278,6 +320,8 @@ export class LogUpdate {
       // If we need to clear more lines than fit in the viewport, some are in
       // scrollback, so we need a full reset.
       if (linesToClear > prev.viewport.height) {
+        this.reseedMainScrollback(next, altScreen)
+
         return fullResetSequence_CAUSES_FLICKER(next, 'offscreen', this.options.stylePool)
       }
 
@@ -302,9 +346,16 @@ export class LogUpdate {
     // at viewport top, causing writes to land 1 row off and garbling the output.
     const cursorRestoreScroll = prevHadScrollback ? 1 : 0
 
-    const viewportY = growing
-      ? Math.max(0, prev.screen.height - prev.viewport.height + cursorRestoreScroll)
-      : Math.max(prev.screen.height, next.screen.height) - next.viewport.height + cursorRestoreScroll
+    // Main-screen scrollback is append-only and follows the physical terminal,
+    // so use the tracked depth rather than re-deriving it from this frame's
+    // height. Deriving it from prev.screen.height loses a row whenever the
+    // content shrank mid-stream (the terminal cannot un-scroll), which shifts
+    // every later diff down by one and splices rows.
+    const viewportY = altScreen
+      ? growing
+        ? Math.max(0, prev.screen.height - prev.viewport.height + cursorRestoreScroll)
+        : Math.max(prev.screen.height, next.screen.height) - next.viewport.height + cursorRestoreScroll
+      : this.state.mainScrollbackRows
 
     let currentStyleId = stylePool.none
     let currentHyperlink: Hyperlink = undefined
@@ -405,6 +456,8 @@ export class LogUpdate {
     })
 
     if (needsFullReset) {
+      this.reseedMainScrollback(next, altScreen)
+
       return fullResetSequence_CAUSES_FLICKER(next, 'offscreen', stylePool, {
         triggerY: resetTriggerY,
         prevLine: readLine(prev.screen, resetTriggerY),
@@ -465,6 +518,24 @@ export class LogUpdate {
       })
     } else {
       moveCursorTo(screen, next.cursor.x, next.cursor.y)
+    }
+
+    if (!altScreen) {
+      // Only growth moves content into scrollback. A shrink erases visible
+      // rows but cannot remove history, so the depth never decreases.
+      const viewportHeight = next.viewport.height
+      const prevDepth = Math.max(0, prev.screen.height - viewportHeight + 1)
+      const nextDepth = Math.max(0, next.screen.height - viewportHeight + 1)
+
+      if (nextDepth > prevDepth) {
+        this.state.mainScrollbackRows += nextDepth - prevDepth
+      }
+    }
+
+    if (dbgBudget > 0) {
+      dbgBudget--
+      dbg(`D alt=${altScreen} H=${prev.screen.height}->${next.screen.height} V=${next.viewport.height} vY=${viewportY} S=${this.state.mainScrollbackRows} pc=${JSON.stringify(prev.cursor)} nc=${JSON.stringify(next.cursor)} pw=${screen.diff.length}`)
+      for (let yy=0; yy<next.screen.height; yy++) { let l=''; for (let xx=0; xx<next.screen.width; xx++) l += charInCellAt(next.screen,xx,yy) ?? ' '; dbg(`F ${yy} ${JSON.stringify(l.trimEnd())}`) }
     }
 
     const elapsed = performance.now() - startTime
