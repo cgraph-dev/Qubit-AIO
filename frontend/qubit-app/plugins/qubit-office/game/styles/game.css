@@ -3085,7 +3085,150 @@
 .room-builder [data-testid="room-builder-rooms"] button {
   font-size: 11px;
 }
+/* Host shell tokens & dock surfaces in tokens.css and game.css */
+.office-game:not([data-office-contrast="high"]) {
+  --office-void: #14081E;
+  --office-ground: #14081E;
+  --office-plate: #2C1637;
+  --office-wall: #4C0D27;
+  --office-ink: #EBD2C3;
+  --office-muted: #A2758F;
+  --office-dim: #761F77;
+  --office-accent: #EB5086;
+  --office-ok: #4FD18B;
+  --office-warn: #EFAF67;
+  --office-bad: #F54C86;
+  --office-line: #C18867;
+  --office-line-strong: #EFAF67;
+  --office-dock-top: 138px;
+}
 
+.office-game .office-game__dock.office-theme-dock,
+.office-game .office-game__campus {
+  background: linear-gradient(180deg, #1A0B26 0%, #14081E 100%);
+  border-color: #EFAF67;
+  box-shadow:
+    inset 0 0 0 1px rgba(118, 31, 119, 0.45),
+    0 12px 28px rgba(8, 3, 14, 0.78);
+}
+
+.office-game .office-game__dockHead {
+  background: linear-gradient(180deg, #5A1030 0%, #4C0D27 100%);
+  border-bottom: 1px solid #C18867;
+  box-shadow: inset 0 -1px 0 rgba(255, 224, 146, 0.22);
+}
+
+.office-game .office-theme-dock-title {
+  color: #FFE092;
+}
+
+.office-game .agents-panel__card {
+  background: #2C1637;
+  border: 1px solid #EFAF67;
+}
+
+.office-game .agents-panel__cardPortrait {
+  background: #14081E;
+  border: 1px solid #C18867;
+}
+
+/* Host dock scrollbars in game.css */
+.office-game .agents-panel__list,
+.office-game .warroom,
+.office-game .agent-control {
+  scrollbar-width: thin;
+  scrollbar-color: #C18867 #14081E;
+}
+
+.office-game .agents-panel__list::-webkit-scrollbar,
+.office-game .warroom::-webkit-scrollbar,
+.office-game .agent-control::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.office-game .agents-panel__list::-webkit-scrollbar-track,
+.office-game .warroom::-webkit-scrollbar-track,
+.office-game .agent-control::-webkit-scrollbar-track {
+  background: #14081E;
+}
+
+.office-game .agents-panel__list::-webkit-scrollbar-thumb,
+.office-game .warroom::-webkit-scrollbar-thumb,
+.office-game .agent-control::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #EFAF67 0%, #C18867 100%);
+  border: 1px solid #14081E;
+  border-radius: 4px;
+}
+
+/* Host shell non-control focus rings in game.css */
+.office-game .office-game__skipLink:focus-visible,
+.office-game .office-game__credits a:focus-visible,
+.office-game .office-theme-dock-link:focus-visible,
+.office-game .agents-panel__search:focus-visible,
+.office-game .agents-panel__divisionHead:focus-visible,
+.office-game .agents-panel__card:focus-visible {
+  outline: 2px solid #FFE092;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(235, 80, 134, 0.45);
+}
+
+.office-game__connection {
+  position: absolute;
+  z-index: 2;
+  left: 8px;
+  bottom: 8px;
+  box-sizing: border-box;
+  width: min(314px, calc(100% - 16px));
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #C18867;
+  background: linear-gradient(180deg, #2C1637 0%, #14081E 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(239, 175, 103, 0.28),
+    0 8px 18px rgba(8, 3, 14, 0.72);
+  color: #EBD2C3;
+  font-size: var(--office-fs-xs);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.office-game__connection::before {
+  content: "";
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #FFE092 0%, #4FD18B 60%, #1E6F47 100%);
+  box-shadow: 0 0 0 1px #14081E, 0 0 6px rgba(79, 209, 139, 0.65);
+}
+
+.office-game__connection[data-state="connecting"],
+.office-game__connection[data-state="stale"] {
+  border-color: #EFAF67;
+  color: #FFE092;
+}
+
+.office-game__connection[data-state="connecting"]::before,
+.office-game__connection[data-state="stale"]::before {
+  background: radial-gradient(circle at 35% 35%, #FFFFFF 0%, #FFE092 60%, #EFAF67 100%);
+  box-shadow: 0 0 0 1px #14081E, 0 0 6px rgba(239, 175, 103, 0.65);
+}
+
+.office-game__connection[data-state="error"] {
+  border-color: #F54C86;
+  color: #FFE092;
+}
+
+.office-game__connection[data-state="error"]::before {
+  background: radial-gradient(circle at 35% 35%, #FFE092 0%, #F54C86 60%, #761F77 100%);
+  box-shadow: 0 0 0 1px #14081E, 0 0 6px rgba(245, 76, 134, 0.75);
+}
 /* ── Sakuga control chrome (mirrors frontend/qubit-web/src/sakuga) ────────
  * The host shell uses `sakuga-button` for its menu/dock actions. The
  * dashboard's sakuga.css is normally present, but the office document can be

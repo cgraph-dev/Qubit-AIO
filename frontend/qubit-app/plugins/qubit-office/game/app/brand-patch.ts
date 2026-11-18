@@ -27,7 +27,7 @@ export function installOfficeBrand(win: Window): void {
       name.textContent = "Qubit Office";
       name.setAttribute(
         "style",
-        "display:inline-flex;align-items:center;color:#f4f1ea;"
+        "display:inline-flex;align-items:center;color:var(--ui-text,#FFE092);"
         + "font:700 16px/1 ui-monospace,SFMono-Regular,Menlo,monospace;"
         + "letter-spacing:.02em;white-space:nowrap;",
       );
