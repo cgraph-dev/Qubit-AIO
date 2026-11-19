@@ -1,7 +1,7 @@
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { SakugaSelect as OriginalSelect, type SakugaSelectProps } from "@qubit/shared/sakuga";
-import { currentMangaEnabled, mangaRouteEligible, subscribeManga } from "@/manga-skin/manga-store";
+import { currentMangaEnabled, subscribeManga } from "@/manga-skin/manga-store";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -10,10 +10,42 @@ import { useSyncExternalStore } from "react";
  * Portal + fixed positioning prevent overflow clipping in chat, Cron and the
  * narrow inspector; viewport clamping keeps every option accessible.
  */
+/**
+ * The gate owns the route decision: it sets `html[data-qubit-manga]` only on
+ * eligible routes. Subscribe to that attribute rather than reading
+ * `window.location` once, so a client-side navigation to an excluded route
+ * (notably `/chat`) switches back to the original select even while the manga
+ * theme stays selected. This also keeps the select in sync on direct loads.
+ */
+function subscribeMangaAttribute(onChange: () => void): () => void {
+  if (typeof document === "undefined") return () => {};
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-qubit-manga"],
+  });
+  return () => observer.disconnect();
+}
+
+function mangaAttributeActive(): boolean {
+  return (
+    typeof document !== "undefined" &&
+    document.documentElement.dataset.qubitManga === "on"
+  );
+}
+
 export function MangaAwareSelect(props: SakugaSelectProps) {
-  const mangaEnabled = useSyncExternalStore(subscribeManga, currentMangaEnabled, () => false);
-  const eligible = typeof window !== "undefined" && mangaRouteEligible(window.location.pathname);
-  return mangaEnabled && eligible
+  const mangaEnabled = useSyncExternalStore(
+    subscribeManga,
+    currentMangaEnabled,
+    () => false,
+  );
+  const layerActive = useSyncExternalStore(
+    subscribeMangaAttribute,
+    mangaAttributeActive,
+    () => false,
+  );
+  return mangaEnabled && layerActive
     ? <MangaSelect {...props} />
     : <OriginalSelect {...props} />;
 }
