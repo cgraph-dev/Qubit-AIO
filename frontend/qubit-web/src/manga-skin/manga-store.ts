@@ -15,7 +15,8 @@ const LEGACY_THEME_STORAGE_KEY = "hermes-dashboard-theme";
 
 /** Surfaces that must never be skinned. */
 export const MANGA_EXCLUDED_PATHS = [
-  "/chat", // The terminal TUI is a separate surface; never skin its route.
+  // /chat is eligible for the host chrome; the xterm TUI itself is never
+  // targeted by manga.css (see the `.xterm` guard there).
   "/qubit-workbench",
   "/qubit-hud",
   "/qubit-office",

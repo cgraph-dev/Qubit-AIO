@@ -81,9 +81,9 @@ describe("manga route eligibility", () => {
     }
   });
 
-  it("keeps the terminal TUI unskinned", () => {
-    expect(mangaRouteEligible("/chat")).toBe(false);
-    expect(mangaRouteEligible("/chat/child")).toBe(false);
+  it("allows the terminal host chrome while the xterm surface stays unskinned", () => {
+    expect(mangaRouteEligible("/chat")).toBe(true);
+    expect(mangaRouteEligible("/chat/child")).toBe(true);
   });
 
   it("allows ordinary dashboard routes", () => {

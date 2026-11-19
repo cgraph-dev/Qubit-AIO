@@ -25,9 +25,12 @@ describe("manga human-first UX", () => {
   });
 
   it("never skins protected routes", () => {
-    for (const path of ["/chat", "/qubit-workbench", "/qubit-hud", "/qubit-office", "/qubit-office2", "/qubit-office3"]) {
+    for (const path of ["/qubit-workbench", "/qubit-hud", "/qubit-office", "/qubit-office2", "/qubit-office3"]) {
       expect(mangaRouteEligible(path)).toBe(false);
       expect(mangaGuideForPath(path)).toBeUndefined();
     }
+    // The terminal route gets the host chrome, but no page-guide strip.
+    expect(mangaRouteEligible("/chat")).toBe(true);
+    expect(mangaGuideForPath("/chat")).toBeUndefined();
   });
 });
