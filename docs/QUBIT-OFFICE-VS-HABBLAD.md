@@ -411,7 +411,165 @@ wc -l "$STARNET_SRC/docs/VOICE_CHAT_PLAN.md"
 .venv/bin/python -m pytest -q tests/test_office_deployment_contract.py -m contract
 ```
 
-## 9. Verification status
+## 9. Capability map
+
+**Legend:** `✓` native to this product/page · `◐` partial, sandboxed, or compatibility-only ·
+`↗` provided by the Qubit host platform, **not** by the `/qubit-office` page · `—` not a feature.
+
+**Path roots:** Habblaud paths (`server/…`, `client/src/…`) are in the Habblaud repo; Qubit paths
+(`game/…`, `office/…`, `business/…`) are in this repo (the plugin's `game/` tree and
+`voicebridge/`); StarNet paths (`sidecar/…`, `frontend/app/…`, `src-tauri/…`) are in the StarNet
+repo. None of the three trees is overlaid on another.
+
+The three products overlap on one thing — a pixel-art projection of agents — and diverge on
+everything behind it. These tables map what each one actually owns.
+
+### 9.1 Habblaud — what it can do
+
+Habblaud is a **monitor with a few control surfaces**. It reads Claude Code/Codex state and lets
+you act on it, but it never runs a model or a tool itself.
+
+| Capability | How it works / evidence | Status |
+|---|---|---|
+| Observe live Claude Code / Codex sessions | `server/sources/`, `server/history/`; a room per open project session | ✓ |
+| Accounts and 5-hour / weekly usage | `server/accounts/` (`service.ts`, `usage.ts`, `statusline.ts`) | ✓ |
+| Agents, subagents and activity feed | `server/sources/history.ts`, `client/src/ui/feed.ts` | ✓ |
+| Interactive terminal | `server/pty/`, `client/src/ui/{pty,ptypane,terminal}.ts`; view, take over, new, end | ✓ |
+| Answer permission requests | `server/permissions/` + the Claude Code permission plugin | ✓ |
+| Send messages to agents | `server/messages/` + the message plugin | ✓ |
+| File deliveries | `server/deliveries/` (`deliveries.ts`, `fetcher.ts`, `files.ts`) | ✓ |
+| Dictation | `server/dictation/` (Whisper), `client/src/ui/dictation.ts` | ✓ |
+| Day stats / timeline / timelapse | `server/history/{daystats,timeline}.ts`, `server/http/{stats,timeline}.ts` | ✓ |
+| Character editor | `client/src/ui/character-editor.ts`, `server/model/` | ✓ |
+| Themes, languages, day/night, sounds | `client/src/ui/settings*.ts`, `client/src/world/theme.test.ts`; README | ✓ |
+| Social life / hangouts / coins | `client/src/world/social/` (client-side simulation) | ✓ |
+| Demo mode | README; demo timeline fixtures | ✓ |
+| Phone / remote HTTPS + login | `server/remote/` (`tls.ts`, `password.ts`, `envfile.ts`) | ✓ |
+| Docker / Node hosting | README; `Dockerfile`, `docker-compose.yml` | ✓ |
+| Updates | `server/updates/checker.ts`; README | ✓ |
+| Own model/tool runtime, MCP, cron, spend budgets, agent memory | none — it observes another agent's sessions | — |
+
+### 9.2 Qubit Office — what the page can do
+
+Qubit Office is a **business-OS view over Qubit's own runtime**. The page owns the office
+projection, the host docks and the Business OS surfaces; model/tool/channel execution belongs to
+Qubit (marked `↗`).
+
+| Capability | How it works / evidence | Status |
+|---|---|---|
+| Office projection over the Qubit store | `voicebridge/office/store.py`, `tower.py`, `office_stream.py` | ✓ |
+| Floors, rooms, desks, seats, campus | `office/world/tower_plan.py`, `game/app/{CampusWorld,TowerNavigator}.tsx` | ✓ |
+| Agent roster, detail and activity | `game/app/AgentsPanel.tsx`, `h_office_habblaud_agents*` | ✓ |
+| Approvals | `game/app/ApprovalsPanel.tsx`; settles the shared approval journal | ✓ |
+| Messages to seats | `office/messages.py`, message routes | ✓ |
+| Spawn / queued task | `office/work.py`, spawn route | ✓ |
+| Seat model routing | `game/app/SeatModelPanel.tsx`, `agents/<id>/model` routes | ✓ |
+| Character customization | `office/characters.py`, `game/app/CharacterStudio.tsx` | ✓ |
+| Command Center / Timeline | `business/command_center.py`, `game/app/{CommandCenter,Timeline}.tsx` | ✓ |
+| War Room | `business/warroom.py`, `game/app/WarRoomPanel.tsx` | ✓ |
+| Studio: room builder | `game/app/{RoomBuilder.tsx,room-builder.ts}` — draft/validate/preview; the shell does not pass `onPublish`, so publish stays local | ◐ |
+| Studio: outside world | `game/app/OutsideWorld.tsx`, `outside-world.ts`; `GET /api/office/world/outside` (`business/bridge.py:h_world_outside`) | ✓ |
+| Studio: panel inventory | `game/app/PanelInventory.tsx`, `panel-inventory.ts`; `GET /api/office/business/panel-inventory` | ✓ |
+| Business systems: finance, legal, CRM, marketing, people, trading, Etsy | `voicebridge/business/*.py` (phases 0–7 gate PASS, phase 8 BLOCKED) | ◐ |
+| Etsy connection | `integrations/etsy_auth.py`, `game/app/EtsyConnectPanel.tsx` | ◐ connection only; live app not verified |
+| Trading | `business/trading.py` — paper/testnet only; live capital refused | ◐ |
+| Themes / 2Five art / Sakuga FX | `office/theme.py`, `game/art/2five-*`, `game/app/sakuga.ts`, `office_stream.fx` | ✓ |
+| Dictation | compat `dictation` status; dictation writes refused | ◐ |
+| Raw terminal / PTY, deliveries, remote login | typed refusals in `qubit_compat.py` | — |
+| Models, tools, MCP, channels, cron, memory, skills, voice | Qubit host platform | ↗ |
+
+### 9.3 StarNet — what the harness can do
+
+StarNet is the only one of the three that **owns the full agent runtime**. The station is a view
+of that runtime, not a view of someone else's sessions.
+
+| Capability | How it works / evidence | Status |
+|---|---|---|
+| Own agent loop | `sidecar/loop.js`, `sidecar/index.js` | ✓ |
+| Concurrent agents / bounded runs | `sidecar/subagents.js`, `crew-call.js`, station bays | ✓ |
+| Providers | `sidecar/providers/` — Anthropic, OpenRouter, OpenAI-compatible, Gemini, Codex, Claude CLI, Ollama | ✓ |
+| Tools | `sidecar/tools/` — web/browser/computer/desktop/fs/notebook/recall/skills/image/shell | ✓ |
+| Capability gating by station layout | `sidecar/capability/` (`resolve.js`, `capGate.js`, `registry.js`) | ✓ |
+| MCP | `sidecar/mcp/` | ✓ |
+| Channels | `sidecar/channels/` — Telegram, Discord, Slack, Signal, Matrix | ✓ |
+| Cron / routines / loops | `sidecar/cron*.js`, `loopjob*`, `frontend/app/recipes.js` | ✓ |
+| Permissions / consent / E-STOP | `permissions.js`, `permgrants.js`, `consentwait.js`, `halt.js` | ✓ |
+| Spend, budgets, ledgers | `cost.js`, `spend.js`, `credits.js`, `ledger.js`, `budget.js` | ✓ |
+| Memory / context | `context.js`, `memcore.js`, `memory-store.js` | ✓ |
+| Sessions, checkpoints, recovery | `runstore.js`, `checkpoint*`, `run-recovery.js`, `station-recovery.js` | ✓ |
+| Terminal / PTY | `terminal-sessions.js`, `shellbg.js` | ✓ |
+| Deliverables / OUTBOX | `deliverable-store.js`, `output-artifacts.js`, `frontend/app/deliverables.js` | ✓ |
+| Code review / QA gates | `frontend/app/{line-verdict,verdictfollowup}.js`, `sidecar/failreview.js`, `qa/`; README release notes | ✓ |
+| Task Briefs / Night Shift | `taskbrief-*`, `nightshift.js`, `nightshift-driver.js` | ✓ |
+| Quests, goals, recipes, workstreams | `quest*`, `goal-advance.js`, `frontend/app/{quests,goals,recipes,workstreams}.js` | ✓ |
+| Recruiter / autonomy / trust | `frontend/app/{recruiter,autonomy,trust}.js`, `autonomy-ledger.js` | ✓ |
+| Skills / recipes / marketplace | `sidecar/skills/`, `skills-catalog/`, `frontend/app/marketplace.js` | ✓ |
+| Plugins | `plugin-runtime.js`, `plugins.js`, `plugin-worker.js` | ✓ |
+| Voice STT / TTS / realtime | `media-service.js`, `local-voice.js`, `edgetts.js`, `realtime-voice.js`, `frontend/app/voice*.js` | ✓ |
+| Station world / editor / desktop / CLI | `frontend/app/{world,stationbuilder}.js`, `src-tauri/`, `bin/starnet.js` | ✓ |
+| Import OpenClaw / Hermes homes | `harness-import.js`; README | ✓ |
+| Remote devices / sessions | `sidecar/remote/`, `frontend/app/{remote-devices,remotesessions,remoteview}.js` | ◐ |
+| Business systems (finance/CRM/legal/trading) | not present; spend/budget is runtime accounting only | — |
+| View of external Claude Code sessions | not present; it runs its own agents | — |
+
+### 9.4 Cross-project capability matrix
+
+| Capability | Habblaud | Qubit Office | StarNet |
+|---|---|---|---|
+| Own agent runtime (model/tool loop) | — | ↗ (Qubit) | ✓ |
+| Concurrent multiple agents | ◐ observes | ↗ (Qubit seats) | ✓ |
+| Model/provider selection | — | ↗ (profile + seat routing) | ✓ |
+| Tools | — | ↗ | ✓ |
+| MCP | — | ↗ | ✓ |
+| Skills / recipes | — | ↗ | ✓ |
+| Cron / schedules | — | ↗ | ✓ |
+| Messaging channels | ◐ mod message plugin | ↗ | ✓ |
+| Voice input (STT) | ✓ | ◐ dictation status | ✓ |
+| Voice output (TTS) | — | ↗ (Qubit, not the page) | ✓ |
+| Permissions / approvals | ✓ | ✓ | ✓ |
+| Emergency stop | — | ◐ backend honors it | ✓ |
+| Spend / budgets | ◐ usage counters | ◐ office revenue/cost | ✓ |
+| Memory / context | — reads transcripts | ✓ office agent memory + ↗ Qubit memory | ✓ |
+| Sessions / transcripts | ✓ view/recent | ◐ agent activity + ↗ Qubit sessions | ✓ |
+| Terminal / PTY | ✓ | — typed refusal | ✓ |
+| File deliverables / OUTBOX | ✓ deliveries | ◐ office artifacts; deliveries empty | ✓ |
+| Task / goal planning | ◐ shows tasks | ✓ tasks, War Room, autowork | ✓ |
+| Code review / QA gates | — | ◐ office/business review gates | ✓ |
+| Business systems (finance/CRM/legal/trading/marketing) | — | ✓ modules; external ops sandboxed | — |
+| Org model (departments/floors/seats) | ◐ project rooms | ✓ departments/floors/rooms/desks | ◐ station rooms = capability teams |
+| Pixel-art workspace | ✓ office | ✓ office + docks | ✓ station |
+| Character customization | ✓ | ✓ | ✓ personas/crew |
+| Themes / art | ✓ | ✓ 2Five/LimeZu + Sakuga | ✓ station art |
+| Desktop app | — | ↗ Qubit desktop; Office is web | ✓ Tauri |
+| Web UI | ✓ | ✓ | ✓ sidecar serves frontend |
+| Mobile / remote | ✓ HTTPS + login | ◐ responsive; no remote login | ◐ channels + remote devices |
+| Import other agents | — | ↗ Qubit migration | ✓ OpenClaw/Hermes |
+| Plugins / extensibility | ◐ mod plugins | ↗ Qubit plugins | ✓ plugins/skills |
+| Persistence / recovery | ◐ data files | ◐ store + business recovery modules | ✓ checkpoints/recovery |
+| Audit / observability | ◐ usage/stats | ✓ office audit/ledger/receipts | ✓ ledgers/QA receipts |
+| Brand / licence posture | ✓ MIT | ✓ MIT client + notices | ◐ MIT code; brand/art reserved |
+
+### 9.5 What the map says
+
+- **Habblaud is the thinnest product:** a rich monitor and control surface for someone else's
+  agent runtime. Its strengths are observation, accounts/usage, terminals, permissions/messages,
+  deliveries, characters and social life.
+- **Qubit Office is the strongest business/org model:** departments, floors, rooms, desks, seats,
+  tasks, approvals, War Room, ledger/receipts and Business OS modules. It is deliberately not a
+  second agent runtime: the actual model/tool/channel work is Qubit's, and raw terminal/deliveries
+  are refused.
+- **StarNet is the strongest execution harness:** it owns the agent loop, providers, tools, MCP,
+  channels, cron, spend, permissions/E-STOP, memory, checkpoints and voice. Its weakness is the
+  business/org side: station rooms are capability teams, not a finance/CRM/legal system of record.
+- **The overlap is the projection, not the engine.** All three draw agents in a pixel-art space;
+  only StarNet runs them, only Qubit Office models a business around them, and only Habblaud
+  observes Claude Code.
+- **Qubit Office and StarNet share lineage, not code.** Both are partly derived from Hermes; the
+  repositories have no direct references to each other.
+
+---
+
+## 10. Verification status
 
 Run against the current tree while writing this document:
 
@@ -420,6 +578,8 @@ Run against the current tree while writing this document:
   live dashboard → **5 passed, 2 deselected** (the served-truth HTTP/route checks).
 - `.venv/bin/python scripts/verify_doc_citations.py` → `OK — every citation resolves`.
 - The cited line numbers and the vendored/tree counts were re-derived with the commands in §8.
+- The §9 capability-map paths were spot-checked against the Habblaud checkout, this tree and the
+  StarNet clone; StarNet's module map came from `CODE_MAP.md` plus `sidecar/` and `frontend/app/`.
 - `/qubit-office` and `/api/health` answered HTTP 200 on `127.0.0.1:8890`.
 
 StarNet (external repository, shallow clone on 2026-11-26):
