@@ -439,6 +439,9 @@ you act on it, but it never runs a model or a tool itself.
 | Send messages to agents | `server/messages/` + the message plugin | ✓ |
 | File deliveries | `server/deliveries/` (`deliveries.ts`, `fetcher.ts`, `files.ts`) | ✓ |
 | Dictation | `server/dictation/` (Whisper), `client/src/ui/dictation.ts` | ✓ |
+| Codex in the office | `server/codex/`; README | ✓ |
+| Spawn a new session in a folder | `server/spawn/`; `/api/spawn` | ✓ |
+| GitHub in the office (PRs, pushes, CI, releases) | `server/sources/github.ts`; README | ✓ |
 | Day stats / timeline / timelapse | `server/history/{daystats,timeline}.ts`, `server/http/{stats,timeline}.ts` | ✓ |
 | Character editor | `client/src/ui/character-editor.ts`, `server/model/` | ✓ |
 | Themes, languages, day/night, sounds | `client/src/ui/settings*.ts`, `client/src/world/theme.test.ts`; README | ✓ |
@@ -460,6 +463,7 @@ Qubit (marked `↗`).
 | Office projection over the Qubit store | `voicebridge/office/store.py`, `tower.py`, `office_stream.py` | ✓ |
 | Floors, rooms, desks, seats, campus | `office/world/tower_plan.py`, `game/app/{CampusWorld,TowerNavigator}.tsx` | ✓ |
 | Agent roster, detail and activity | `game/app/AgentsPanel.tsx`, `h_office_habblaud_agents*` | ✓ |
+| HUD dock | `game/app/OfficeAppShell.tsx` opens `/qubit-hud` in a dock | ✓ |
 | Approvals | `game/app/ApprovalsPanel.tsx`; settles the shared approval journal | ✓ |
 | Messages to seats | `office/messages.py`, message routes | ✓ |
 | Spawn / queued task | `office/work.py`, spawn route | ✓ |
@@ -569,7 +573,84 @@ of that runtime, not a view of someone else's sessions.
 
 ---
 
-## 10. Verification status
+## 10. What is missing for Qubit
+
+This is the gap list the comparison produces, **not a parity debt**. A row is a real gap only when
+the capability is absent from Qubit, or exists but has no route/page. The "not gaps" list is just
+as important: several Habblaud/StarNet features are already in Qubit, and several others are
+deliberately refused.
+
+### 10.1 Genuine gaps, in priority order
+
+| # | Gap | What Qubit already has | What is missing | Why it matters |
+|---|---|---|---|---|
+| 1 | **Artifacts / OUTBOX** | `office_artifact` rows (`store.py`), `runner.trace`, `qubit office trace` (CLI) | binding is an explicit `qubit office attribute` call only — no automatic capture, no HTTP route, no page | Habblaud auto-collects deliveries; StarNet has an OUTBOX. Qubit Office produces work but the owner cannot open its files from the office. |
+| 2 | **Room Builder publish** | `business/room_builder.py` (validation/publish/rollback), `game/app/RoomBuilder.tsx` draft editor | no HTTP route and no `onPublish` in the shell, so publish stays local | the Studio's Rooms tab looks like a persisted business change but is not |
+| 3 | **Canonical transcript from the office** | `h_office_habblaud_agent` returns `office_event` history; `AgentControlDrawer` has a read-only turn preview | no deep link to the Qubit session/chat transcript | the office shows events, not the conversation that produced them |
+| 4 | **In-office dictation** | Qubit STT (`voicebridge/asr/`, `voicebridge/voice_edit/`), compat `dictation` status | POST dictation writes are refused; no in-office dictation flow | Habblaud has Whisper dictation; Qubit has the stack but not this surface |
+| 5 | **Safe terminal view** | Qubit Chat has a PTY; the office intentionally refuses raw PTY | no read-only terminal/transcript view or deep link | Habblaud has an interactive terminal; the office page has no path to it |
+| 6 | **Remote office access** | `webui.allow_lan` + token; channels for remote chat | no HTTPS + login remote surface | Habblaud supports phone/remote; Qubit Office is local/LAN (owner decision) |
+| 7 | **Live business operations** | Etsy OAuth connection, Etsy/trading/finance modules; phases 0–7 gate PASS | publish/trade/payments are sandboxed or refused; phase 8 BLOCKED | deliberate owner gates; the gap is live external effects, not missing code |
+
+### 10.2 Partial or needs a decision
+
+| Item | What exists | Why it is not a clean gap |
+|---|---|---|
+| Artifact auto-capture | `attribute_artifact` exists but only the CLI calls it | the missing half of item 1 is automatic detection of files a turn produced |
+| Away / Night Shift UX | `office.autowork` (cron tick, **off by default**) and the cron surface | the scheduler exists; an owner-facing away mode (leash + log) is the missing UX |
+| Task Briefs-style clarification in the office | the runtime's clarify tool and `office/task_proposal.py` | proposals/approvals exist; a one-question-with-options flow is not surfaced in the office |
+| Code-specific review gate | `office/work.py` machine-checkable `exit_check`, review/fixing states, supervisor reviewer; `runner.py` refuses completion without a checker | the gate is real but narrow (safe `true`/`test`/`grep`/read-only `sqlite3` checks), not a diff/lint/test review harness |
+| Dev-monitor extras (GitHub/CI in the office) | Habblaud reads PRs, pushes, CI and releases from transcripts (`server/sources/github.ts`); Qubit Office activities are office events | not a business-OS requirement — add only if the office should double as a dev monitor |
+| Gamified recruiter / trust / autonomy | Qubit has roles, org, assignment and workforce modules; StarNet adds a work-signal recruiter, prospects and earned-autonomy layer | a deliberate product-shape difference, not a missing business capability |
+
+### 10.3 Not gaps (already covered or deliberately refused)
+
+- **Spend budgets:** per-run / per-agent / per-day / global **cent caps** (`office/receipts.py`),
+  monthly org/department **envelopes** (`office/envelope.py`), and unknown-spend settlement. This is
+  more than a simple budget; Qubit's controls are at least as specific as StarNet's.
+- **Review / QA gate:** machine-checkable `exit_check`, `review`/`fixing` task states, reviewer
+  exactly one level above, and completion refused without a checker (`office/work.py`,
+  `office/runner.py`).
+- **Goals, loops, recipes, kanban:** `qubit /goal`, `gateway/run_goals.py`, `qubit_runtime/recipes/`,
+  the kanban plugin.
+- **Channels, cron, MCP, models, tools:** Qubit host platform.
+- **Voice:** push-to-talk, wake word and TTS already exist in Qubit.
+- **Memory:** Qubit memory plus the office's own `agent_memory`.
+- **Durability:** `qubit checkpoints`, durable receipts, and unknown-spend reconciliation. This
+  is not a claim of StarNet-style run replay; it is the existing durability surface.
+- **Import:** OpenClaw/Hermes migration (`qubit_migration.py`, `import_agent.py`).
+- **Desktop app:** `qubit_runtime/apps/desktop`.
+- **Claude account/usage and session observation:** not applicable — Qubit runs its own agents.
+- **Raw PTY in the embedded client:** a deliberate security refusal.
+- **Live Etsy/trading/payments:** owner gates, by design.
+- **English-only:** owner ruling; the vendored client is pinned to `en`.
+
+### 10.4 Where Qubit is strongest
+
+- **Business OS:** departments, floors, rooms, desks, seats, tasks, artifacts, War Room and
+  phase-gated business modules.
+- **Money controls:** envelopes, four cap levels, ledger, receipts and unknown-spend settlement.
+- **Org model:** supervisor chain, proposals, escalation, reviews and dispatch.
+- **Audit and approvals:** append-only ledger/audit, shared approval journal.
+- **Channels, cron, MCP and models:** a host platform the office page sits on.
+- **Voice and memory:** PTT/wake/TTS and Qubit memory.
+- **Profiles, migration and desktop:** multi-profile isolation and import paths.
+
+### 10.5 Recommended order
+
+1. **Artifacts / OUTBOX** — route + page over `office_artifact`, then automatic capture.
+2. **Room Builder publish** — route + `onPublish`, so the Studio stops being a local draft.
+3. **Transcript deep link** — open the canonical Qubit session from the agent drawer.
+4. **In-office dictation** — wire the office to the existing Qubit STT.
+5. **Away-mode UX** — expose `office.autowork` with a visible leash and log.
+6. **Task Briefs / clarify** — one question with options, from the office or a channel.
+7. **Safe terminal/transcript view** — read-only, no raw PTY.
+8. **Remote office** — owner decision; HTTPS + login is not a small change.
+9. **Live business operations** — owner gates; not a code-parity task.
+
+---
+
+## 11. Verification status
 
 Run against the current tree while writing this document:
 
@@ -580,6 +661,9 @@ Run against the current tree while writing this document:
 - The cited line numbers and the vendored/tree counts were re-derived with the commands in §8.
 - The §9 capability-map paths were spot-checked against the Habblaud checkout, this tree and the
   StarNet clone; StarNet's module map came from `CODE_MAP.md` plus `sidecar/` and `frontend/app/`.
+- The §10 gap checks were re-run: no `/api/office/*artifact*` route, no room-builder route in
+  `qubit_compat.py` or `business/bridge.py`, no `onPublish` in `OfficeAppShell.tsx`, and the
+  dictation POST routes still answer the typed refusal.
 - `/qubit-office` and `/api/health` answered HTTP 200 on `127.0.0.1:8890`.
 
 StarNet (external repository, shallow clone on 2026-11-26):
