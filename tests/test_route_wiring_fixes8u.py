@@ -343,6 +343,52 @@ def test_named_settings_and_keys_round_trip_over_http(tmp_path, monkeypatch):
         ui.stop()
 
 
+def test_named_config_save_waits_for_the_profile_writer_lock(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor, TimeoutError
+    from threading import Event
+
+    from filelock import FileLock
+
+    from voicebridge import qubit_compat
+
+    root = tmp_path / "runtime"
+    home = root / "profiles" / "work"
+    home.mkdir(parents=True)
+    config_path = home / "config.yaml"
+    config_path.write_text("agent:\n  max_turns: 20\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    save_started = Event()
+    original_save = qubit_compat._save_scoped_config
+
+    def observe_save(home, values):
+        save_started.set()
+        return original_save(home, values)
+
+    monkeypatch.setattr(qubit_compat, "_save_scoped_config", observe_save)
+    path = "/agent/api/config?profile=work"
+    patch = {"config": {"browser": {"headed": True}}}
+    try:
+        code, pending = _req(port, "PUT", path, patch)
+        assert code == 409
+        confirmed = {**patch, "confirmation_id": _json_body(pending)["confirmation_id"]}
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with FileLock(home / "config.yaml.lock"):
+                pending_save = pool.submit(_req, port, "PUT", path, confirmed)
+                assert save_started.wait(5)
+                with pytest.raises(TimeoutError):
+                    pending_save.result(timeout=0.2)
+                config_path.write_text("agent:\n  max_turns: 41\n")
+            code, response = pending_save.result(timeout=10)
+        assert code == 200 and _json_body(response)["applied_to_home"]
+        code, response = _req(port, "GET", path)
+        stored = _json_body(response)
+        assert code == 200 and stored["browser"]["headed"] is True
+        assert stored["agent"]["max_turns"] == 41
+    finally:
+        ui.stop()
+
+
 def test_profile_gateway_and_log_reads_over_http(tmp_path, monkeypatch):
     from voicebridge import gateway_supervisor as GS
     from voicebridge import qubit_runtime
