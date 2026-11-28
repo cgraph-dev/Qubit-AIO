@@ -17861,6 +17861,7 @@ def _scoped_config_record(home: Path) -> Dict[str, Any]:
 
 
 def _save_scoped_config(home: Path, values: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+    from filelock import FileLock
     from qubit_cli.config import is_managed, save_config, _deep_merge, require_readable_config_before_write
     from qubit_cli.web_server import _CONFIG_MUTATION_LOCK
     from qubit_cli.web_server_config import _denormalize_config_from_web
@@ -17871,7 +17872,9 @@ def _save_scoped_config(home: Path, values: Dict[str, Any]) -> Tuple[int, Dict[s
     patch: Dict[str, Any] = {}
     for key, value in values.items():
         _set_dotted(patch, key, value)
-    with _settings_config_scope(home), _CONFIG_MUTATION_LOCK:
+    # The in-process lock is shared with native dashboard handlers. The file
+    # lock also protects the read and merge when two listeners share this home.
+    with _settings_config_scope(home), _CONFIG_MUTATION_LOCK, FileLock(home / "config.yaml.lock", timeout=10):
         raw = require_readable_config_before_write()
         save_config(_deep_merge(raw, _denormalize_config_from_web(patch)))
         actual = _flatten_config(_scoped_config_record(home))
