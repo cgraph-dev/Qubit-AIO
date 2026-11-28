@@ -2741,5 +2741,25 @@
       "total_rows": 30
     },
     "remaining": "The separate terminal handoff row still needs next-turn application, credential scope and failover with an approved provider."
+  },
+  "current_terminal_model_handoff_and_named_resume": {
+    "date": "2026-11-29",
+    "revision": "82f6705ee55421d23dd434e78f7875c7bb4d38ab",
+    "environment": "Authenticated disposable dashboard, a prebuilt native terminal client, a real owning PTY and two loopback HTTP providers that enforce distinct fixture bearer keys and forward inference to separate Ollama services.",
+    "handoff": "Alpha served the baseline using qubit-brain:latest. The next prompt applied the queued Beta choice and reached qwen3.5:0.8b-q8_0 through Beta. HTTP read-back bound the exact applied request to the named session. The next candidate was below the 65,536-token terminal floor, settled context_refused, and the working Beta model served that prompt.",
+    "concurrency": "Two simultaneous writes for different model choices returned different IDs. One request remained queued. Its exact ID settled on the next eligible turn. The winning request was the below-floor candidate and settled context_refused.",
+    "resume_and_fallback": "A fresh session-scoped ticket reattached the same PTY PID without an attach key and replayed the previous output. On the next prompt Beta returned two injected HTTP 503s. Alpha received the same prompt with its own bearer key and returned HTTP 200. The named transcript kept its seed, all four submitted prompts and saved replies, and the default duplicate retained its own seed and no queued request. Both endpoints rejected the other's fixture credential with HTTP 401. The disposable terminals were reaped after detach.",
+    "browser_link": "The original terminal link omitted the profile and failed the named-route regression. After the repair Chromium clicked the link and loaded the named voice-chat transcript while the different default transcript with the same ID stayed out of the view.",
+    "tests": "Thirty-two terminal panel tests, fifteen dashboard route and overlay tests, and three native adoption, context and confirmation tests passed. TypeScript and the production bundle passed.",
+    "deployment": "VoiceBridge restarted from the active local checkout. Port 8890 returned READY and served both chat hosts and the Models aliases from clean build 0e6f1456c29c1cf187fce5de06b49e50714437b8. The messaging gateway retained its PID. Provider and terminal writes ran on the disposable installation.",
+    "continuation_checklist": {
+      "row": "Recheck terminal model handoff. The active badge stays on the previous model while a choice is queued. Before the next eligible prompt the owning PTY applies the new provider or reports the typed refusal. Test the context floor, confirmation boundaries, concurrent queued picks, persisted transcript, named-profile ID and resume link, and live credential scope. Use an approved provider to test actual auth, inference, switching, and failover.",
+      "state": "pass",
+      "prior_evidence": [
+        "current_qai007_model_picker_recheck"
+      ],
+      "completed_rows": 14,
+      "total_rows": 30
+    }
   }
 }
