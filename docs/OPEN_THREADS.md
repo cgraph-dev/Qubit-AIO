@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Model picker rechecked (2026-11-29).** Both chat hosts, all six Models paths, scoped refresh, same-ID provider saves, failed-save recovery and provider-specific reasoning passed in disposable profiles. The terminal queue survived reload and the picker kept the active provider badge. The separate terminal handoff row still needs the owning PTY to apply the queued choice on the next eligible turn with an approved provider and verify credential scope and failover. [QAI-007 recheck evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Named chat row closed (2026-11-28).** Two live local provider endpoints returned responses from distinct models in the same named conversation. This covers per-turn routing and reasoning. The separate model picker and terminal model handoff rows remain open. [Named chat provider switch audit](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Named chat retry and load follow-up (2026-11-28).** The exact failed receipt, saved attachment and reasoning setting, retry replay, and transcript replacement passed through the named gateway. Four concurrent conversations recovered independently. Finish the distinct model and provider switch against an approved second provider and model. [Named chat retry audit](e2e/2026-11-22-dashboard-cli-audit-results.json)
