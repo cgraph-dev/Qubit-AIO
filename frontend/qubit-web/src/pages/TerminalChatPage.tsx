@@ -217,6 +217,10 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
   // ws-ticket `profile` field and is resolved separately).
   const urlProfile = (searchParams.get("profile") || "").trim();
   const effectiveProfile = urlProfile || scopedProfile;
+  const voiceChatParams = new URLSearchParams();
+  if (resumeParam) voiceChatParams.set("resume", resumeParam);
+  if (effectiveProfile) voiceChatParams.set("profile", effectiveProfile);
+  const voiceChatQuery = voiceChatParams.toString();
   const resumeRef = useRef(resumeParam);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const termRef = useRef<XtermTerminal | null>(null);
@@ -1770,11 +1774,7 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
             </section>
             <div className="shrink-0 px-2">
               <a
-                href={
-                  resumeParam
-                    ? `/qubit-chat?resume=${encodeURIComponent(resumeParam)}`
-                    : "/qubit-chat"
-                }
+                href={voiceChatQuery ? `/qubit-chat?${voiceChatQuery}` : "/qubit-chat"}
                 aria-label="Open this session in voice chat"
                 className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-midground hover:bg-midground/10"
               >
