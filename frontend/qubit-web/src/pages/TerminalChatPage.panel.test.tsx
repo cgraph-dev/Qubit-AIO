@@ -1217,5 +1217,7 @@ describe("Qubit TerminalChatPage /chat?resume=<id>&profile=<p>", () => {
     expect(url.searchParams.get("resume")).toBe("session-1");
     expect(url.searchParams.get("ticket")).toBe("tkt");
     expect(url.searchParams.has("profile")).toBe(false);
+    expect(container.querySelector('[aria-label="Open this session in voice chat"]')?.getAttribute("href"))
+      .toBe("/qubit-chat?resume=session-1&profile=other");
   });
 });
