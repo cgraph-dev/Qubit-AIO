@@ -2782,5 +2782,25 @@
       "completed_rows": 15,
       "total_rows": 30
     }
+  },
+  "current_named_gateway_authority_approval_stop_and_adoption": {
+    "date": "2026-11-29",
+    "revision": "c2792abc6bb4702332cb44f10a58143af9590263",
+    "environment": "Authenticated disposable VoiceBridge dashboard, one standalone named gateway, an offline sibling profile with an identical GUI session ID, and a loopback provider. Normal turns ran on system Ollama. Approval stimulus came from deterministic terminal-tool calls on three fixture-owned files.",
+    "ownership_and_adoption": "The dashboard created the exact same draft ID in both profiles with the worker offline. Submission returned CHAT_PROFILE_WORKER_UNAVAILABLE and SQLite showed no receipt for it. After only the owner came up it adopted the same ID and returned an Ollama result with a terminal receipt. Repeating the same submission returned the saved reply and left one recorded user turn. Independent SQLite showed no matching turn in the sibling or default store.",
+    "approval_and_stop": "The real gateway only exposed once and deny for the pending command. Wrong execution generation, a sibling without the owner, and replay of a settled response were rejected. The approved command alone changed its fixture file mode. Denial resumed the conversation without changing its file. At the third pending approval a power request without confirmation was refused. Explicit emergency stop cancelled the stream and left a terminal interrupted receipt. It also refused new turns and approve-once while latched. The fixture remained unchanged, and the explicit reset allowed a new turn.",
+    "history_transfer": "The legacy transcript was readable without a gateway. After startup an explicit continuation created a child with the copied history and exact parent link. Replaying the copy request returned the same child. Ordinary Ollama inference ran in the child after emergency stop reset. Independent SQLite confirmed the original transcript remained intact.",
+    "tests": "Thirty-seven frontend tests, eleven route tests, and four gateway authority tests passed.",
+    "deployment": "Documentation update. Approval and emergency stop ran on the isolated listener. Production VoiceBridge on port 8890 reported READY and both production process IDs stayed the same.",
+    "continuation_checklist": {
+      "row": "Verify named-profile gateway startup, correct worker ownership, admission and saved-result correlation, approval continuations, and emergency stop during a test turn. Recheck offline draft adoption of the exact ID when the owning gateway comes up. Older dashboard history must stay readable, and the transfer to an active conversation still needs a deliberate supported path.",
+      "state": "pass",
+      "prior_evidence": [
+        "current_deployed_chat_workbench_lifecycle",
+        "current_qubit_chat_read_only_legacy_history"
+      ],
+      "completed_rows": 16,
+      "total_rows": 30
+    }
   }
 }
