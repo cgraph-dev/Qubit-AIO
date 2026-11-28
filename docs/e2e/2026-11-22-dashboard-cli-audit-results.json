@@ -2722,5 +2722,24 @@
       "completed_rows": 13,
       "total_rows": 30
     }
+  },
+  "current_qai007_model_picker_recheck": {
+    "date": "2026-11-29",
+    "revision": "cfe7bacceecc61b7b0508b11313eb47b199f7fda",
+    "environment": "Chromium, a production dashboard bundle, a disposable authenticated named profile, a prebuilt native terminal client and two loopback model catalogs advertising the same o3-mini ID.",
+    "models_routes": "All six entry paths preserved the named profile at 390 or 1440 CSS pixels. Refresh included that profile. An intercepted HTTP 400 left the dialog actionable with Alpha intact. A subsequent confirmed save persisted Beta with the same model ID. Independent GET and reload agreed.",
+    "chat_hosts": "Qubit Chat persisted Beta on the named conversation. The terminal queued Beta for its own conversation while keeping Alpha active. The same queued ID survived reload. The original picker marked the global profile default Beta as current while its header showed Alpha. After the repair, Alpha was the only provider marked current across reload and a scoped Refresh Models request.",
+    "read_back": "Independent authenticated GET, YAML and read-only SQLite matched the named main selection, the two distinct conversation routes, the exact queued terminal request and both unchanged default-store duplicates. The capability GET reported reasoning disabled for Alpha and enabled for Beta.",
+    "offline_provider_alias": "The isolated catalog-unavailable tests reproduced loss of the canonical OPENAI_API_KEY reference for openai-api. The provider overlay now declares that key name alongside its existing endpoint.",
+    "tests": "Forty-three focused frontend tests and twenty-five backend tests passed. The production dashboard build passed.",
+    "deployment": "VoiceBridge restarted from the active local checkout. Port 8890 reported READY and served all eight checked routes and clean build d3db5fb34030b75d08ebad11e3fa47070f6c30c3. The messaging gateway retained its PID. Provider and terminal mutations were tested only in disposable profiles.",
+    "continuation_checklist": {
+      "row": "Recheck QAI-007",
+      "state": "pass",
+      "already_counted": true,
+      "completed_rows": 13,
+      "total_rows": 30
+    },
+    "remaining": "The separate terminal handoff row still needs next-turn application, credential scope and failover with an approved provider."
   }
 }
