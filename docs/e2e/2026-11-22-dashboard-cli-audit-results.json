@@ -2761,5 +2761,26 @@
       "completed_rows": 14,
       "total_rows": 30
     }
+  },
+  "current_deployed_chat_workbench_lifecycle": {
+    "date": "2026-11-29",
+    "dashboard_build": "0e6f1456c29c1cf187fce5de06b49e50714437b8",
+    "fixture_source": "755938d27",
+    "environment": "Running dashboard on port 8890, temporary named profile with its own standalone gateway, loopback Ollama proxy and system qubit-brain:latest. The test gateway initially picked up channel configuration and returned a typed HTTP 409 on chat admission. It reached readiness with an explicit empty platform configuration. The fixture launch blocked outbound network traffic.",
+    "chat_and_cancel": "Authenticated SSE emitted incremental deltas and a completed receipt for the exact named session. A second conversation emitted a quiet-stream keep-alive at 10.06 seconds, returned cancellation, and saved a terminal interrupted receipt. SQLite contained one user row per submission and the default profile had no copy.",
+    "browser": "All five routes returned 200 at 390 and 1440 CSS pixels without horizontal document overflow. Both Workbench mounts restored the exact named conversation after reload. Following the fixture gateway restart, both Workbench aliases and Qubit Chat reloaded the same named transcript at both widths.",
+    "terminal": "The deployed terminal displayed the saved reply. Linux measured 96 by 33 and then 121 by 43 after a resize. An attach key and a fresh ticket without an attach key both reused the same PTY and replayed its transcript. After restarting the standalone test gateway, the owning PTY completed another Ollama turn on the exact same session, and the new reply persisted in SQLite.",
+    "restart_and_cleanup": "The test gateway PID changed, both saved receipts were readable, and authenticated HTTP and SQLite agreed on the persisted reply. Production VoiceBridge and the production messaging gateway kept their PIDs. The temporary profile was moved out of the live registry and the remaining test PTYs were stopped. The automatic idle reaper was covered in the earlier disposable PTY run and the focused checks.",
+    "tests": "Thirty focused detach, replay, orphan-reaper and named relay tests passed.",
+    "continuation_checklist": {
+      "row": "Test /chat, /qubit-chat, /webchat, and both Workbench mounts. Verify deployed local inference, streaming, cancellation, settlement, reload, reconnect, PTY resize and reattach, orphan cleanup and transcript persistence after restart.",
+      "state": "pass",
+      "prior_evidence": [
+        "current_native_named_pty_lifecycle",
+        "current_terminal_model_handoff_and_named_resume"
+      ],
+      "completed_rows": 15,
+      "total_rows": 30
+    }
   }
 }
