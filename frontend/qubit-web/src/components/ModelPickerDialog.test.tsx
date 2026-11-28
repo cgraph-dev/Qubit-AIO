@@ -155,6 +155,34 @@ describe("ModelPickerDialog current-model header", () => {
     ).toBe("THIS CHAT");
   });
 
+  it("marks the active chat provider when the catalog marks another provider current", async () => {
+    await renderPicker(
+      <ModelPickerDialog
+        loader={async () => {
+          const catalog = await loader();
+          return {
+            ...catalog,
+            providers: [
+              ...catalog.providers,
+              { name: "Fixture", slug: "custom:fixture", models: [catalog.model], is_current: false },
+            ],
+          };
+        }}
+        currentOverride={{ provider: "custom:fixture", model: "muse-spark-1.3-contributor" }}
+        onApply={() => undefined}
+        onClose={onClose}
+      />,
+    );
+
+    await vi.waitFor(() => {
+      const marked = Array.from(document.body.querySelectorAll(
+        ".qmodel-picker__provider-item .qmodel-picker__current-tag",
+      ));
+      expect(marked.map((tag) => tag.closest(".qmodel-picker__provider-item")?.textContent))
+        .toEqual([expect.stringContaining("custom:fixture")]);
+    });
+  });
+
   it("uses an explicit override label for a global slot", async () => {
     await renderPicker(
       <ModelPickerDialog

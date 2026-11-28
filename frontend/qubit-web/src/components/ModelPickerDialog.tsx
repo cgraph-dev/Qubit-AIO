@@ -432,6 +432,7 @@ export function ModelPickerDialog(props: Props) {
             providers={filteredProviders}
             total={providers.length}
             selectedSlug={selectedSlug}
+            currentProviderOverride={currentOverride ? currentProviderSlug : undefined}
             query={trimmedQuery}
             onClose={onClose}
             onSelect={(slug) => {
@@ -538,6 +539,7 @@ function ProviderColumn({
   providers,
   total,
   selectedSlug,
+  currentProviderOverride,
   query,
   onSelect,
   onClose,
@@ -547,6 +549,7 @@ function ProviderColumn({
   providers: ModelOptionProvider[];
   total: number;
   selectedSlug: string;
+  currentProviderOverride?: string;
   query: string;
   onSelect(slug: string): void;
   /** The links below navigate away; the full-screen dialog must close or it keeps covering the target page. */
@@ -601,6 +604,9 @@ function ProviderColumn({
 
       {providers.map((p) => {
         const active = p.slug === selectedSlug;
+        const current = currentProviderOverride === undefined
+          ? p.is_current
+          : p.slug === currentProviderOverride;
         return (
           <ListItem
             key={p.slug}
@@ -613,7 +619,7 @@ function ProviderColumn({
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="font-medium truncate">{p.name}</span>
-                {p.is_current && <CurrentTag />}
+                {current && <CurrentTag />}
               </div>
               <div className="text-xs text-text-secondary font-mono truncate">
                 {p.slug} · {p.total_models ?? p.models?.length ?? 0} models
