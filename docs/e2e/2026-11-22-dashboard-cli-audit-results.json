@@ -2802,5 +2802,16 @@
       "completed_rows": 16,
       "total_rows": 30
     }
+  },
+  "current_named_config_cross_process_saves": {
+    "date": "2026-11-29",
+    "baseline_revision": "466df8f37187d0d5d3eba73709fb4a7527f8dace",
+    "revision": "7dd3b0028fd1e32d3f090e4ce4c3976aa6f5a0ca",
+    "environment": "Two authenticated loopback VoiceBridge processes with separate dashboard state and a shared disposable named profile. A controlled delay after each config read made the baseline race observable.",
+    "baseline": "Both confirmed saves read before either wrote. The browser.headed change was lost, and its save returned CONFIG_READBACK_MISMATCH. The other write persisted agent.max_turns.",
+    "patched": "The named profile file lock covers read, merge, write and read-back. Two concurrent approvals each returned HTTP 200 on their original payload. Both listeners read browser.headed true and agent.max_turns 41. The sibling read false and 30. Changed-payload and already settled replays were refused. Four fresh CLI processes independently read the two fields in both profiles and matched HTTP.",
+    "tests": "Thirteen focused Config and Keys tests passed. The regression holds the profile lock, starts a confirmed dashboard save, writes a separate change, then verifies that both changes are present after the waiting save completes.",
+    "deployment": "VoiceBridge restarted from local merge 9dcc8bf96. Port 8890 reported READY and served Config and its authenticated schema. The messaging gateway PID stayed the same. Mutations were confined to the disposable profiles.",
+    "remaining": "Default-listener and mixed CLI/dashboard writer concurrency, broader field coverage, supervisor-managed configuration application, and external vault resolution. Sixteen of thirty continuation rows are complete."
   }
 }
