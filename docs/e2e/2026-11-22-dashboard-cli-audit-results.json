@@ -3827,5 +3827,18 @@
     },
     "limits": "The file fingerprint samples the ends of the captured extent. This run covered the active retained log and did not search rotated archives. Browser refresh, stale export, Files, Reports and Analytics remain open.",
     "deployment": "Authenticated health reported READY on 8890 after VoiceBridge restarted. Its deployed Logs endpoint returned the new snapshot format. The live gateway still reported one active agent."
+  },
+  "current_logs_numbered_archive_pagination": {
+    "date": "2026-11-29",
+    "base": "b1077962f",
+    "fix": "10b724411",
+    "checklist": "16 of 30 complete. The combined Logs, Files, Reports and Analytics row remains open.",
+    "verification": "Authenticated Logs searched 45,000 lines in the current log and two numbered archives. Mixed-case text, severity and component filters reached older entries. Snapshot continuation excluded an append and preserved archive order. A fresh first page exposed the appended entry. A stdlib rollover expired the old reference and the new search found the former current entries in archives. Distinct default and sibling fixtures retained their own results.",
+    "focused_tests": {
+      "dashboard_and_native_route": 11,
+      "cli": 17
+    },
+    "boundaries": "The archive set is the logger\u2019s numbered files. Non-numbered files and archive symlinks remain outside it. The filtered first page evaluates each captured physical line once. Focused tests also covered a missing active file and retention pruning. Browser refresh and stale export, Files, Reports and Analytics remain open.",
+    "deployment": "The disposable listener stopped. VoiceBridge restarted, reported READY on port 8890 and returned the new snapshot format. The live gateway still reported one active agent."
   }
 }
