@@ -1501,7 +1501,7 @@ def _merge_config_overrides(cfg: Any, data: Any) -> Any:
 # Kept as exact dotted paths so a credential leaf can never be allowlisted by a
 # broad suffix tweak.
 _NON_SECRET_CONFIG_KEYS = frozenset({
-    "hotkey.hold_key", "hotkey.alt_hold_key",
+    "hotkey.hold_key", "hotkey.alt_hold_key", "voice.record_key",
 })
 
 
@@ -1512,11 +1512,8 @@ def _is_secret_config_key(key: str) -> bool:
     and ``webui.token``), so the read side can redact exactly the leaves the
     write side refuses.
 
-    Exempt: keyboard/input bindings also end in ``_key`` but are settings, not
-    credentials. ``hotkey.hold_key``/``hotkey.alt_hold_key`` are key names
-    (``ctrl_r``) the Settings form must display and round-trip; treating them as
-    secrets redacted the served leaf and (with the unchanged-leaf skip) left the
-    whole-tree Save unable to recognise its own value.
+    The exact keyboard binding paths in ``_NON_SECRET_CONFIG_KEYS`` are
+    displayable settings, including the native voice recording shortcut.
     """
     if str(key).lower() in _NON_SECRET_CONFIG_KEYS:
         return False
@@ -1548,6 +1545,8 @@ def _redact_config_tree(data: Any, prefix: str = "") -> Any:
         return out
     if isinstance(data, list):
         return [_redact_config_tree(v, prefix) for v in data]
+    if prefix == "voice.record_key" and isinstance(data, str) and _redact(data) != data:
+        return "[REDACTED]"
     return data
 
 
@@ -17983,7 +17982,7 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     # A secret-shaped leaf in the PUT is unchanged when its value matches ANY
     # record the server could have served (e.g. the vendored
     # ``browser.camofox.session_key``/``terminal.docker_shared_container_key``/
-    # ``voice.record_key`` or the Qubit ``hotkey.hold_key``). Unchanged served
+    # ``webui.token``). Unchanged served
     # leaves are not secret *writes*: drop them. A newly provided or actually
     # changed secret-shaped leaf is still refused.
     native_record = None
