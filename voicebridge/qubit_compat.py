@@ -5583,7 +5583,11 @@ def h_analytics(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         days = max(1, min(int(q.get("days", "30") or "30"), 365))
     except (TypeError, ValueError):
         days = 30
-    usage = analytics_usage(cfg, days=days)
+    try:
+        home = settings_profile_home(cfg, q)
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    usage = analytics_usage(cfg, days=days, runtime_home=home)
     empty_skills = {"summary": {"total_skill_loads": 0,
                                 "total_skill_edits": 0,
                                 "total_skill_actions": 0,
@@ -5615,14 +5619,20 @@ def h_analytics(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
             "capabilities": {},
         } for m in usage["by_model"]]
         return _ok(models=models,
-                   totals={**totals, "distinct_models": len(models)},
+                   totals={**totals, "distinct_models": len({m["model"] for m in models})},
                    period_days=days)
-    by_model = [{
-        "model": m["model"], "input_tokens": m["input_tokens"],
-        "output_tokens": m["output_tokens"], "estimated_cost": m["estimated_cost"],
-        "sessions": m["sessions"], "api_calls": m["api_calls"],
-    } for m in usage["by_model"]]
-    return _ok(daily=usage["daily"], by_model=by_model, totals=totals,
+    by_model: Dict[str, Dict[str, Any]] = {}
+    fields = ("input_tokens", "output_tokens", "estimated_cost", "sessions", "api_calls")
+    for model in usage["by_model"]:
+        name = model["model"]
+        row = by_model.setdefault(name, {"model": name, **dict.fromkeys(fields, 0)})
+        for field in fields:
+            row[field] += model[field]
+    models_overview = sorted(
+        by_model.values(),
+        key=lambda row: (-(row["input_tokens"] + row["output_tokens"]), row["model"]),
+    )
+    return _ok(daily=usage["daily"], by_model=models_overview, totals=totals,
                skills=empty_skills)
 
 

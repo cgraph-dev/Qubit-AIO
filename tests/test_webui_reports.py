@@ -121,6 +121,10 @@ def test_reports_index_and_detail(tmp_path):
         assert data["state"] == "OK"
         assert data["reports"][0]["report_id"] == "report_api1"
         assert data["reports"][0]["status"] == "success"
+        status, _, body = _http(
+            port, "GET", "/api/reports?q=sYnThEtIc+RePoRt&platform=gmail")
+        assert status == 200
+        assert [row["report_id"] for row in json.loads(body)["reports"]] == ["report_api1"]
         status, _, body = _http(port, "GET", "/api/reports/report_api1")
         rep = json.loads(body)["report"]
         assert rep["items"][0]["sender"] == "Synthetic Sender"

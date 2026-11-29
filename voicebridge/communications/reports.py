@@ -380,15 +380,15 @@ class ReportStore:
               limit: int = 100) -> Dict[str, Any]:
         """List published bundles (newest first) + clearly-labelled legacy .md."""
         entries = []
+        query = q.casefold()
         for d in sorted(self._root.iterdir(), key=lambda p: p.name):
             if not d.is_dir() or d.name.startswith("."):
                 continue
             e = self._entry(d.name)
             if e is None:
                 continue
-            ql = q.lower()
-            if ql and ql not in (e["report_id"] + (e["summary"] or "")) \
-                    and ql not in e["report_id"].lower():
+            if (query and query not in e["report_id"].casefold()
+                    and query not in (e["summary"] or "").casefold()):
                 continue
             if platform and platform not in e["platforms"]:
                 continue
