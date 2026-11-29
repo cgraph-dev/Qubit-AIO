@@ -3857,5 +3857,24 @@
       "sha256": "0178574810f44ca4fe48e9990e1df01443d89aa4f3059986ddf784b04635c75e",
       "source_head": "30fd2cb8b97e155d5e7337feaab359663a4c79e8"
     }
+  },
+  "current_files_partial_upload_and_declined_approval": {
+    "date": "2026-11-29",
+    "base": "c54ce1a6b",
+    "fix": "a96f6eb19",
+    "checklist": "16 of 30 complete. Reports and Analytics remain open in the combined row.",
+    "baseline": "After confirming the first upload and declining the second, the first file existed on disk but neither file appeared in the listing. The declined approval still appeared as pending. The existing cancellation route did not recognize the file broker record.",
+    "verification": "In Chromium on a disposable VoiceBridge listener, confirming the first upload and declining the second immediately showed the first file and a one-of-two status. The cancellation HTTP request carried the second approval ID and the pending banner cleared. Filesystem read-back found exact bytes for the first upload and no second file. The browser download matched all bytes independently. Declining deletion preserved the file and confirming deletion removed it while keeping its sibling. Folder creation decline cleared its exact approval and kept the entered name. Confirming the retry created the directory on disk.",
+    "focused_tests": {
+      "frontend": 7,
+      "backend": 46
+    },
+    "backend_boundary": "Folder, text and binary cancellation tests denied one of two pending IDs and rejected reuse of the denied ID. The dashboard file replay and cancellation paths share a file lock per state store.",
+    "deployment": {
+      "status": "READY",
+      "chunk": "FilesPage-BUr52SwW.js",
+      "sha256": "244b6dc45bb739b8d2230220d6ddbc0445c6e627efc386b7317c8ad96d9cdc3f",
+      "source_head": "f87c20b9447d9d1ea7986043c7145de3e6a43683"
+    }
   }
 }
