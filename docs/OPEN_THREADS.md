@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Channel Config sweep and Cron worker limit (2026-11-29).** The audit now records 645 fields checked through confirmed saves and CLI reads in both profiles. Channel settings were checked with adapters disabled. The scheduler fallback passed in disposable profiles. Apply the scheduler change when the live gateway is idle. Continue the remaining field groups and live-vault validation. [Channel Config and Cron worker-limit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Auxiliary Config sweep (2026-11-29).** The audit now records 589 fields checked through confirmed saves and CLI reads in both profiles. The auxiliary sweep exercised settings persistence and route resolution in disposable profiles. Continue remaining field groups and live-vault validation. [Auxiliary Config evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Structured Config verified in disposable profiles (2026-11-29).** The audit now records 522 fields checked through confirmed saves and CLI reads in default and named profiles. The newest run covered structured routes and fallback lists, MoA, auxiliary model settings, and llama-server discovery ports. Continue remaining field groups and live-vault validation. [Structured Config evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
