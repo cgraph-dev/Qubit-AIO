@@ -3812,5 +3812,20 @@
       "schema": 9
     },
     "deployment": "Disposable listeners stopped. VoiceBridge reported READY after restart and the live schema listed the active engine. The live gateway remained healthy and reported one active agent."
+  },
+  "current_logs_sparse_and_rotation_snapshots": {
+    "date": "2026-11-29",
+    "base": "18980384a",
+    "fix": "153d59929",
+    "checklist": "16 of 30 complete. The combined Logs, Files, Reports and Analytics row remains open.",
+    "baseline": "Rewriting the file in place to a length above the captured extent kept its inode and the original reader returned a replacement line from the old snapshot.",
+    "verification": "A disposable active log seeded 45,000 physical lines. Authenticated HTTP found five case-insensitive matches after applying ERROR and tools filters. An append left all three snapshot pages stable and appeared on a new first page. A synthetic credential stayed masked and a search for its raw value returned no rows. A separate default and sibling profile each returned only their own fixture lines. Both copy-truncate with regrowth and rename-and-replace expired old snapshots; reload showed the new current file.",
+    "focused_tests": {
+      "dashboard_and_native_route": 8,
+      "cli": 17,
+      "frontend": 6
+    },
+    "limits": "The file fingerprint samples the ends of the captured extent. This run covered the active retained log and did not search rotated archives. Browser refresh, stale export, Files, Reports and Analytics remain open.",
+    "deployment": "Authenticated health reported READY on 8890 after VoiceBridge restarted. Its deployed Logs endpoint returned the new snapshot format. The live gateway still reported one active agent."
   }
 }
