@@ -1759,6 +1759,23 @@ class TestParallelTick:
         assert len(ends) == 2
         assert max(starts) < min(ends), f"Jobs not concurrent: {call_order}"
 
+    def test_invalid_parallel_limit_keeps_worker_pool_available(self, monkeypatch):
+        from cron import scheduler
+
+        monkeypatch.setattr(scheduler, "cron_env_setting", lambda name: "-1")
+        monkeypatch.setattr(scheduler, "load_config", lambda: {"cron": {"max_parallel_jobs": "4"}})
+        assert scheduler._resolve_max_parallel_workers() == 4
+
+        monkeypatch.setattr(scheduler, "load_config", lambda: {"cron": {"max_parallel_jobs": -1}})
+        limit = scheduler._resolve_max_parallel_workers()
+        assert limit is None
+        with scheduler.concurrent.futures.ThreadPoolExecutor(max_workers=limit) as pool:
+            assert pool.submit(int, "42").result(timeout=3) == 42
+
+        monkeypatch.setattr(scheduler, "cron_env_setting", lambda name: "0")
+        monkeypatch.setattr(scheduler, "load_config", lambda: {"cron": {"max_parallel_jobs": 4}})
+        assert scheduler._resolve_max_parallel_workers() is None
+
     def test_max_parallel_env_var(self, monkeypatch):
         """HERMES_CRON_MAX_PARALLEL=1 should restore serial behaviour."""
         monkeypatch.setenv("HERMES_CRON_MAX_PARALLEL", "1")
