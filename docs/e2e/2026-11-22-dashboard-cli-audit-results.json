@@ -2824,5 +2824,19 @@
     "tests": "Thirteen focused dashboard tests and seventy-five native CLI configuration tests passed.",
     "deployment": "VoiceBridge restarted from active local merge 7cbbfe949. Port 8890 reported READY and served the authenticated Config schema. The production gateway PID stayed the same. All concurrent writes used disposable profiles.",
     "remaining": "Broader settings field coverage, supervisor-managed configuration application, and external vault resolution. The combined Config, Keys and Approvals row remains open. Sixteen of thirty continuation rows are complete."
+  },
+  "current_config_supervisor_managed_restart": {
+    "date": "2026-11-29",
+    "commit": "dd3db7e30",
+    "checklist": "16 of 30 complete. The combined Config, Keys and Approvals row stays open for the broader field sweep and external vault resolution.",
+    "baseline": "When the only live gateway was a standalone named profile, its live host record made the dashboard label it SHARED and disable its controls.",
+    "settings": "The disposable dashboard staged platforms.api_server.extra.port for the selected named profile. The exact approved save returned restart_required containing qubit-gateway. Dashboard and CLI both read 48663 while the original process still answered /health on 36325.",
+    "supervision": "The scoped endpoint refused an unconfirmed restart with HTTP 409 and kept the same systemd invocation. Explicit confirmation returned an ALLOWED authority receipt and a detached RESTARTING transition for the exact profile service.",
+    "application": "The disposable systemd unit changed invocation and PID from 522681 to 554234. The control socket reported the new PID, the dashboard reported healthy, /health answered on 48663 and 36325 stopped accepting connections.",
+    "focused_checks": {
+      "runtime": 24,
+      "voicebridge": 26
+    },
+    "deployment": "The isolated unit and dashboard were stopped and their listeners closed. VoiceBridge restarted from the local checkout and authenticated health on port 8890 reported READY. The live messaging gateway kept PID 2603."
   }
 }
