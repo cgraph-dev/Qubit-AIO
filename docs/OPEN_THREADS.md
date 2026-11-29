@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Logs browser audit (2026-11-29).** The search and export fix passed Chromium and is deployed locally. Continue fixture file operations, report reads, and independent Analytics totals with large histories. The Config row and live gateway restart remain open. [Logs browser evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Retained Logs archives verified (2026-11-29).** The dashboard reads numbered rotations in the proper order and keeps an open snapshot stable during appends. Rotating or pruning the captured archive set expires it. Continue browser refresh and stale export verification, plus Files, Reports and Analytics. The Config row and live gateway restart remain open. [Rotated Logs evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Logs audit started (2026-11-29).** The audit covered sparse filtered history, append-safe pagination, masking, and rotation for the active log. Continue rotated archives, browser refresh and stale export checks, and the Files, Reports and Analytics items. Config fields and live-vault validation are tracked below. The live gateway restart remains pending. [Logs search and snapshot evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
