@@ -2838,5 +2838,56 @@
       "voicebridge": 26
     },
     "deployment": "The isolated unit and dashboard were stopped and their listeners closed. VoiceBridge restarted from the local checkout and authenticated health on port 8890 reported READY. The live messaging gateway kept PID 2603."
+  },
+  "current_config_field_sweep_context_window": {
+    "date": "2026-11-29",
+    "commit": "83de5a0af",
+    "checklist": "16 of 30 complete. This partial sweep leaves more editable fields and external vault resolution open.",
+    "context_window_baseline": "Named reset returned CONFIG_READBACK_MISMATCH and kept the old override. The default save stored the dashboard alias at the YAML root and the CLI could not read it at model.context_length.",
+    "context_window_fixed": "Exact dashboard approvals wrote model.context_length for default and named profiles. CLI config get returned 49152 after saving and reported the key unset after saving zero. The dashboard showed zero after reset. The stored model name, provider and endpoint stayed intact.",
+    "method": "Enumerate GET /agent/api/config/schema, stage and confirm one field at a time with PUT /agent/api/config?profile=<name>, read with a separate GET and a fresh qubit -p <name> config get <field> --json, and compare the untouched sibling. The schema returned 915 descriptors including fields owned by other pages and read-only controls.",
+    "successful_field_profile_pairs": {
+      "work": 35,
+      "default": 35
+    },
+    "fields_verified_in_both_profiles": [
+      "agent.api_max_retries",
+      "agent.empty_response_guard.enabled",
+      "agent.gateway_timeout",
+      "agent.stream_drain_timeout",
+      "browser.command_timeout",
+      "browser.inactivity_timeout",
+      "browser.record_sessions",
+      "browser.snapshot_threshold",
+      "compression.max_attempts",
+      "compression.min_tail_user_messages",
+      "compression.progress_notices",
+      "compression.protect_last_n",
+      "compression.target_ratio",
+      "compression.threshold",
+      "context.memory_trim.cooldown_seconds",
+      "context.memory_trim.enabled",
+      "display.bell_on_complete",
+      "display.bell_on_prompt",
+      "display.busy_input_mode",
+      "display.compact",
+      "display.personality",
+      "display.resume_display",
+      "display.resume_exchanges",
+      "display.resume_max_assistant_lines",
+      "display.resume_max_user_chars",
+      "display.resume_skip_tool_only",
+      "human_delay.max_ms",
+      "human_delay.min_ms",
+      "human_delay.mode",
+      "logging.level",
+      "session.terminal_continue",
+      "skills.auto_load",
+      "skills.external_dirs",
+      "timezone",
+      "tools.tool_search.defer"
+    ],
+    "focused_tests": "28 passed with pytest -q tests/test_route_wiring_fixes8u.py tests/test_qubit_config_fixes.py tests/test_config_secret_skip.py -k \"config or settings\". The broader selection hit the same test_all_agent_writes_reach_compat_not_bare_404 assertion as the baseline, where a missing profile returns the typed PROFILE_NOT_FOUND 404.",
+    "deployment": "Disposable dashboard stopped. VoiceBridge restarted from the local checkout and authenticated health on port 8890 returned READY. The live messaging gateway remained active at PID 2603."
   }
 }
