@@ -1024,7 +1024,9 @@ def _infer_provider_on_model_change(model_val: str, prev_provider: str) -> tuple
     return "", name
 
 
-def _denormalize_config_from_web(config: Dict[str, Any]) -> Dict[str, Any]:
+def _denormalize_config_from_web(
+    config: Dict[str, Any], *, raw_config: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     """Reverse ``_normalize_config_for_web`` before saving.
 
     Reconstructs ``model`` as a dict from the on-disk config to recover subkeys (provider,
@@ -1060,11 +1062,16 @@ def _denormalize_config_from_web(config: Dict[str, Any]) -> Dict[str, Any]:
     # Only the disk READ has a fallback. A validation rejection below must propagate as its
     # HTTPException(400): swallowing it here left ``model`` a flat string, and the caller's
     # deep-merge then overwrote the whole on-disk ``model:`` dict (provider, base_url, slots).
-    disk_model = disk_cfg.get("model")
+    effective_model = disk_cfg.get("model")
+    # File-backed callers already holding a raw snapshot must preserve its
+    # authored references instead of copying expanded runtime values into YAML.
+    disk_model = raw_config.get("model") if raw_config is not None else effective_model
     if isinstance(disk_model, dict):
+        disk_model = dict(disk_model)
         if has_model:
-            prev_default = str(disk_model.get("default") or "").strip()
-            prev_provider = str(disk_model.get("provider") or "").strip()
+            current_model = effective_model if isinstance(effective_model, dict) else disk_model
+            prev_default = str(current_model.get("default") or "").strip()
+            prev_provider = str(current_model.get("provider") or "").strip()
             if model_val != prev_default and prev_provider:
                 new_provider, resolved_model = _infer_provider_on_model_change(model_val, prev_provider)
                 if new_provider and new_provider.strip().lower() != prev_provider.lower():
