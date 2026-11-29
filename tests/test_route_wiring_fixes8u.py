@@ -503,6 +503,70 @@ def test_config_voice_shortcut_round_trips_without_exposing_credentials(tmp_path
         ui.stop()
 
 
+@pytest.mark.parametrize("profile", ["default", "work"])
+def test_config_proxy_dropdown_preserves_source_labels_and_masks_key(tmp_path, monkeypatch, profile):
+    from voicebridge.webui import _redact_settings_response
+
+    root = tmp_path / "runtime"
+    home = root if profile == "default" else root / "profiles" / profile
+    home.mkdir(parents=True)
+    secret = "sk-qubit-fixture-abcdefghijklmnopqrstuvwxyz"
+    (home / "config.yaml").write_text(
+        f"proxy:\n  credential_source: env\n  upstream_api_key: {secret}\n",
+    )
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    path = f"/agent/api/config?profile={profile}"
+    try:
+        code, response = _req(port, "GET", path)
+        assert code == 200 and _json_body(response)["proxy"]["credential_source"] == "env"
+        assert secret.encode() not in response
+        patch = {"config": {"proxy": {"credential_source": "bitwarden"}}}
+        code, response = _req(port, "PUT", path, patch)
+        assert code == 409
+        code, response = _req(
+            port, "PUT", path, {**patch, "confirmation_id": _json_body(response)["confirmation_id"]},
+        )
+        assert code == 200 and _json_body(response)["applied_to_home"]
+        code, response = _req(port, "GET", path)
+        assert code == 200 and _json_body(response)["proxy"]["credential_source"] == "bitwarden"
+        assert secret.encode() not in response
+        assert _redact_settings_response({"proxy": {"credential_source": secret}}) == {
+            "proxy": {"credential_source": "[REDACTED]"},
+        }
+    finally:
+        ui.stop()
+
+
+def test_default_config_can_save_native_values_equal_to_bridge_defaults(tmp_path, monkeypatch):
+    root = tmp_path / "runtime"
+    root.mkdir()
+    (root / "config.yaml").write_text("tts:\n  provider: edge\n  openai:\n    voice: alloy\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    path = "/agent/api/config?profile=default"
+    patch = {"config": {"tts": {"provider": "piper", "openai": {"voice": "nova"}}}}
+    try:
+        code, response = _req(port, "GET", path)
+        assert code == 200
+        assert _json_body(response)["tts"]["provider"] == "edge"
+        assert _json_body(response)["tts"]["openai"]["voice"] == "alloy"
+        code, response = _req(port, "PUT", path, patch)
+        assert code == 409
+        code, response = _req(
+            port, "PUT", path, {**patch, "confirmation_id": _json_body(response)["confirmation_id"]},
+        )
+        assert code == 200 and _json_body(response)["count"] == 2
+        code, response = _req(port, "GET", path)
+        assert code == 200
+        assert _json_body(response)["tts"]["provider"] == "piper"
+        assert _json_body(response)["tts"]["openai"]["voice"] == "nova"
+        code, response = _req(port, "PUT", path, patch)
+        assert code == 403 and _json_body(response)["code"] == "CONFIG_NO_FIELDS"
+    finally:
+        ui.stop()
+
+
 def test_profile_gateway_and_log_reads_over_http(tmp_path, monkeypatch):
     from voicebridge import gateway_supervisor as GS
     from voicebridge import qubit_runtime

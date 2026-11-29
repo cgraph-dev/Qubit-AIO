@@ -171,6 +171,19 @@ def _redact_served(obj: Any, _depth: int = 0,
     return obj
 
 
+def _redact_settings_response(obj: Any) -> Any:
+    safe = _redact_served(obj)
+    proxy = obj.get("proxy") if isinstance(obj, dict) else None
+    safe_proxy = safe.get("proxy") if isinstance(safe, dict) else None
+    if isinstance(proxy, dict) and isinstance(safe_proxy, dict):
+        source = proxy.get("credential_source")
+        # The Config dropdown displays a source selector. Put back only
+        # its two supported literals after the ordinary secret redaction.
+        if source in ("env", "bitwarden"):
+            safe_proxy["credential_source"] = source
+    return safe
+
+
 def correct_mcp_test_verdict(method: str, api_path: str, code: int,
                              out: Any) -> Any:
     """Serve the honest MCP test verdict (audit 2026-09-29, fix-mcp).
@@ -1673,10 +1686,11 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 return False
         return True
 
-    def _json(self, obj: Any, code: int = 200) -> None:
+    def _json(self, obj: Any, code: int = 200, *, settings: bool = False) -> None:
         # G2: redact at the transport/JSON boundary so a served response can
         # never carry a secret, while the internal receipt stays intact.
-        self._send(code, json.dumps(_redact_served(obj)).encode(),
+        redact = _redact_settings_response if settings else _redact_served
+        self._send(code, json.dumps(redact(obj)).encode(),
                    "application/json")
 
     def _html(self, page: str, code: int = 200) -> None:
@@ -3716,6 +3730,7 @@ class WebUIHandler(BaseHTTPRequestHandler):
         # is still checked explicitly so a Qubit-gated path can never reach the
         # fork proxy even if the allow/route tables change underneath it.
         is_read = method in ("GET", "HEAD")
+        settings_read = is_read and api_path.rstrip("/") in ("/api/config", "/api/config/defaults")
         if is_read and api_path.rstrip("/") == "/api/config":
             try:
                 settings_home = HC.settings_profile_home(self.app.orch.cfg, query)
@@ -3727,7 +3742,7 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 # Named writes go to this profile's native config. Read it
                 # here too, including Qubit settings omitted by the proxy.
                 code, payload = HC.h_config(self.app.orch.cfg, query, {}, {})
-                self._json(payload, code)
+                self._json(payload, code, settings=True)
                 return
         if is_read and self._qubit_backend_enabled() and not qubit_read_authority(api_path):
             try:
@@ -3784,7 +3799,8 @@ class WebUIHandler(BaseHTTPRequestHandler):
                                 # B-03: redact AFTER the override merge, so a
                                 # persisted secret leaf can never be re-served
                                 # unredacted by the merge.
-                                parsed = _redact_served(parsed)
+                                redact = _redact_settings_response if settings_read else _redact_served
+                                parsed = redact(parsed)
                                 rbody = json.dumps(
                                     _rebrand_proxied_json(parsed)).encode()
                             except (ValueError, UnicodeDecodeError):
@@ -3838,7 +3854,7 @@ class WebUIHandler(BaseHTTPRequestHandler):
                         "detail": redact_obj(str(exc))[:200]}, 500)
             return
         out = correct_mcp_test_verdict(method, api_path, code, out)
-        self._json(out, code)
+        self._json(out, code, settings=settings_read)
 
     def _qubit_backend_enabled(self) -> bool:
         """Cutover flag: serve safe dashboard reads from the vendored Qubit
