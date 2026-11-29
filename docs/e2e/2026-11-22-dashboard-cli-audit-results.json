@@ -3840,5 +3840,22 @@
     },
     "boundaries": "The archive set is the logger\u2019s numbered files. Non-numbered files and archive symlinks remain outside it. The filtered first page evaluates each captured physical line once. Focused tests also covered a missing active file and retention pruning. Browser refresh and stale export, Files, Reports and Analytics remain open.",
     "deployment": "The disposable listener stopped. VoiceBridge restarted, reported READY on port 8890 and returned the new snapshot format. The live gateway still reported one active agent."
+  },
+  "current_logs_browser_refresh_export_recovery": {
+    "date": "2026-11-29",
+    "base": "ecc8a9a27",
+    "fix": "ac681de89",
+    "checklist": "16 of 30 complete. The combined row still has Files, Reports and Analytics work.",
+    "baseline": "Chromium showed Export enabled immediately after typing a different search while the previous result set was still loaded.",
+    "verification": "Chromium against a disposable authenticated VoiceBridge listener observed an append on the next five-second poll. Browsing history and disabling auto-refresh suppressed polling. A held older response could not replace a newer search. Export stayed disabled during both a changed and cleared search, then downloaded exactly the one matching line with the fixture key masked. Moving the active file to its numbered archive expired the open history and Load latest logs recovered to the replacement file.",
+    "focused_tests": {
+      "frontend": 7
+    },
+    "deployment": {
+      "status": "READY",
+      "chunk": "LogsPage-BAvgdmNJ.js",
+      "sha256": "0178574810f44ca4fe48e9990e1df01443d89aa4f3059986ddf784b04635c75e",
+      "source_head": "30fd2cb8b97e155d5e7337feaab359663a4c79e8"
+    }
   }
 }
