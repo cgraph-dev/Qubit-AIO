@@ -465,6 +465,44 @@ def test_config_model_edit_preserves_the_native_route(tmp_path, monkeypatch, pro
         ui.stop()
 
 
+@pytest.mark.parametrize("profile", ["default", "work"])
+def test_config_voice_shortcut_round_trips_without_exposing_credentials(tmp_path, monkeypatch, profile):
+    import yaml
+
+    root = tmp_path / "runtime"
+    home = root if profile == "default" else root / "profiles" / profile
+    home.mkdir(parents=True)
+    config = home / "config.yaml"
+    secret = "sk-qubit-fixture-abcdefghijklmnopqrstuvwxyz"
+    config.write_text(yaml.safe_dump({
+        "voice": {"record_key": "ctrl+b"},
+        "auxiliary": {"vision": {"api_key": secret}},
+    }))
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    path = f"/agent/api/config?profile={profile}"
+    try:
+        code, response = _req(port, "GET", path)
+        assert code == 200 and _json_body(response)["voice"]["record_key"] == "ctrl+b"
+        assert secret.encode() not in response
+        patch = {"config": {"voice": {"record_key": "alt+space"}}}
+        code, response = _req(port, "PUT", path, patch)
+        assert code == 409
+        code, response = _req(
+            port, "PUT", path, {**patch, "confirmation_id": _json_body(response)["confirmation_id"]},
+        )
+        assert code == 200 and _json_body(response)["applied_to_home"]
+        code, response = _req(port, "GET", path)
+        assert code == 200 and _json_body(response)["voice"]["record_key"] == "alt+space"
+        assert secret.encode() not in response
+        code, response = _req(port, "PUT", path, {"config": {"voice": {"record_key": secret}}})
+        assert code == 403 and _json_body(response)["code"] == "SECRET_WRITE_REFUSED"
+        assert secret.encode() not in response
+        assert yaml.safe_load(config.read_text())["voice"]["record_key"] == "alt+space"
+    finally:
+        ui.stop()
+
+
 def test_profile_gateway_and_log_reads_over_http(tmp_path, monkeypatch):
     from voicebridge import gateway_supervisor as GS
     from voicebridge import qubit_runtime
