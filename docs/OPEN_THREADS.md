@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Config field persistence sweep started (2026-11-29).** Context-window set and reset now agree with the CLI for default and named profiles. Confirmed writes to 35 additional fields passed in each profile. Continue with the remaining editable fields and external vault resolution. [Config field evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Config supervisor-managed application rechecked (2026-11-29).** The dashboard correctly targeted the disposable named standalone gateway, required confirmation, and applied its saved HTTP adapter port through a real systemd restart. Continue the broader Config field sweep and external vault resolution. [Managed restart evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Default and mixed CLI Config saves rechecked (2026-11-29).** Default dashboard overrides and named CLI set and unset passed overlapping writes against independent listeners. Continue the broader field sweep, supervisor-managed application, and external vault resolution. [Config writer evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
