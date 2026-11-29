@@ -1421,8 +1421,14 @@ def _config_defaults() -> Dict[str, Any]:
     return _redact_config_tree(json.loads(json.dumps(C.DEFAULTS, default=str)))
 
 
+_OTLP_RESOURCE_PREFIX = "monitoring.gateway_health_export.resource_attributes."
+
+
 def _set_dotted(data: Dict[str, Any], dotted: str, value: Any) -> None:
-    parts = [p for p in str(dotted).split(".") if p]
+    if dotted.startswith(_OTLP_RESOURCE_PREFIX):
+        parts = _OTLP_RESOURCE_PREFIX[:-1].split(".") + [dotted[len(_OTLP_RESOURCE_PREFIX):]]
+    else:
+        parts = [p for p in str(dotted).split(".") if p]
     if not parts:
         return
     node = data
@@ -1488,7 +1494,7 @@ def _merge_config_overrides(cfg: Any, data: Any) -> Any:
     if not isinstance(data, dict):
         return data
     for dotted, value in _load_json_store(_config_overrides_read_path(cfg)).items():
-        if dotted in _NATIVE_MODEL_FORM_FIELDS and dotted in data:
+        if (dotted in _NATIVE_MODEL_FORM_FIELDS and dotted in data) or dotted.startswith(_OTLP_RESOURCE_PREFIX):
             continue
         try:
             _set_dotted(data, dotted, value)
@@ -18140,6 +18146,14 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                      "to apply",
                      "GET /api/config + PUT the changed keys")
     values = remaining
+    for key, value in values.items():
+        if key.startswith(_OTLP_RESOURCE_PREFIX):
+            from agent.monitoring.otlp_exporter import _safe_resource_attributes
+
+            attribute = key[len(_OTLP_RESOURCE_PREFIX):]
+            if not isinstance(value, str) or attribute not in _safe_resource_attributes({attribute: value}):
+                return _gate("BAD_CONFIG_VALUE", "Invalid telemetry resource label.",
+                             "GET /api/config/schema")
     mistyped = []
     invalid_effort = []
     for key, value in values.items():

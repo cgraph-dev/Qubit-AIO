@@ -700,6 +700,9 @@ def _split_key_path(key: str) -> list[str]:
     (e.g. provider names like ``qwen3.5-397b-wafer``) was silently split into bogus nested segments
     (#84064).
     """
+    resource_prefix = "monitoring.gateway_health_export.resource_attributes."
+    if key.startswith(resource_prefix) and "\\" not in key:
+        return resource_prefix[:-1].split(".") + [key[len(resource_prefix):]]
     parts: list[str] = []
     current: list[str] = []
     i = 0
