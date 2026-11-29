@@ -17767,6 +17767,23 @@ def _save_json_store(path: Path, data: Dict[str, Any]) -> None:
            {"path": path.name, "keys": sorted(data)[:20]})
 
 
+def _apply_model_context_override(data: Dict[str, Any], values: Dict[str, Any]) -> None:
+    """Apply the Settings alias to runtime YAML, with zero restoring auto-detection."""
+    if "model_context_length" not in values:
+        return
+    context_length = values["model_context_length"]
+    data.pop("model_context_length", None)
+    model = data.get("model")
+    if context_length == 0:
+        if isinstance(model, dict):
+            model.pop("context_length", None)
+        return
+    if not isinstance(model, dict):
+        model = {"default": model} if isinstance(model, str) else {}
+        data["model"] = model
+    model["context_length"] = context_length
+
+
 def _persist_overrides_to_home(values: Dict[str, Any], cfg: Any = None) -> bool:
     """Merge non-secret overrides into the Qubit runtime home ``config.yaml``.
 
@@ -17792,10 +17809,13 @@ def _persist_overrides_to_home(values: Dict[str, Any], cfg: Any = None) -> bool:
             if isinstance(loaded, dict):
                 data = loaded
         for dotted, value in values.items():
+            if dotted == "model_context_length":
+                continue
             try:
                 _set_dotted(data, dotted, value)
             except Exception:
                 continue
+        _apply_model_context_override(data, values)
         import yaml  # type: ignore
 
         from .config import secure_config_permissions
@@ -17871,10 +17891,13 @@ def _save_scoped_config(home: Path, values: Dict[str, Any]) -> Tuple[int, Dict[s
                      "detail": "The installation manages configuration writes."}
     patch: Dict[str, Any] = {}
     for key, value in values.items():
-        _set_dotted(patch, key, value)
+        if key != "model_context_length":
+            _set_dotted(patch, key, value)
     with _settings_config_scope(home), _CONFIG_MUTATION_LOCK, config_write_lock(home / "config.yaml"):
         raw = require_readable_config_before_write()
-        save_config(_deep_merge(raw, _denormalize_config_from_web(patch)))
+        merged = _deep_merge(raw, _denormalize_config_from_web(patch))
+        _apply_model_context_override(merged, values)
+        save_config(merged)
         actual = _flatten_config(_scoped_config_record(home))
     if any(actual.get(key) != value for key, value in values.items()):
         return 409, {"ok": False, "code": "CONFIG_READBACK_MISMATCH",
@@ -18033,6 +18056,10 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     values = remaining
     mistyped = []
     for key, value in values.items():
+        if key == "model_context_length":
+            if type(value) is not int or value < 0:
+                mistyped.append(key)
+            continue
         default = known[key]
         if default is None:
             continue
