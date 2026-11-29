@@ -181,6 +181,21 @@ describe("LogsPage export", () => {
   });
 
 
+  it("disables Export until a changed search has results", async () => {
+    await renderLogs();
+    const exportButton = () =>
+      container.querySelector<HTMLButtonElement>('[aria-label="Export log lines"]');
+    await waitFor(() => exportButton()?.disabled === false);
+    const input = container.querySelector<HTMLElement>('sakuga-input[aria-label="Search log lines"]');
+
+    await act(async () => typeIntoSakuga(input, "timeout"));
+
+    expect(exportButton()?.disabled).toBe(true);
+    expect(requestedUrls().some((url) => url.includes("search=timeout"))).toBe(false);
+    await waitFor(() => requestedUrls().some((url) => url.includes("search=timeout")));
+    await waitFor(() => exportButton()?.disabled === false);
+  });
+
   it("disables Export and names the truthful reason when no lines are loaded", async () => {
     apiMocks.fetchJSON.mockResolvedValue({
       file: "agent",

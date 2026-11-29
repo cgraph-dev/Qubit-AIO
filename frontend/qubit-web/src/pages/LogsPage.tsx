@@ -123,6 +123,7 @@ export default function LogsPage() {
   // (`?search=`). Debounced so typing does not spam the tail reader.
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const searchPending = searchInput.trim() !== search;
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState<{ query: string; data?: LogsPageResponse; error?: string }>();
   const [pagination, setPagination] = useState<{ filters: string; offset: number; snapshot?: string }>();
@@ -238,12 +239,14 @@ export default function LogsPage() {
           variant="secondary"
           className="qm-logs-header-btn text-muted-foreground hover:text-foreground"
           onClick={exportLogs}
-          disabled={lines.length === 0}
+          disabled={searchPending || lines.length === 0}
           aria-label="Export log lines"
           title={
-            lines.length === 0
-              ? "Nothing to export — no log lines are loaded"
-              : "Download the lines currently shown"
+            searchPending
+              ? "Waiting for the search to update"
+              : lines.length === 0
+                ? "Nothing to export — no log lines are loaded"
+                : "Download the lines currently shown"
           }
         >
           <Download />
@@ -299,6 +302,7 @@ export default function LogsPage() {
     t.logs.autoRefresh,
     fetchLogs,
     exportLogs,
+    searchPending,
     lines.length,
   ]);
 
