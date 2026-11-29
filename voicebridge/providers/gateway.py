@@ -757,7 +757,7 @@ def run(req: ProviderRequest, cfg: Any,
                               provider=provider, model=model,
                               identity=f"{provider}/{model}")
 
-    # Credentials: env/file reference only; never OpenCode private DB.
+    # Credentials: env, file or a profile-owned external secret source.
     # key_ref also accepts a server-side secret reference; it is normalized
     # to the same string contract below, so every refusal and redaction
     # below applies unchanged.
