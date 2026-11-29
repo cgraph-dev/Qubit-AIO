@@ -17982,6 +17982,18 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     # An own-export round-trips redacted placeholders; never treat them as a
     # secret write attempt (and never persist them).
     values = {k: v for k, v in values.items() if v != "[REDACTED]"}
+    if "agent.max_turns" in values:
+        from . import qubit_runtime
+
+        qubit_runtime.ensure_path()
+        from qubit_cli.config import resolve_turn_limit
+
+        limit = values["agent.max_turns"]
+        is_unset = limit is None or isinstance(limit, str) and not limit.strip()
+        if not is_unset and resolve_turn_limit(limit, default=0) == 0:
+            return _gate("BAD_CONFIG_VALUE",
+                         "Agent max turns must be a number, unlimited, or blank.",
+                         "GET /api/config/schema")
     if "cron.max_parallel_jobs" in values:
         limit = values["cron.max_parallel_jobs"]
         if isinstance(limit, str):
@@ -18131,7 +18143,7 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     mistyped = []
     invalid_effort = []
     for key, value in values.items():
-        if key == "cron.max_parallel_jobs":
+        if key in ("cron.max_parallel_jobs", "agent.max_turns"):
             continue  # Already validated, including the unset value.
         if (key.startswith("auxiliary.") and key.endswith(".reasoning_effort")
                 and isinstance(value, str) and value.strip()):
