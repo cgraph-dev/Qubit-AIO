@@ -3792,5 +3792,25 @@
       "command": "pytest -q tests/test_route_wiring_fixes8u.py tests/test_config_secret_skip.py tests/test_transport_redaction_wave5.py -k \"config or redact\""
     },
     "deployment": "Both disposable listeners stopped. VoiceBridge restarted and reported READY on 8890. The healthy live gateway still reported one active agent, so its restart remains pending."
+  },
+  "current_config_profile_context_engine": {
+    "date": "2026-11-29",
+    "base": "f866be6bb",
+    "fix": "c7d84fabb",
+    "checklist": "16 of 30 complete. Remaining settings and live-vault validation are open.",
+    "baseline": "Both default and named Config schemas offered default and custom while the active built-in value was compressor.",
+    "verification": "The fresh schema listed compressor and only the available fixture engine in each of three disposable profiles. Confirmed changes selected the proper engine and then restored compressor. Independent dashboard, CLI, and native engine selection agreed in all three profiles.",
+    "fields_verified_in_both_profiles": [
+      "context.engine"
+    ],
+    "successful_field_profile_pairs": {
+      "work": 1,
+      "default": 1
+    },
+    "focused_tests": {
+      "profile_and_runtime": 11,
+      "schema": 9
+    },
+    "deployment": "Disposable listeners stopped. VoiceBridge reported READY after restart and the live schema listed the active engine. The live gateway remained healthy and reported one active agent."
   }
 }
