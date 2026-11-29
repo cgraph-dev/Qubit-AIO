@@ -1474,6 +1474,9 @@ def _config_scalar_paths(defaults: Any, prefix: str = "") -> Dict[str, Any]:
     return out
 
 
+_NATIVE_MODEL_FORM_FIELDS = frozenset({"model", "model_context_length"})
+
+
 def _merge_config_overrides(cfg: Any, data: Any) -> Any:
     """Deep-merge persisted dashboard config overrides onto a served record.
 
@@ -1485,6 +1488,8 @@ def _merge_config_overrides(cfg: Any, data: Any) -> Any:
     if not isinstance(data, dict):
         return data
     for dotted, value in _load_json_store(_config_overrides_read_path(cfg)).items():
+        if dotted in _NATIVE_MODEL_FORM_FIELDS and dotted in data:
+            continue
         try:
             _set_dotted(data, dotted, value)
         except Exception:
@@ -17784,6 +17789,15 @@ def _apply_model_context_override(data: Dict[str, Any], values: Dict[str, Any]) 
     model["context_length"] = context_length
 
 
+def _apply_config_form_model(data: Dict[str, Any], values: Dict[str, Any]) -> None:
+    if "model" in values:
+        from qubit_cli.web_server_config import _denormalize_config_from_web
+
+        model_patch = _denormalize_config_from_web({"model": values["model"]}, raw_config=data)
+        data["model"] = model_patch["model"]
+    _apply_model_context_override(data, values)
+
+
 def _persist_overrides_to_home(values: Dict[str, Any], cfg: Any = None) -> bool:
     """Merge non-secret overrides into the Qubit runtime home ``config.yaml``.
 
@@ -17793,6 +17807,8 @@ def _persist_overrides_to_home(values: Dict[str, Any], cfg: Any = None) -> bool:
     actually take effect. Atomic replace; best-effort (the display store
     remains authoritative for the dashboard round-trip).
     """
+    from fastapi import HTTPException
+
     try:
         import os
 
@@ -17809,13 +17825,17 @@ def _persist_overrides_to_home(values: Dict[str, Any], cfg: Any = None) -> bool:
             if isinstance(loaded, dict):
                 data = loaded
         for dotted, value in values.items():
-            if dotted == "model_context_length":
+            if dotted in _NATIVE_MODEL_FORM_FIELDS:
                 continue
             try:
                 _set_dotted(data, dotted, value)
             except Exception:
                 continue
-        _apply_model_context_override(data, values)
+        if "model" in values:
+            with _settings_config_scope(Path(home)):
+                _apply_config_form_model(data, values)
+        else:
+            _apply_model_context_override(data, values)
         import yaml  # type: ignore
 
         from .config import secure_config_permissions
@@ -17825,6 +17845,8 @@ def _persist_overrides_to_home(values: Dict[str, Any], cfg: Any = None) -> bool:
         secure_config_permissions(tmp, data)
         os.replace(tmp, path)
         return True
+    except HTTPException:
+        raise
     except Exception:
         return False
 
@@ -17884,19 +17906,18 @@ def _save_scoped_config(home: Path, values: Dict[str, Any]) -> Tuple[int, Dict[s
     from qubit_cli.config import is_managed, save_config, _deep_merge, require_readable_config_before_write
     from qubit_cli.config_backend import config_write_lock
     from qubit_cli.web_server import _CONFIG_MUTATION_LOCK
-    from qubit_cli.web_server_config import _denormalize_config_from_web
 
     if is_managed():
         return 403, {"ok": False, "code": "CONFIG_READ_ONLY",
                      "detail": "The installation manages configuration writes."}
     patch: Dict[str, Any] = {}
     for key, value in values.items():
-        if key != "model_context_length":
+        if key not in _NATIVE_MODEL_FORM_FIELDS:
             _set_dotted(patch, key, value)
     with _settings_config_scope(home), _CONFIG_MUTATION_LOCK, config_write_lock(home / "config.yaml"):
         raw = require_readable_config_before_write()
-        merged = _deep_merge(raw, _denormalize_config_from_web(patch))
-        _apply_model_context_override(merged, values)
+        merged = _deep_merge(raw, patch)
+        _apply_config_form_model(merged, values)
         save_config(merged)
         actual = _flatten_config(_scoped_config_record(home))
     if any(actual.get(key) != value for key, value in values.items()):
@@ -17965,6 +17986,7 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     # ``voice.record_key`` or the Qubit ``hotkey.hold_key``). Unchanged served
     # leaves are not secret *writes*: drop them. A newly provided or actually
     # changed secret-shaped leaf is still refused.
+    native_record = None
     if home is not None:
         served_records = [_scoped_config_record(home)]
     else:
@@ -17973,7 +17995,8 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
             from . import qubit_asgi as _HA
             code, _, response = _HA.call("GET", "/api/config")
             if code == 200:
-                served_records.append(json.loads(response.decode("utf-8")))
+                native_record = json.loads(response.decode("utf-8"))
+                served_records.append(native_record)
         except Exception:
             pass
     served_values: Dict[str, list] = {}
@@ -17988,6 +18011,9 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                 bucket = served_values.setdefault(key, [])
                 if value not in bucket:
                     bucket.append(value)
+    if isinstance(native_record, dict):
+        for key in _NATIVE_MODEL_FORM_FIELDS & native_record.keys():
+            served_values[key] = [native_record[key]]
     # Reject unknown keys and mistyped values against the real schema instead of
     # persisting an arbitrary key and reporting fabricated success. This runs
     # BEFORE the secret-shape filter: a bogus key ending in ``_key``/``_token``
@@ -18056,6 +18082,10 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     values = remaining
     mistyped = []
     for key, value in values.items():
+        if key == "model":
+            if not isinstance(value, str) or not value.strip():
+                mistyped.append(key)
+            continue
         if key == "model_context_length":
             if type(value) is not int or value < 0:
                 mistyped.append(key)
@@ -18099,6 +18129,10 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     path = _config_overrides_path(cfg)
     try:
         with _CONFIG_MUTATION_LOCK, config_write_lock(runtime_home_for_cfg(cfg) / "config.yaml"):
+            applied_to_home = _persist_overrides_to_home(values, cfg)
+            if "model" in values and not applied_to_home:
+                return 500, {"ok": False, "code": "CONFIG_WRITE_FAILED",
+                             "detail": "Could not persist the model selection."}
             previous = _load_json_store(_config_overrides_read_path(cfg))
             merged = dict(previous)
             merged.update(values)
@@ -18109,9 +18143,6 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
             _rc.invalidate("config")
             _rc.invalidate("model_info")
             _rc.invalidate("toolsets")
-            # B-03 runtime consumer: also merge into the Qubit runtime home config so
-            # the vendored runtime / CLI / voice actually read the applied settings.
-            applied_to_home = _persist_overrides_to_home(values, cfg)
             _audit("config_apply", "dashboard:user",
                    {"keys": sorted(values)[:20], "count": len(values),
                     "home_applied": applied_to_home})
@@ -18132,7 +18163,7 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
             except Exception:
                 pass
     except Exception as exc:
-        return _fail(exc)
+        return _settings_profile_error(exc)
     return _ok(ok=True, config=values, count=len(values),
                applied_to_home=applied_to_home,
                path=str(path),
