@@ -98,10 +98,11 @@ def resolve_llamacpp_endpoint(config: dict | None = None,
     if managed:
         return managed
 
-    from qubit_cli.local_runtime.detect import detect_server
+    from qubit_cli.local_runtime.detect import detect_server, parse_probe_ports
 
-    ports = ((config or {}).get("local_runtime") or {}).get("detect_ports") or []
-    hit = detect_server(extra_ports=tuple(int(p) for p in ports))
+    settings = (config or {}).get("local_runtime")
+    ports = settings.get("detect_ports") if isinstance(settings, dict) else None
+    hit = detect_server(extra_ports=parse_probe_ports(ports))
     if hit and not hit.auth_required:
         return {"base_url": hit.base_url, "api_key": ""}
 
