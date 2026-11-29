@@ -661,6 +661,34 @@ def test_config_auxiliary_reasoning_validates_before_confirmation(tmp_path, monk
         ui.stop()
 
 
+@pytest.mark.parametrize("profile", ["default", "work"])
+def test_config_cron_worker_limit_validates_and_can_be_cleared(tmp_path, monkeypatch, profile):
+    root = tmp_path / "runtime"
+    home = root if profile == "default" else root / "profiles" / profile
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("cron:\n  max_parallel_jobs: 3\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    path = f"/agent/api/config?profile={profile}"
+    try:
+        for value in (-1, "-1", True, 1.5, "2.5"):
+            code, response = _req(port, "PUT", path, {"config": {"cron": {"max_parallel_jobs": value}}})
+            assert code == 403 and _json_body(response)["code"] == "BAD_CONFIG_VALUE"
+            assert "confirmation_id" not in _json_body(response)
+        for value, expected in (("4", 4), (0, 0), ("", None)):
+            patch = {"config": {"cron": {"max_parallel_jobs": value}}}
+            code, response = _req(port, "PUT", path, patch)
+            assert code == 409
+            code, response = _req(
+                port, "PUT", path, {**patch, "confirmation_id": _json_body(response)["confirmation_id"]},
+            )
+            assert code == 200 and _json_body(response)["applied_to_home"]
+            code, response = _req(port, "GET", path)
+            assert code == 200 and _json_body(response)["cron"]["max_parallel_jobs"] == expected
+    finally:
+        ui.stop()
+
+
 def test_profile_gateway_and_log_reads_over_http(tmp_path, monkeypatch):
     from voicebridge import gateway_supervisor as GS
     from voicebridge import qubit_runtime

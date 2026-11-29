@@ -17982,6 +17982,19 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     # An own-export round-trips redacted placeholders; never treat them as a
     # secret write attempt (and never persist them).
     values = {k: v for k, v in values.items() if v != "[REDACTED]"}
+    if "cron.max_parallel_jobs" in values:
+        limit = values["cron.max_parallel_jobs"]
+        if isinstance(limit, str):
+            limit = limit.strip()
+            try:
+                limit = None if not limit else int(limit)
+            except ValueError:
+                pass
+        if limit is not None and (type(limit) is not int or limit < 0):
+            return _gate("BAD_CONFIG_VALUE",
+                         "Cron parallel jobs must be a non-negative whole number or blank.",
+                         "GET /api/config/schema")
+        values["cron.max_parallel_jobs"] = limit
     if "local_runtime.detect_ports" in values:
         from . import qubit_runtime
 
@@ -18118,6 +18131,8 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     mistyped = []
     invalid_effort = []
     for key, value in values.items():
+        if key == "cron.max_parallel_jobs":
+            continue  # Already validated, including the unset value.
         if (key.startswith("auxiliary.") and key.endswith(".reasoning_effort")
                 and isinstance(value, str) and value.strip()):
             from qubit_constants import parse_reasoning_effort
