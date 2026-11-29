@@ -143,6 +143,47 @@ def test_snapshot_survives_append_but_expires_after_same_inode_rewrite(tmp_path,
         read_log_page(path, limit=2, offset=2, search=search, snapshot=first["snapshot"])
 
 
+@pytest.mark.parametrize("search", [None, "needle"])
+def test_rotated_log_pages_keep_order_and_snapshot_across_appends(tmp_path, monkeypatch, search):
+    from qubit_cli.logs import LogSnapshotExpired, read_log_page
+
+    home = _home(tmp_path, monkeypatch, lines=["current needle\n"])
+    path = home / "logs" / "agent.log"
+    (path.parent / "agent.log.2").write_text("recent needle\n")
+    oldest = path.parent / "agent.log.10"
+    oldest.write_text("old needle\n")
+    try:
+        (path.parent / "agent.log.1").symlink_to(oldest)
+    except (NotImplementedError, OSError):
+        pass  # Windows hosts may lack permission to create symlinks.
+    (path.parent / "agent.log.3.bak").write_text("unrelated needle\n")
+    visits = []
+
+    def record(line):
+        visits.append(line)
+        return line
+
+    first = read_log_page(path, limit=1, offset=0, search=search, redact=record)
+    assert first["lines"] == ["current needle\n"]
+    assert first["next_offset"] == 1
+    if search:
+        assert visits == ["old needle\n", "recent needle\n", "current needle\n"]
+    with path.open("a") as stream:
+        stream.write("appended needle\n")
+    second = read_log_page(path, limit=2, offset=1, search=search, snapshot=first["snapshot"])
+    assert second["lines"] == ["old needle\n", "recent needle\n"]
+    assert not second["has_more"]
+    oldest.unlink()
+    with pytest.raises(LogSnapshotExpired):
+        read_log_page(path, limit=2, offset=1, search=search, snapshot=first["snapshot"])
+
+
+def test_numbered_archive_remains_readable_without_an_active_log(tmp_path, monkeypatch):
+    home = _home(tmp_path, monkeypatch)
+    (home / "logs" / "agent.log.1").write_text("archived needle\n")
+    assert _get(file="agent", lines=1, search="needle")["lines"] == ["archived needle\n"]
+
+
 def test_unknown_file_and_missing_file_are_typed(tmp_path, monkeypatch):
     _home(tmp_path, monkeypatch, lines=_numbered(3))
     with pytest.raises(HTTPException) as exc:
