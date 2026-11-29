@@ -718,6 +718,41 @@ def test_config_rejects_unparseable_agent_turn_limits(tmp_path, monkeypatch, pro
         ui.stop()
 
 
+@pytest.mark.parametrize("profile", ["default", "work"])
+def test_config_resource_attributes_save_literal_keys(tmp_path, monkeypatch, profile):
+    import yaml
+
+    root = tmp_path / "runtime"
+    home = root if profile == "default" else root / "profiles" / profile
+    home.mkdir(parents=True)
+    config_path = home / "config.yaml"
+    config_path.write_text("{}\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    path = f"/agent/api/config?profile={profile}"
+    attrs = {"deployment.environment.name": "qubit-fixture", "service.name": "qubit-test"}
+    patch = {"config": {"monitoring": {"gateway_health_export": {"resource_attributes": attrs}}}}
+    try:
+        code, response = _req(port, "PUT", path, patch)
+        assert code == 409
+        code, response = _req(
+            port, "PUT", path, {**patch, "confirmation_id": _json_body(response)["confirmation_id"]},
+        )
+        assert code == 200 and _json_body(response)["applied_to_home"]
+        code, response = _req(port, "GET", path)
+        assert code == 200
+        assert _json_body(response)["monitoring"]["gateway_health_export"]["resource_attributes"] == attrs
+        stored = yaml.safe_load(config_path.read_text())
+        assert stored["monitoring"]["gateway_health_export"]["resource_attributes"] == attrs
+        from agent.monitoring.otlp_exporter import _runtime_resource_attributes
+
+        stored["monitoring"]["install_id"] = "fixture-install"
+        effective = _runtime_resource_attributes(stored, telemetry_scope="gateway_health")
+        assert {key: effective[key] for key in attrs} == attrs
+    finally:
+        ui.stop()
+
+
 def test_profile_gateway_and_log_reads_over_http(tmp_path, monkeypatch):
     from voicebridge import gateway_supervisor as GS
     from voicebridge import qubit_runtime
