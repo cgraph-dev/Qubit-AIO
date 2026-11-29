@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Config choice and list sweep expanded (2026-11-29).** The audit now has 505 distinct fields with confirmed dashboard saves and independent CLI reads in both profiles, alongside separate model, voice-shortcut and proxy-source evidence. Continue the remaining specialized and dependent fields and live-vault validation. [Config choice and list evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Config scalar sweep expanded (2026-11-29).** Across three sweeps, 420 settings passed confirmed dashboard saves and independent CLI reads in both profiles, alongside the separate model and shortcut checks. Continue the remaining string, select, list, and specialized field checks plus live-vault validation. The ordinary CLI Config read still masks the recording shortcut. The audit read the exact known non-secret field with the CLI’s explicit raw option. [Config scalar sweep and shortcut evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Keys vault resolution exercised (2026-11-29).** The profile-scoped secret loader resolved an operator-mapped vault alias through a 1Password CLI fixture and authenticated a real loopback provider request. Continue the Config field sweep and live-vault account validation. [Vault resolution evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
