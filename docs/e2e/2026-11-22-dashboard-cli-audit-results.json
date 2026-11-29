@@ -3631,5 +3631,65 @@
       "scheduler_parallel": 3
     },
     "deployment": "Disposable listeners stopped. VoiceBridge restarted and authenticated health on 8890 returned READY. The live gateway reported an active agent at the readiness check, so the scheduler restart is pending."
+  },
+  "current_config_runtime_and_turn_limit": {
+    "date": "2026-11-29",
+    "base": "a63474b76",
+    "fix": "5216d2669",
+    "checklist": "16 of 30 complete. The remaining Config field groups and live-vault account validation are open.",
+    "turn_limit": "The original runtime resolved 1e309 and +inf by raising OverflowError. The fixed parser falls back for non-finite numeric and string values. Default and named Config rejected malformed values before staging approval and accepted the existing unlimited spelling and a finite limit.",
+    "fields_verified_in_both_profiles": [
+      "agent.agent_cache.memory_high_mb",
+      "agent.budget_warning_ratio",
+      "agent.max_turns",
+      "agent.run_budget_seconds",
+      "browser.backend",
+      "browser.engine",
+      "browser.real_profile_autoclose",
+      "compression.codex_responses_compact_threshold",
+      "compression.threshold_tokens",
+      "dashboard.basic_auth.session_ttl_seconds",
+      "dashboard.drain_auth.min_secret_chars",
+      "delegation.api_mode",
+      "delegation.base_url",
+      "delegation.fallback_providers",
+      "delegation.model",
+      "delegation.provider",
+      "desktop.disable_gpu",
+      "desktop.ozone_platform_hint",
+      "display.final_response_markdown",
+      "display.focus_saved_tool_progress",
+      "display.reasoning_style",
+      "display.tui_status_indicator",
+      "lsp.broken_retry_seconds",
+      "lsp.enabled",
+      "lsp.idle_timeout",
+      "lsp.install_strategy",
+      "lsp.wait_timeout",
+      "lsp.warmup_timeout",
+      "monitoring.export.otlp.endpoint",
+      "privacy.redact_pii",
+      "security.allow_lazy_installs",
+      "security.protected_instruction_extra_patterns",
+      "security.website_blocklist.enabled",
+      "sessions.fts_optimize_notice",
+      "streaming.transport",
+      "updates.parked_branch_strategy",
+      "updates.pre_update_backup",
+      "web.backend",
+      "web.extract_backend",
+      "web.search_backend"
+    ],
+    "successful_field_profile_pairs": {
+      "work": 40,
+      "default": 40
+    },
+    "method": "Disposable confirmed dashboard writes followed by HTTP and fresh profile-scoped config get --json reads. The initially refused numeric memory watermark was retried with the string supplied by the schema-driven form, and the native resolver converted it to 256 MB.",
+    "remaining_defect": "Config flattened monitoring.gateway_health_export.resource_attributes.service.name and deployment.environment.name into nested mappings, while CLI and the native exporter read literal dotted attribute names. Both fields showed the changed value in HTTP and the original in CLI. The exporter also assigns service.name itself. These fields are excluded from the verified count.",
+    "focused_tests": {
+      "dashboard_config": 35,
+      "native_turn_limit": 40
+    },
+    "deployment": "The disposable listener stopped. VoiceBridge restarted and reported READY on 8890. The still-healthy gateway at PID 2603 reported one active agent, so its restart remains pending."
   }
 }

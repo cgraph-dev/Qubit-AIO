@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Runtime Config field sweep (2026-11-29).** The audit records 685 fields checked through confirmed dashboard saves and independent CLI reads in both profiles. Fix OpenTelemetry literal-dot resource attribute paths and confirm which labels the exporter owns. Continue remaining fields and live-vault validation. Apply the scheduler and turn-limit runtime changes when the live gateway is idle. [Runtime Config and turn-limit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Channel Config sweep and Cron worker limit (2026-11-29).** The audit now records 645 fields checked through confirmed saves and CLI reads in both profiles. Channel settings were checked with adapters disabled. The scheduler fallback passed in disposable profiles. Apply the scheduler change when the live gateway is idle. Continue the remaining field groups and live-vault validation. [Channel Config and Cron worker-limit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Auxiliary Config sweep (2026-11-29).** The audit now records 589 fields checked through confirmed saves and CLI reads in both profiles. The auxiliary sweep exercised settings persistence and route resolution in disposable profiles. Continue remaining field groups and live-vault validation. [Auxiliary Config evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
