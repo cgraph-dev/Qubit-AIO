@@ -25,12 +25,15 @@ import hashlib
 import os
 import re
 from collections import deque
-from itertools import islice
+from contextlib import ExitStack
+from dataclasses import dataclass
+from itertools import chain, islice
+import stat
 import sys
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import BinaryIO, Optional, Sequence
 
 from qubit_constants import get_qubit_home, display_qubit_home, get_default_qubit_root
 
@@ -271,6 +274,76 @@ def _snapshot_fingerprint(stream, end: int) -> str:
     return digest.hexdigest()
 
 
+@dataclass
+class _LogExtent:
+    path: Path
+    stream: BinaryIO
+    identity: tuple[int, int]
+    end: int
+    fingerprint: str
+
+
+def _log_snapshot_paths(path: Path) -> list[Path]:
+    """Find numbered rotations in newest-first order, with the active log first."""
+    prefix = path.name + "."
+    archives = []
+    try:
+        with os.scandir(path.parent) as entries:
+            for entry in entries:
+                suffix = entry.name.removeprefix(prefix)
+                if (entry.name.startswith(prefix) and suffix.isascii() and suffix.isdecimal()
+                        and not suffix.startswith("0") and entry.is_file(follow_symlinks=False)):
+                    archives.append((len(suffix), suffix, path.parent / entry.name))
+    except FileNotFoundError:
+        pass
+    return [path, *(archive for _, _, archive in sorted(archives))]
+
+
+def _open_log_archive(path: Path) -> BinaryIO:
+    flags = getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    return open(path, "rb", opener=lambda name, mode: os.open(name, mode | flags))
+
+
+def _capture_log_extents(path: Path, paths: list[Path], stack: ExitStack,
+                         active_end: Optional[int]) -> list[_LogExtent]:
+    extents = []
+    for candidate in paths:
+        try:
+            stream = stack.enter_context(
+                candidate.open("rb") if candidate == path else _open_log_archive(candidate),
+            )
+        except FileNotFoundError:
+            if candidate != path:
+                raise LogSnapshotExpired from None
+            continue
+        st = os.fstat(stream.fileno())
+        if not stat.S_ISREG(st.st_mode):
+            raise LogSnapshotExpired
+        end = active_end if candidate == path and active_end is not None else st.st_size
+        if end > st.st_size:
+            raise LogSnapshotExpired
+        extents.append(_LogExtent(candidate, stream, (st.st_dev, st.st_ino), end,
+                                  _snapshot_fingerprint(stream, end)))
+    return extents
+
+
+def _check_log_extents(path: Path, paths: list[Path], extents: list[_LogExtent]) -> None:
+    if _log_snapshot_paths(path) != paths:
+        raise LogSnapshotExpired
+    for extent in extents:
+        try:
+            st = extent.path.stat(follow_symlinks=extent.path == path)
+        except FileNotFoundError:
+            raise LogSnapshotExpired from None
+        if ((st.st_dev, st.st_ino) != extent.identity
+                or st.st_size < extent.end
+                or (extent.path != path and st.st_size != extent.end)
+                or _snapshot_fingerprint(extent.stream, extent.end) != extent.fingerprint):
+            raise LogSnapshotExpired
+    if not any(extent.path == path for extent in extents) and path.exists():
+        raise LogSnapshotExpired
+
+
 def _reverse_snapshot_lines(stream, end: int):
     """Yield physical lines from the end of an already opened log snapshot."""
     pending = b""
@@ -296,7 +369,7 @@ def _reverse_snapshot_lines(stream, end: int):
 def read_log_page(path: Path, *, limit: int, offset: int, snapshot: str = "",
                   level: Optional[str] = None, component: Optional[str] = None,
                   search: Optional[str] = None, redact=None) -> dict:
-    """Page through the same file extent while live log writes continue."""
+    """Page through the active log and numbered rotations while writes continue."""
     from qubit_logging import COMPONENT_PREFIXES
 
     min_level = level.upper() if level else None
@@ -311,32 +384,29 @@ def read_log_page(path: Path, *, limit: int, offset: int, snapshot: str = "",
             raise ValueError(f"Unknown component: {component}")
     page = {"lines": [], "offset": offset, "limit": limit, "returned": 0,
             "has_more": False, "next_offset": None, "snapshot": None}
-    try:
-        stream = path.open("rb")
-    except FileNotFoundError:
-        if snapshot:
-            raise LogSnapshotExpired from None
-        return page
-
-    with stream:
-        st = os.fstat(stream.fileno())
-        identity = f"{st.st_dev:x}:{st.st_ino:x}:"
-        end = st.st_size
+    with ExitStack() as stack:
+        active_end = None
         if snapshot:
             try:
-                if not snapshot.startswith(identity):
-                    raise ValueError
-                extent, fingerprint = snapshot[len(identity):].split(":", 1)
-                end = int(extent, 16)
-                if end < 0 or end > st.st_size:
+                version, end, _ = snapshot.split(":", 2)
+                active_end = int(end, 16)
+                if version != "logs1" or active_end < 0:
                     raise ValueError
             except ValueError:
                 raise LogSnapshotExpired from None
-        current_fingerprint = _snapshot_fingerprint(stream, end)
-        if snapshot and fingerprint != current_fingerprint:
+        paths = _log_snapshot_paths(path)
+        extents = _capture_log_extents(path, paths, stack, active_end)
+        if not extents:
+            if snapshot:
+                raise LogSnapshotExpired
+            return page
+        active_end = next((extent.end for extent in extents if extent.path == path), 0)
+        manifest = [(e.path.name, e.identity, e.end, e.fingerprint) for e in extents]
+        digest = hashlib.blake2s(repr(manifest).encode("utf-8"), digest_size=16).hexdigest()
+        page["snapshot"] = f"logs1:{active_end:x}:{digest}"
+        if snapshot and snapshot != page["snapshot"]:
             raise LogSnapshotExpired
-        page["snapshot"] = f"{identity}{end:x}:{current_fingerprint}"
-        if not limit or offset >= end:
+        if not limit or offset >= sum(extent.end for extent in extents):
             return page
 
         if search or min_level or prefix:
@@ -345,30 +415,31 @@ def read_log_page(path: Path, *, limit: int, offset: int, snapshot: str = "",
             needle = (search or "").casefold()
 
             def matching_lines():
-                stream.seek(0)
-                keep = _LineFilter(min_level=min_level, component_prefixes=prefix)
-                remaining = end
-                while remaining:
-                    raw = stream.readline(remaining)
-                    if not raw:
-                        raise LogSnapshotExpired
-                    codec = "utf-8-sig" if remaining == end else "utf-8"
-                    remaining -= len(raw)
-                    line = raw.decode(codec, errors="replace").replace("\r\n", "\n")
-                    if keep(line):
-                        display = redact(line) if redact else line
-                        if not needle or needle in display.casefold():
-                            yield display
+                for extent in reversed(extents):
+                    extent.stream.seek(0)
+                    keep = _LineFilter(min_level=min_level, component_prefixes=prefix)
+                    remaining = extent.end
+                    while remaining:
+                        raw = extent.stream.readline(remaining)
+                        if not raw:
+                            raise LogSnapshotExpired
+                        codec = "utf-8-sig" if remaining == extent.end else "utf-8"
+                        remaining -= len(raw)
+                        line = raw.decode(codec, errors="replace").replace("\r\n", "\n")
+                        if keep(line):
+                            display = redact(line) if redact else line
+                            if not needle or needle in display.casefold():
+                                yield display
 
             lines, has_more = newest_matching_page(matching_lines, offset=offset, limit=limit)
         else:
-            newest = list(islice(_reverse_snapshot_lines(stream, end), offset, offset + limit + 1))
+            reverse_lines = chain.from_iterable(_reverse_snapshot_lines(e.stream, e.end) for e in extents)
+            newest = list(islice(reverse_lines, offset, offset + limit + 1))
             has_more = len(newest) > limit
             lines = newest[:limit][::-1]
             if redact:
                 lines = [redact(line) for line in lines]
-        if _snapshot_fingerprint(stream, end) != current_fingerprint:
-            raise LogSnapshotExpired
+        _check_log_extents(path, paths, extents)
         page.update(lines=lines, returned=len(lines), has_more=has_more,
                     next_offset=offset + len(lines) if has_more else None)
         return page
