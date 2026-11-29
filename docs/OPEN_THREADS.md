@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Structured Config verified in disposable profiles (2026-11-29).** The audit now records 522 fields checked through confirmed saves and CLI reads in default and named profiles. The newest run covered structured routes and fallback lists, MoA, auxiliary model settings, and llama-server discovery ports. Continue remaining field groups and live-vault validation. [Structured Config evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Config choice and list sweep expanded (2026-11-29).** The audit now has 505 distinct fields with confirmed dashboard saves and independent CLI reads in both profiles, alongside separate model, voice-shortcut and proxy-source evidence. Continue the remaining specialized and dependent fields and live-vault validation. [Config choice and list evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Config scalar sweep expanded (2026-11-29).** Across three sweeps, 420 settings passed confirmed dashboard saves and independent CLI reads in both profiles, alongside the separate model and shortcut checks. Continue the remaining string, select, list, and specialized field checks plus live-vault validation. The ordinary CLI Config read still masks the recording shortcut. The audit read the exact known non-secret field with the CLI’s explicit raw option. [Config scalar sweep and shortcut evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
