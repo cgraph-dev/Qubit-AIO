@@ -4423,14 +4423,19 @@ def _resolve_max_parallel_workers() -> Optional[int]:
     try:
         _env_par = cron_env_setting("HERMES_CRON_MAX_PARALLEL").strip()
         if _env_par:
-            return int(_env_par) or None
+            limit = int(_env_par)
+            if limit < 0:
+                raise ValueError("negative worker limit")
+            return limit or None
     except (ValueError, TypeError):
-        logger.warning("Invalid HERMES_CRON_MAX_PARALLEL value; defaulting to unbounded")
+        logger.warning("Invalid HERMES_CRON_MAX_PARALLEL value; checking the profile setting")
     with contextlib.suppress(Exception):
         _ucfg = load_config() or {}
         _cfg_par = (_ucfg.get("cron", {}) if isinstance(_ucfg, dict) else {}).get("max_parallel_jobs")
-        if _cfg_par is not None:
-            return int(_cfg_par) or None
+        if type(_cfg_par) is int or isinstance(_cfg_par, str):
+            limit = int(_cfg_par)
+            if limit > 0:
+                return limit
     return None
 
 
