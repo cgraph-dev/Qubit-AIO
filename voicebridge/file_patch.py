@@ -1092,6 +1092,15 @@ def capability_name() -> str:
     return "local.apply_patch"
 
 
+def file_approval_lock(cfg: Any):
+    """Serialize dashboard file approval replay and denial for one state store."""
+    from filelock import FileLock
+
+    state = Path(cfg.state_dir())
+    state.mkdir(parents=True, exist_ok=True)
+    return FileLock(str(state / "file-approvals.lock"), timeout=10)
+
+
 def mkdir_capability_name() -> str:
     """Broker capability id for confined directory creation."""
     return "local.files_mkdir"

@@ -53,6 +53,37 @@ def _confinement_ok():
 BLOB = b"\x00\x01\x02PNG\xff\xfe\x00binary\x80\x81payload\x00"
 
 
+@pytest.mark.parametrize(("handler_name", "fields"), [
+    ("h_files_mkdir", {}),
+    ("h_files_upload", {"content": "fixture"}),
+    ("h_files_upload", {"content_binary": BLOB}),
+])
+def test_declined_file_approval_cannot_be_reused(tmp_path, monkeypatch,
+                                               handler_name, fields):
+    from voicebridge import qubit_compat as HC
+    from voicebridge.dashboard_ops import _journal
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    root = tmp_path / "project"
+    root.mkdir()
+    _project(cfg, root)
+    target = root / "declined"
+    handler = getattr(HC, handler_name)
+    payload = {"path": str(target), **fields}
+    status, stage = handler(cfg, {}, payload, {})
+    assert status == 409
+    cancelled_id = stage["confirmation_id"]
+    status, sibling = handler(cfg, {}, payload, {})
+    assert status == 409
+
+    status, cancelled = HC.h_ops_cancel(cfg, {}, {"confirmation_id": cancelled_id}, {})
+    assert status == 200 and cancelled["receipt"]["cancelled"] == 1
+    assert {approval.id for approval in _journal(cfg).pending()} == {sibling["confirmation_id"]}
+    status, replay = handler(cfg, {}, {**payload, "confirmation_id": cancelled_id}, {})
+    assert status == 409 and replay["code"] == "REPLAYED_CONFIRMATION"
+    assert not target.exists()
+
+
 # ------------------------------------------------------------- confirmation
 def test_binary_write_requires_confirmation(tmp_path, monkeypatch):
     if not _confinement_ok():

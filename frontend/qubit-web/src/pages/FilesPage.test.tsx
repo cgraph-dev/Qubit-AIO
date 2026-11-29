@@ -96,6 +96,8 @@ describe("FilesPage folder confirmation", () => {
   it("closes the editor while confirmation is pending and restores the draft on decline", async () => {
     const { ConfirmRequiredError } = await import("@/lib/api");
     const settle = vi.fn();
+    const cancel = vi.fn(async () => Response.json({ state: "CANCELLED", ok: true }));
+    vi.stubGlobal("fetch", cancel);
     apiMocks.listFiles.mockResolvedValue({
       ok: true, root: "/repo", path: "/repo", locked_root: "/repo", entries: [],
     });
@@ -125,6 +127,10 @@ describe("FilesPage folder confirmation", () => {
     await waitFor(() => input()?.getAttribute("value") === "audit-folder");
     expect(confirmation()).toBeNull();
     expect(settle).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("/api/ops/cancel"),
+      expect.objectContaining({ body: JSON.stringify({ confirmation_id: "folder-stage" }) }),
+    );
     expect(apiMocks.createDirectory).toHaveBeenCalledExactlyOnceWith("/repo/audit-folder");
   });
 });
@@ -167,6 +173,45 @@ describe("FilesPage root-level download path resolution", () => {
 
     await waitFor(() => apiMocks.readFile.mock.calls.length > 0);
     expect(apiMocks.readFile).toHaveBeenCalledWith("/repo/AGENTS.md");
+  });
+});
+
+describe("FilesPage batch upload", () => {
+  it("refreshes saved files when the next upload is declined", async () => {
+    const { ConfirmRequiredError } = await import("@/lib/api");
+    const settle = vi.fn();
+    const cancel = vi.fn(async () => Response.json({ state: "CANCELLED", ok: true }));
+    vi.stubGlobal("fetch", cancel);
+    const listing = { ok: true, root: "/repo", path: "/repo", entries: [] };
+    const saved = {
+      name: "first.bin", path: "/repo/first.bin", is_directory: false, size: 1, mtime: 0,
+    };
+    apiMocks.listFiles.mockResolvedValue(listing);
+    apiMocks.uploadFile
+      .mockImplementationOnce(async () => {
+        apiMocks.listFiles.mockResolvedValue({ ...listing, entries: [saved] });
+      })
+      .mockRejectedValueOnce(new ConfirmRequiredError("Confirm second upload", "second", settle));
+    await renderFiles();
+    await waitFor(() => container.textContent?.includes("Drop files here") === true);
+    const dropZone = container.querySelector('[aria-label="Upload files"]')!.parentElement!;
+    const drop = new Event("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(drop, "dataTransfer", {
+      value: { files: [new File(["a"], "first.bin"), new File(["b"], "second.bin")] },
+    });
+    await act(async () => { dropZone.dispatchEvent(drop); });
+    const decline = () => document.querySelector<HTMLElement>(".qm-confirm-dialog__cancel");
+    await waitFor(() => decline() !== null);
+    await act(async () => { decline()?.click(); });
+
+    await waitFor(() => container.querySelector('[aria-label="Download first.bin"]') !== null);
+    expect(container.querySelector('[aria-label="Download second.bin"]')).toBeNull();
+    expect(document.body.textContent).toContain("1 of 2 files uploaded. Upload cancelled");
+    expect(settle).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("/api/ops/cancel"),
+      expect.objectContaining({ body: JSON.stringify({ confirmation_id: "second" }) }),
+    );
   });
 });
 
