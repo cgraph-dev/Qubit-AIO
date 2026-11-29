@@ -99,6 +99,44 @@ def test_page_analytics_backing_route(tmp_path, monkeypatch):
     _dispatch(_cfg(tmp_path, monkeypatch), "/api/analytics")
 
 
+def test_analytics_counts_every_model_and_uses_the_selected_profile(tmp_path, monkeypatch):
+    from contextlib import closing
+    import sqlite3
+    import time
+
+    from voicebridge import qubit_compat as HC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    runtime = tmp_path / "runtime"
+    work = runtime / "profiles" / "work"
+    work.mkdir(parents=True)
+    (work / "config.yaml").write_text("{}\n")
+    monkeypatch.setenv("QUBIT_HOME", str(runtime))
+    now = time.time() - 60
+    default_rows = [(now, "default-only", "p", 999)]
+    work_rows = [(now, f"model-{i}", "p", i + 1) for i in range(67)]
+    work_rows.append((now, "model-0", "second-provider", 20))
+    for home, rows in ((runtime, default_rows), (work, work_rows)):
+        with closing(sqlite3.connect(home / "state.db")) as db, db:
+            db.execute("CREATE TABLE sessions (started_at REAL, model TEXT, "
+                       "billing_provider TEXT, input_tokens INTEGER)")
+            db.executemany("INSERT INTO sessions VALUES (?, ?, ?, ?)", rows)
+
+    route = "/api/analytics/usage"
+    status, default = HC.dispatch(cfg, "GET", route, {"profile": "default"}, {})
+    assert status == 200 and default["totals"]["total_input"] == 999
+    status, usage = HC.dispatch(cfg, "GET", route, {"profile": "work"}, {})
+    assert status == 200 and usage["totals"]["total_input"] == sum(row[3] for row in work_rows)
+    assert len(usage["by_model"]) == 67
+    first = next(row for row in usage["by_model"] if row["model"] == "model-0")
+    assert first["input_tokens"] == 21 and first["sessions"] == 2
+    status, models = HC.dispatch(cfg, "GET", "/api/analytics/models", {"profile": "work"}, {})
+    assert status == 200 and len(models["models"]) == 68
+    assert models["totals"]["distinct_models"] == 67
+    status, _ = HC.dispatch(cfg, "GET", route, {"profile": "missing-fixture"}, {})
+    assert status == 404
+
+
 def test_page_models_backing_route(tmp_path, monkeypatch):
     _dispatch(_cfg(tmp_path, monkeypatch), "/api/model/info")
 
