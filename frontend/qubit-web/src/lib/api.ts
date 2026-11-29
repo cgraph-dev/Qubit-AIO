@@ -1411,9 +1411,10 @@ export const api = {
     if (params.search && params.search.trim()) qs.set("search", params.search.trim());
     return fetchJSON<LogsResponse>(`/api/logs?${qs.toString()}`);
   },
-  getAnalytics: (days: number, profile = getManagementProfile()) =>
+  getAnalytics: (days: number, profile = getManagementProfile(), signal?: AbortSignal) =>
     fetchJSON<AnalyticsResponse>(
       appendProfileParam(`/api/analytics/usage?days=${days}`, profile),
+      { signal },
     ),
   getModelsAnalytics: (days: number, profile = getManagementProfile()) =>
     fetchJSON<ModelsAnalyticsResponse>(

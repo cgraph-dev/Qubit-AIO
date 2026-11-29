@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -29,6 +29,7 @@ import {
   SettingsSummary,
 } from "@/components/console-ui";
 import { usePageHeader } from "@/contexts/usePageHeader";
+import { ProfileContext } from "@/contexts/profile-context";
 import { useI18n } from "@/i18n";
 import { PluginSlot } from "@/plugins";
 import { Link } from "react-router";
@@ -483,41 +484,63 @@ function HiddenState() {
 }
 
 export default function AnalyticsPage() {
+  const { profile } = useContext(ProfileContext);
   const [days, setDays] = useState(30);
-  const [data, setData] = useState<AnalyticsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<{
+    profile: string;
+    days: number;
+    data?: AnalyticsResponse;
+    error?: string;
+  }>();
+  const [pending, setPending] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const current = result?.profile === profile && result.days === days ? result : null;
+  const data = current?.data ?? null;
+  const loading = pending || current === null;
+  const error = pending ? null : current?.error;
   // Gated on `dashboard.show_token_analytics` (default off).  When off the
   // page renders a settings section explaining the gate instead of fetching
   // analytics — the local token counts exclude auxiliary calls and provider
   // retries, so they diverge from provider billing in ways that mislead users.
-  const [showTokens, setShowTokens] = useState<boolean | null>(null);
+  const [visibility, setVisibility] = useState<{ profile: string; enabled: boolean }>();
+  const showTokens = visibility?.profile === profile ? visibility.enabled : null;
   const { t } = useI18n();
   const { setAfterTitle, setEnd } = usePageHeader();
 
   useEffect(() => {
+    let cancelled = false;
     api
-      .getConfig()
+      .getConfig(profile)
       .then((cfg) => {
         const dash = (cfg?.dashboard ?? {}) as { show_token_analytics?: unknown };
-        setShowTokens(dash.show_token_analytics === true);
+        if (!cancelled) setVisibility({ profile, enabled: dash.show_token_analytics === true });
       })
-      .catch(() => setShowTokens(false));
-  }, []);
+      .catch(() => {
+        if (!cancelled) setVisibility({ profile, enabled: false });
+      });
+    return () => { cancelled = true; };
+  }, [profile]);
 
   const load = useCallback(() => {
     if (!showTokens) return;
-    setLoading(true);
-    setError(null);
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setPending(true);
     api
-      .getAnalytics(days)
-      .then(setData)
+      .getAnalytics(days, profile, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setResult({ profile, days, data });
+      })
       .catch((err) => {
-        setError(String(err));
+        if (controller.signal.aborted) return;
+        setResult({ profile, days, error: String(err) });
         emitFx("error");
       })
-      .finally(() => setLoading(false));
-  }, [days, showTokens]);
+      .finally(() => {
+        if (!controller.signal.aborted) setPending(false);
+      });
+  }, [days, profile, showTokens]);
 
   useLayoutEffect(() => {
     // Period selector + refresh both live in afterTitle so the controls
@@ -562,6 +585,7 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     load();
+    return () => request.current?.abort();
   }, [load]);
 
   const isEmpty =

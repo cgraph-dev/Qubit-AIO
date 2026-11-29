@@ -1290,7 +1290,8 @@ class QubitSessionStore:
                 "authority": AUTHORITY}
 
 
-def analytics_usage(cfg: Any = None, *, days: int = 30
+def analytics_usage(cfg: Any = None, *, days: int = 30,
+                    runtime_home: Optional[Path] = None
                     ) -> Optional[Dict[str, Any]]:
     """Read-only usage aggregates from the canonical ``state.db``.
 
@@ -1299,7 +1300,13 @@ def analytics_usage(cfg: Any = None, *, days: int = 30
     columns are summed from the ``sessions`` table (the same store every
     surface reads), so the analytics fallback is not a shadow of zeros.
     """
-    path = qubit_state_db_path(cfg)
+    if runtime_home is None:
+        path = qubit_state_db_path(cfg)
+    else:
+        from .qubit_runtime import assert_safe_test_home
+
+        assert_safe_test_home(runtime_home)
+        path = refuse_external_state_db(runtime_home / STATE_DB_FILENAME)
     if not path.is_file():
         return None
     import sqlite3
@@ -1309,6 +1316,7 @@ def analytics_usage(cfg: Any = None, *, days: int = 30
     except sqlite3.Error:
         return None
     try:
+        conn.execute("BEGIN")
         tables = {r[0] for r in conn.execute(
             "select name from sqlite_master where type='table'")}
         if "sessions" not in tables:
@@ -1360,7 +1368,7 @@ def analytics_usage(cfg: Any = None, *, days: int = 30
             f"coalesce(sum({c('tool_call_count')}),0), "
             f"coalesce(max({c('started_at')}),0) "
             f"from sessions where coalesce({c('started_at')},0) >= ? "
-            f"group by m, p order by 9 desc, 3 desc limit 50",
+            f"group by m, p order by 9 desc, 3 desc, m, p",
             (since,)).fetchall()
     finally:
         conn.close()
