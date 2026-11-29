@@ -567,6 +567,67 @@ def test_default_config_can_save_native_values_equal_to_bridge_defaults(tmp_path
         ui.stop()
 
 
+@pytest.mark.parametrize("profile", ["default", "work"])
+def test_config_detection_ports_validate_before_confirmation(tmp_path, monkeypatch, profile):
+    import yaml
+
+    root = tmp_path / "runtime"
+    home = root if profile == "default" else root / "profiles" / profile
+    home.mkdir(parents=True)
+    config = home / "config.yaml"
+    config.write_text("local_runtime:\n  detect_ports: [18080]\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    path = f"/agent/api/config?profile={profile}"
+    try:
+        for value in (["not-a-port"], [True], [1.5], [0], [65536], "18081"):
+            code, response = _req(port, "PUT", path, {"config": {"local_runtime": {"detect_ports": value}}})
+            assert code == 403 and _json_body(response)["code"] == "BAD_CONFIG_TYPE"
+        assert yaml.safe_load(config.read_text())["local_runtime"]["detect_ports"] == [18080]
+        patch = {"config": {"local_runtime": {"detect_ports": ["18081", 18082]}}}
+        code, response = _req(port, "PUT", path, patch)
+        assert code == 409
+        code, response = _req(
+            port, "PUT", path, {**patch, "confirmation_id": _json_body(response)["confirmation_id"]},
+        )
+        assert code == 200 and _json_body(response)["applied_to_home"]
+        code, response = _req(port, "GET", path)
+        assert code == 200 and _json_body(response)["local_runtime"]["detect_ports"] == [18081, 18082]
+        assert yaml.safe_load(config.read_text())["local_runtime"]["detect_ports"] == [18081, 18082]
+    finally:
+        ui.stop()
+
+
+@pytest.mark.parametrize("profile", ["default", "work"])
+def test_config_first_moa_preset_edit_preserves_sibling_fields(tmp_path, monkeypatch, profile):
+    import yaml
+    from qubit_cli.config import DEFAULT_CONFIG
+
+    root = tmp_path / "runtime"
+    home = root if profile == "default" else root / "profiles" / profile
+    home.mkdir(parents=True)
+    config = home / "config.yaml"
+    config.write_text("{}\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    path = f"/agent/api/config?profile={profile}"
+    refs = [{"provider": "openrouter", "model": "openai/gpt-4o-mini"}]
+    patch = {"config": {"moa": {"presets": {"default": {"reference_models": refs}}}}}
+    try:
+        code, response = _req(port, "PUT", path, patch)
+        assert code == 409
+        code, response = _req(
+            port, "PUT", path, {**patch, "confirmation_id": _json_body(response)["confirmation_id"]},
+        )
+        assert code == 200 and _json_body(response)["applied_to_home"]
+        code, response = _req(port, "GET", path)
+        expected = {**DEFAULT_CONFIG["moa"]["presets"]["default"], "reference_models": refs}
+        assert code == 200 and _json_body(response)["moa"]["presets"]["default"] == expected
+        assert yaml.safe_load(config.read_text())["moa"]["presets"]["default"] == expected
+    finally:
+        ui.stop()
+
+
 def test_profile_gateway_and_log_reads_over_http(tmp_path, monkeypatch):
     from voicebridge import gateway_supervisor as GS
     from voicebridge import qubit_runtime

@@ -17797,6 +17797,20 @@ def _apply_config_form_model(data: Dict[str, Any], values: Dict[str, Any]) -> No
     _apply_model_context_override(data, values)
 
 
+def _prepare_moa_preset_edit(data: Dict[str, Any], values: Dict[str, Any]) -> bool:
+    if not any(key.startswith("moa.presets.") for key in values):
+        return False
+    moa = data.get("moa")
+    if not isinstance(moa, dict):
+        moa = {}
+        data["moa"] = moa
+    if "presets" not in moa:
+        from qubit_cli.config import DEFAULT_CONFIG
+
+        moa["presets"] = copy.deepcopy(DEFAULT_CONFIG["moa"]["presets"])
+    return True
+
+
 def _persist_overrides_to_home(values: Dict[str, Any], cfg: Any = None) -> bool:
     """Merge non-secret overrides into the Qubit runtime home ``config.yaml``.
 
@@ -17823,6 +17837,9 @@ def _persist_overrides_to_home(values: Dict[str, Any], cfg: Any = None) -> bool:
             loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
             if isinstance(loaded, dict):
                 data = loaded
+        if any(key.startswith("moa.presets.") for key in values):
+            qubit_runtime.ensure_path()
+            _prepare_moa_preset_edit(data, values)
         for dotted, value in values.items():
             if dotted in _NATIVE_MODEL_FORM_FIELDS:
                 continue
@@ -17915,9 +17932,10 @@ def _save_scoped_config(home: Path, values: Dict[str, Any]) -> Tuple[int, Dict[s
             _set_dotted(patch, key, value)
     with _settings_config_scope(home), _CONFIG_MUTATION_LOCK, config_write_lock(home / "config.yaml"):
         raw = require_readable_config_before_write()
+        edits_presets = _prepare_moa_preset_edit(raw, values)
         merged = _deep_merge(raw, patch)
         _apply_config_form_model(merged, values)
-        save_config(merged)
+        save_config(merged, preserve_keys={("moa", "presets")} if edits_presets else None)
         actual = _flatten_config(_scoped_config_record(home))
     if any(actual.get(key) != value for key, value in values.items()):
         return 409, {"ok": False, "code": "CONFIG_READBACK_MISMATCH",
@@ -17964,6 +17982,18 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     # An own-export round-trips redacted placeholders; never treat them as a
     # secret write attempt (and never persist them).
     values = {k: v for k, v in values.items() if v != "[REDACTED]"}
+    if "local_runtime.detect_ports" in values:
+        from . import qubit_runtime
+
+        qubit_runtime.ensure_path()
+        from qubit_cli.local_runtime.detect import parse_probe_ports
+
+        try:
+            values["local_runtime.detect_ports"] = list(parse_probe_ports(
+                values["local_runtime.detect_ports"], strict=True,
+            ))
+        except ValueError as exc:
+            return _gate("BAD_CONFIG_TYPE", str(exc), "GET /api/config/schema")
     if not values:
         return _gate("CONFIG_NO_FIELDS",
                      "config write carried only redacted placeholders; nothing "
