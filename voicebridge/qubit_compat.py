@@ -18010,9 +18010,15 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                 bucket = served_values.setdefault(key, [])
                 if value not in bucket:
                     bucket.append(value)
-    if isinstance(native_record, dict):
-        for key in _NATIVE_MODEL_FORM_FIELDS & native_record.keys():
-            served_values[key] = [native_record[key]]
+    if isinstance(native_record, dict) and cfg.get("webui", "qubit_backend", default=True):
+        from .webui import _fill_config_defaults
+
+        # The default Settings read prefers the native record. The fallback
+        # defaults can help recognize legacy secret placeholders, but an
+        # ordinary edit must be compared with the value the form received.
+        for key, value in _flatten_config(_fill_config_defaults(native_record)).items():
+            if not _is_secret_key(key):
+                served_values[key] = [value]
     # Reject unknown keys and mistyped values against the real schema instead of
     # persisting an arbitrary key and reporting fabricated success. This runs
     # BEFORE the secret-shape filter: a bogus key ending in ``_key``/``_token``
