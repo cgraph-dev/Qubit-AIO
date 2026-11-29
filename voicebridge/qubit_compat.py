@@ -17861,8 +17861,8 @@ def _scoped_config_record(home: Path) -> Dict[str, Any]:
 
 
 def _save_scoped_config(home: Path, values: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
-    from filelock import FileLock
     from qubit_cli.config import is_managed, save_config, _deep_merge, require_readable_config_before_write
+    from qubit_cli.config_backend import config_write_lock
     from qubit_cli.web_server import _CONFIG_MUTATION_LOCK
     from qubit_cli.web_server_config import _denormalize_config_from_web
 
@@ -17872,9 +17872,7 @@ def _save_scoped_config(home: Path, values: Dict[str, Any]) -> Tuple[int, Dict[s
     patch: Dict[str, Any] = {}
     for key, value in values.items():
         _set_dotted(patch, key, value)
-    # The in-process lock is shared with native dashboard handlers. The file
-    # lock also protects the read and merge when two listeners share this home.
-    with _settings_config_scope(home), _CONFIG_MUTATION_LOCK, FileLock(home / "config.yaml.lock", timeout=10):
+    with _settings_config_scope(home), _CONFIG_MUTATION_LOCK, config_write_lock(home / "config.yaml"):
         raw = require_readable_config_before_write()
         save_config(_deep_merge(raw, _denormalize_config_from_web(patch)))
         actual = _flatten_config(_scoped_config_record(home))
@@ -18067,45 +18065,47 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
             return _save_scoped_config(home, values)
         except Exception as exc:
             return _settings_profile_error(exc)
+    from qubit_cli.config_backend import config_write_lock
     from qubit_cli.web_server import _CONFIG_MUTATION_LOCK
+    from .qubit_runtime import runtime_home_for_cfg
 
     path = _config_overrides_path(cfg)
-    with _CONFIG_MUTATION_LOCK:
-        try:
+    try:
+        with _CONFIG_MUTATION_LOCK, config_write_lock(runtime_home_for_cfg(cfg) / "config.yaml"):
             previous = _load_json_store(_config_overrides_read_path(cfg))
             merged = dict(previous)
             merged.update(values)
             _save_json_store(path, merged)
-        except Exception as exc:
-            return _fail(exc)
-        # The store changed: drop every config/model/toolset snapshot before any
-        # later best-effort step can fail, so the next read cannot serve the old
-        # tree.
-        _rc.invalidate("config")
-        _rc.invalidate("model_info")
-        _rc.invalidate("toolsets")
-        # B-03 runtime consumer: also merge into the Qubit runtime home config so
-        # the vendored runtime / CLI / voice actually read the applied settings.
-        applied_to_home = _persist_overrides_to_home(values, cfg)
-        _audit("config_apply", "dashboard:user",
-               {"keys": sorted(values)[:20], "count": len(values),
-                "home_applied": applied_to_home})
-        # The dashboard serves its boot-loaded record merged with overrides, so a
-        # PUT would otherwise be invisible to running code until restart. Refresh
-        # the in-process record in place (the same object every holder reads) so
-        # per-request readers converge immediately. Separate OS processes (the
-        # gateway, helper services) and boot-built singletons still read config
-        # at boot — reported honestly below instead of implied.
-        try:
-            live_data = getattr(cfg, "data", None)
-            if isinstance(live_data, dict):
-                for dotted, value in values.items():
-                    try:
-                        _set_dotted(live_data, dotted, value)
-                    except Exception:
-                        continue
-        except Exception:
-            pass
+            # The store changed: drop every config/model/toolset snapshot before any
+            # later best-effort step can fail, so the next read cannot serve the old
+            # tree.
+            _rc.invalidate("config")
+            _rc.invalidate("model_info")
+            _rc.invalidate("toolsets")
+            # B-03 runtime consumer: also merge into the Qubit runtime home config so
+            # the vendored runtime / CLI / voice actually read the applied settings.
+            applied_to_home = _persist_overrides_to_home(values, cfg)
+            _audit("config_apply", "dashboard:user",
+                   {"keys": sorted(values)[:20], "count": len(values),
+                    "home_applied": applied_to_home})
+            # The dashboard serves its boot-loaded record merged with overrides, so a
+            # PUT would otherwise be invisible to running code until restart. Refresh
+            # the in-process record in place (the same object every holder reads) so
+            # per-request readers converge immediately. Separate OS processes (the
+            # gateway, helper services) and boot-built singletons still read config
+            # at boot — reported honestly below instead of implied.
+            try:
+                live_data = getattr(cfg, "data", None)
+                if isinstance(live_data, dict):
+                    for dotted, value in values.items():
+                        try:
+                            _set_dotted(live_data, dotted, value)
+                        except Exception:
+                            continue
+            except Exception:
+                pass
+    except Exception as exc:
+        return _fail(exc)
     return _ok(ok=True, config=values, count=len(values),
                applied_to_home=applied_to_home,
                path=str(path),

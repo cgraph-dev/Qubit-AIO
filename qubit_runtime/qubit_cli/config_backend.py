@@ -462,6 +462,15 @@ def config_exists(config_path: PathLike) -> bool:
     return backend.exists(home)
 
 
+def config_write_lock(config_path: PathLike):
+    """Lock a profile's read-modify-write transaction across CLI and dashboard processes."""
+    from qubit_cli.auth import _file_lock
+
+    path = Path(config_path)
+    lock_path = path.with_name(f"{path.name}.lock")
+    return _file_lock(lock_path, threading.local(), 10.0, f"Timed out waiting to write {path}")
+
+
 def write_config_document(config_path: PathLike, document: dict, *, extra_content_on_create: Optional[str] = None) -> None:
     """Replace a config file's document (comment-preserving merge for the file backend)."""
     backend, home = _route(config_path)
