@@ -76,3 +76,28 @@ def test_a_copied_dir_with_no_identity_files_borrows_neither_the_process_record_
     pooled = fake_root / "profiles" / "eagle"
     pooled.mkdir(parents=True)
     assert status.multiplexer_liveness_for_profile(pooled) is not None
+
+
+def test_named_standalone_host_keeps_its_own_gateway_controls(fake_root, monkeypatch):
+    from gateway import host_topology
+    from qubit_cli.web_server_gateway import _has_own_gateway
+
+    _alive(monkeypatch)
+    home = fake_root / "profiles" / "eagle"
+    home.mkdir(parents=True)
+    runtime_path = home / "gateway_state.json"
+    runtime = _live_record(home)
+    monkeypatch.setattr(
+        host_topology, "host_gateway_topology",
+        lambda: host_topology.HostGatewayTopology(
+            pid=_LIVE_PID, profiles=("eagle",), source="host_record", home=home,
+        ),
+    )
+    runtime_path.write_text(json.dumps(runtime), encoding="utf-8")
+    assert status.multiplexer_liveness_for_profile(home) == (_LIVE_PID, runtime)
+    assert not _has_own_gateway(home)
+
+    runtime["multiplex_standalone_reason"] = "this profile is standalone"
+    runtime_path.write_text(json.dumps(runtime), encoding="utf-8")
+    assert status.multiplexer_liveness_for_profile(home) is None
+    assert _has_own_gateway(home)
