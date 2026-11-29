@@ -389,6 +389,38 @@ def test_named_config_save_waits_for_the_profile_writer_lock(tmp_path, monkeypat
         ui.stop()
 
 
+@pytest.mark.parametrize("profile", ["default", "work"])
+def test_config_context_override_sets_and_clears_native_model_key(tmp_path, monkeypatch, profile):
+    import yaml
+
+    root = tmp_path / "runtime"
+    home = root if profile == "default" else root / "profiles" / profile
+    home.mkdir(parents=True)
+    config_path = home / "config.yaml"
+    model = {"default": "fixture-model", "provider": "custom", "base_url": "http://127.0.0.1:1/v1"}
+    config_path.write_text(yaml.safe_dump({"model": model}))
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    path = f"/agent/api/config?profile={profile}"
+    try:
+        for value in (32768, 0):
+            patch = {"config": {"model_context_length": value}}
+            code, pending = _req(port, "PUT", path, patch)
+            assert code == 409
+            code, result = _req(
+                port, "PUT", path, {**patch, "confirmation_id": _json_body(pending)["confirmation_id"]},
+            )
+            assert code == 200 and _json_body(result)["applied_to_home"]
+            code, saved = _req(port, "GET", path)
+            assert code == 200 and _json_body(saved)["model_context_length"] == value
+            stored = yaml.safe_load(config_path.read_text())
+            expected = {**model, "context_length": value} if value else model
+            assert stored["model"] == expected
+            assert "model_context_length" not in stored
+    finally:
+        ui.stop()
+
+
 def test_profile_gateway_and_log_reads_over_http(tmp_path, monkeypatch):
     from voicebridge import gateway_supervisor as GS
     from voicebridge import qubit_runtime
