@@ -3876,5 +3876,25 @@
       "sha256": "244b6dc45bb739b8d2230220d6ddbc0445c6e627efc386b7317c8ad96d9cdc3f",
       "source_head": "f87c20b9447d9d1ea7986043c7145de3e6a43683"
     }
+  },
+  "current_reports_and_large_profile_analytics": {
+    "date": "2026-11-29",
+    "base": "85af2296a",
+    "fix": "05bdfaf77",
+    "checklist": "17 of 30 complete. The combined Logs, Files, Reports and Analytics row is complete at the disposable verification scope specified by the checklist.",
+    "baseline": "Report summary search missed mixed-case values. Named Analytics requests returned the listener profile. Both model breakdowns stopped at 50 provider rows, and the model count used the size of the truncated list.",
+    "reports": "Authenticated HTTP matched the stored report across index, case-insensitive summary search, platform filter, detail, HTML, exact asset bytes, and the manifest inside the ZIP export. It rejected an unauthenticated index request and returned 404 for a missing report. Chromium displayed the saved report summary.",
+    "analytics": "Independent Python aggregation of 60,000 default and 257 named SQLite rows matched all returned totals, calendar days, per-model rows, and model-provider pairs for 7-, 30-, and 90-day periods. Shared session IDs across profiles did not affect isolation. The default 90-day window included 54,000 sessions and 201 model-provider pairs across 67 distinct model names. An unknown profile returned 404.",
+    "browser": "Chromium held real 7-day and default-profile 30-day responses while selecting the 90-day window and the named profile. The page ignored the superseded responses and displayed 54,000 and 90 sessions for the newer selections.",
+    "focused_tests": {
+      "backend": 13,
+      "frontend_production_build": "pass"
+    },
+    "deployment": {
+      "status": "READY",
+      "chunk": "AnalyticsPage-B6bDTWRh.js",
+      "sha256": "d0f5bba3b964d320d692295deae26592d70903d687e18ce5b7f4d1acad997f1f",
+      "source_head": "97490a1651afbac206535305ed58aa9d06d5cb7d"
+    }
   }
 }
