@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Desktop and runtime Config fields (2026-11-29).** The audit records 744 settings checked through confirmed dashboard saves and CLI reads in both profiles. The desktop check resolved launcher options without opening Electron or testing a host keyring. Continue remaining settings and live-vault validation. The live gateway restart remains pending. [Desktop keyring and Config field evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **OpenTelemetry Config round-trip (2026-11-29).** The audit records 687 fields checked through confirmed dashboard saves and CLI reads in both profiles. The two telemetry labels also reached the exporter resource builder. Saves made with the earlier dashboard may have created nested keys and need to be entered again to apply. Continue the remaining Config fields and live-vault validation. The live gateway restart remains pending. [OpenTelemetry Config evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Runtime Config field sweep (2026-11-29).** The audit records 685 fields checked through confirmed dashboard saves and independent CLI reads in both profiles. Fix OpenTelemetry literal-dot resource attribute paths and confirm which labels the exporter owns. Continue remaining fields and live-vault validation. Apply the scheduler and turn-limit runtime changes when the live gateway is idle. [Runtime Config and turn-limit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
