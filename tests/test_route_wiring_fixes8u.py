@@ -421,6 +421,50 @@ def test_config_context_override_sets_and_clears_native_model_key(tmp_path, monk
         ui.stop()
 
 
+@pytest.mark.parametrize("profile", ["default", "work"])
+def test_config_model_edit_preserves_the_native_route(tmp_path, monkeypatch, profile):
+    import yaml
+
+    root = tmp_path / "runtime"
+    home = root if profile == "default" else root / "profiles" / profile
+    home.mkdir(parents=True)
+    config_path = home / "config.yaml"
+    model = {
+        "default": "fixture-model",
+        "provider": "custom",
+        "base_url": "${QUBIT_MODEL_TEST_ENDPOINT}",
+        "context_length": 32768,
+        "api_mode": "chat_completions",
+    }
+    config_path.write_text(yaml.safe_dump({"model": model}))
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    monkeypatch.setenv("QUBIT_MODEL_TEST_ENDPOINT", "http://127.0.0.1:1/v1")
+    ui, port = _live(tmp_path, monkeypatch)
+    path = f"/agent/api/config?profile={profile}"
+    patch = {"config": {"model": "fixture-next"}}
+    try:
+        code, pending = _req(port, "PUT", path, patch)
+        assert code == 409
+        code, result = _req(
+            port, "PUT", path, {**patch, "confirmation_id": _json_body(pending)["confirmation_id"]},
+        )
+        assert code == 200 and _json_body(result)["applied_to_home"]
+        assert yaml.safe_load(config_path.read_text())["model"] == {**model, "default": "fixture-next"}
+        code, result = _req(port, "GET", path)
+        assert code == 200 and _json_body(result)["model"] == "fixture-next"
+        assert _json_body(result)["model_context_length"] == 32768
+        config_path.write_text(yaml.safe_dump({
+            "model": {**model, "default": "fixture-from-cli", "context_length": 65536},
+        }))
+        code, result = _req(port, "GET", path)
+        assert code == 200 and _json_body(result)["model"] == "fixture-from-cli"
+        assert _json_body(result)["model_context_length"] == 65536
+        code, pending = _req(port, "PUT", path, patch)
+        assert code == 409 and _json_body(pending)["code"] == "CONFIRM_REQUIRED"
+    finally:
+        ui.stop()
+
+
 def test_profile_gateway_and_log_reads_over_http(tmp_path, monkeypatch):
     from voicebridge import gateway_supervisor as GS
     from voicebridge import qubit_runtime
