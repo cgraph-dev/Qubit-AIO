@@ -796,7 +796,8 @@ def test_staged_local_model_resolves_without_a_running_server(tmp_path, monkeypa
     assert "local model server" in error.lower(), error
 
 
-def test_external_server_on_a_configured_detect_port_is_used(tmp_path, monkeypatch, stub_server):
+@pytest.mark.parametrize("earlier_ports", ["", "bad-port, false, 65536, "])
+def test_external_server_on_a_configured_detect_port_is_used(tmp_path, monkeypatch, stub_server, earlier_ports):
     """A llama-server the user runs on a fixed non-default port is what `provider: llamacpp` resolves
     to when that port is declared in local_runtime.detect_ports — the knob is documented for exactly
     this, and every provider path called the endpoint resolver without a config (#116143, #116249)."""
@@ -808,7 +809,7 @@ def test_external_server_on_a_configured_detect_port_is_used(tmp_path, monkeypat
     monkeypatch.setenv("QUBIT_HOME", str(home))
     _stage_local_model(home, "ext-model")
     (home / "config.yaml").write_text(
-        f"local_runtime:\n  enabled: false\n  detect_ports: [{port}]\n", encoding="utf-8")
+        f"local_runtime:\n  enabled: false\n  detect_ports: [{earlier_ports}{port}]\n", encoding="utf-8")
     monkeypatch.setattr("qubit_cli.local_runtime.detect.DEFAULT_PROBE_PORTS", ())
 
     from qubit_cli.model_switch import switch_model
