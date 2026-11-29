@@ -689,6 +689,35 @@ def test_config_cron_worker_limit_validates_and_can_be_cleared(tmp_path, monkeyp
         ui.stop()
 
 
+@pytest.mark.parametrize("profile", ["default", "work"])
+def test_config_rejects_unparseable_agent_turn_limits(tmp_path, monkeypatch, profile):
+    root = tmp_path / "runtime"
+    home = root if profile == "default" else root / "profiles" / profile
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("agent:\n  max_turns: 32\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    path = f"/agent/api/config?profile={profile}"
+    try:
+        for value in ("1e309", "+inf", "misspelled", True):
+            code, response = _req(port, "PUT", path, {"config": {"agent": {"max_turns": value}}})
+            denied = _json_body(response)
+            assert code == 403 and denied["code"] == "BAD_CONFIG_VALUE"
+            assert "confirmation_id" not in denied
+        for value in ("unlimited", 24):
+            patch = {"config": {"agent": {"max_turns": value}}}
+            code, response = _req(port, "PUT", path, patch)
+            assert code == 409
+            code, response = _req(
+                port, "PUT", path, {**patch, "confirmation_id": _json_body(response)["confirmation_id"]},
+            )
+            assert code == 200 and _json_body(response)["applied_to_home"]
+            code, response = _req(port, "GET", path)
+            assert code == 200 and _json_body(response)["agent"]["max_turns"] == value
+    finally:
+        ui.stop()
+
+
 def test_profile_gateway_and_log_reads_over_http(tmp_path, monkeypatch):
     from voicebridge import gateway_supervisor as GS
     from voicebridge import qubit_runtime
