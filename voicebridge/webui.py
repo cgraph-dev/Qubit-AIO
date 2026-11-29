@@ -173,14 +173,19 @@ def _redact_served(obj: Any, _depth: int = 0,
 
 def _redact_settings_response(obj: Any) -> Any:
     safe = _redact_served(obj)
-    proxy = obj.get("proxy") if isinstance(obj, dict) else None
-    safe_proxy = safe.get("proxy") if isinstance(safe, dict) else None
-    if isinstance(proxy, dict) and isinstance(safe_proxy, dict):
-        source = proxy.get("credential_source")
-        # The Config dropdown displays a source selector. Put back only
-        # its two supported literals after the ordinary secret redaction.
-        if source in ("env", "bitwarden"):
-            safe_proxy["credential_source"] = source
+    if not isinstance(obj, dict) or not isinstance(safe, dict):
+        return safe
+    # Restore only declared selector labels after ordinary secret redaction.
+    selectors = (
+        ("proxy", "credential_source", ("env", "bitwarden")),
+        ("desktop", "password_store", ("auto", "gnome-libsecret", "kwallet", "kwallet5", "kwallet6", "basic")),
+    )
+    for section, field, choices in selectors:
+        raw_section, safe_section = obj.get(section), safe.get(section)
+        if isinstance(raw_section, dict) and isinstance(safe_section, dict):
+            value = raw_section.get(field)
+            if isinstance(value, str) and value in choices:
+                safe_section[field] = value
     return safe
 
 
