@@ -19944,12 +19944,11 @@ def _brokered_file_mutation(cfg: Any, capability: str, args: Dict[str, Any], *,
 
     cid = str(b.get("confirmation_id", "")
               or q.get("confirmation_id", "") or "").strip()
-    try:
-        broker = _file_write_broker(cfg)
-    except Exception as exc:
-        return _fail(exc), None
-
     if not cid:
+        try:
+            broker = _file_write_broker(cfg)
+        except Exception as exc:
+            return _fail(exc), None
         confirmation_id = ""
         try:
             rec = broker.issue_confirmation(capability, dict(args),
@@ -19962,8 +19961,13 @@ def _brokered_file_mutation(cfg: Any, capability: str, args: Dict[str, Any], *,
                 "confirmation_id": confirmation_id})
         return _staged(detail, confirmation_id), None
 
-    res = broker.execute(capability, dict(args), source="user",
-                         confirmation_id=cid, target=target)
+    try:
+        with FP.file_approval_lock(cfg):
+            res = _file_write_broker(cfg).execute(
+                capability, dict(args), source="user",
+                confirmation_id=cid, target=target)
+    except Exception as exc:
+        return _fail(exc), None
     if res.ok and str(res.output or "").strip():
         try:
             payload = json.loads(res.output)
