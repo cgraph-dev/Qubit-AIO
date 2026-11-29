@@ -3434,5 +3434,40 @@
     "proxy_selector": "Both source labels were selected and independently read back with the CLI in both profiles. No egress proxy or external secret source was started.",
     "focused_tests": "48 passed in the Config, redaction and read-cache selection.",
     "deployment": "Both disposable dashboards stopped. VoiceBridge restarted and authenticated health on port 8890 returned READY. The live messaging gateway remained active at PID 2603."
+  },
+  "current_config_structured_routes_and_ports": {
+    "date": "2026-11-29",
+    "commit": "4e60818f3",
+    "checklist": "16 of 30 complete. Remaining Config fields and live-vault account validation are open.",
+    "baseline": "Config accepted a nonnumeric detection port and endpoint detection raised ValueError. Editing reference_models in an implicit MoA preset materialized a sparse map and dropped the built-in aggregator from CLI read-back.",
+    "verification": "In disposable default and named profiles, invalid ports failed before approval. A confirmed numeric string became an integer in HTTP and CLI reads. The endpoint detector called the fixture on the saved port and still found it with an older malformed entry present. The built-in preset kept its untouched fields. Structured fallback, routing, and MoA lists restored the original values. The route matcher selected the expected fixture profile and ignored an unrelated chat ID. The sibling settings stayed at their original values.",
+    "fields_verified_in_both_profiles": [
+      "auxiliary.background_review.base_url",
+      "auxiliary.background_review.model",
+      "auxiliary.background_review.provider",
+      "auxiliary.background_review.reasoning_effort",
+      "auxiliary.monitor.base_url",
+      "auxiliary.monitor.model",
+      "auxiliary.monitor.provider",
+      "auxiliary.monitor.reasoning_effort",
+      "fallback_providers",
+      "gateway.profile_routes",
+      "local_runtime.detect_ports",
+      "moa.presets.default.aggregator.model",
+      "moa.presets.default.reference_models",
+      "moa.trace_dir",
+      "roles.model_tiers.detail.model",
+      "roles.model_tiers.detail.provider",
+      "roles.model_tiers.local.model"
+    ],
+    "successful_field_profile_pairs": {
+      "work": 17,
+      "default": 17
+    },
+    "focused_tests": {
+      "dashboard_config": 29,
+      "runtime_detection": 13
+    },
+    "deployment": "Disposable listeners stopped. VoiceBridge restarted and authenticated health on 8890 returned READY. The live messaging gateway remained active at PID 2603."
   }
 }
