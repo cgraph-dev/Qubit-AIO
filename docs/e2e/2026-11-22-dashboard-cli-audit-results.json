@@ -2813,5 +2813,16 @@
     "tests": "Thirteen focused Config and Keys tests passed. The regression holds the profile lock, starts a confirmed dashboard save, writes a separate change, then verifies that both changes are present after the waiting save completes.",
     "deployment": "VoiceBridge restarted from local merge 9dcc8bf96. Port 8890 reported READY and served Config and its authenticated schema. The messaging gateway PID stayed the same. Mutations were confined to the disposable profiles.",
     "remaining": "Default-listener and mixed CLI/dashboard writer concurrency, broader field coverage, supervisor-managed configuration application, and external vault resolution. Sixteen of thirty continuation rows are complete."
+  },
+  "current_default_config_and_cli_writer_concurrency": {
+    "date": "2026-11-29",
+    "baseline_revision": "eb1319a61",
+    "revision": "3ab9192dbc6efddbe90fc589d5714dcc81414d73",
+    "environment": "Two authenticated dashboard listeners shared an isolated default override store and fixture profile homes. A separate CLI process wrote to the named profile. A controlled pause after the dashboard read made the overlapping transactions reproducible.",
+    "baseline": "Both confirmed default saves returned HTTP 200 but the override JSON contained only one setting. The runtime YAML happened to retain both. In the named profile a CLI set also returned success, but its value reverted when the dashboard wrote its earlier snapshot.",
+    "patched": "Both listeners returned HTTP 200 and subsequently agreed that the two default edits persisted in the override JSON and runtime YAML. A separate CLI set and a separate CLI unset each survived an overlapping named dashboard write. Independent named HTTP, YAML and CLI read-back agreed. The default values stayed independent during the named edits.",
+    "tests": "Thirteen focused dashboard tests and seventy-five native CLI configuration tests passed.",
+    "deployment": "VoiceBridge restarted from active local merge 7cbbfe949. Port 8890 reported READY and served the authenticated Config schema. The production gateway PID stayed the same. All concurrent writes used disposable profiles.",
+    "remaining": "Broader settings field coverage, supervisor-managed configuration application, and external vault resolution. The combined Config, Keys and Approvals row remains open. Sixteen of thirty continuation rows are complete."
   }
 }

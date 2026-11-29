@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Default and mixed CLI Config saves rechecked (2026-11-29).** Default dashboard overrides and named CLI set and unset passed overlapping writes against independent listeners. Continue the broader field sweep, supervisor-managed application, and external vault resolution. [Config writer evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Config concurrency recheck (2026-11-29).** Two independent dashboard listeners now retain concurrent edits to the same named profile. Exact confirmation replay and CLI read-back passed. Continue the field sweep, default-listener and mixed CLI/dashboard producer concurrency, supervisor-managed application, and external vault resolution. [Config concurrency evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Named gateway startup and authority row closed (2026-11-29).** Offline adoption, saved receipt replay, scoped approvals, emergency stop and reset, and the explicit transfer of old history all passed in disposable profiles. The named gateway test used local Ollama for ordinary inference and a deterministic provider response for command approvals. [Named gateway authority evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
