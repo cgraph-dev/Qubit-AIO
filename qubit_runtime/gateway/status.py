@@ -1405,7 +1405,14 @@ def multiplexer_liveness_for_profile(profile_dir: Path) -> Optional[tuple[int, d
         return None
     if pid is None:
         return None
-    return pid, read_runtime_status(launch_home / "gateway_state.json") or {}
+    runtime = read_runtime_status(launch_home / "gateway_state.json") or {}
+    # A standalone gateway can own the host record when it is the only gateway
+    # running. Its own profile still has a dedicated service and control socket.
+    if (_same_qubit_home(profile_dir, launch_home)
+            and runtime.get("pid") == pid
+            and runtime.get("multiplex_standalone_reason")):
+        return None
+    return pid, runtime
 
 
 def shared_listener_mirror_platforms(runtime: Optional[dict[str, Any]], profile: str) -> dict[str, Any]:
