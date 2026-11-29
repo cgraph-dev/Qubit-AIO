@@ -18116,7 +18116,14 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                      "GET /api/config + PUT the changed keys")
     values = remaining
     mistyped = []
+    invalid_effort = []
     for key, value in values.items():
+        if (key.startswith("auxiliary.") and key.endswith(".reasoning_effort")
+                and isinstance(value, str) and value.strip()):
+            from qubit_constants import parse_reasoning_effort
+
+            if parse_reasoning_effort(value) is None:
+                invalid_effort.append(key)
         if key == "model":
             if not isinstance(value, str) or not value.strip():
                 mistyped.append(key)
@@ -18140,6 +18147,10 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
             good = True
         if not good:
             mistyped.append(key)
+    if invalid_effort:
+        return _gate("BAD_CONFIG_VALUE",
+                     "Unknown auxiliary reasoning level: " + ", ".join(sorted(invalid_effort)[:5]),
+                     "GET /api/config/schema")
     if mistyped:
         return _gate("BAD_CONFIG_TYPE",
                      "settings value type mismatch: " +
