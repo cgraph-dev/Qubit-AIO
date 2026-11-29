@@ -35,9 +35,11 @@ def test_user_installed_engine_is_selected_by_name(tmp_path: Path, monkeypatch, 
 
     from agent.agent_init import _select_context_engine
     from plugins.context_engine import discover_context_engines, load_context_engine
+    from qubit_cli.web_server_config import _schema_with_dynamic_provider_options
 
     assert load_context_engine("notes") is None
     assert "ctx_demo" in {name for name, _, _ in discover_context_engines()}
+    assert _schema_with_dynamic_provider_options()["context.engine"]["options"] == ["compressor", "ctx_demo"]
     with caplog.at_level(logging.WARNING, logger="run_agent"):
         engine = _select_context_engine({"context": {"engine": "ctx_demo"}})
     assert engine is not None and engine.name == "ctx_demo"
