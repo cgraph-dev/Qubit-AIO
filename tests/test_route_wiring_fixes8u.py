@@ -753,6 +753,36 @@ def test_config_resource_attributes_save_literal_keys(tmp_path, monkeypatch, pro
         ui.stop()
 
 
+@pytest.mark.parametrize("profile", ["default", "work"])
+def test_config_desktop_password_store_displays_selector_without_revealing_secrets(tmp_path, monkeypatch, profile):
+    from voicebridge.webui import _redact_settings_response
+
+    root = tmp_path / "runtime"
+    home = root if profile == "default" else root / "profiles" / profile
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("desktop:\n  password_store: auto\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    path = f"/agent/api/config?profile={profile}"
+    try:
+        code, response = _req(port, "GET", path)
+        assert code == 200 and _json_body(response)["desktop"]["password_store"] == "auto"
+        patch = {"config": {"desktop": {"password_store": "gnome-libsecret"}}}
+        code, response = _req(port, "PUT", path, patch)
+        assert code == 409
+        code, response = _req(
+            port, "PUT", path, {**patch, "confirmation_id": _json_body(response)["confirmation_id"]},
+        )
+        assert code == 200 and _json_body(response)["applied_to_home"]
+        code, response = _req(port, "GET", path)
+        assert code == 200 and _json_body(response)["desktop"]["password_store"] == "gnome-libsecret"
+        assert _redact_settings_response({"desktop": {"password_store": "arbitrary-opaque-value", "password": "basic"}}) == {
+            "desktop": {"password_store": "[REDACTED]", "password": "[REDACTED]"},
+        }
+    finally:
+        ui.stop()
+
+
 def test_profile_gateway_and_log_reads_over_http(tmp_path, monkeypatch):
     from voicebridge import gateway_supervisor as GS
     from voicebridge import qubit_runtime
