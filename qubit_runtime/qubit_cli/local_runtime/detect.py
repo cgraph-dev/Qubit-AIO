@@ -16,6 +16,26 @@ from dataclasses import dataclass
 DEFAULT_PROBE_PORTS = (8080,)  # llama-server default; managed port comes from config
 
 
+def parse_probe_ports(values: object, *, strict: bool = False) -> tuple[int, ...]:
+    """Normalize configured ports and optionally reject an invalid setting."""
+    error = "Detection ports must be whole numbers from 1 to 65535."
+    if not isinstance(values, (list, tuple)):
+        if strict:
+            raise ValueError(error)
+        return ()
+    ports = []
+    for value in values:
+        if isinstance(value, str):
+            digits = value.strip().lstrip("0")
+            if len(digits) <= 5 and digits.isascii() and digits.isdecimal():
+                value = int(digits)
+        if type(value) is int and 1 <= value <= 65535:
+            ports.append(value)
+        elif strict:
+            raise ValueError(error)
+    return tuple(ports)
+
+
 @dataclass
 class DetectedServer:
     base_url: str            # OpenAI-compatible /v1 root
