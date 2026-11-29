@@ -124,6 +124,25 @@ def test_search_offset_paginates_the_filtered_tail(tmp_path, monkeypatch):
     assert rest["returned"] == 3 and rest["has_more"] is False
 
 
+@pytest.mark.parametrize("search", [None, "needle"])
+def test_snapshot_survives_append_but_expires_after_same_inode_rewrite(tmp_path, monkeypatch, search):
+    from qubit_cli.logs import LogSnapshotExpired, read_log_page
+
+    home = _home(tmp_path, monkeypatch, lines=[f"old needle {i}\n" for i in range(1000)])
+    path = home / "logs" / "agent.log"
+    inode = path.stat().st_ino
+    first = read_log_page(path, limit=2, offset=0, search=search)
+    with path.open("a") as stream:
+        stream.write("appended needle\n")
+    second = read_log_page(path, limit=2, offset=2, search=search, snapshot=first["snapshot"])
+    assert second["lines"] == ["old needle 996\n", "old needle 997\n"]
+    assert second["snapshot"] == first["snapshot"]
+    path.write_text("".join(f"new needle {i}\n" for i in range(1002)))
+    assert path.stat().st_ino == inode
+    with pytest.raises(LogSnapshotExpired):
+        read_log_page(path, limit=2, offset=2, search=search, snapshot=first["snapshot"])
+
+
 def test_unknown_file_and_missing_file_are_typed(tmp_path, monkeypatch):
     _home(tmp_path, monkeypatch, lines=_numbered(3))
     with pytest.raises(HTTPException) as exc:

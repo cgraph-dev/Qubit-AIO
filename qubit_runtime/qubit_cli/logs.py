@@ -21,6 +21,7 @@ Usage examples::
     qubit logs --since 30m -f     # follow, starting 30 min ago
 """
 
+import hashlib
 import os
 import re
 from collections import deque
@@ -252,6 +253,24 @@ class LogSnapshotExpired(ValueError):
     """The log file changed identity or was truncated between page requests."""
 
 
+def _snapshot_fingerprint(stream, end: int) -> str:
+    """Sample the captured extent without reading any bytes appended after it."""
+    width = min(4096, end)
+    stream.seek(0)
+    head = stream.read(width)
+    if len(head) != width:
+        raise LogSnapshotExpired
+    digest = hashlib.blake2s(head, digest_size=16)
+    if end > width:
+        tail_start = max(width, end - width)
+        stream.seek(tail_start)
+        tail = stream.read(end - tail_start)
+        if len(tail) != end - tail_start:
+            raise LogSnapshotExpired
+        digest.update(tail)
+    return digest.hexdigest()
+
+
 def _reverse_snapshot_lines(stream, end: int):
     """Yield physical lines from the end of an already opened log snapshot."""
     pending = b""
@@ -307,12 +326,16 @@ def read_log_page(path: Path, *, limit: int, offset: int, snapshot: str = "",
             try:
                 if not snapshot.startswith(identity):
                     raise ValueError
-                end = int(snapshot[len(identity):], 16)
+                extent, fingerprint = snapshot[len(identity):].split(":", 1)
+                end = int(extent, 16)
                 if end < 0 or end > st.st_size:
                     raise ValueError
             except ValueError:
                 raise LogSnapshotExpired from None
-        page["snapshot"] = f"{identity}{end:x}"
+        current_fingerprint = _snapshot_fingerprint(stream, end)
+        if snapshot and fingerprint != current_fingerprint:
+            raise LogSnapshotExpired
+        page["snapshot"] = f"{identity}{end:x}:{current_fingerprint}"
         if not limit or offset >= end:
             return page
 
@@ -344,6 +367,8 @@ def read_log_page(path: Path, *, limit: int, offset: int, snapshot: str = "",
             lines = newest[:limit][::-1]
             if redact:
                 lines = [redact(line) for line in lines]
+        if _snapshot_fingerprint(stream, end) != current_fingerprint:
+            raise LogSnapshotExpired
         page.update(lines=lines, returned=len(lines), has_more=has_more,
                     next_offset=offset + len(lines) if has_more else None)
         return page
