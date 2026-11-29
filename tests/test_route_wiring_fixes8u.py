@@ -628,6 +628,39 @@ def test_config_first_moa_preset_edit_preserves_sibling_fields(tmp_path, monkeyp
         ui.stop()
 
 
+@pytest.mark.parametrize("profile", ["default", "work"])
+def test_config_auxiliary_reasoning_validates_before_confirmation(tmp_path, monkeypatch, profile):
+    import yaml
+
+    root = tmp_path / "runtime"
+    home = root if profile == "default" else root / "profiles" / profile
+    home.mkdir(parents=True)
+    config = home / "config.yaml"
+    config.write_text("auxiliary:\n  vision:\n    reasoning_effort: low\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    path = f"/agent/api/config?profile={profile}"
+    try:
+        invalid = {"config": {"auxiliary": {"vision": {"reasoning_effort": "hgih"}}}}
+        code, response = _req(port, "PUT", path, invalid)
+        denied = _json_body(response)
+        assert code == 403 and denied["code"] == "BAD_CONFIG_VALUE"
+        assert "confirmation_id" not in denied
+        assert yaml.safe_load(config.read_text())["auxiliary"]["vision"]["reasoning_effort"] == "low"
+        for effort in ("high", "none", ""):
+            patch = {"config": {"auxiliary": {"vision": {"reasoning_effort": effort}}}}
+            code, response = _req(port, "PUT", path, patch)
+            assert code == 409
+            code, response = _req(
+                port, "PUT", path, {**patch, "confirmation_id": _json_body(response)["confirmation_id"]},
+            )
+            assert code == 200 and _json_body(response)["applied_to_home"]
+            code, response = _req(port, "GET", path)
+            assert code == 200 and _json_body(response)["auxiliary"]["vision"]["reasoning_effort"] == effort
+    finally:
+        ui.stop()
+
+
 def test_profile_gateway_and_log_reads_over_http(tmp_path, monkeypatch):
     from voicebridge import gateway_supervisor as GS
     from voicebridge import qubit_runtime
