@@ -3691,5 +3691,29 @@
       "native_turn_limit": 40
     },
     "deployment": "The disposable listener stopped. VoiceBridge restarted and reported READY on 8890. The still-healthy gateway at PID 2603 reported one active agent, so its restart remains pending."
+  },
+  "current_config_otel_literal_attributes": {
+    "date": "2026-11-29",
+    "base": "d3cfe3899",
+    "fix": "081504cc0",
+    "checklist": "16 of 30 complete. Remaining Config fields and live-vault validation are open.",
+    "baseline": "The Config page wrote nested YAML under deployment and service while the native reader expected literal dotted keys. CLI and exporter therefore kept using defaults.",
+    "verification": "Both disposable profiles confirmed changes to the two labels. Dashboard, literal YAML, fresh CLI gets and the three exporter resource scopes agreed. A label with spaces was refused before confirmation. Later CLI writes to service.name appeared in independent dashboard GETs. The sibling kept its original values.",
+    "fields_verified_in_both_profiles": [
+      "monitoring.gateway_health_export.resource_attributes.deployment.environment.name",
+      "monitoring.gateway_health_export.resource_attributes.service.name"
+    ],
+    "successful_field_profile_pairs": {
+      "work": 2,
+      "default": 2
+    },
+    "focused_tests": {
+      "dashboard": 37,
+      "monitoring": 12,
+      "cli": 12,
+      "frontend": 1
+    },
+    "limits": "Exporter checks exercised resource construction without sending telemetry. Earlier writes that produced malformed nested values are not automatically migrated.",
+    "deployment": "The production dashboard bundle was built from clean local commit 7b41bd3a433f. The served entry asset matched the build byte for byte. VoiceBridge restarted and reported READY on 8890. Gateway PID 2603 reported one active agent and its restart remains pending."
   }
 }
