@@ -3896,5 +3896,39 @@
       "sha256": "d0f5bba3b964d320d692295deae26592d70903d687e18ce5b7f4d1acad997f1f",
       "source_head": "97490a1651afbac206535305ed58aa9d06d5cb7d"
     }
+  },
+  "current_obsidian_and_graft_integrations": {
+    "date": "2026-11-29",
+    "base": "79eb6b027",
+    "fix": "7711639b1",
+    "checklist": "17 of 30 complete. The combined OpenViking, Obsidian and Graft row remains open.",
+    "baseline": "Two synchronized creates for the same new note both returned success on the previous revision.",
+    "obsidian": {
+      "pinned_plugin": "11239984e82caa6dbf02106ce315e3019368b5fc",
+      "vaults": 2,
+      "nested_read": true,
+      "ambiguous_name": 409,
+      "unauthenticated": 401,
+      "create_and_update": true,
+      "filesystem_refresh_isolated": true,
+      "filesystem_delete_reflected": true,
+      "read_only_folder_unchanged": true
+    },
+    "graft": {
+      "version": "0.30.1",
+      "fixture": "A two-file Git fixture passed indexing and wiring freshness, reported stale after a source edit, and found the updated code after an explicit rebuild. Stdio MCP listed six tools, returned the updated source, traced its caller, and reported fresh wiring.",
+      "local_checkout": "The checkout MCP initialized and answered a file API request with GRAFT_NO_REFRESH=1. An explicit graph rebuild indexed 19,541 files. The file API returned symbols for qubit_asgi.py. Graft 0.30.1 caps indexed files at 1,000,000 bytes and leaves qubit_compat.py (1093321 bytes) out of its source graph."
+    },
+    "openviking": "Read-only live ov health returned ok. The authenticated memory providers route reported OpenViking configured, available, ready and active. Provider writes, recall and offline recovery remain open.",
+    "focused_tests": {
+      "memory_receipts": 12
+    },
+    "deployment": {
+      "voicebridge": "READY",
+      "gateway_pid": 2603,
+      "active_agents": 1,
+      "live_obsidian_status": 404,
+      "live_obsidian_code": "PLUGIN_NOT_FOUND"
+    }
   }
 }
