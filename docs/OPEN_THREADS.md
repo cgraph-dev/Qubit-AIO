@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Logs, Files, Reports and Analytics checklist row complete (2026-11-29).** Current disposable checks cover retained Logs, file mutations, saved report reads, and large cross-profile Analytics histories. Seventeen of thirty rows are complete. The Config row and live gateway restart remain open. [Reports and Analytics evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Files operations audited (2026-11-29).** The dashboard now shows completed uploads after a partial batch and settles declined file approvals. Continue report reads and independent Analytics totals on large histories. Config and the live gateway restart remain open. [Files audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Logs browser audit (2026-11-29).** The search and export fix passed Chromium and is deployed locally. Continue fixture file operations, report reads, and independent Analytics totals with large histories. The Config row and live gateway restart remain open. [Logs browser evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
