@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Logs audit started (2026-11-29).** The audit covered sparse filtered history, append-safe pagination, masking, and rotation for the active log. Continue rotated archives, browser refresh and stale export checks, and the Files, Reports and Analytics items. Config fields and live-vault validation are tracked below. The live gateway restart remains pending. [Logs search and snapshot evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Context Engine Config verified (2026-11-29).** The field audit records 745 settings checked through confirmed dashboard saves and CLI reads in both profiles. Two named fixture engines and a default fixture engine were advertised only in their owning profiles and loaded by the native selector. Continue remaining Config fields and live-vault validation. The live gateway restart remains pending. [Context Engine Config evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Desktop and runtime Config fields (2026-11-29).** The audit records 744 settings checked through confirmed dashboard saves and CLI reads in both profiles. The desktop check resolved launcher options without opening Electron or testing a host keyring. Continue remaining settings and live-vault validation. The live gateway restart remains pending. [Desktop keyring and Config field evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
