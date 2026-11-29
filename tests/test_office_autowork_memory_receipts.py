@@ -54,6 +54,42 @@ def test_obsidian_explicit_write_route_uses_discovered_vault(tmp_path, monkeypat
     assert ("POST", "/api/plugins/obsidian-memory/refresh") in calls
 
 
+def test_obsidian_concurrent_creation_preserves_first_note(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+    from threading import Barrier
+
+    from voicebridge import qubit_compat as compat
+
+    target = tmp_path / "shared.md"
+    simultaneous_checks = Barrier(2)
+    path_exists = Path.exists
+
+    def exists(path):
+        found = path_exists(path)
+        if path == target:
+            simultaneous_checks.wait(timeout=5)
+        return found
+
+    def proxy(_cfg, _method, path, _query, _body):
+        if path.endswith("/vaults"):
+            return 200, [{"name": "isolated", "path": str(tmp_path)}]
+        return 200, {"status": "ok"}
+
+    monkeypatch.setattr(Path, "exists", exists)
+    monkeypatch.setattr(compat, "_obsidian_proxy", proxy)
+    monkeypatch.setattr(compat, "_audit", lambda *args, **kwargs: None)
+    contents = ["First candidate", "Second candidate"]
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        replies = list(executor.map(
+            lambda content: compat._obsidian_create_note(None, "isolated", "shared.md", content),
+            contents,
+        ))
+    assert sorted(status for status, _ in replies) == [200, 409]
+    winner, = (content for content, (status, _) in zip(contents, replies) if status == 200)
+    assert target.read_text() == winner
+
+
 def test_openviking_typed_submission_is_not_durable_office_receipt(monkeypatch):
     # Exercise the real provider implementation with transport replaced; no network.
     import sys

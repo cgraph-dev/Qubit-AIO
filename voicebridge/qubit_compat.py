@@ -21166,12 +21166,13 @@ def _obsidian_create_note(cfg: Any, vault: str, name: str, content: str
     if not target.is_relative_to(root):
         return 400, {"ok": False, "code": "PLUGIN_PATH_BLOCKED",
                      "detail": "path traversal blocked"}
-    if target.exists():
-        return 409, {"ok": False, "code": "PLUGIN_CONFLICT",
-                     "detail": "note already exists; re-PUT to update it"}
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content, encoding="utf-8")
+        with target.open("x", encoding="utf-8") as note:
+            note.write(content)
+    except FileExistsError:
+        return 409, {"ok": False, "code": "PLUGIN_CONFLICT",
+                     "detail": "note already exists; re-PUT to update it"}
     except OSError as exc:
         return _fail(exc)
     # Refresh the plugin's cache so the new note is immediately readable.
