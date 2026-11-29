@@ -152,9 +152,8 @@ def reference_present(cfg: Any, ref: str) -> bool:
     (:func:`voicebridge.providers.credentials.resolve_key`): ``env:NAME`` is
     present only when ``NAME`` is in the process environment or the runtime
     ``.env``, and ``file:PATH`` only when the file exists and is non-empty.
-    ``vault:``/``ref:`` name an external secret-manager entry for which Qubit
-    has no resolver, so the declared registration is the only presence signal
-    available and they remain present.
+    For vault aliases this legacy inventory check reports registration.
+    The Keys dashboard uses ``resolved_names`` for actual resolution.
 
     The resolved value is never returned, logged, or cached here; only the
     boolean presence leaves this function. An unreadable/malformed reference
@@ -177,14 +176,13 @@ def reference_present(cfg: Any, ref: str) -> bool:
     return True
 
 
-def is_resolved(ref: str) -> bool:
+def is_resolved(ref: str, *, cfg: Any = None) -> bool:
     """True when a credential reference resolves to a non-empty secret.
 
     Delegates to the shared credential authority
-    (:func:`voicebridge.providers.credentials.resolve_key`): ``env:``/``file:``
-    resolve locally, ``vault:``/``ref:`` have no Qubit-side resolver and are
-    honestly not-set. Only the boolean is returned — the resolved value is
-    never read out, cached, logged, or returned. Fail-closed on any error.
+    (:func:`voicebridge.providers.credentials.resolve_key`). Only the
+    boolean is returned. A vault reference requires an external source in
+    the owning runtime home.
     """
     try:
         home = _SCOPED_HOME.get()
@@ -195,7 +193,14 @@ def is_resolved(ref: str) -> bool:
             return bool(build_profile_secret_scope(home).get(text[4:].strip()))
         from .providers.credentials import resolve_key
 
-        value, code = resolve_key("env-ref", str(ref or ""))
+        if text.startswith(("vault:", "ref:")):
+            if home is None and cfg is not None:
+                from .qubit_runtime import runtime_home_for_cfg
+
+                home = runtime_home_for_cfg(cfg)
+            value, code = resolve_key("env-ref", text, home=home)
+        else:
+            value, code = resolve_key("env-ref", text)
         return code == "" and bool(value)
     except Exception:  # noqa: BLE001 - resolution must fail closed
         return False
@@ -221,9 +226,11 @@ def resolved_names(cfg: Any) -> set:
         if home is not None and ref.startswith("env:"):
             present = ref[4:].strip() in env_names
         else:
-            present = is_resolved(ref)
+            present = is_resolved(ref, cfg=cfg)
         if present:
             out.add(str(name))
+        elif ref.startswith(("vault:", "ref:")):
+            out.discard(str(name))
     return out
 
 
@@ -313,9 +320,8 @@ def valid_name(name: str) -> bool:
 def is_resolvable_reference(value: str) -> bool:
     """True when *value* is a reference the runtime client can resolve.
 
-    ``env:``/``file:`` resolve locally; ``vault:``/``ref:`` name an external
-    secret manager entry with no Qubit-side resolver, so a consumer that must
-    pass a concrete value to a child (the MCP client) cannot use them.
+    The MCP client accepts ``env:`` and ``file:`` in subprocess definitions.
+    Provider and Keys lookups resolve vault aliases in the owning profile.
     """
     ok, _ = validate_reference(value)
     return ok and reference_kind(value) in RESOLVABLE_REF_KINDS
