@@ -133,6 +133,43 @@ def test_missing_env_ref_is_typed_auth_missing(tmp_path, monkeypatch):
     assert key == "" and code == "AUTH_MISSING"
 
 
+def test_vault_reference_uses_only_the_owning_external_source(tmp_path, monkeypatch):
+    from voicebridge import env_store
+    from voicebridge.providers.credentials import redact_ref, resolve_key
+    import yaml
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    owner = tmp_path / "profiles" / "owner"
+    sibling = tmp_path / "profiles" / "sibling"
+    owner.mkdir(parents=True)
+    sibling.mkdir(parents=True)
+    helper = tmp_path / "fixture-op"
+    helper.write_text(
+        f"#!{sys.executable}\nimport sys\n"
+        "assert sys.argv[1:] == ['read', '--', 'op://fixture/item/credential']\n"
+        f"print({SECRET!r})\n"
+    )
+    helper.chmod(0o700)
+    (owner / "config.yaml").write_text(yaml.safe_dump({"secrets": {"onepassword": {
+        "enabled": True, "binary_path": str(helper), "cache_ttl_seconds": 0,
+        "env": {"FIXTURE_EXTERNAL": "op://fixture/item/credential"},
+    }}}))
+    monkeypatch.setenv("FIXTURE_EXTERNAL", "stale-launch-value")
+    monkeypatch.setenv("FIXTURE_REF", "stale-registry-name")
+    env_store.set_ref(cfg, "FIXTURE_REF", "vault:FIXTURE_EXTERNAL")
+    assert "FIXTURE_REF" not in env_store.resolved_names(cfg)
+    assert resolve_key("fixture", "vault:FIXTURE_EXTERNAL", home=sibling) == ("", "AUTH_MISSING")
+    assert resolve_key("fixture", "vault:FIXTURE_EXTERNAL", home=owner) == (SECRET, "")
+    assert resolve_key("fixture", "ref:FIXTURE_EXTERNAL", home=owner) == (SECRET, "")
+    assert redact_ref("vault:FIXTURE_EXTERNAL") == "vault:<redacted-reference>"
+    with env_store.profile_scope(owner):
+        env_store.set_ref(cfg, "FIXTURE_REF", "vault:FIXTURE_EXTERNAL")
+        assert "FIXTURE_REF" in env_store.resolved_names(cfg)
+    with env_store.profile_scope(sibling):
+        env_store.set_ref(cfg, "FIXTURE_REF", "vault:FIXTURE_EXTERNAL")
+        assert "FIXTURE_REF" not in env_store.resolved_names(cfg)
+
+
 def test_unreadable_runtime_env_fails_closed(tmp_path, monkeypatch):
     from voicebridge.providers.credentials import resolve_key
 
@@ -141,10 +178,12 @@ def test_unreadable_runtime_env_fails_closed(tmp_path, monkeypatch):
     env_path = _write_runtime_env("")
     env_path.unlink()
     env_path.mkdir()
-    monkeypatch.delenv("OPENCODE_GO_API_KEY", raising=False)
-
-    key, code = resolve_key("opencode-go", "env:OPENCODE_GO_API_KEY")
-    assert key == "" and code == "AUTH_MISSING"
+    try:
+        monkeypatch.delenv("OPENCODE_GO_API_KEY", raising=False)
+        key, code = resolve_key("opencode-go", "env:OPENCODE_GO_API_KEY")
+        assert key == "" and code == "AUTH_MISSING"
+    finally:
+        env_path.rmdir()
 
 
 # ------------------------------------------------------------- leakage checks

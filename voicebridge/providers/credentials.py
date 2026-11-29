@@ -1,8 +1,8 @@
 """Packet 8Q — credential references.
 
-Keys live ONLY in environment variables, the canonical Qubit runtime ``.env``
-(``<state_dir>/runtime/.env``), or an OS-secret reference (a file path outside
-git whose *contents* are never logged). Qubit never reads OpenCode's private
+Keys resolve from environment variables, the canonical Qubit runtime ``.env``,
+operator-provisioned files, or configured external secret sources.
+Qubit never reads OpenCode's private
 auth database and never stores keys in config, frontend, prompts, logs,
 reports, or telemetry.
 """
@@ -134,7 +134,7 @@ def _routed_profile_secret(name: str) -> Optional[str]:
         return ""
 
 
-def resolve_key(provider: str, ref: str) -> tuple[str, str]:
+def resolve_key(provider: str, ref: str, *, home: Optional[Path] = None) -> tuple[str, str]:
     """Resolve a credential reference.
 
     ``ref`` forms:
@@ -145,6 +145,8 @@ def resolve_key(provider: str, ref: str) -> tuple[str, str]:
         a stale value inherited from the parent shell — exact parity with the
         reference (`hermes_cli.config.get_env_value_prefer_dotenv`).
       - "file:/path" -> first line of file (path must exist, never logged)
+      - "vault:NAME" (legacy "ref:NAME") -> variable supplied by the owning
+        profile's configured external secret sources
       - "" -> missing
     Returns (key, code) where code is "" on success else "AUTH_MISSING".
     The key itself must never be logged by callers; no diagnostic, redaction,
@@ -178,6 +180,23 @@ def resolve_key(provider: str, ref: str) -> tuple[str, str]:
             return (val, "") if val else ("", "AUTH_MISSING")
         except Exception:
             return "", "AUTH_MISSING"
+    if ref.startswith(("vault:", "ref:")):
+        try:
+            from .. import qubit_runtime
+
+            qubit_runtime.ensure_path()
+            from agent.secret_sources.base import is_valid_env_name
+            from qubit_cli.env_loader import hydrate_profile_secret_sources
+            from qubit_constants import get_qubit_home
+
+            name = ref.split(":", 1)[1].strip()
+            if is_valid_env_name(name):
+                source_home = home if home is not None else get_qubit_home()
+                value = hydrate_profile_secret_sources(source_home).get(name)
+                if value:
+                    return value, ""
+        except Exception:  # noqa: BLE001 - source failures must not expose credentials
+            pass
     return "", "AUTH_MISSING"
 
 
@@ -188,6 +207,8 @@ def redact_ref(ref: str) -> str:
         return f"env:{ref[len('env:'):].strip()[:64] or '?'}"
     if ref.startswith("file:"):
         return "file:<redacted-path>"
+    if ref.startswith(("vault:", "ref:")):
+        return "vault:<redacted-reference>"
     return "missing"
 
 
