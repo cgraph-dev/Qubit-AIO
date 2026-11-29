@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Keys vault resolution exercised (2026-11-29).** The profile-scoped secret loader resolved an operator-mapped vault alias through a 1Password CLI fixture and authenticated a real loopback provider request. Continue the Config field sweep and live-vault account validation. [Vault resolution evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Config model route fixed and sweep expanded (2026-11-29).** Default and named model saves preserve the route for same-provider changes and reflect later CLI changes. Across both sweeps, 112 additional settings have independent dashboard and CLI read-back in both profiles. Continue the remaining editable field groups and external vault resolution. [Config model and field evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Config field persistence sweep started (2026-11-29).** Context-window set and reset now agree with the CLI for default and named profiles. Confirmed writes to 35 additional fields passed in each profile. Continue with the remaining editable fields and external vault resolution. [Config field evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
