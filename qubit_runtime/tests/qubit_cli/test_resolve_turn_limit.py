@@ -71,6 +71,10 @@ class TestAbsentAndDefault:
 
 
 class TestInvalidInputs:
+    @pytest.mark.parametrize("value", [float("inf"), float("-inf"), float("nan"), "1e309", "+inf"])
+    def test_nonfinite_input_returns_default(self, value):
+        assert resolve_turn_limit(value, default=50) == 50
+
     def test_bool_rejected(self):
         # bool is an int subclass — must not silently become 1/0
         assert resolve_turn_limit(True) == TURN_LIMIT_UNLIMITED
