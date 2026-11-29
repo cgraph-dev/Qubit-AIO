@@ -2985,5 +2985,25 @@
       "native_model_denormalization": 6
     },
     "deployment": "Disposable listeners stopped. VoiceBridge restarted from the local checkout and authenticated health on 8890 reported READY. The live messaging gateway remained active at PID 2603."
+  },
+  "current_keys_profile_external_vault": {
+    "date": "2026-11-29",
+    "commit": "5796d8196",
+    "checklist": "16 of 30 complete. The remaining Config field sweep and live-vault account validation are open.",
+    "resolution": "The same vault alias was saved in two disposable profiles. The owner initially showed unresolved and its provider returned AUTH_MISSING. After the operator-mapped external source supplied the credential, Keys showed resolved while the sibling stayed unresolved. A same-named inherited environment value could not satisfy the alias.",
+    "method": "The real profile-scoped source loader invoked a disposable executable compatible with the 1Password op read command. The executable fetched a synthetic credential from a loopback vault endpoint. The owning provider gateway authenticated a request to a separate loopback inference endpoint. The sibling returned AUTH_MISSING before sending a request.",
+    "boundary": "The run used an isolated CLI and vault fixture. A live 1Password account was outside this run.",
+    "loopback_counts": {
+      "vault_reads": 2,
+      "provider_requests_accepted": 1,
+      "provider_requests_denied": 0
+    },
+    "masking_and_removal": "The generated credential was absent from HTTP responses, the provider result and CLI output. The confirmed DELETE removed the named registry row in both HTTP and independent voicebridge config env-list read-back. The sibling registry row remained present and unresolved.",
+    "focused_tests": {
+      "passed": 43,
+      "skipped": 1,
+      "command": "pytest -q tests/test_credential_refs9u.py tests/test_custom_endpoints_authority9u.py tests/test_audit_wave_ai9_pairing_device_env.py"
+    },
+    "deployment": "The disposable listener was stopped. VoiceBridge restarted from the local checkout and authenticated health on 8890 returned READY. The live messaging gateway remained active at PID 2603."
   }
 }
