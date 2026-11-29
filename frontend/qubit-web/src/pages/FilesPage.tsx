@@ -255,6 +255,7 @@ export default function FilesPage() {
             "Create folder",
             `${detail}\n\nCreate ${target}?`,
           ),
+        true,
       );
       setFolderName("");
       setCreateDialogOpen(false);
@@ -279,6 +280,7 @@ export default function FilesPage() {
   const uploadFiles = async (files: FileList | File[] | null) => {
     const picked = Array.from(files ?? []);
     if (!picked.length) return;
+    let uploaded = 0;
     setUploading(true);
     try {
       for (const file of picked) {
@@ -290,22 +292,25 @@ export default function FilesPage() {
               "Upload file",
               `${detail}\n\nWrite ${target}?`,
             ),
+          true,
         );
+        uploaded += 1;
       }
       showToast(`${picked.length} file${picked.length === 1 ? "" : "s"} uploaded`, "success");
       emitFx("success");
-      await load();
     } catch (e) {
+      const progress = uploaded > 0 ? `${uploaded} of ${picked.length} files uploaded. ` : "";
       if (e instanceof ConfirmRequiredError) {
-        showToast("Upload cancelled", "error");
+        showToast(`${progress}Upload cancelled`, "error");
       } else {
         emitFx("error");
         showToast(
-          `Upload failed: ${refusalOrError(e, "Could not upload the file.")}`,
+          `${progress}Upload failed: ${refusalOrError(e, "Could not upload the file.")}`,
           "error",
         );
       }
     } finally {
+      if (uploaded > 0) await load();
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }

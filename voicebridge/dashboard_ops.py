@@ -1451,6 +1451,27 @@ def confirm_op(cfg: Any, confirmation_id: str, *,
     return confirm_registry_op(cfg, "", actor=actor, session=session)
 
 
+def _cancel_file_approval(cfg: Any, confirmation_id: str, *,
+                          actor: str) -> Dict[str, Any]:
+    from .approvals import DENIED, IN_PROGRESS
+    from .file_patch import file_approval_lock
+
+    try:
+        with file_approval_lock(cfg):
+            journal = _journal(cfg)
+            current = journal.get(confirmation_id)
+            if (current is None or current.state != IN_PROGRESS
+                    or journal.respond(confirmation_id, "deny").state != DENIED):
+                return {"state": "failed", "code": "NOTHING_PENDING",
+                        "detail": "There's nothing pending."}
+    except Exception as exc:
+        return {"state": "failed", "code": "CANCEL_ERROR",
+                "detail": _redact(str(exc))[:200]}
+    _audit("cancelled", actor, {"confirmation_id": confirmation_id, "channel": "files"})
+    return {"state": "executed", "speech": "Cancelled the pending file confirmation.",
+            "receipt": {"cancelled": 1}}
+
+
 def cancel_op(cfg: Any, confirmation_id: Optional[str] = None, *,
               actor: str = "dashboard:user",
               session: str = "dashboard") -> Dict[str, Any]:
@@ -1462,6 +1483,11 @@ def cancel_op(cfg: Any, confirmation_id: Optional[str] = None, *,
     target = pending.get(confirmation_id) if confirmation_id else None
     if target is not None:
         capability = str(getattr(target, "capability", "") or "")
+        from . import file_patch as FP
+
+        if capability in (FP.capability_name(), FP.mkdir_capability_name(),
+                          FP.delete_capability_name(), FP.write_bytes_capability_name()):
+            return _cancel_file_approval(cfg, target.id, actor=actor)
         if capability.startswith("office.escalation"):
             return cancel_office_escalation_op(
                 cfg, target, actor=actor, session=session)
