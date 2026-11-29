@@ -1951,7 +1951,10 @@ def resolve_turn_limit(raw: Any, default: int = TURN_LIMIT_UNLIMITED) -> int:
     if raw is None or isinstance(raw, bool):
         return default
     if isinstance(raw, (int, float)):
-        n = int(raw)
+        try:
+            n = int(raw)
+        except (OverflowError, ValueError):
+            return default
     elif isinstance(raw, str):
         s = raw.strip().lower()
         if not s:
@@ -1963,7 +1966,7 @@ def resolve_turn_limit(raw: Any, default: int = TURN_LIMIT_UNLIMITED) -> int:
         except ValueError:
             try:
                 n = int(float(s))
-            except ValueError:
+            except (OverflowError, ValueError):
                 logger.debug("resolve_turn_limit: unparseable value %r → default %d", raw, default)
                 return default
     else:
