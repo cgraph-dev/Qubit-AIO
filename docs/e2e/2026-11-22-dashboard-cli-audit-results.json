@@ -3949,5 +3949,37 @@
       "gateway_pid": 2603,
       "active_agents": 1
     }
+  },
+  "current_openviking_studio_and_real_model_extraction": {
+    "date": "2026-11-30",
+    "base": "b4619f7ee",
+    "fix": "42186630c",
+    "checklist": "17 of 30 complete. The combined OpenViking, Obsidian and Graft row remains open.",
+    "studio_baseline": "Studio health used the configured provider endpoint while its links and frame always targeted port 1933.",
+    "studio_verification": "Authenticated health and the dashboard shell used the tested loopback endpoint. Chromium opened the real Studio Home and Filesystem at the configured alternate port. A browser Markdown upload and edit reached the disposable OpenViking filesystem. An independent CLI read matched both versions, and fixture cleanup through the CLI returned a missing-file read. The CSP admitted the exact configured loopback origin. The external fixture used a different port from the live service.",
+    "model_extraction": {
+      "model": "qubit-brain:latest",
+      "embedding": "nomic-embed-text:latest",
+      "default_python_mode": {
+        "status": "failed",
+        "error": "Final response could not be parsed as operations after 4 iterations (failure_kind=empty_response)"
+      },
+      "json_mode": {
+        "status": "completed",
+        "memories_extracted": {
+          "memory_write": 1,
+          "memory_edit": 2
+        }
+      },
+      "verification": "The new memory contained the synthetic ZEPHYR-4729 incident-summary preference. The CLI obtained the same bytes before and after restarting the isolated OpenViking server. A fresh Qubit provider recalled the exact memory URI and validated its text. A sibling user was denied."
+    },
+    "focused_tests": 26,
+    "live_scope": "The live OpenViking configuration was left as found. The recorded model-mode results come from two isolated stores. Live Obsidian remains open.",
+    "deployment": {
+      "status": "READY",
+      "chunk": "OpenVikingStudioPage-D2GL7sR3.js",
+      "sha256": "47b507a01e2580ae701cb09169bc0392554a63f3f6fe5442c044702e4a81ee78",
+      "source_head": "38a554004ecb1332f995f958d7fc06dadbcfa7bb"
+    }
   }
 }
