@@ -236,6 +236,46 @@ def test_forwarded_config_path_executes_real_fork(tmp_path):
     assert r.stdout.strip().endswith("config.yaml")
 
 
+def test_leading_profile_routes_both_runtime_and_bridge_commands(tmp_path):
+    env = _sandbox_env(tmp_path)
+    home = tmp_path / "runtime"
+    env["QUBIT_HOME"] = str(home)
+    env["HERMES_HOME"] = str(home)
+
+    def invoke(*args):
+        return subprocess.run([sys.executable, "-m", "voicebridge", *args],
+                              cwd=REPO_ROOT, env=env, capture_output=True, text=True, timeout=30)
+
+    for profile in ("work", "sibling"):
+        profile_home = home / "profiles" / profile
+        skill = profile_home / "skills" / "fixture-colors"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text(
+            f"---\nname: fixture-colors\ndescription: Fixture colors.\n---\n\n{profile}-markdown\n")
+        (profile_home / "config.yaml").write_text(f"model:\n  default: {profile}-model\n")
+
+    config = invoke("-p", "work", "config", "get", "model.default")
+    assert config.returncode == 0 and config.stdout.strip() == "work-model", config.stderr
+    skill = invoke("--profile=work", "skills", "show", "fixture-colors")
+    assert skill.returncode == 0, skill.stderr
+    assert json.loads(skill.stdout)["content"].endswith("\nwork-markdown\n")
+    missing = invoke("-p", "missing", "mcp", "list")
+    assert missing.returncode == 1 and json.loads(missing.stdout)["code"] == "PROFILE_NOT_FOUND"
+
+
+@pytest.mark.parametrize("argument", ["unpaired", "=value"])
+def test_mcp_cli_rejects_invalid_arguments_before_invoking(argument, monkeypatch, capsys):
+    from argparse import Namespace
+    from voicebridge import cli, mcp_servers
+
+    def unexpected(*_args, **_kwargs):
+        pytest.fail("invalid arguments reached MCP invocation")
+
+    monkeypatch.setattr(mcp_servers, "invoke_cli", unexpected)
+    assert cli._cmd_mcp_invoke(None, Namespace(arg=[argument], server="fixture", confirm=True)) == 2
+    assert json.loads(capsys.readouterr().out)["code"] == "MCP_BAD_INPUT"
+
+
 def test_upstream_parser_error_is_preserved(tmp_path):
     """An invalid fork argument exits with the upstream argparse code (2)."""
     r = _run_cli(tmp_path, ["mcp", "list", "--definitely-not-a-flag"])

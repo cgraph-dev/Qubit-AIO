@@ -52,6 +52,7 @@ FORWARD_TABLE = {
     ("flags", "env-path"): ("config", "env-path"),
     ("flags", "show"): ("config", "show"),
     ("flags", "check"): ("config", "check"),
+    ("config", "get"): ("config", "get"),
     ("monitor", "status"): ("monitoring", "status"),
     ("frontier", "list"): ("fallback", "list"),
     ("setup", "doctor"): ("doctor",),
@@ -644,7 +645,7 @@ def _strip_family_globals(argv: list) -> list:
     return out
 
 
-def route_family(argv: list, cfg=None) -> Optional[FamilyRoute]:
+def route_family(argv: list, cfg=None, *, profile_argv=()) -> Optional[FamilyRoute]:
     """Resolve a whole-family ``qubit <family> [...]`` call, or ``None``.
 
     Read-only subcommands/help forward to the fork verbatim; mutating
@@ -694,7 +695,7 @@ def route_family(argv: list, cfg=None) -> Optional[FamilyRoute]:
             return FamilyRoute(
                 "needs-confirm", [fork_family, *args], code="CONFIRM_REQUIRED",
                 detail=f"{label} requires --confirm (explicit human authorization)")
-        denied = guard_confirm(raw, family, sub, cfg)
+        denied = guard_confirm([*profile_argv, *raw], family, sub, cfg)
         if denied is not None:
             return denied
         return FamilyRoute("forward", [fork_family, *args])
@@ -704,7 +705,7 @@ def route_family(argv: list, cfg=None) -> Optional[FamilyRoute]:
                 "fork subcommand is never exposed as an unrestricted bypass"))
 
 
-def confirm_pair(argv: list, cfg=None) -> Optional[FamilyRoute]:
+def confirm_pair(argv: list, cfg=None, *, profile_argv=()) -> Optional[FamilyRoute]:
     """Resolve a ``CONFIRM_TABLE`` pair, or ``None``.
 
     Without Qubit's ``--confirm`` the fork is never invoked; the caller gets a
@@ -724,13 +725,13 @@ def confirm_pair(argv: list, cfg=None) -> Optional[FamilyRoute]:
         return FamilyRoute(
             "needs-confirm", [*mapped, *args], code="CONFIRM_REQUIRED",
             detail=f"{label} requires --confirm (explicit human authorization)")
-    denied = guard_confirm(raw, raw[0], raw[1], cfg)
+    denied = guard_confirm([*profile_argv, *raw], raw[0], raw[1], cfg)
     if denied is not None:
         return denied
     return FamilyRoute("forward", [*mapped, *args])
 
 
-def importer_route(argv: list, cfg=None) -> Optional[FamilyRoute]:
+def importer_route(argv: list, cfg=None, *, profile_argv=()) -> Optional[FamilyRoute]:
     """Keep native inventory and route the catalog importer's explicit commands."""
     family, *tail = argv
     if family == "claw":
@@ -752,7 +753,7 @@ def importer_route(argv: list, cfg=None) -> Optional[FamilyRoute]:
                 "needs-confirm", forwarded, code="CONFIRM_REQUIRED",
                 detail=f"qubit {family} {subcommand} requires --confirm. Use --dry-run to preview.",
             )
-        denied = guard_confirm(argv, family, subcommand, cfg)
+        denied = guard_confirm([*profile_argv, *argv], family, subcommand, cfg)
         if denied is not None:
             return denied
     return FamilyRoute("forward", forwarded)
@@ -823,7 +824,7 @@ def family_refusal(argv: list) -> Optional[FamilyRoute]:
     return None
 
 
-def route(argv: list, cfg=None) -> Optional[FamilyRoute]:
+def route(argv: list, cfg=None, *, profile_argv=()) -> Optional[FamilyRoute]:
     """Resolve any fork-backed read-only/confirm-gated Qubit CLI call.
 
     Returns ``None`` when the Qubit parser owns the call.
@@ -835,13 +836,13 @@ def route(argv: list, cfg=None) -> Optional[FamilyRoute]:
         # Native canonical MCP read (``voicebridge.mcp_servers``); never the
         # fork's second ``config.yaml mcp_servers`` store.
         return None
-    resolved = route_family(argv, cfg=cfg)
+    resolved = route_family(argv, cfg=cfg, profile_argv=profile_argv)
     if resolved is not None:
         return resolved
-    resolved = confirm_pair(argv, cfg=cfg)
+    resolved = confirm_pair(argv, cfg=cfg, profile_argv=profile_argv)
     if resolved is not None:
         return resolved
-    resolved = importer_route(raw, cfg=cfg) if raw else None
+    resolved = importer_route(raw, cfg=cfg, profile_argv=profile_argv) if raw else None
     if resolved is not None:
         return resolved
     resolved = family_refusal(argv)

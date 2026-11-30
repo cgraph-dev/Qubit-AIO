@@ -419,7 +419,8 @@ def build_parser() -> argparse.ArgumentParser:
     _msg_provider_choices = list(_MSG_PROVIDERS)
     p = argparse.ArgumentParser(
         prog=_launcher_name(),
-        description="Qubit Agent (Qubit VoiceBridge): local push-to-talk voice interface (ASR + intent + gateway + TTS).")
+        description="Qubit Agent (Qubit VoiceBridge): local push-to-talk voice interface (ASR + intent + gateway + TTS).",
+        epilog="Place -p PROFILE before a forwarded runtime command, MCP registry command, or skills list/show.")
     common = argparse.ArgumentParser(add_help=False)
     # NOTE: these options also exist at the top level so `voicebridge --config X
     # <subcommand> …` works. Each subparser re-declares them via `parents=[common]`;
@@ -4740,8 +4741,24 @@ def _install_pty_detach_on_term() -> None:
         pass
 
 
+def _profile_selector(raw: list[str]) -> tuple[list[str], list[str]]:
+    """Separate a leading runtime profile selector from the command."""
+    if not raw:
+        return [], raw
+    if raw[0].startswith("--profile="):
+        return ["--profile", raw[0].split("=", 1)[1]], raw[1:]
+    if raw[0] in ("-p", "--profile"):
+        if len(raw) < 2 or raw[1].startswith("-"):
+            return ["--profile", ""], raw[1:]
+        return ["--profile", raw[1]], raw[2:]
+    return [], raw
+
+
 def main(argv=None) -> int:
-    raw = list(sys.argv[1:] if argv is None else argv)
+    profile_argv, raw = _profile_selector(list(sys.argv[1:] if argv is None else argv))
+    if profile_argv and not profile_argv[1].strip():
+        print("Error: --profile requires a profile name.", file=sys.stderr)
+        return 2
     # Startup fast path: `qubit --version` is a pure identity probe. It must run
     # before the legacy-env adapter, alias mapping and the full argparse tree
     # (~870 sub-parsers, ~230 ms warm): none of that work can affect the
@@ -4779,7 +4796,7 @@ def main(argv=None) -> int:
         if raw[0] == "agent" and len(raw) > 1 and raw[1] in ("roles", "run"):
             forwarded = raw
         with help_overlay.active():
-            return qubit_runtime.run(forwarded)
+            return qubit_runtime.run([*profile_argv, *forwarded])
     # Agent 1: forward supported `<family> <sub>` pairs to the real vendored
     # fork (same in-process runtime as `qubit agent`). Only pairs the Qubit
     # parser does not own are routed, so native commands are never shadowed.
@@ -4787,13 +4804,13 @@ def main(argv=None) -> int:
     # forward verbatim, mutating subcommands need Qubit's --confirm, and
     # unclassified subcommands are typed refusals (never a raw bypass).
     from . import cli_qubit_forward as _qubit_forward
-    _route = _qubit_forward.route(raw)
+    _route = _qubit_forward.route(raw, profile_argv=profile_argv)
     if _route is not None:
         if _route.kind in ("needs-confirm", "refused"):
             envelope = {"state": _route.kind, "code": _route.code,
                         "detail": _route.detail}
             if _route.argv:
-                envelope["argv"] = _route.argv
+                envelope["argv"] = [*profile_argv, *_route.argv]
             print(json.dumps(envelope, indent=2, sort_keys=True))
             return 3
         # `qubit chat` is the real terminal chat (a classified forward to the
@@ -4809,12 +4826,18 @@ def main(argv=None) -> int:
         from . import qubit_runtime
         from .branding import help_overlay
         with help_overlay.active():
-            return qubit_runtime.run(_route.argv)
+            return qubit_runtime.run([*profile_argv, *_route.argv])
     # The parser asks gettext for ~2,600 help strings; with no catalog each
     # call re-scans the locale dirs. Memoise the pure lookup before building.
     _install_gettext_find_cache()
     args = build_parser().parse_args(raw)
     command = args.command or "run"
+    scoped_mcp = command == "mcp" and args.mcp_command != "inspect-source"
+    scoped_skills = command == "skills" and args.skills_command in (None, "list", "show")
+    if profile_argv and not (scoped_mcp or scoped_skills):
+        print(json.dumps({"state": "failed", "code": "PROFILE_UNSUPPORTED_COMMAND",
+                          "detail": f"The {command} command does not accept a runtime profile."}))
+        return 2
     if command == "mcp" and args.mcp_command == "inspect-source":
         return _cmd_mcp_inspect_source(args)
     if command == "skills" and args.skills_command == "inspect-source":
@@ -4830,6 +4853,9 @@ def main(argv=None) -> int:
           max_bytes=cfg.get("logging", "jsonl_max_bytes", default=32 * 1024 * 1024),
           backups=cfg.get("logging", "jsonl_backups", default=3),
           log_transcripts=cfg.get("voice_edit", "debug_log", default=False))
+
+    if profile_argv:
+        return _cmd_scoped_artifact(cfg, args, profile_argv[1])
 
     # Owner-scoped autonomy admin is a native family: pause/resume/revoke call
     # the canonical backend directly with an explicit --confirm (the dashboard
@@ -4868,11 +4894,7 @@ def main(argv=None) -> int:
             return _cmd_auth_verify(cfg, args)
         return _cmd_auth_status(cfg)
     if command == "mcp":
-        if getattr(args, "mcp_command", None) in ("remove", "rm", "delete", "disable"):
-            return _cmd_mcp_mutate(cfg, args)
-        if getattr(args, "mcp_command", None) == "invoke":
-            return _cmd_mcp_invoke(cfg, args)
-        return _cmd_mcp_status(cfg)
+        return _dispatch_mcp(cfg, args)
     if command == "worker":
         return _cmd_worker_status(cfg)
     if command == "approvals":
@@ -5336,6 +5358,56 @@ def _cmd_chat_sessions(cfg, args) -> int:
     return 0
 
 
+def _cmd_scoped_artifact(cfg, args, profile: str) -> int:
+    """Read or mutate an artifact in the selected profile through bridge authority."""
+    from . import env_store, qubit_runtime
+
+    qubit_runtime.ensure_path()
+    qubit_runtime.use_qubit_home(cfg)
+    from qubit_cli.profiles import resolve_profile_env
+    from qubit_constants import reset_qubit_home_override, set_qubit_home_override
+
+    try:
+        home = Path(resolve_profile_env(profile))
+        qubit_runtime.assert_safe_test_home(home)
+    except FileNotFoundError as exc:
+        print(json.dumps({"state": "failed", "code": "PROFILE_NOT_FOUND", "detail": str(exc)}))
+        return 1
+    except ValueError as exc:
+        print(json.dumps({"state": "failed", "code": "PROFILE_INVALID", "detail": str(exc)}))
+        return 2
+
+    profile = profile.strip().casefold()
+    handler = _cmd_skills if args.command == "skills" else _dispatch_mcp
+    if profile == "default":
+        previous = os.environ.get("QUBIT_HOME")
+        os.environ["QUBIT_HOME"] = str(home)
+        try:
+            return handler(cfg, args)
+        finally:
+            if previous is None:
+                os.environ.pop("QUBIT_HOME", None)
+            else:
+                os.environ["QUBIT_HOME"] = previous
+    token = set_qubit_home_override(str(home))
+    try:
+        with env_store.profile_scope(home):
+            if args.command == "mcp":
+                return _dispatch_mcp(cfg, args, profile)
+            return handler(cfg, args)
+    finally:
+        reset_qubit_home_override(token)
+
+
+def _dispatch_mcp(cfg, args, profile: str = "") -> int:
+    subcommand = getattr(args, "mcp_command", None)
+    if subcommand in ("remove", "rm", "delete", "disable"):
+        return _cmd_mcp_mutate(cfg, args, profile)
+    if subcommand == "invoke":
+        return _cmd_mcp_invoke(cfg, args)
+    return _cmd_mcp_status(cfg)
+
+
 def _cmd_mcp_status(cfg) -> int:
     """MCP server inventory without mounting anything (read-only)."""
     from .integration_status import mcp_status
@@ -5386,13 +5458,14 @@ def _cmd_mcp_inspect_source(args) -> int:
     return 2 if state in {"INVALID_SOURCE_CONFIG", "SOURCE_CONFIG_NOT_FOUND"} else 0
 
 
-def _cmd_mcp_mutate(cfg, args) -> int:
+def _cmd_mcp_mutate(cfg, args, profile: str = "") -> int:
     """Reuse dashboard mutation authority, journal, audit and runtime sync.
 
     Never call the unguarded registry writers or edit runtime YAML here.
     Configuration removal does not purge catalog checkout directories.
     """
     from . import qubit_compat as HC
+    from . import qubit_runtime
 
     disable = args.mcp_command == "disable"
     body = {"name": args.server, "confirm": bool(args.confirm),
@@ -5404,7 +5477,11 @@ def _cmd_mcp_mutate(cfg, args) -> int:
                           "action": "disable" if disable else "remove"}, indent=2))
         return 0
     handler = HC.mcp_set_enabled if disable else HC.mcp_delete
-    status, out = handler(cfg, {}, body, {})
+    if not profile and (home := qubit_runtime.artifact_profile_home()) is not None:
+        from qubit_constants import profile_name_for_home
+
+        profile = profile_name_for_home(home) or ""
+    status, out = handler(cfg, {"profile": profile} if profile else {}, body, {})
     print(json.dumps(out, indent=2))
     return 0 if 200 <= status < 300 else 1
 
@@ -5420,9 +5497,12 @@ def _cmd_mcp_invoke(cfg, args) -> int:
 
     tool_args = {}
     for item in getattr(args, "arg", []) or []:
-        if "=" in item:
-            key, value = item.split("=", 1)
-            tool_args[key.strip()] = value
+        key, separator, value = item.partition("=")
+        if not separator or not key.strip():
+            print(json.dumps({"state": "REFUSED", "ok": False, "code": "MCP_BAD_INPUT",
+                              "detail": "--arg requires a nonempty key followed by =VALUE."}))
+            return 2
+        tool_args[key.strip()] = value
     out = None
     try:
         out = MS.invoke_cli(
