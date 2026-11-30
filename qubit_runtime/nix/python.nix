@@ -137,8 +137,15 @@ let
           # variable, not a devShell variable: ``nix develop -c uv build``
           # must remain blocked.
           (final: prev: {
-            hermes-agent = prev.hermes-agent.overrideAttrs (_old: {
+            qubit-agent = prev.qubit-agent.overrideAttrs (old: {
               HERMES_NIX_BUILD = "1";
+              # Keep the host-isolated importer and offline catalog alongside
+              # the trusted Python code while serving the other skills separately.
+              postPatch = (old.postPatch or "") + ''
+                cp ${../optional-skills/migration/qubit-migration/scripts/openclaw_to_hermes.py} qubit_cli/_bundled_openclaw_migration.py
+                mkdir -p qubit_cli/data
+                cp -R ${../plugin-catalog} qubit_cli/data/plugin-catalog
+              '';
             });
           })
         ]
@@ -160,7 +167,7 @@ let
     lib.composeManyExtensions [
       editableOverlay
       (final: prev: {
-        hermes-agent = prev.hermes-agent.overrideAttrs (old: {
+        qubit-agent = prev.qubit-agent.overrideAttrs (old: {
           # point straight at the real source instead of the filtered nix store copy
           src = workspaceRoot;
           nativeBuildInputs = old.nativeBuildInputs ++ final.resolveBuildSystem { editables = [ ]; };
@@ -173,9 +180,9 @@ in
   inherit python;
 
   venv = pythonSet.mkVirtualEnv "hermes-agent-env" {
-    hermes-agent = dependency-groups;
+    qubit-agent = dependency-groups;
   };
   editableVenv = editableSet.mkVirtualEnv "hermes-agent-editable-env" {
-    hermes-agent = dependency-groups;
+    qubit-agent = dependency-groups;
   };
 }
