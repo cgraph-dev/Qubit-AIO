@@ -563,7 +563,7 @@ def test_openjarvis_inventory_reads_inline_or_relative_mcp_config(tmp_path, serv
     )
 
 
-def test_openjarvis_inventory_ignores_reference_outside_config_directory(tmp_path):
+def test_openjarvis_inventory_reports_reference_outside_config_directory(tmp_path):
     config_dir = tmp_path / "profile"
     config_dir.mkdir()
     source = config_dir / "config.toml"
@@ -571,7 +571,28 @@ def test_openjarvis_inventory_ignores_reference_outside_config_directory(tmp_pat
     (tmp_path / "servers.json").write_text('{"name":"outside","command":"fixture"}')
     adapter = replace(openjarvis.ADAPTER, mcp_config_paths=(str(source),))
 
-    assert fw.McpConfigLoader([adapter]).read() == []
+    assert fw.McpConfigLoader([adapter]).read_with_errors() == ([], [source])
+
+
+@pytest.mark.parametrize("reference", ["bad.json", "missing.json", "../outside.json"])
+def test_openjarvis_cli_reports_invalid_mcp_references_without_paths(tmp_path, reference):
+    config_dir = tmp_path / "profile"
+    config_dir.mkdir()
+    source = config_dir / "config.toml"
+    source.write_text(f'[tools.mcp]\nservers = "{reference}"\n')
+    (config_dir / "bad.json").write_text("[broken")
+    (tmp_path / "outside.json").write_text('{"name":"outside","command":"fixture"}')
+    result = subprocess.run(
+        [sys.executable, "-m", "voicebridge", "mcp", "inspect-source", "openjarvis",
+         "--source-config", str(source)],
+        cwd=REPO, capture_output=True, text=True, timeout=15,
+    )
+    assert result.returncode == 2
+    assert json.loads(result.stdout) == {
+        "source": "openjarvis", "state": "INVALID_SOURCE_CONFIG",
+        "servers": [], "unreadable_configs": 1,
+    }
+    assert str(tmp_path) not in result.stdout + result.stderr
 
 
 def test_cli_inspect_source_reports_transport_without_connection_data(tmp_path):

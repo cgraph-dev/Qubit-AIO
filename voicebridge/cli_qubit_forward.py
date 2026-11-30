@@ -55,6 +55,7 @@ FORWARD_TABLE = {
     ("config", "get"): ("config", "get"),
     ("monitor", "status"): ("monitoring", "status"),
     ("frontier", "list"): ("fallback", "list"),
+    ("runtime", "engines"): ("runtime", "engines"),
     ("setup", "doctor"): ("doctor",),
     # Wave 2: fork reads for the remaining cli rows whose Qubit family does
     # not share the Qubit family name (ledger `cli:curator`, `cli:learning`).
