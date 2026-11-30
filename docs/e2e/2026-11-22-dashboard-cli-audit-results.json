@@ -4337,5 +4337,249 @@
       }
     },
     "pending": "External OAuth with an approved test account, access to the Media Studio source pin, an active live Obsidian plugin and vault, and rollout of native updates when the messaging gateway is idle."
+  },
+  "current_cli_profile_routing_and_mcp_effects": {
+    "date": "2026-11-30",
+    "base": "ee6cba45e",
+    "fixes": {
+      "managed_skills_show": "2cf220322",
+      "bridge_profile_routing_and_mcp_args": "a41e3788c"
+    },
+    "local_checkout": "d537dc65f",
+    "checklist": "19 of 30 complete. The expanded CLI coverage row remains open.",
+    "baseline": "The packaged qubit and python -m voicebridge entry points rejected leading profile flags. The managed executable and native module understood profile flags but did not offer skills show.",
+    "profile_matrix": [
+      {
+        "entry": "packaged_qubit",
+        "probe": "scoped_skill_show",
+        "before_exit": 2,
+        "after_exit": 0,
+        "expected_profile_marker": true,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "packaged_qubit",
+        "probe": "equivalent_flag_skill_show",
+        "before_exit": 2,
+        "after_exit": 0,
+        "expected_profile_marker": true,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "packaged_qubit",
+        "probe": "missing_profile",
+        "before_exit": 2,
+        "after_exit": 1,
+        "expected_profile_marker": false,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "packaged_qubit",
+        "probe": "scope_config_read",
+        "before_exit": 2,
+        "after_exit": 0,
+        "expected_profile_marker": true,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "packaged_qubit",
+        "probe": "scope_mcp_list",
+        "before_exit": 2,
+        "after_exit": 0,
+        "expected_profile_marker": false,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "packaged_qubit",
+        "probe": "unscoped_skill_show",
+        "before_exit": 1,
+        "after_exit": 1,
+        "expected_profile_marker": false,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "voicebridge_module",
+        "probe": "scoped_skill_show",
+        "before_exit": 2,
+        "after_exit": 0,
+        "expected_profile_marker": true,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "voicebridge_module",
+        "probe": "equivalent_flag_skill_show",
+        "before_exit": 2,
+        "after_exit": 0,
+        "expected_profile_marker": true,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "voicebridge_module",
+        "probe": "missing_profile",
+        "before_exit": 2,
+        "after_exit": 1,
+        "expected_profile_marker": false,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "voicebridge_module",
+        "probe": "scope_config_read",
+        "before_exit": 2,
+        "after_exit": 0,
+        "expected_profile_marker": true,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "voicebridge_module",
+        "probe": "scope_mcp_list",
+        "before_exit": 2,
+        "after_exit": 0,
+        "expected_profile_marker": false,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "voicebridge_module",
+        "probe": "unscoped_skill_show",
+        "before_exit": 1,
+        "after_exit": 1,
+        "expected_profile_marker": false,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "native_module",
+        "probe": "scoped_skill_show",
+        "before_exit": 2,
+        "after_exit": 0,
+        "expected_profile_marker": true,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "native_module",
+        "probe": "equivalent_flag_skill_show",
+        "before_exit": 2,
+        "after_exit": 0,
+        "expected_profile_marker": true,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "native_module",
+        "probe": "missing_profile",
+        "before_exit": 1,
+        "after_exit": 1,
+        "expected_profile_marker": false,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "native_module",
+        "probe": "scope_config_read",
+        "before_exit": 0,
+        "after_exit": 0,
+        "expected_profile_marker": true,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "native_module",
+        "probe": "scope_mcp_list",
+        "before_exit": 0,
+        "after_exit": 0,
+        "expected_profile_marker": false,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "native_module",
+        "probe": "unscoped_skill_show",
+        "before_exit": 2,
+        "after_exit": 1,
+        "expected_profile_marker": false,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "path_qubit",
+        "probe": "scoped_skill_show",
+        "before_exit": 2,
+        "after_exit": 0,
+        "expected_profile_marker": true,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "path_qubit",
+        "probe": "equivalent_flag_skill_show",
+        "before_exit": 2,
+        "after_exit": 0,
+        "expected_profile_marker": true,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "path_qubit",
+        "probe": "missing_profile",
+        "before_exit": 1,
+        "after_exit": 1,
+        "expected_profile_marker": false,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "path_qubit",
+        "probe": "scope_config_read",
+        "before_exit": 0,
+        "after_exit": 0,
+        "expected_profile_marker": true,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "path_qubit",
+        "probe": "scope_mcp_list",
+        "before_exit": 0,
+        "after_exit": 0,
+        "expected_profile_marker": false,
+        "sibling_marker_found": false
+      },
+      {
+        "entry": "path_qubit",
+        "probe": "unscoped_skill_show",
+        "before_exit": 2,
+        "after_exit": 1,
+        "expected_profile_marker": false,
+        "sibling_marker_found": false
+      }
+    ],
+    "entry_points": "Confirmed that the installed managed and packaged interpreters resolve to the source checkout. The actual executables independently read the fixture Markdown and the sibling profile model with PYTHONPATH unset.",
+    "scope": "A leading -p, --profile or --profile= works for forwarded runtime commands, the bridge MCP registry, and bridge skills list/show. Commands without a routed profile authority return an explicit refusal. Native skills show reads raw Markdown without evaluating templates or activating skill dependencies.",
+    "effects": {
+      "both_cli_entry_points": true,
+      "mcp_dry_run": true,
+      "mcp_approval_profile_bound": true,
+      "confirmed_disable_mutated_only_owner": true,
+      "mcp_replay_rejected": true,
+      "invalid_arg_returns_2": true,
+      "fresh_cli_echo": true,
+      "native_yaml_readback": true
+    },
+    "timeout": {
+      "typed_timeout_exit": true,
+      "child_reaped": true,
+      "retry_succeeded": true,
+      "elapsed_seconds": 3.62
+    },
+    "signal": {
+      "sigint_exit_observed": true,
+      "stdio_child_reaped": true
+    },
+    "focused_tests": {
+      "bridge": {
+        "passed": 220,
+        "skipped": 4
+      },
+      "native": {
+        "passed": 51
+      }
+    },
+    "github_ci_snapshot": {
+      "commit": "a41e3788c",
+      "passed": 5,
+      "in_progress": 15,
+      "skipped": 1
+    },
+    "services": "VoiceBridge and the gateway both reported active. CLI launchers read source on each invocation.",
+    "pending": "Sweep remaining CLI families, trailing and mixed flags, and additional cancellation and degraded cases. External OAuth, Media Studio access, live Obsidian and gateway restart remain open."
   }
 }
