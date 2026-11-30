@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Expanded CLI audit started (2026-11-30).** The bridge and managed launchers agreed on scoped configuration and Markdown. The selected MCP registry alone changed after approval, and a disposable stdio tool confirmed timeout and interrupt cleanup. Continue the remaining CLI families and flag combinations. External OAuth, Media Studio access, live Obsidian and the gateway restart remain open. [CLI profile and MCP evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **External integration checks (2026-11-30).** GitHub confirmed four curated pins and the pinned Obsidian fixture files. Media Studio returned 404 for its repository and commit. Continue after access to that source, an approved OAuth account, and an active live Obsidian plugin and vault are available. The dashboard plugin update revision recorded twenty successful GitHub checks and one skipped macOS check. [Catalog and pin evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Plugin fixture lifecycle verified (2026-11-30).** The dashboard update and rollback cases now pass with a synthetic catalog and local Git origin, including independent native plugin invocation. Continue approved external OAuth and catalog pin verification. GitHub checks on the update commit are running. The messaging gateway still has an active agent. [Dashboard plugin update evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
