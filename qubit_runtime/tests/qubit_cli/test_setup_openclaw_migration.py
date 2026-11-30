@@ -4,8 +4,31 @@ from argparse import Namespace
 from types import ModuleType
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from qubit_cli import setup as setup_mod
 from qubit_cli import setup_migration
+
+
+def test_host_migration_resolves_sealed_reader_and_rejects_external_symlink(tmp_path, monkeypatch):
+    from qubit_cli import openclaw_migration_legacy as migration
+
+    root = tmp_path / "installed"
+    package = root / "qubit_cli"
+    package.mkdir(parents=True)
+    reader = package / "_bundled_openclaw_migration.py"
+    reader.write_text("# sealed reader")
+    monkeypatch.setattr(migration, "PROJECT_ROOT", root)
+    assert migration._find_bundled_migration_script() == reader
+
+    reader.unlink()
+    external = tmp_path / "external_reader.py"
+    external.write_text("# profile reader")
+    try:
+        reader.symlink_to(external)
+    except (NotImplementedError, OSError):
+        pytest.skip("fixture cannot create symlinks on this platform")
+    assert migration._find_bundled_migration_script() is None
 
 
 # ---------------------------------------------------------------------------

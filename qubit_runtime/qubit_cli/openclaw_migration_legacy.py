@@ -229,6 +229,15 @@ def _find_migration_script() -> Path | None:
     return next((c for c in _migration_script_candidates() if c.exists()), None)
 
 
+def _find_bundled_migration_script() -> Path | None:
+    """Resolve the shipped reader in checkout and sealed Python package layouts."""
+    candidates = (
+        PROJECT_ROOT / "qubit_cli" / "_bundled_openclaw_migration.py",
+        PROJECT_ROOT / "optional-skills" / _CANONICAL_SCRIPT_REL,
+    )
+    return next((path for path in candidates if path.is_file() and path.resolve() == path), None)
+
+
 def _warn_legacy_migration_script(script: Path) -> None:
     """Loud deprecation note when only the retired frame is available."""
     if not _is_legacy_migration_script(script):
@@ -317,8 +326,7 @@ def _cmd_migrate(args, *, bundled_only=False):
     if bundled_only:
         # A profile-installed skill or an environment override can point to
         # third-party Python. Host isolation permits only the shipped reader.
-        shipped = PROJECT_ROOT / "optional-skills" / _CANONICAL_SCRIPT_REL
-        script_path = shipped if shipped.resolve() == shipped and shipped.is_file() else None
+        script_path = _find_bundled_migration_script()
     else:
         script_path = _find_migration_script()
     if not script_path:
