@@ -4126,5 +4126,79 @@
       "fresh_full_matrix": "pending"
     },
     "pending": "Plugins and Markdown skills lifecycle, approved external MCP calls, rollout of the updated native cache logic to the active messaging gateway, and full release qualification."
+  },
+  "current_plugin_pins_and_markdown_skill_lifecycle": {
+    "date": "2026-11-30",
+    "base": "cfcb1655d",
+    "fixes": {
+      "cli_markdown": "029b48040",
+      "git_install_receipt_and_confirmation": "9c13e4e8b",
+      "pinned_inactive_install": "6d665a555"
+    },
+    "deployed_checkout": "aee92053c",
+    "checklist": "19 of 30 complete. Plugin and Markdown skill row has substantial fixture evidence and remains open.",
+    "markdown_baseline": "The installed Qubit CLI resolved the owning SKILL.md but returned only metadata for the on-disk skill.",
+    "markdown_after": {
+      "named_duplicates": true,
+      "exact_approval_scope": true,
+      "create_edit_delete": true,
+      "disable_reenable": true,
+      "declined_delete_kept_content": true,
+      "native_cli_readback": true
+    },
+    "markdown_fixture": "Authenticated localhost dashboard with two disposable named profiles holding distinct Markdown under an identical skill name. Exercised approved create, edit, disable, re-enable and delete, plus a refused sibling-profile replay and declined delete. An independent public qubit process running under each profile read the actual Markdown.",
+    "git_install": "The Git installation route now requires an explicit confirmation and records its receipt before invoking the backend. It refuses a supplied unbound confirmation ID and returns the genuine success envelope after installation.",
+    "pinned_baseline": "The managed-runtime fixture cloned the exact reviewed commit, but a confirmed request with enable=false activated it.",
+    "pinned_after": {
+      "hub_browse": true,
+      "declined_and_off_pin_never_cloned": true,
+      "actual_clone_at_pin": true,
+      "installed_inactive": true,
+      "enabled_and_disabled": true,
+      "independent_native_readback": true,
+      "removed": true
+    },
+    "pinned_fixture": "Authenticated dashboard with a synthetic catalog entry and a real local Git clone over a redirected transport. A clean managed worker and local wheelhouse were used. Compared the checked-out SHA and marker with the newer source head, then used independent runtime reads after dashboard activation and disable. Removed the disposable installation through the dashboard.",
+    "focused_tests": {
+      "bridge_plugin_skill_baseline": {
+        "passed": 48,
+        "skipped": 1
+      },
+      "cli_skill_and_git_install": {
+        "passed": 26
+      },
+      "pin_and_dashboard": {
+        "passed": 24,
+        "skipped": 1
+      },
+      "native_pins_worker_and_profile_editor": {
+        "passed": 41
+      },
+      "native_transactional_update_and_rollback": {
+        "passed": 16
+      },
+      "skip": "The vendored source-index comparison requires plugin_index.json, which is absent in this checkout. The real local fixture and curated-pin guard tests ran."
+    },
+    "deployment": {
+      "voicebridge": "READY",
+      "build": {
+        "schema": "qubit-dashboard-build/1",
+        "source_head": "4cb8985c4afe3e355c6dfa78fcd934dff0c11ab5",
+        "source_dirty": false,
+        "built_at": "2026-11-30T07:01:05.337Z"
+      },
+      "authenticated_plugin_catalog": true,
+      "gateway": {
+        "running": true,
+        "pid": 2603,
+        "healthy": true,
+        "active_agents": 1
+      }
+    },
+    "github_ci": {
+      "previous_frontend_recheck": "passed at 9ed37fe55",
+      "current_full_matrix": "pending"
+    },
+    "pending": "Dashboard versioned plugin update and rollback remain gated. Native transactional fixtures passed both success and rollback. Approved external OAuth, remote pin verification, and the queued gateway restart remain open."
   }
 }
