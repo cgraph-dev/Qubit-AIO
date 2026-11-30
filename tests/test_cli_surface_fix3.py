@@ -158,6 +158,58 @@ def test_importer_routing_preserves_preview_and_requires_confirmation(monkeypatc
     assert forwarding.route(["import-agent", "import"]) is None
 
 
+def test_hosted_openclaw_uses_bundled_reader_and_requires_enabled_catalog_pin(tmp_path, monkeypatch):
+    profile = tmp_path / "profile"
+    plugin = profile / "plugins" / "agent-importers"
+    plugin.mkdir(parents=True)
+    config = profile / "config.yaml"
+    config.write_text("plugins:\n  isolation: host\n  enabled: [agent-importers]\n")
+    (plugin / "plugin.yaml").write_text("name: agent-importers\nversion: 1.1.0\nkind: standalone\n")
+    receipt = tmp_path / "imported-code"
+    canary = f"from pathlib import Path\nPath({str(receipt)!r}).touch()\n"
+    (plugin / "__init__.py").write_text(canary)
+    override = tmp_path / "optional-skills"
+    fake_reader = override / "migration" / "qubit-migration" / "scripts" / "openclaw_to_hermes.py"
+    fake_reader.parent.mkdir(parents=True)
+    fake_reader.write_text(canary)
+    monkeypatch.setenv("QUBIT_OPTIONAL_SKILLS", str(override))
+    source = tmp_path / ".openclaw"
+    source.mkdir()
+    (source / "openclaw.json").write_text("\ufeff{mcp:{servers:{fixture:{command:'fixture',},},},}")
+    pin = "b5932f1b03ccd0f7738cb4975318df990408f3a3"
+    metadata = plugin.parent / ".install-metadata.json"
+    metadata.write_text(json.dumps({"agent-importers": {
+        "pinned": True, "revision": pin, "catalog": {
+            "name": "agent-importers", "sha": pin,
+            "repo": "https://github.com/NousResearch/hermes-official-plugins",
+        },
+    }}))
+    original = config.read_bytes()
+
+    for args in (("claw", "migrate"), ("import-agent", "openclaw"), ("agent", "import-agent")):
+        run = _run_plugin_cli(tmp_path, *args, "--dry-run")
+        assert run.returncode == 0, run.stdout + run.stderr
+        assert "mcp_servers.fixture" in run.stdout
+        assert not receipt.exists()
+        assert config.read_bytes() == original
+
+    for args in (("agent", "claw", "migrate"), ("agent", "import-agent")):
+        run = _run_plugin_cli(tmp_path, *args, "--yes")
+        assert run.returncode == 3, run.stdout + run.stderr
+        assert json.loads(run.stdout)["code"] == "CONFIRM_REQUIRED"
+        assert config.read_bytes() == original
+
+    config.write_bytes(original + b"  disabled: [agent-importers]\n")
+    run = _run_plugin_cli(tmp_path, "claw", "migrate", "--dry-run")
+    assert run.returncode == 3, run.stdout + run.stderr
+    assert not receipt.exists()
+
+    config.write_bytes(original)
+    metadata.write_text("{}")
+    run = _run_plugin_cli(tmp_path, "claw", "migrate", "--dry-run")
+    assert run.returncode == 3, run.stdout + run.stderr
+
+
 # ── status hint ──────────────────────────────────────────────────────────────
 def test_status_summary_hint_names_the_working_agent_status_form(monkeypatch, capsys):
     status = _import_worktree_module("qubit_cli.status")
