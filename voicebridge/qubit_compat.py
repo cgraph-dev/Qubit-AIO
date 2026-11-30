@@ -12596,11 +12596,6 @@ _GATE_SKILL_MANIFEST = _g(
     "Direct dashboard plugin installs are refused; install a validated local "
     "manifest staged disabled instead.",
     "CLI `qubit skills install <manifest>` + 7E validation")
-_GATE_SKILL_VERSIONED = _g(
-    "SKILL_VERSIONED",
-    "In-place plugin updates are refused; versions are immutable. Remove and "
-    "reinstall the new validated version.",
-    "CLI `qubit skills remove/rollback/install`")
 _GATE_CKPT_PRUNE = _g(
     "CHECKPOINT_CONFIRM_REQUIRED",
     "Checkpoint prune is metadata-destructive: confirm in the Qubit operations "
@@ -13460,8 +13455,7 @@ _r("POST", r"/api/cron/blueprints/instantiate", "h_blueprint_instantiate")
 _r("POST", r"/api/dashboard/agent-plugins/install", "h_agent_plugin_install")
 _r("POST", r"/api/dashboard/agent-plugins/(?P<id>.+)/enable", "agent_enable")
 _r("POST", r"/api/dashboard/agent-plugins/(?P<id>.+)/disable", "agent_disable")
-_r("POST", r"/api/dashboard/agent-plugins/(?P<id>.+)/update", "__gate__",
-   "gated", _GATE_SKILL_VERSIONED)
+_r("POST", r"/api/dashboard/agent-plugins/(?P<id>.+)/update", "agent_update")
 
 GATED: List[Dict[str, Any]] = [
     ("GET", r"/api/pty", _NO_PTY), ("POST", r"/api/pty", _NO_PTY),
@@ -17319,6 +17313,49 @@ def agent_enable(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
 def agent_disable(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                   p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     return _agent_status(str(p.get("id", "")), "disabled", cfg, b)
+
+
+def agent_update(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                 p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """Update an installed Git plugin through the native transaction."""
+    name = str(p.get("id", "")).strip("/")
+    if not name or ".." in name or "\\" in name:
+        return 400, {"ok": False, "code": "MALFORMED", "detail": "Invalid plugin name."}
+    profile = str(q.get("profile") or "").strip()
+    try:
+        _vendored_runtime(cfg)
+        from qubit_cli.plugins_cmd import dashboard_update_user_plugin
+        from qubit_cli.web_server_dashboard import _invalidate_plugins_hub_cache
+        from qubit_cli.web_server_profiles import _config_profile_scope
+
+        with _config_profile_scope(profile or None):
+            guard = _compat_confirm(
+                cfg, "agent_plugin_update", f"Update plugin {name!r}?", q, b,
+                payload={"name": name, "profile": profile}, match_payload=True)
+            if guard is not None:
+                return guard
+            result = dashboard_update_user_plugin(name)
+            if result.get("ok"):
+                _invalidate_plugins_hub_cache()
+                if not result.get("unchanged"):
+                    try:
+                        from qubit_cli.web_server import _get_dashboard_plugins
+
+                        _get_dashboard_plugins(force_rescan=True)
+                    except Exception:
+                        pass
+                _audit("plugin_update", "dashboard:user",
+                       {"name": name, "profile": profile, "unchanged": result.get("unchanged")})
+                return _ok(**result)
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    detail = _redact(str(result.get("error", "") or "Plugin update failed."))[:300]
+    result["error"] = detail
+    if result.get("consent_required"):
+        return 409, {**result, "code": "PLUGIN_UPDATE_CONSENT_REQUIRED",
+                     "detail": detail}
+    return 400, {**result, "code": "PLUGIN_UPDATE_REFUSED",
+                 "detail": detail}
 
 
 def agent_remove(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -21687,6 +21724,7 @@ _EXTRA_HANDLERS: Dict[str, Handler] = {
     "plugins_reload": plugins_reload,
     "agent_enable": agent_enable,
     "agent_disable": agent_disable,
+    "agent_update": agent_update,
     "agent_remove": agent_remove,
     "h_agent_plugin_install": h_agent_plugin_install,
     "h_chat_session_activity": h_chat_session_activity,
