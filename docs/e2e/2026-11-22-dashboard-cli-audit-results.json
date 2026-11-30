@@ -5192,5 +5192,67 @@
       "total_rows": 30,
       "closed_row": "PicoClaw"
     }
+  },
+  "current_portable_agent_plugin_gateway_lifecycle": {
+    "date": "2026-11-30",
+    "base_commit": "54b7d13b1",
+    "fix_commit": "18c943c80",
+    "scope": "Agent Plugins v1 local Git fixtures with a disposable Qubit gateway, loopback provider, and real MCP wire.",
+    "policy_fix": "Canonical and legacy server namespace declarations share one parser for trust, deadlines, spend limits, and application metadata. Conflicting declared settings return a validation error.",
+    "fixture_preparation": "Copied pinned Python 3.14.9 and uv 0.13.5 from the prepared tool store. Provisioned the MCP extra explicitly through normal PM dependency sync in the disposable home. PyPI downloads supplied dependencies; agent inference and MCP used local fixtures.",
+    "preview": {
+      "schema": "1.0.0",
+      "read_only_source": true,
+      "installed_disabled": true,
+      "unsupported_manifest": "The installer refused the future schema and retained the v2 Git pin."
+    },
+    "stdio_installed_native_gateway": {
+      "install_pin": "b0fb23d7d7297f7ce532c3227c26822ae17a9234",
+      "updated_pin": "d21d84c739b734b606b5851f618450e8579285ef",
+      "rejected_pin": "84996117d91f7354bd17884d1cc520440b5026d8",
+      "wire_read_calls": 4,
+      "wire_write_calls": 0,
+      "full_native_gateway_lifecycle": true,
+      "live_update_guard": true,
+      "failed_update_preserved_version": true,
+      "explicit_rollback": true,
+      "removed_tool_unavailable": true
+    },
+    "transport_fixture_matrix": {
+      "stdio": "Installed by Git SHA, enabled live, invoked through the gateway with permission gating, re-pinned to v2, rejected a future schema, restored v1 and removed.",
+      "streamable-http": {
+        "streamable_http_gateway_invoked": true,
+        "legacy_sse_explicitly_unsupported": true,
+        "preview_made_no_connection": true
+      },
+      "portable-legacy-sse": "Explicit unsupported warning. The supported HTTP sibling connected independently."
+    },
+    "focused_tests": {
+      "v1_parser_and_policy_catalog_gateway": {
+        "passed": 122,
+        "warnings": 9
+      },
+      "source_previews": {
+        "passed": 19,
+        "deselected": 38
+      },
+      "gateway_live_activation_and_legacy_permission_baseline": {
+        "passed": 2
+      },
+      "parser_update_transaction_and_reload_baseline": {
+        "passed": 75,
+        "warnings": 10
+      }
+    },
+    "frozen_symbol_inventory": {
+      "production_missing": 0,
+      "test_missing": 2
+    },
+    "services": "The live dashboard reported READY. Its gateway stayed running and reported two active agents. The running process will load the policy fix at its next restart.",
+    "checklist": {
+      "completed_rows": 22,
+      "total_rows": 30,
+      "closed_row": "Portable Agent Plugins and future compatibility"
+    }
   }
 }

@@ -51,3 +51,15 @@ All three Qubit entry points now read the selected configuration and workspace. 
 The MCP preview reports names, transports, disabled state from the selected JSON and effective deferred settings from the global default and per-server override. The preview sends no requests and executes no native tools or hooks. The disposable native v0.3.1 run separately listed and connected to the stdio fixture, started with the tool hidden, revealed it via search and invoked it once. It also read a fixture through the built-in Go tool and exercised start, observation, update, disable, teardown and removal of a fixture hook. The pinned release preserved its tool definitions when the hook proposed an additional schema. [PicoClaw MCP settings](https://github.com/sipeed/picoclaw/blob/bbf6893ca7afad27f1d00a0f5a45982a549c6ed6/docs/reference/tools_configuration.md) · [PicoClaw v0.3.1](https://github.com/sipeed/picoclaw/releases/tag/v0.3.1) · [Audit evidence](2026-11-22-dashboard-cli-audit-results.json)
 
 The earlier Markdown frontmatter benchmark measured local file scanning. This run establishes behavior for the selected fixtures. Runtime latency and memory use were outside both measurements.
+
+## Portable Agent Plugins gateway matrix (2026-11-30)
+
+| Ecosystem and artifact | Capability | Transport | Result |
+| --- | --- | --- | --- |
+| Agent Plugins v1, pinned fixture 1.0.0 and 2.0.0 | Validation, disabled install, activation, discovery, approval, invocation, and removal | stdio | The disposable gateway received four approved or read-only fixture calls across pin changes. The permission check recorded zero unapproved write calls. Restarted gateway processes used the selected installed revision. |
+| Agent Plugins v1, unsupported fixture schema 99.0.0 | Rejected re-pin and explicit rollback | stdio | The running gateway prevented replacing files in use. After stopping the fixture process, the installer refused the future schema and kept v2. Reinstalling the original SHA restored v1 and its tool result. |
+| Agent Plugins v1, fixture 1.0.0 | Preview, discovery and one gateway invocation | Streamable HTTP | Preview made zero requests. The gateway connected to the loopback server and the provider received the fixture result. |
+| Agent Plugins v1 | Transport boundary | legacy SSE | The portable loader reported the transport as unsupported while processing the Streamable HTTP sibling. |
+| Hermes, OpenClaw, OpenJarvis and PicoClaw format fixtures | Source metadata previews | Configured source transports | Nineteen focused cases passed in isolated homes, including redaction, invalid-input diagnostics and Markdown listing. Execution evidence stays with the ecosystem-specific checks above. |
+
+The supported schemas are version 1.0.0. The optional MCP SDK was present in the disposable managed environment throughout the final lifecycle. [Agent Plugins manifest schema](https://agent-plugins.org/schemas/1.0.0/plugin.schema.json) · [Agent Plugins MCP schema](https://agent-plugins.org/schemas/1.0.0/mcp.schema.json) · [Pinned fixture evidence](2026-11-22-dashboard-cli-audit-results.json)
