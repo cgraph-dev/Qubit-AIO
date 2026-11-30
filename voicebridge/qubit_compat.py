@@ -4426,8 +4426,13 @@ def mcp_invoke(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     confirmed = _truthy(b.get("confirm"))
     cid = str(b.get("confirmation_id") or q.get("confirmation_id") or "").strip()
     try:
+        if not confirmed and not cid:
+            approval = MS.stage_dashboard_invocation(cfg, name, tool, args)
+            return _staged(approval.summary, approval.id,
+                           {"qubit_counterpart": "Confirm in the MCP invocation form"})
         out = MS.invoke(cfg, name, tool=tool, args=args, confirmed=confirmed,
-                        confirmation_id=cid, requested_by="dashboard:user")
+                        confirmation_id=cid, requested_by="dashboard:user",
+                        dashboard_replay=True)
     except Exception as exc:
         code = str(getattr(exc, "code", "") or "")
         if code == MS.INVOKE_CONFIRM_CODE:
