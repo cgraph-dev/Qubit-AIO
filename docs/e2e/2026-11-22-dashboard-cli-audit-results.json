@@ -4063,5 +4063,68 @@
       "gateway_active_agents": 1
     },
     "pending": "Approved external MCP invocation, named-profile credential and mirror lifecycle, generated resources and prompts, discovery schema changes, and filter/cache behavior."
+  },
+  "current_named_profile_mcp_approval_and_schema_policy": {
+    "date": "2026-11-30",
+    "base": "243e4ab77",
+    "fixes": {
+      "invocation_approval": "e6c6cd7bf",
+      "utility_schema_cache": "def26579f",
+      "web_test_contract": "9ed37fe55"
+    },
+    "deployed_checkout": "7fc0c4df5",
+    "checklist": "19 of 30 complete. Named-profile MCP fixture row complete.",
+    "approval_baseline": "An unconfirmed authenticated MCP invocation returned a 409 with a blank approval ID. The client retried against the explicit boolean confirmation path.",
+    "approval_after": {
+      "selected_profile_auth": true,
+      "missing_key_no_fallback": true,
+      "approval_staged": true,
+      "profile_and_arguments_bound": true,
+      "one_time": true,
+      "decline": true,
+      "private_journal": true,
+      "concurrent_replay_single_call": true,
+      "native_mirror_drift_refused": true,
+      "native_only_read_only": true
+    },
+    "approval_scope": "The submitted form resends the exact call with the ID. The journal contains a keyed proof of the arguments and server definition. The id-only banner directs the user to the invocation form, and can cancel the approval. A bridge restart invalidates pending invocation proof.",
+    "schema_baseline": "Turning off generated utility tools reused a schema cache keyed without resources, prompts, and events policy.",
+    "schema_after": {
+      "utility_policy_cache_miss": true,
+      "lazy_cache_does_not_restore_stale_tools": true,
+      "real_list_changed_notification": true,
+      "stale_tool_removed": true,
+      "exclude_preserved": true,
+      "replacement_schema_cached": true,
+      "real_prompt_and_resource": true,
+      "replacement_call": true
+    },
+    "schema_fixture": "Real SDK stdio notification, initial discovery and dynamic refresh, native registry and toolset alias, resource and prompt reads, and write-through schema. The fixture temporarily wrote a 60-second cache entry from the observed schema to exercise lazy registration and policy mismatch. Focused native tests covered TTL and imported allowlist precedence.",
+    "runtime_write_rollback": "Focused mirror sync tests replayed injected runtime-write failures and verified registry and credential rollback. The authenticated named fixture independently observed native configuration drift and read-only native-only inventory.",
+    "focused_tests_passed": {
+      "bridge": 80,
+      "native": 52,
+      "web_api": 64
+    },
+    "deployment": {
+      "voicebridge": "READY",
+      "authenticated_inventory": true,
+      "gateway": {
+        "running": true,
+        "pid": 2603,
+        "healthy": true,
+        "active_agents": 1
+      }
+    },
+    "github_ci": {
+      "prior_code": "8acbc085f",
+      "failed_run": 46367606997,
+      "failed_job": 141676831379,
+      "job": "Frontend typecheck, tests, and build",
+      "step": "Tests",
+      "failures": "Two web API Cron decline tests expected one request. Both controls issue a second request to cancel the staged approval. The test mocks and exact cancellation assertions were updated.",
+      "fresh_full_matrix": "pending"
+    },
+    "pending": "Plugins and Markdown skills lifecycle, approved external MCP calls, rollout of the updated native cache logic to the active messaging gateway, and full release qualification."
   }
 }
