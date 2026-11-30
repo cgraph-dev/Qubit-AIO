@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**OpenClaw host-mode follow-up (2026-12-01).** The bundled OpenClaw migration commands passed preview, confirmed apply and restore with host mode enabled. The installed catalog pin and profile selection gate the parser. Other catalog importer families and sync still require their existing runtime. Continue Qubit-side JavaScript execution, interactive OAuth authorization, transport-specific filters, and packaged host-mode verification where optional skills ship separately. [Host-mode evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **OpenClaw authenticated fixture follow-up (2026-11-30).** The native JavaScript SDK baseline and Qubit's migrated mTLS and shared OAuth access passed on loopback. Continue the host-isolated importer CLI, the Qubit-side JavaScript execution boundary, OAuth authorization and token issuance with an approved test provider, and transport-specific permission conformance. The OpenClaw checklist row stays open. [OpenClaw runtime evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **OpenClaw importer follow-up (2026-11-30).** The cold install, named pin check, source detection, and disposable migration and restore passed. Host mode still leaves the catalog importer's CLI commands unavailable. Continue native JavaScript SDK invocation, transport and permission conformance, and approved OAuth and mTLS handshakes. The checklist row stays open. [OpenClaw evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
