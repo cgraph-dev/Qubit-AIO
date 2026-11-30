@@ -3513,6 +3513,10 @@ def _register_plugin_cli_commands(subparsers) -> None:
     if not _plugin_cli_discovery_needed():
         return
     try:
+        from qubit_cli.subcommands.claw import register_hosted_openclaw_cli
+
+        if register_hosted_openclaw_cli(subparsers, _first_positional_argv()):
+            return
         from plugins.memory import discover_plugin_cli_commands
         from qubit_cli.plugins import discover_plugins, get_plugin_manager
 

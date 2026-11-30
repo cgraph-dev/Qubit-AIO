@@ -137,8 +137,13 @@ def _run_import(source: ImportSource, qubit_home: Path) -> bool:
     selector = [] if qubit_home.resolve().parent.name == "profiles" else ["--profile", "default"]
     # --from-setup: the plugin's import speaks as a step of this setup (no "run qubit setup" pointers,
     # Qubit's skipped items folded into one line).
-    launcher = foreign_cli_launch_prefix() or (sys.executable, "-P", "-m", "qubit_cli.main")
+    host_launcher = foreign_cli_launch_prefix()
+    launcher = host_launcher or (sys.executable, "-P", "-m", "qubit_cli.main")
     argv = [*launcher, *selector, "import-agent", source.name, *source.extra_args, "--from-setup"]
+    if host_launcher and source.name == "openclaw":
+        # The operator already selected this source. The child still previews
+        # the plan and prompts before applying it.
+        argv.append("--confirm")
     env = served_profile_child_env(target_home=qubit_home)
     if os.environ.get("PYTHONPATH"):  # this same interpreter running Qubit: keep the source tree
         env["PYTHONPATH"] = os.environ["PYTHONPATH"]  # a checkout launched by path, which it strips
