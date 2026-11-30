@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 from typing import Callable
 
-from qubit_cli.subcommands._shared import add_accept_hooks_flag
+from qubit_cli.subcommands._shared import add_accept_hooks_flag, add_source_preview
 
 
 class _MovedServeFlag(argparse.Action):
@@ -26,6 +26,7 @@ def build_mcp_parser(subparsers, *, cmd_mcp: Callable) -> None:
             "Use 'qubit mcp add' to connect to a new server, or\n"
             "'qubit mcp serve' to expose Qubit conversations over MCP.")
     mcp_sub = mcp_parser.add_subparsers(dest="mcp_action")
+    add_source_preview(mcp_sub, kind="MCP servers", path_flag="--source-config")
 
     mcp_serve_p = mcp_sub.add_parser(
         "serve", help="Run Qubit as an MCP server (expose conversations to other agents)")
