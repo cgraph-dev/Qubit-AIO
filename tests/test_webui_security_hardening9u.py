@@ -134,7 +134,7 @@ def _index_frame_flag(path: str, tmp_path) -> tuple:
     class _Sent(Exception):
         pass
 
-    def _send(code, body, ctype="text/plain", extra_headers=None):
+    def _send(code, body, ctype="text/plain", extra_headers=None, *, studio_frame_origin=""):
         sent["code"] = code
         sent["flag"] = getattr(handler, "_allow_same_origin_frame", False)
         # The flag is decided immediately before the response is sent; stop

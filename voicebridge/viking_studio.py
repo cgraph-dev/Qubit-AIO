@@ -1,7 +1,7 @@
 """Additive, authenticated HTTP handlers for the embedded OpenViking Studio.
 
 The Qubit dashboard's ``/open-viking`` page embeds the upstream OpenViking
-Studio (a Vite SPA at ``http://127.0.0.1:1933/studio/*``) in an iframe and
+Studio (a Vite SPA on the configured loopback server) in an iframe and
 asks the backend two questions over the SPA's ``/agent/api/...`` prefix:
 
 * ``GET /api/qubit/viking/studio-health`` — is the OpenViking server up, and
@@ -23,37 +23,43 @@ render it without importing webui internals — the same contract
 from __future__ import annotations
 
 import urllib.error
+from urllib.parse import urlsplit
 from typing import Any, Dict, Optional, Tuple
-
-# The OpenViking server the Studio is served from. Matches the plugin's
-# ``_DEFAULT_ENDPOINT`` (qubit_runtime/plugins/memory/openviking/__init__.py:53).
-_DEFAULT_ENDPOINT = "http://127.0.0.1:1933"
-# Bounded server-side probe budget: the dashboard request must answer quickly
-# even when the OpenViking listener is wedged (never an open-ended hang).
-_PROBE_TIMEOUT_S = 5.0
 
 _ROUTE_HEALTH = "/api/qubit/viking/studio-health"
 _ROUTE_WIRING = "/api/qubit/viking/studio-wiring"
 
 
-def _health_payload(endpoint: Optional[str] = None) -> Dict[str, Any]:
-    """Probe with the provider's canonical, profile-scoped connection settings.
-
-    Never retry anonymously after a client/configuration failure: that would
-    hide auth and secret-scope errors behind a healthy public endpoint.
-    """
+def _connection_settings(endpoint: Optional[str] = None) -> Dict[str, Any]:
     from voicebridge.qubit_runtime import ensure_path
     ensure_path()
     from plugins.memory.openviking import (
-        _VikingClient, _load_qubit_openviking_config, _resolve_connection_settings,
+        _load_qubit_openviking_config, _normalize_openviking_url, _resolve_connection_settings,
     )
     settings = _resolve_connection_settings(_load_qubit_openviking_config())
     if endpoint is not None:
-        settings["endpoint"] = endpoint
-    payload = _VikingClient(**settings).health_payload()
-    if not isinstance(payload, dict) or not payload:
-        raise ValueError("OpenViking /health returned an empty or non-object payload")
-    return payload
+        settings["endpoint"] = _normalize_openviking_url(endpoint)
+    return settings
+
+
+def _studio_address(endpoint: str) -> Tuple[str, str]:
+    """Return the exact loopback origin and its Studio base URL."""
+    parsed = urlsplit(endpoint)
+    host = parsed.hostname
+    if parsed.scheme not in {"http", "https"} or host not in {"localhost", "127.0.0.1", "::1"}:
+        return "", ""
+    port = f":{parsed.port}" if parsed.port is not None else ""
+    authority = "[::1]" if host == "::1" else host
+    origin = f"{parsed.scheme}://{authority}{port}"
+    return origin, origin + parsed.path.rstrip("/")
+
+
+def studio_frame_origin() -> str:
+    """Give the dashboard shell a CSP source for the configured loopback server."""
+    try:
+        return _studio_address(_connection_settings()["endpoint"])[0]
+    except Exception:
+        return ""
 
 
 def _truthy(value: Any) -> bool:
@@ -71,28 +77,26 @@ def studio_health(endpoint: Optional[str] = None) -> Tuple[int, Dict[str, Any]]:
     the SPA renders the ``result.ok`` flag rather than treating a down
     OpenViking as a failed dashboard call.
     """
+    result = {"ok": False, "version": "", "auth_mode": "", "studio_base": "", "error": ""}
     try:
-        payload = _health_payload(endpoint)
+        settings = _connection_settings(endpoint)
+        result["studio_base"] = _studio_address(settings.get("endpoint", ""))[1]
+        from plugins.memory.openviking import _VikingClient
+
+        payload = _VikingClient(**settings).health_payload()
+        if not isinstance(payload, dict) or not payload:
+            raise ValueError("OpenViking /health returned an empty or non-object payload")
         healthy = _truthy(payload.get("healthy")) or \
             str(payload.get("status", "")).strip().lower() == "ok"
+        result.update(ok=healthy, version=str(payload.get("version") or ""),
+                      auth_mode=str(payload.get("auth_mode") or ""))
         if not healthy:
-            return 200, {"result": {
-                "ok": False,
-                "version": str(payload.get("version") or ""),
-                "auth_mode": str(payload.get("auth_mode") or ""),
-                "error": "OpenViking /health reported " +
-                         str(payload.get("status") or payload or "no status")}}
-        return 200, {"result": {
-            "ok": True,
-            "version": str(payload.get("version") or ""),
-            "auth_mode": str(payload.get("auth_mode") or ""),
-            "error": ""}}
+            result["error"] = "OpenViking /health reported " + str(payload.get("status") or payload)
     except urllib.error.HTTPError as exc:
-        return 200, {"result": {"ok": False, "version": "", "auth_mode": "",
-                                "error": f"OpenViking /health HTTP {exc.code}"}}
+        result["error"] = f"OpenViking /health HTTP {exc.code}"
     except Exception as exc:  # noqa: BLE001 - surface the real string
-        return 200, {"result": {"ok": False, "version": "", "auth_mode": "",
-                                "error": f"{type(exc).__name__}: {exc}"}}
+        result["error"] = f"{type(exc).__name__}: {exc}"
+    return 200, {"result": result}
 
 
 def studio_wiring(cfg: Any = None) -> Tuple[int, Dict[str, Any]]:
