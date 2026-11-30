@@ -206,3 +206,33 @@ class TestWriteThroughPreservesSchema:
 
         assert publish("read_private", "write_file") == []
         assert restore() == []
+
+    def test_imported_alias_keeps_denied_raw_name_precedence_in_cache(self, tmp_path, monkeypatch):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from mcp.types import Tool
+        import tools.mcp_tool as mt
+        from tools.registry import ToolRegistry
+
+        monkeypatch.setattr(msc, "_cache_path", lambda: tmp_path / "cache.json")
+        for attr in ("_lazy_server_tool_names", "_lazy_server_configs", "_lazy_server_fingerprints",
+                     "_mcp_tool_server_names", "_server_trust_levels", "_tool_read_only_hints"):
+            monkeypatch.setattr(mt, attr, {})
+        config = {"tools": {
+            "include": ["query", "demo__resources_list"],
+            "exclude": ["demo__query"],
+            "exclude_overrides_include": True,
+        }}
+        server = mt.MCPServerTask("demo")
+        server._tools = [Tool(name=name, inputSchema=self._SCHEMA) for name in ("query", "demo__query")]
+        server.initialize_result = SimpleNamespace(capabilities=SimpleNamespace(resources={}, prompts=None))
+        expected = ["mcp__demo__query", "mcp__demo__list_resources"]
+        with patch("tools.registry.registry", ToolRegistry()):
+            assert _mcp_registration._register_server_tools("demo", server, config) == expected
+        entry = msc.get_cached_entry("demo", msc.config_fingerprint(config))
+        assert entry is not None
+        assert "demo__query" in entry["filter_names"]
+        assert "demo__query" not in {tool["name"] for tool in entry["tools"]}
+        with patch("tools.registry.registry", ToolRegistry()):
+            assert _mcp_registration._register_from_cache_sync("demo", config, entry) == expected

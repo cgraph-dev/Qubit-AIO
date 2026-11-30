@@ -2301,6 +2301,17 @@ class Migrator:
         hermes_cfg = load_yaml_file(hermes_cfg_path)
         existing_mcp = hermes_cfg.get("mcp_servers") or {}
         added = 0
+        try:
+            from qubit_cli.openclaw_tool_names import openclaw_server_prefix, openclaw_server_prefixes
+        except ModuleNotFoundError as exc:
+            if exc.name not in {"qubit_cli", "qubit_cli.openclaw_tool_names"}:
+                raise
+            probe_prefix_overrides = {}  # standalone scripts may run outside the Qubit runtime
+        else:
+            probe_prefix_overrides = {
+                name: prefix for name, prefix in openclaw_server_prefixes(mcp_raw).items()
+                if prefix != openclaw_server_prefix(name)
+            }
 
         for name, srv in mcp_raw.items():
             if not isinstance(srv, dict):
@@ -2401,6 +2412,8 @@ class Migrator:
                         **modern_filter,
                         "exclude_overrides_include": True,
                     }
+                    if name in probe_prefix_overrides:
+                        hermes_srv["tools"]["openclaw_server_prefix"] = probe_prefix_overrides[name]
             elif isinstance(tools_cfg, dict) and (tools_cfg.get("include") or tools_cfg.get("exclude")):
                 hermes_srv["tools"] = {}
                 if tools_cfg.get("include"):
