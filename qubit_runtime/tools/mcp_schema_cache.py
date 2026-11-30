@@ -25,7 +25,9 @@ def _cache_path() -> Path:
 
 
 def config_fingerprint(config: dict) -> str:
-    """Stable hash of the connection-defining parts of an MCP server config."""
+    """Stable hash of the route and schema policy of an MCP server."""
+    from tools.mcp_tool_common import _parse_boolish
+
     tools_filter = config.get("tools") or {}
     payload = {
         "command": config.get("command"),
@@ -33,7 +35,12 @@ def config_fingerprint(config: dict) -> str:
         "url": config.get("url"),
         "transport": config.get("transport"),
         "tools_include": sorted(tools_filter.get("include") or []),
-        "tools_exclude": sorted(tools_filter.get("exclude") or [])}
+        "tools_exclude": sorted(tools_filter.get("exclude") or []),
+        "utility_policy": {
+            "resources": _parse_boolish(tools_filter.get("resources"), default=True),
+            "prompts": _parse_boolish(tools_filter.get("prompts"), default=True),
+            "events": _parse_boolish(config.get("events"), default=False),
+        }}
     if tools_filter.get("exclude_overrides_include") is True:
         payload["openclaw_filter"] = True
     if isinstance(tools_filter.get("include"), (list, tuple, set)) and not tools_filter["include"]:
