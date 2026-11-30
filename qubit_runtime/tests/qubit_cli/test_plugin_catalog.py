@@ -33,6 +33,17 @@ def test_shipped_catalog_entries_are_all_valid_and_pinned():
     assert all(e.install_identifier.startswith(e.repo) for e in entries)
 
 
+def test_sealed_package_uses_embedded_catalog_without_checkout(tmp_path, monkeypatch):
+    package = tmp_path / "qubit_cli"
+    catalog = package / "data" / "plugin-catalog"
+    catalog.mkdir(parents=True)
+    (catalog / "agent-importers.yaml").write_text(yaml.safe_dump(_entry("agent-importers")))
+    monkeypatch.setattr(pc, "__file__", str(package / "plugin_catalog.py"))
+
+    assert pc.get_catalog_dir() == catalog
+    assert pc.get_catalog_entry("agent-importers").sha == SHA
+
+
 
 def test_verified_tier_survives_load_and_unknown_tier_is_rejected(tmp_path):
     """``tier`` is official/verified/community (Nous-granted badges); anything else skips the entry."""
