@@ -33,6 +33,14 @@ class TestConfigFingerprint:
             {**base, "timeout": 5, "enabled": True, "lazy": True}
         )
 
+    def test_distinguishes_generated_utility_policies(self):
+        base = {"command": "fixture"}
+        default = msc.config_fingerprint(base)
+        for family in ("prompts", "resources"):
+            assert msc.config_fingerprint({**base, "tools": {family: False}}) != default
+            assert msc.config_fingerprint({**base, "tools": {family: "on"}}) == default
+        assert msc.config_fingerprint({**base, "events": True}) != default
+
 
 class TestCacheRoundTrip:
     def _isolate(self, monkeypatch, tmp_path):
