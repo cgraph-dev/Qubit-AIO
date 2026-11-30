@@ -4857,7 +4857,13 @@
     "scope": "OpenJarvis preview and compatibility boundary in disposable fixtures",
     "mcp_and_skill_preview": {
       "same_entry_points": true,
-      "read_only_and_redacted": true,
+      "source_and_registry_unchanged": true,
+      "startup_files": [
+        "SOUL.md",
+        "cache/scratch/.last_prune",
+        "logs/agent.log",
+        "logs/errors.log"
+      ],
       "default": {
         "exit": 0,
         "state": "DISCOVERED",
@@ -4950,7 +4956,7 @@
       }
     },
     "installed_launchers_and_roles": {
-      "entry_points": 2,
+      "entry_points": 3,
       "roles": [
         "digest",
         "monitor",
@@ -4968,16 +4974,12 @@
       "repository": "https://github.com/open-jarvis/OpenJarvis",
       "commit": "05839014127772bd077ba9ba2a2393a007f63ac6",
       "entrypoint": "jarvis ask",
-      "verified": "The real Qubit launchers reported an unavailable binary with the typed state. Focused native tests covered the pinned command shape using subprocess fixtures. The separate external engine was not installed for this run."
+      "verified": "All three Qubit entry points report an unavailable binary with a typed state. Native tests exercised the pinned command shape using subprocess fixtures. The separate external engine was not installed for this run."
     },
     "focused_tests": {
-      "preview_and_role_audit": {
-        "passed": 62,
-        "skipped": 3
-      },
-      "cli_forwarding": {
-        "passed": 78,
-        "skipped": 4
+      "bridge_preview_role_audit_and_cli": {
+        "passed": 144,
+        "skipped": 7
       },
       "native_runtime_and_roles": {
         "passed": 132
@@ -4993,6 +4995,15 @@
       "automatic pipeline execution or import",
       "preview references outside the source config directory",
       "compatibility with later external engine versions"
-    ]
+    ],
+    "native_preview_commit": "fe7e11a07",
+    "native_without_preview_package": {
+      "exit": 2,
+      "state": "SOURCE_INSPECTION_UNAVAILABLE"
+    },
+    "frozen_symbol_inventory": {
+      "production_missing": 0,
+      "test_missing": 2
+    }
   }
 }
