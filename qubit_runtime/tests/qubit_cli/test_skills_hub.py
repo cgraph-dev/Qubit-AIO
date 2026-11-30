@@ -1,3 +1,5 @@
+import json
+from argparse import Namespace
 from io import StringIO
 from unittest.mock import patch
 
@@ -6,6 +8,21 @@ from rich.console import Console
 
 from cli import ChatConsole
 from qubit_cli.skills_hub import do_check, do_install, do_list, do_update, handle_skills_slash
+
+
+def test_skills_show_reads_raw_markdown_without_loading_the_skill(tmp_path, monkeypatch, capsys):
+    from qubit_cli.skills_hub import skills_command
+
+    monkeypatch.setenv("QUBIT_HOME", str(tmp_path))
+    skill = tmp_path / "skills" / "fixture-show" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    markdown = "---\nname: fixture-show\ndescription: A fixture skill.\n---\n\nKeep {{variable}} as written.\n"
+    skill.write_text(markdown)
+
+    assert skills_command(Namespace(skills_action="show", name="fixture-show")) is None
+    assert json.loads(capsys.readouterr().out)["content"] == markdown
+    assert skills_command(Namespace(skills_action="show", name="missing-fixture")) == 1
+    assert json.loads(capsys.readouterr().out)["code"] == "SKILL_NOT_FOUND"
 
 
 class _DummyLockFile:

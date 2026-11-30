@@ -67,6 +67,9 @@ def build_skills_parser(subparsers, *, cmd_skills: Callable) -> None:
         "inspect", help="Preview a skill without installing")
     skills_inspect.add_argument("identifier", help="Skill identifier")
 
+    skills_show = skills_subparsers.add_parser("show", help="Show an on-disk skill's Markdown")
+    skills_show.add_argument("name", help="Skill name or categorized path")
+
     skills_list = skills_subparsers.add_parser("list", help="List installed skills")
     skills_list.add_argument("--source", default="all", choices=["all", "hub", "builtin", "local"])
     _flag(skills_list, "--enabled-only",
