@@ -4200,5 +4200,65 @@
       "current_full_matrix": "pending"
     },
     "pending": "Dashboard versioned plugin update and rollback remain gated. Native transactional fixtures passed both success and rollback. Approved external OAuth, remote pin verification, and the queued gateway restart remain open."
+  },
+  "current_dashboard_plugin_update_and_failed_repin": {
+    "date": "2026-11-30",
+    "base": "ada71ba44",
+    "fix": "ca4920f97",
+    "deployed_checkout": "7b6c4f57d",
+    "checklist": "19 of 30 complete. Plugin and Markdown skill fixture lifecycle verified. Approved OAuth and external pin verification remain open.",
+    "baseline": "The dashboard advertised Update on managed Git plugins, but its compatibility route always returned the immutable-version gate. The native updater already supported reviewed re-pins and transactional rollback.",
+    "after": {
+      "hub_browse": true,
+      "declined_and_off_pin_never_cloned": true,
+      "actual_clone_at_pin": true,
+      "installed_inactive": true,
+      "enabled_and_disabled": true,
+      "independent_native_readback": true,
+      "removed": true,
+      "native_tool_invoked_after_enable": true,
+      "fresh_tool_absent_after_disable": true,
+      "dashboard_repin_updated": true,
+      "declined_update_preserved_pin": true,
+      "update_replay_refused": true,
+      "failed_update_preserved_active_install": true
+    },
+    "fixture": "Authenticated dashboard against a synthetic managed catalog and a real two-commit local Git origin. After separate activation, a fresh native process loaded the installed tool and returned the expected sum. After disable a fresh process found the tool unavailable. The dashboard declined one exact approval and applied another once. A re-pin to a commit absent from that local Git repository returned a typed failure and preserved the installed files, checked-out SHA, metadata and disabled status.",
+    "focused_tests": {
+      "bridge": {
+        "passed": 40,
+        "skipped": 1
+      },
+      "managed_http_fixture": {
+        "passed": 1
+      },
+      "native_transactional_update_and_rollback": {
+        "passed": 16
+      }
+    },
+    "skip": "The vendored source-index JSON comparison is unavailable in this checkout.",
+    "deployment": {
+      "voicebridge": "READY",
+      "build": {
+        "schema": "qubit-dashboard-build/1",
+        "source_head": "4cb8985c4afe3e355c6dfa78fcd934dff0c11ab5",
+        "source_dirty": false,
+        "built_at": "2026-11-30T07:01:05.337Z"
+      },
+      "authenticated_plugin_catalog": true,
+      "gateway": {
+        "running": true,
+        "pid": 2603,
+        "healthy": true,
+        "active_agents": 1
+      }
+    },
+    "github_ci": {
+      "previous_code": "6d665a555",
+      "reported_successful_checks": 14,
+      "current_code": "ca4920f97",
+      "current_matrix": "in progress"
+    },
+    "pending": "Approved external OAuth and external catalog pin verification. The active messaging gateway was not restarted."
   }
 }
