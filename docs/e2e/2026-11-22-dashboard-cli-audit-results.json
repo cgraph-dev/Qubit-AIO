@@ -4810,5 +4810,44 @@
       "completed_rows": 19,
       "total_rows": 30
     }
+  },
+  "current_webhook_delivery_destination_approval": {
+    "date": "2026-11-30",
+    "base_commit": "e6d57bbaa",
+    "fix_commit": "064cbbd93",
+    "observed_gap": "A pending dashboard approval for test or retry tracked the subscription ID. Edits could leave the ID intact while changing the destination or signing reference.",
+    "scope": "Both dashboard approval paths bind the saved destination and signing reference through a digest. The delivery uses the same validated registry snapshot. Legacy pending deliveries require a fresh approval.",
+    "disposable_authenticated_http": {
+      "signed_requests": 2,
+      "old_approvals_sent_no_requests": true,
+      "confirmed_new_destination": true,
+      "replay_sent_no_request": true,
+      "independent_receipts": [
+        "FAILED",
+        "DELIVERED"
+      ]
+    },
+    "focused_tests": {
+      "passed": 67
+    },
+    "live_routes_http_200": [
+      "/system",
+      "/gateway",
+      "/channels",
+      "/webhooks",
+      "/pairing",
+      "/devices"
+    ],
+    "services": {
+      "dashboard_health": "READY",
+      "voicebridge_before": 608896,
+      "voicebridge_after": 3110455,
+      "gateway_pid": 2603
+    },
+    "checklist": {
+      "completed_rows": 19,
+      "total_rows": 30
+    },
+    "pending": "Combined System and integration coverage still includes approved external account checks and physical device enrollment."
   }
 }

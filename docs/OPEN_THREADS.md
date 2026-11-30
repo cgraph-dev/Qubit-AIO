@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Webhook delivery approval follow-up (2026-11-30).** A destination edit now requires fresh confirmation for pending Test and Retry actions. The authenticated disposable receiver saw two signed requests across the initial failure and the newly approved retry. Six deployed route reads passed after VoiceBridge recovered. External account checks and physical device enrollment remain open. [Webhook approval evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Pinned test follow-up (2026-11-30).** The fresh-install login-shell lookup passed the isolated home-reset regression. The remaining pinned inventory rows represent local behavior differences introduced in `500824609`. The local tests verify arrival-order steering and a bounded extra probe for memory recovery. The full fresh-install cases and current release matrix remain open. [Shell and pinned test evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Pinned updater follow-up (2026-11-30).** The shared upstream-remote hint is restored and the regenerated pin inventory reports zero missing production definitions. Three test definitions remain. Continue the broader CLI and release verification using the matching release artifact. [Updater evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
