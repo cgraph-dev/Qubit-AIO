@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**OpenClaw packaged importer follow-up (2026-12-01).** The wheel passed in managed Python 3.14.9 from outside the checkout. The sealed layout passed after setuptools staged the reader and catalog next to the runtime. Continue a full Nix build on a Nix runner, JavaScript execution inside Qubit, and interactive OAuth authorization with an approved test provider. [Packaging evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **OpenClaw probe-alias follow-up (2026-12-01).** The importer preserves source order for colliding server prefixes. Older imports with colliding server names need a fresh migration to capture the original assignment. Continue JavaScript execution inside Qubit, interactive OAuth authorization, and installed packaging with the host isolated. The live gateway still had one active agent at verification. [Alias evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **OpenClaw tool filter follow-up (2026-12-01).** Raw-name filters now have live transport and disk snapshot evidence. Lazy startup drops ambiguous normalized tool names, and a refresh that filters out every tool clears the earlier snapshot. Continue decorated probe aliases and their collision rules, native JavaScript execution inside Qubit, interactive OAuth, and the packaged host-mode check. The live gateway still has one active agent and will load the change at its next restart. [Filter evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)

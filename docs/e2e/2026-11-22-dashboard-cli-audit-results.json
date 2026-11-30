@@ -5519,5 +5519,54 @@
       "total_rows": 30,
       "open_row": "OpenClaw"
     }
+  },
+  "current_openclaw_packaged_host_mode": {
+    "date": "2026-12-01",
+    "implementation_commit": "d1a1a8649",
+    "python_version": "3.14.9",
+    "wheel": {
+      "filename": "qubit_voicebridge-0.0.15-py3-none-any.whl",
+      "sha256": "7a27af097bc4c0eea4378fbbb19d891aa0f7ca016fa107ed2201c34ceb8e62ed",
+      "installed_launcher_executed_from_outside_checkout": true,
+      "unconfirmed_apply_exit": 3
+    },
+    "sealed_layout": {
+      "builder": "setuptools build_py with the Nix asset staging reproduced in a disposable source tree",
+      "runtime_optional_skills_tree_absent": true,
+      "full_nix_derivation_executed": false,
+      "full_nix_derivation_blocker": "The verification workstation does not have Nix.",
+      "noninteractive_without_yes_preserved_config": true
+    },
+    "both_layouts": {
+      "catalog_pin": "b5932f1b03ccd0f7738cb4975318df990408f3a3",
+      "reader_sha256": "99c38477513ccba9eaf14bc669f61d6044c5cd42e57d95622a1b3bf7fd25dc1c",
+      "packaged_catalog_and_reader_paths_checked": true,
+      "explicit_and_auto_detected_json5_bom_previews": true,
+      "preview_config_readback_unchanged": true,
+      "confirmed_apply_and_independent_yaml_readback": true,
+      "backup_contents_matched_baseline": true,
+      "restore_recovered_original_config_bytes": true,
+      "source_data_unchanged": true,
+      "external_reader_override_executed": false
+    },
+    "focused_tests": {
+      "catalog_migration_setup_and_dispatch": {
+        "passed": 34,
+        "warnings": 1
+      },
+      "bridge_host_mode_and_importer_approval": {
+        "passed": 5,
+        "deselected": 6
+      }
+    },
+    "frozen_symbol_inventory": {
+      "production_missing": 0,
+      "test_missing": 2
+    },
+    "checklist": {
+      "completed_rows": 22,
+      "total_rows": 30,
+      "open_row": "OpenClaw"
+    }
   }
 }
