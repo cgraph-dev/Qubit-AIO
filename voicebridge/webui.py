@@ -1406,7 +1406,8 @@ def debrand_theme_style_id(markup: str) -> str:
 HUD_FRAME_ROUTE = frozenset({"/qubit-hud"})
 
 
-def security_headers(*, allow_same_origin_frame: bool = False) -> list:
+def security_headers(*, allow_same_origin_frame: bool = False,
+                     studio_frame_origin: str = "") -> list:
     """Browser hardening headers emitted on every ``_send`` response.
 
     The dashboard is a local-first SPA. Its built shell carries two inline
@@ -1444,10 +1445,10 @@ def security_headers(*, allow_same_origin_frame: bool = False) -> list:
         "media-src 'self' data: blob:; "
         "connect-src 'self'; "
         "worker-src 'self' blob:; "
-        "frame-src 'self' https://www.youtube.com "
-        "https://www.youtube-nocookie.com http://127.0.0.1:1933 "
-        "http://localhost:1933"
+        "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com"
     )
+    if studio_frame_origin:
+        csp += f" {studio_frame_origin}"
     return [
         ("Content-Security-Policy", csp),
         ("X-Frame-Options", x_frame_options),
@@ -1651,7 +1652,8 @@ class WebUIHandler(BaseHTTPRequestHandler):
     # -- helpers ---------------------------------------------------------
     def _send(self, code: int, body: bytes, ctype: str = "text/plain",
               extra_headers: Optional[list] = None,
-              cache_control: str = "no-store") -> None:
+              cache_control: str = "no-store", *,
+              studio_frame_origin: str = "") -> None:
         try:
             self.send_response(code)
             self.send_header("Content-Type", ctype)
@@ -1659,7 +1661,8 @@ class WebUIHandler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", cache_control)
             for k, v in security_headers(
                     allow_same_origin_frame=getattr(
-                        self, "_allow_same_origin_frame", False)):
+                        self, "_allow_same_origin_frame", False),
+                    studio_frame_origin=studio_frame_origin):
                 self.send_header(k, v)
             # Caller-supplied headers (e.g. the office nonce Set-Cookie). Kept
             # explicit and narrow so the general response shape is unchanged.
@@ -2698,8 +2701,10 @@ class WebUIHandler(BaseHTTPRequestHandler):
         if (self.path.split("?", 1)[0].rstrip("/") or "/") in HUD_FRAME_ROUTE:
             self._allow_same_origin_frame = True
         try:
+            from .viking_studio import studio_frame_origin
+
             self._send(200, wire, "text/html; charset=utf-8",
-                       extra_headers=extra)
+                       extra_headers=extra, studio_frame_origin=studio_frame_origin())
         finally:
             self._allow_same_origin_frame = False
 

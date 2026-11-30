@@ -1,4 +1,6 @@
 """Focused contracts for Studio configuration, not proof of session recall."""
+from types import SimpleNamespace
+
 import pytest
 
 from voicebridge.qubit_runtime import ensure_path
@@ -51,6 +53,27 @@ def test_real_resolver_precedence_and_scoped_identity(monkeypatch):
         secret_scope.reset_secret_scope(token)
     assert captured[0] == dict(endpoint='http://linked:1933', api_key='scoped-key',
                                account='', user='scoped-user', agent='scoped-peer')
+
+
+@pytest.mark.parametrize(("endpoint", "origin", "base"), [
+    ("http://127.0.0.1:24170", "http://127.0.0.1:24170", "http://127.0.0.1:24170"),
+    ("https://[::1]:24170/proxy", "https://[::1]:24170", "https://[::1]:24170/proxy"),
+    ("https://provider.example:24170", "", ""),
+])
+def test_studio_address_and_dashboard_csp_follow_the_same_loopback(monkeypatch, endpoint, origin, base):
+    from voicebridge.webui import security_headers
+
+    monkeypatch.setattr(studio, "_connection_settings", lambda *args: {"endpoint": endpoint})
+    monkeypatch.setattr(ov, "_VikingClient", lambda **kwargs: SimpleNamespace(
+        health_payload=lambda: {"healthy": True},
+    ))
+    result = studio.studio_health()[1]["result"]
+    assert result["ok"] and result["studio_base"] == base
+    frame_origin = studio.studio_frame_origin()
+    assert frame_origin == origin
+    csp = dict(security_headers(studio_frame_origin=frame_origin))["Content-Security-Policy"]
+    sources = csp.split("frame-src ", 1)[1].split()
+    assert [source for source in sources if ":24170" in source] == ([origin] if origin else [])
 
 
 def test_no_public_fallback_after_client_error(monkeypatch):
