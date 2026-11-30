@@ -17412,16 +17412,21 @@ def _install_git_plugin(cfg: Any, source: str, *, confirm: bool,
     platform check, optional exact-SHA checkout, pre-publish malware scan,
     admission-gated enable) so the dashboard URL field cannot bypass the CLI
     contract. The Qubit e-stop is checked first and the mutation is audited;
-    confirmation stays mandatory (staged on the shared approval journal).
+    the request must explicitly confirm the Git source it submits.
     """
     from . import plugin_runtime as PR
     if PR.estop_engaged(cfg):
         return 403, {"ok": False, **PR.refuse_estop("plugin install")}
-    if not confirm and not confirmation_id:
+    if not confirm or confirmation_id:
         return _staged(
-            "installing a plugin from a Git source requires confirmation: "
-            "re-POST with {\"confirm\": true} or settle the pending approval",
-            "")
+            "Confirm the Git source and submit the plugin install form again.",
+            "", {"qubit_counterpart": "Confirm in the plugin install form"})
+    try:
+        PR._authorize_mutation(cfg, "plugin.git_install", confirmed=True,
+                               confirmation_id="", requested_by="dashboard:user")
+    except PR.PluginRuntimeError as exc:
+        status = 403 if exc.code == PR.ESTOP_CODE else 409
+        return status, {"ok": False, "code": exc.code, "detail": _redact(exc.detail)[:300]}
     try:
         _vendored_runtime(cfg)
         from qubit_cli.plugins_cmd import (  # type: ignore
@@ -17449,7 +17454,7 @@ def _install_git_plugin(cfg: Any, source: str, *, confirm: bool,
             "enabled": out.get("enabled")})
     out = dict(out)
     out.pop("after_install_path", None)
-    return _ok(ok=True, **out)
+    return _ok(**out)
 
 
 def h_agent_plugin_install(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -17481,7 +17486,7 @@ def h_agent_plugin_install(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     url = str(b.get("url", b.get("git_url", "")) or "").strip()
     identifier = str(
         b.get("identifier", b.get("source", b.get("path", ""))) or "").strip()
-    confirm = bool(b.get("confirm", False))
+    confirm = _truthy(b.get("confirm"))
     confirmation_id = str(b.get("confirmation_id", "") or "").strip()
     catalog_name = str(b.get("catalog_name", "") or "").strip()
     ref = str(b.get("ref", "") or "").strip()
