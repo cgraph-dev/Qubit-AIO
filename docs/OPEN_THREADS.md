@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Portable Agent Plugins row closed (2026-11-30).** The isolated Git-pinned fixture passed the full stdio lifecycle and an independent Streamable HTTP tool call. The portable manifest policy fix is on main. The live gateway reported two active agents and will load the fix at its next restart. Continue remaining Hermes, OpenClaw, and release checks. [Portable gateway evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **PicoClaw compatibility row closed (2026-11-30).** The Qubit preview and pinned native runtime boundaries have separate fixture evidence. The preview reports configured visibility and leaves execution to the owning runtime. Native hook changes were exercised across fresh isolated processes. Continue the portable plugin and remaining ecosystem checks. [PicoClaw audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **OpenJarvis compatibility row closed (2026-11-30).** The disposable metadata and redaction matrix passed for the packaged launcher, the native launcher, and the module. The pinned standalone command remains a separate runtime contract. Native Python registration and automatic pipeline execution remain outside the preview surface. Continue with PicoClaw and the other CLI ecosystem rows. [OpenJarvis evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
