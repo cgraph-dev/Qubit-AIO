@@ -5405,5 +5405,61 @@
       "total_rows": 30,
       "open_row": "OpenClaw"
     }
+  },
+  "current_openclaw_mcp_filter_cache": {
+    "date": "2026-12-01",
+    "implementation_commit": "29813482b",
+    "regression": {
+      "before": "Live registration rejected two native tools that normalized to one registry name. Cached registration advertised the ambiguous name.",
+      "live_and_cached_collision_rules_match": true,
+      "empty_refresh_replaces_previous_snapshot": true
+    },
+    "migrated_fixture": {
+      "transports": [
+        "stdio",
+        "stateful streamable-http",
+        "stateless streamable-http",
+        "legacy sse"
+      ],
+      "allowed_native": [
+        "echo"
+      ],
+      "allowed_generated": [
+        "list_prompts",
+        "list_resources"
+      ],
+      "omitted_native": [
+        "read-file",
+        "read_file",
+        "read_private",
+        "edit_note"
+      ],
+      "omitted_generated": [
+        "get_prompt",
+        "read_resource"
+      ],
+      "live_echo_receipts": 4,
+      "disk_snapshot_replay_matched_live_registry": true,
+      "cache_fixture_limit": "The loopback SDK emitted zero TTL. The persisted entries were replayed directly through the lazy registration function. The focused cache regression used normal fingerprint lookup."
+    },
+    "focused_tests": {
+      "schema_cache_lazy_start_and_generated_utilities": {
+        "passed": 36
+      },
+      "mcp_tool_collision_and_filter_selection": {
+        "passed": 4,
+        "deselected": 92
+      }
+    },
+    "frozen_symbol_inventory": {
+      "production_missing": 0,
+      "test_missing": 2
+    },
+    "services": "Dashboard READY. Gateway running with one active agent and left in service.",
+    "checklist": {
+      "completed_rows": 22,
+      "total_rows": 30,
+      "open_row": "OpenClaw"
+    }
   }
 }
