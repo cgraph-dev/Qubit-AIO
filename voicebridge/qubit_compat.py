@@ -17498,7 +17498,7 @@ def h_agent_plugin_install(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         try:
             out = PC.install_from_index(
                 cfg, catalog_name, ref=ref, confirmed=confirm,
-                confirmation_id=confirmation_id, requested_by="dashboard:user")
+                confirmation_id=confirmation_id, enable=enable, requested_by="dashboard:user")
         except PR.PluginRuntimeError as exc:
             http = 403 if exc.code in (PR.ESTOP_CODE, PR.REFUSED_CODE,
                                        PC.INDEX_REF_MISMATCH_CODE) \
