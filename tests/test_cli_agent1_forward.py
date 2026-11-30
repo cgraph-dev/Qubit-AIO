@@ -273,6 +273,13 @@ def test_profile_routes_both_runtime_and_bridge_commands(tmp_path):
     assert ambiguous.returncode == 2 and "Specify the profile once" in ambiguous.stderr
 
 
+def test_runtime_engines_reports_openjarvis_availability(tmp_path, monkeypatch):
+    monkeypatch.setenv("QUBIT_OPENJARVIS_BIN", str(tmp_path / "absent-jarvis"))
+    result = _run_cli(tmp_path, ["runtime", "engines"])
+    assert result.returncode == 0, result.stderr
+    assert "openjarvis (unavailable: openjarvis_unavailable)" in result.stdout
+
+
 @pytest.mark.parametrize("argument", ["unpaired", "=value"])
 def test_mcp_cli_rejects_invalid_arguments_before_invoking(argument, monkeypatch, capsys):
     from argparse import Namespace
