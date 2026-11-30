@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from qubit_cli.subcommands._shared import add_json_flag, add_yes_flag
+from qubit_cli.subcommands._shared import add_json_flag, add_source_preview, add_yes_flag
 
 
 def _flag(parser, *names, help, **kw):
@@ -25,6 +25,7 @@ def build_skills_parser(subparsers, *, cmd_skills: Callable) -> None:
         description="Search, install, inspect, audit, configure, and manage skills from skills.sh, well-known agent skill endpoints, GitHub, ClawHub, and other registries.",
     )
     skills_subparsers = skills_parser.add_subparsers(dest="skills_action")
+    add_source_preview(skills_subparsers, kind="skills", path_flag="--source-root")
 
     skills_trust = skills_subparsers.add_parser("trust",
         help="Trust a project so its repo-local skills (./.hermes/skills, ./.agents/skills) load")

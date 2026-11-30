@@ -574,19 +574,31 @@ def test_openjarvis_inventory_reports_reference_outside_config_directory(tmp_pat
     assert fw.McpConfigLoader([adapter]).read_with_errors() == ([], [source])
 
 
+def _inspect_source(module, home, *args):
+    env = {
+        **os.environ,
+        "HOME": str(home),
+        "QUBIT_HOME": str(home / ".qubit"),
+        "HERMES_HOME": str(home / ".qubit"),
+        "HERMES_TEST_ISOLATION": "1",
+        "QUBIT_UPDATE_DISABLED": "1",
+        "PYTHONPATH": os.pathsep.join([str(REPO / "qubit_runtime"), str(REPO)]),
+    }
+    return subprocess.run([sys.executable, "-m", module, *args],
+                          cwd=REPO, env=env, capture_output=True, text=True, timeout=15)
+
+
 @pytest.mark.parametrize("reference", ["bad.json", "missing.json", "../outside.json"])
-def test_openjarvis_cli_reports_invalid_mcp_references_without_paths(tmp_path, reference):
+@pytest.mark.parametrize("module", ["voicebridge", "qubit_cli.main"])
+def test_openjarvis_cli_reports_invalid_mcp_references_without_paths(tmp_path, reference, module):
     config_dir = tmp_path / "profile"
     config_dir.mkdir()
     source = config_dir / "config.toml"
     source.write_text(f'[tools.mcp]\nservers = "{reference}"\n')
     (config_dir / "bad.json").write_text("[broken")
     (tmp_path / "outside.json").write_text('{"name":"outside","command":"fixture"}')
-    result = subprocess.run(
-        [sys.executable, "-m", "voicebridge", "mcp", "inspect-source", "openjarvis",
-         "--source-config", str(source)],
-        cwd=REPO, capture_output=True, text=True, timeout=15,
-    )
+    result = _inspect_source(module, tmp_path, "mcp", "inspect-source", "openjarvis",
+                             "--source-config", str(source))
     assert result.returncode == 2
     assert json.loads(result.stdout) == {
         "source": "openjarvis", "state": "INVALID_SOURCE_CONFIG",
@@ -659,7 +671,8 @@ def test_hermes_skill_and_mcp_loaders_work_against_the_live_tree():
         assert all(isinstance(s.spec, dict) for s in servers)
 
 
-def test_openjarvis_inspect_reports_pipeline_requirements_without_templates(tmp_path):
+@pytest.mark.parametrize("module", ["voicebridge", "qubit_cli.main"])
+def test_openjarvis_inspect_reports_pipeline_requirements_without_templates(tmp_path, module):
     for directory in ("mixed", "pipeline", "invalid"):
         (tmp_path / directory).mkdir()
     (tmp_path / "mixed" / "SKILL.md").write_text("---\nname: mixed-markdown\n---\n")
@@ -674,11 +687,9 @@ arguments_template = "fixture-data-not-for-output"
         (tmp_path / directory / "skill.toml").write_text(manifest)
     (tmp_path / "invalid" / "skill.toml").write_text("[broken")
 
-    result = subprocess.run(
-        [sys.executable, "-m", "voicebridge", "skills", "inspect-source", "openjarvis",
-         "--source-root", str(tmp_path)],
-        cwd=REPO, capture_output=True, text=True, timeout=15, check=True,
-    )
+    result = _inspect_source(module, tmp_path, "skills", "inspect-source", "openjarvis",
+                             "--source-root", str(tmp_path))
+    assert result.returncode == 0, result.stderr
     assert "fixture-data-not-for-output" not in result.stdout + result.stderr
     listing = json.loads(result.stdout)
     assert listing["state"] == "DISCOVERED"
