@@ -522,15 +522,20 @@ describe.each([
     );
   });
 
-  it("leaves the staged change unsettled when the operator declines", async () => {
+  it("cancels the exact staged change when the operator declines", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
-      .mockResolvedValue(jsonResponse(confirmEnvelope("cnf-cron"), 409));
+      .mockResolvedValueOnce(jsonResponse(confirmEnvelope("cnf-cron"), 409))
+      .mockResolvedValueOnce(jsonResponse({ ok: true, state: "executed" }, 200));
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(window, "confirm").mockReturnValue(false);
 
     await expect(mutate("7")).rejects.toBeInstanceOf(ConfirmRequiredError);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const [url, request] = fetchMock.mock.calls[1];
+    expect(url).toBe("/agent/api/ops/cancel");
+    expect(request?.method).toBe("POST");
+    expect(JSON.parse(String(request?.body))).toEqual({ confirmation_id: "cnf-cron" });
   });
 });
 
@@ -865,6 +870,7 @@ describe("api MCP tool invocation", () => {
             code: "CONFIRM_REQUIRED",
             state: "NEEDS_CONFIRMATION",
             detail: "invoke requires confirmation",
+            confirmation_id: "cnf-mcp",
           }),
           { status: 409, headers: { "Content-Type": "application/json" } },
         ),
@@ -892,7 +898,7 @@ describe("api MCP tool invocation", () => {
     expect(body).toMatchObject({
       tool: "graft_find_code",
       args: { query: "x" },
-      confirm: true,
+      confirmation_id: "cnf-mcp",
     });
   });
 });
