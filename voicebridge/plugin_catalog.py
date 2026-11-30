@@ -659,6 +659,7 @@ def _index_entry(catalog_name: str) -> Optional[Dict[str, Any]]:
 
 def install_from_index(cfg: Any, catalog_name: str, *, ref: str = "",
                        confirmed: bool = False, confirmation_id: str = "",
+                       enable: bool = True,
                        requested_by: str = "dashboard:user") -> Dict[str, Any]:
     """Pinned/verified install of a curated index entry, fetched at the pin.
 
@@ -777,13 +778,14 @@ def install_from_index(cfg: Any, catalog_name: str, *, ref: str = "",
                 f"subdir {subdir or upstream!r} missing at pin "
                 f"{pin[:12]} (upstream data drift)")
         raise PR.PluginRuntimeError(PR.REFUSED_CODE, str(exc)) from exc
-    try:
-        _set_plugin_enabled(installed_name, enable=True)
-        enabled = True
-        enable_note: str = ""
-    except AdmissionRefused as exc:
-        enabled = False
-        enable_note = f"installed but enable refused: {exc}"
+    enabled = False
+    enable_note = ""
+    if enable:
+        try:
+            _set_plugin_enabled(installed_name, enable=True)
+            enabled = True
+        except AdmissionRefused as exc:
+            enable_note = f"installed but enable refused: {exc}"
     try:
         from qubit_cli.plugins_activation import (  # type: ignore
             activate_plugin_now)
