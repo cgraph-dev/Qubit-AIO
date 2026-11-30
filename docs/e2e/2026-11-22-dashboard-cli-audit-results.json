@@ -5461,5 +5461,63 @@
       "total_rows": 30,
       "open_row": "OpenClaw"
     }
+  },
+  "current_openclaw_mcp_probe_aliases": {
+    "date": "2026-12-01",
+    "implementation_commit": "6e233f216",
+    "upstream_contract": {
+      "repo": "openclaw/openclaw",
+      "commit": "09d98ca4ffad1de97330b9eedf5640721ccfaea0",
+      "paths": [
+        "src/agents/mcp-tool-filter.ts",
+        "src/agents/agent-bundle-mcp-names.ts"
+      ]
+    },
+    "alias_policy": {
+      "exact_raw_precedence_live_and_cached": true,
+      "globs_match_raw_names_only": true,
+      "unique_unsuffixed_alias_includes": true,
+      "ambiguous_and_collision_suffixed_includes_select_nothing": true,
+      "ambiguous_and_collision_suffixed_excludes_deny_all_matching_owners": true,
+      "migration_preserves_changed_server_prefix": true,
+      "old_imported_filter_fingerprint_invalidated": true
+    },
+    "migrated_fixture": {
+      "transports": [
+        "stdio",
+        "stateful streamable-http",
+        "stateless streamable-http",
+        "legacy sse"
+      ],
+      "allowed_native": [
+        "echo"
+      ],
+      "allowed_generated": [
+        "list_prompts",
+        "list_resources"
+      ],
+      "live_echo_receipts": 4,
+      "disk_snapshot_replay_matched_live_registry": true,
+      "cache_fixture_limit": "Zero-TTL loopback snapshots replayed directly. Focused cache tests also exercised normal lookup."
+    },
+    "focused_tests": {
+      "schema_cache_lazy_start_utilities_and_migration": {
+        "passed": 66
+      },
+      "mcp_tool_collision_and_filter_selection": {
+        "passed": 4,
+        "deselected": 92
+      }
+    },
+    "frozen_symbol_inventory": {
+      "production_missing": 0,
+      "test_missing": 2
+    },
+    "services": "Dashboard READY. Gateway running with one active agent and left in service.",
+    "checklist": {
+      "completed_rows": 22,
+      "total_rows": 30,
+      "open_row": "OpenClaw"
+    }
   }
 }
