@@ -5005,5 +5005,192 @@
       "production_missing": 0,
       "test_missing": 2
     }
+  },
+  "current_picoclaw_preview_and_native_boundary": {
+    "date": "2026-11-30",
+    "base_commit": "8adc6d825",
+    "fix_commit": "a7f53d255",
+    "reference": {
+      "repo": "https://github.com/sipeed/picoclaw",
+      "documentation_commit": "bbf6893ca7afad27f1d00a0f5a45982a549c6ed6",
+      "release": "v0.3.1",
+      "release_commit": "2cf030d2fd3b871d7ec17e3be34c24688aac76da",
+      "release_asset_sha256": "86f0fe84aa55279352edbe13adfca484a03bcf189e2030b25e34628089069c3f",
+      "license": "MIT, PicoClaw contributors"
+    },
+    "previous_path_selection": {
+      "mcp_config_override": {
+        "exit": 0,
+        "state": "DISCOVERED",
+        "items": [
+          {
+            "name": "default",
+            "transport": "stdio",
+            "disabled": false
+          }
+        ]
+      },
+      "mcp_missing_override": {
+        "exit": 0,
+        "state": "DISCOVERED",
+        "items": [
+          {
+            "name": "default",
+            "transport": "stdio",
+            "disabled": false
+          }
+        ]
+      },
+      "skill_configured": {
+        "exit": 0,
+        "state": "DISCOVERED",
+        "items": [
+          "default"
+        ]
+      }
+    },
+    "preview_all_three_launchers": {
+      "same_entry_points": true,
+      "mcp_default": {
+        "exit": 0,
+        "state": "DISCOVERED",
+        "items": [
+          {
+            "name": "default",
+            "transport": "stdio",
+            "disabled": false,
+            "deferred": false
+          }
+        ]
+      },
+      "mcp_config_override": {
+        "exit": 0,
+        "state": "DISCOVERED",
+        "items": [
+          {
+            "name": "sse-global",
+            "transport": "sse",
+            "disabled": false,
+            "deferred": true
+          },
+          {
+            "name": "eager-override",
+            "transport": "stdio",
+            "disabled": false,
+            "deferred": false
+          },
+          {
+            "name": "deferred-disabled",
+            "transport": "stdio",
+            "disabled": true,
+            "deferred": true
+          }
+        ]
+      },
+      "mcp_explicit": {
+        "exit": 0,
+        "state": "DISCOVERED",
+        "items": [
+          {
+            "name": "explicit",
+            "transport": "stdio",
+            "disabled": true,
+            "deferred": false
+          }
+        ]
+      },
+      "mcp_missing_override": {
+        "exit": 2,
+        "state": "SOURCE_CONFIG_NOT_FOUND",
+        "items": []
+      },
+      "skill_default": {
+        "exit": 0,
+        "state": "DISCOVERED",
+        "items": [
+          "default"
+        ]
+      },
+      "skill_home_override": {
+        "exit": 0,
+        "state": "DISCOVERED",
+        "items": [
+          "portable-home"
+        ]
+      },
+      "skill_configured": {
+        "exit": 0,
+        "state": "DISCOVERED",
+        "items": [
+          "configured-path"
+        ]
+      },
+      "skill_env_override": {
+        "exit": 0,
+        "state": "DISCOVERED",
+        "items": [
+          "env-path"
+        ]
+      },
+      "skill_explicit": {
+        "exit": 0,
+        "state": "DISCOVERED",
+        "items": [
+          "explicit-path"
+        ]
+      }
+    },
+    "qubit_execution_boundary": {
+      "entry_points": 3,
+      "no_tool_or_hook_executed": true,
+      "source_unchanged": true,
+      "preview_redacted": true
+    },
+    "pinned_native_lifecycle": {
+      "mcp_removed": true,
+      "native_fixture_checks": {
+        "go_builtin": true,
+        "plugin_enabled": true,
+        "plugin_updated": true,
+        "plugin_disabled": true,
+        "plugin_removed": true
+      },
+      "plugin_calls": 2
+    },
+    "pinned_native_deferred_invocation": {
+      "tool_visibility": [
+        {
+          "echo_visible": false,
+          "search_visible": true
+        },
+        {
+          "echo_visible": true,
+          "search_visible": true
+        },
+        {
+          "echo_visible": true,
+          "search_visible": true
+        }
+      ],
+      "invoked_once": true,
+      "final_reply": true
+    },
+    "hook_schema_boundary": "The release kept its existing tool definitions when the synthetic hook proposed an additional schema. Native Go reads and observation callbacks ran through a separate fixture.",
+    "scope": "Qubit inventory honors explicit preview paths, selected PicoClaw configuration and workspace selectors, and redacts connection data. Native tool invocation and external hook lifecycle were exercised only in isolated PicoClaw. Earlier Markdown scan timing is independent of native inference or memory.",
+    "focused_tests": {
+      "passed": 132,
+      "skipped": 7
+    },
+    "github_ci_snapshot": {
+      "commit": "a7f53d255",
+      "passed": 2,
+      "in_progress": 17,
+      "skipped": 1
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "total_rows": 30,
+      "closed_row": "PicoClaw"
+    }
   }
 }
