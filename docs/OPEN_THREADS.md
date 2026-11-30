@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**PicoClaw compatibility row closed (2026-11-30).** The Qubit preview and pinned native runtime boundaries have separate fixture evidence. The preview reports configured visibility and leaves execution to the owning runtime. Native hook changes were exercised across fresh isolated processes. Continue the portable plugin and remaining ecosystem checks. [PicoClaw audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **OpenJarvis compatibility row closed (2026-11-30).** The disposable metadata and redaction matrix passed for the packaged launcher, the native launcher, and the module. The pinned standalone command remains a separate runtime contract. Native Python registration and automatic pipeline execution remain outside the preview surface. Continue with PicoClaw and the other CLI ecosystem rows. [OpenJarvis evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Webhook delivery approval follow-up (2026-11-30).** A destination edit now requires fresh confirmation for pending Test and Retry actions. The authenticated disposable receiver saw two signed requests across the initial failure and the newly approved retry. Six deployed route reads passed after VoiceBridge recovered. External account checks and physical device enrollment remain open. [Webhook approval evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
