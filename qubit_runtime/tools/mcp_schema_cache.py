@@ -42,7 +42,8 @@ def config_fingerprint(config: dict) -> str:
             "events": _parse_boolish(config.get("events"), default=False),
         }}
     if tools_filter.get("exclude_overrides_include") is True:
-        payload["openclaw_filter"] = True
+        # Older snapshots lack denied raw names and cannot resolve probe aliases.
+        payload["openclaw_filter"] = {"version": 2, "prefix": tools_filter.get("openclaw_server_prefix")}
     if isinstance(tools_filter.get("include"), (list, tuple, set)) and not tools_filter["include"]:
         payload["empty_tool_allowlist"] = True
     raw = json.dumps(payload, sort_keys=True, separators=(",", ":"))
@@ -85,10 +86,12 @@ def get_cached_entry(server_name: str, fingerprint: str) -> Optional[dict]:
 
 def write_cache_entry(server_name: str, fingerprint: str, *, tools: List[dict],
                       utility_tools: Optional[List[dict]] = None, ttl_ms: Optional[float] = None,
-                      cache_scope: Optional[str] = None) -> None:
+                      cache_scope: Optional[str] = None, filter_names: Optional[List[str]] = None) -> None:
     """Persist tool schemas after a successful live connect. ``ttl_ms`` / ``cache_scope`` are
     the server's ``tools/list`` SEP-2549 hints; ``written_at`` anchors TTL expiry."""
     entry = {"fingerprint": fingerprint, "tools": tools, "utility_tools": utility_tools or []}
+    if filter_names is not None:
+        entry["filter_names"] = filter_names
     if isinstance(ttl_ms, (int, float)):
         entry["ttl_ms"] = ttl_ms
         entry["written_at"] = time.time()
