@@ -286,11 +286,11 @@ def _archive_directory(source_dir: Path, dry_run: bool = False) -> Path:
     return archive_path
 
 
-def claw_command(args):
+def claw_command(args, *, bundled_only=False):
     """Route qubit claw subcommands."""
     action = getattr(args, "claw_action", None)
     if action == "migrate":
-        return _cmd_migrate(args)
+        return _cmd_migrate(args, bundled_only=True) if bundled_only else _cmd_migrate(args)
     elif action in {"cleanup", "clean"}:
         _cmd_cleanup(args)
     else:
@@ -300,7 +300,7 @@ def claw_command(args):
               "Run 'qubit claw <command> --help' for options.")
 
 
-def _cmd_migrate(args):
+def _cmd_migrate(args, *, bundled_only=False):
     """Run the OpenClaw → Qubit migration: preflight, preview, confirm, back up, apply."""
     opts = SimpleNamespace(**{key: default if getattr(args, key, None) is None else getattr(args, key)
                               for key, default in _MIGRATE_ARG_DEFAULTS})
@@ -314,12 +314,22 @@ def _cmd_migrate(args):
             "Make sure your OpenClaw installation is at the expected path.",
             "You can specify a custom path: qubit claw migrate --source /path/to/.openclaw")
         return 2
-    script_path = _find_migration_script()
+    if bundled_only:
+        # A profile-installed skill or an environment override can point to
+        # third-party Python. Host isolation permits only the shipped reader.
+        shipped = PROJECT_ROOT / "optional-skills" / _CANONICAL_SCRIPT_REL
+        script_path = shipped if shipped.resolve() == shipped and shipped.is_file() else None
+    else:
+        script_path = _find_migration_script()
     if not script_path:
-        _error_block(
-            "Migration script not found.", "Expected at one of:",
-            *(f"  {candidate}" for candidate in _migration_script_candidates()),
-            "Make sure the qubit-migration skill is installed.")
+        if bundled_only:
+            _error_block("Bundled migration script not found.",
+                         "Repair the Qubit installation to restore the bundled migration reader.")
+        else:
+            _error_block(
+                "Migration script not found.", "Expected at one of:",
+                *(f"  {candidate}" for candidate in _migration_script_candidates()),
+                "Make sure the qubit-migration skill is installed.")
         return 2
     _warn_legacy_migration_script(script_path)
     opts.qubit_home = get_qubit_home()

@@ -165,6 +165,7 @@ def test_run_import_uses_the_host_provider_launcher(homes, monkeypatch):
     monkeypatch.setattr(step.subprocess, "run", run)
     assert step._run_import(source, qubit_home) is False
     assert calls == [(
-        [*prefix, "--profile", "default", "import-agent", "openclaw", "--migrate-secrets", "--from-setup"],
+        [*prefix, "--profile", "default", "import-agent", "openclaw",
+         "--migrate-secrets", "--from-setup", "--confirm"],
         str(qubit_home),
     )]
