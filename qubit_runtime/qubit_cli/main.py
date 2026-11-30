@@ -3481,14 +3481,21 @@ def _attach_plugin_cli_command(subparsers, cmd_info) -> None:
 
 def _agent_importers_v1_handler(command_name, handler):
     """Use the Qubit migration reader for the pinned importer's OpenClaw commands."""
+    resolve_agent = getattr(sys.modules.get(handler.__module__), "_resolve_agent", None)
+
     def run(args):
         claw_migrate = command_name == "claw" and getattr(args, "claw_action", None) == "migrate"
-        explicit_openclaw_import = (
-            command_name == "import-agent"
-            and getattr(args, "agent", None) == "openclaw"
-            and not getattr(args, "sync", False)
-        )
-        if claw_migrate or explicit_openclaw_import:
+        openclaw_import = False
+        if command_name == "import-agent" and not getattr(args, "sync", False):
+            agent = getattr(args, "agent", None)
+            if agent is None and callable(resolve_agent):
+                # Preserve the catalog plugin's missing/ambiguous source behavior.
+                agent = resolve_agent(args)
+                if agent is None:
+                    return None
+                args.agent = agent
+            openclaw_import = agent == "openclaw"
+        if claw_migrate or openclaw_import:
             from qubit_cli.openclaw_migration_legacy import _cmd_migrate
 
             return _cmd_migrate(args)
