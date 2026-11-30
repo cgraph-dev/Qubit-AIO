@@ -2527,10 +2527,10 @@ class OpenVikingMemoryProvider(MemoryProvider):
         result = self._client.post("/api/v1/search/search" if deep else "/api/v1/search/find", payload).get("result", {})
 
         scored_entries = []
-        for ctx_type in ("memories", "resources", "skills"):
-            for item in result.get(ctx_type, []):
+        for bucket, ctx_type in (("memories", "memory"), ("resources", "resource"), ("skills", "skill")):
+            for item in result.get(bucket, []):
                 raw_score = item.get("score")
-                entry = {"uri": item.get("uri", ""), "type": ctx_type.rstrip("s"),
+                entry = {"uri": item.get("uri", ""), "type": ctx_type,
                          "score": round(raw_score, 3) if raw_score is not None else 0.0, "abstract": item.get("abstract", "")}
                 if item.get("relations"):
                     entry["related"] = [r.get("uri") for r in item["relations"][:3]]
@@ -2610,7 +2610,7 @@ class OpenVikingMemoryProvider(MemoryProvider):
         if not client:
             return tool_error("OpenViking server not connected")
 
-        session_id = f"hermes-remember-{uuid.uuid4().hex[:12]}"
+        session_id = f"qubit-remember-{uuid.uuid4().hex[:12]}"
         session_uri = f"viking://user/{self._user_space(client)}/sessions/{session_id}"
 
         def failure(message: str, *, stage: str, message_status: str) -> str:

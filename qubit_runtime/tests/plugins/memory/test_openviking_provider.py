@@ -624,6 +624,7 @@ def test_tool_search_sorts_by_raw_score_across_buckets():
         "viking://skills/1",
     ]
     assert [entry["score"] for entry in result["results"]] == [0.9, 0.9, 0.9]
+    assert [entry["type"] for entry in result["results"]] == ["resource", "memory", "skill"]
     assert result["total"] == 3
 
 
