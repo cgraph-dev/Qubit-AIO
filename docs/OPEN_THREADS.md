@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Pinned test follow-up (2026-11-30).** The fresh-install login-shell lookup passed the isolated home-reset regression. The remaining pinned inventory rows represent local behavior differences introduced in `500824609`. The local tests verify arrival-order steering and a bounded extra probe for memory recovery. The full fresh-install cases and current release matrix remain open. [Shell and pinned test evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Pinned updater follow-up (2026-11-30).** The shared upstream-remote hint is restored and the regenerated pin inventory reports zero missing production definitions. Three test definitions remain. Continue the broader CLI and release verification using the matching release artifact. [Updater evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **CLI argument and profile follow-up (2026-11-30).** Both bridge launchers passed literal config reads, nested MCP profile selection and trailing Skills profile selection. Native stdio discovery and independent YAML reads confirmed exact child arguments and profile scope. Continue the remaining CLI families and degraded-input cases. The CLI checklist row stays open. [CLI argument and profile evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)

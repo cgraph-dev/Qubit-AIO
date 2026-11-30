@@ -4751,5 +4751,64 @@
       "total_rows": 30
     },
     "pending": "Behavioral release verification and the three test-symbol gaps remain open."
+  },
+  "current_frozen_test_inventory_and_login_shell": {
+    "date": "2026-11-30",
+    "base_commit": "d5a6325b5",
+    "fix_commit": "83c6358dc",
+    "pinned_source": {
+      "repository": "https://github.com/NousResearch/hermes-agent",
+      "commit": "088f657ecf77674c7b8e2ededf4e3576d82e042c",
+      "path": "tests/e2e/core/upgrade/test_install_fresh.py",
+      "license": "MIT, Copyright (c) 2025 Nous Research",
+      "local_change": "Restored the pin's existing login-shell profile masks and gave the helper Qubit's canonical name."
+    },
+    "login_shell_fixture": {
+      "setup": "A read-only bubblewrap overlay supplied a synthetic /etc/profile.d script that reset HOME to another disposable directory. Only the installation fixture's shell rc added its launcher directory to PATH.",
+      "before": {
+        "fixture_launcher_resolved": false
+      },
+      "after": {
+        "fixture_launcher_resolved": true
+      },
+      "fresh_install_cases_collected": 2,
+      "full_installer_cases_run": false
+    },
+    "frozen_symbol_inventory": {
+      "command": ".venv/bin/python scripts/frozen_target_progress.py",
+      "production_missing": 0,
+      "test_missing_before": 3,
+      "test_missing_after": 2,
+      "verdict": "AT_TARGET",
+      "remaining": [
+        {
+          "pinned_test": "test_requeue_pending_steer_appends_to_existing_steer",
+          "local_test": "test_requeue_pending_steer_prepends_to_steers_that_arrived_meanwhile",
+          "local_behavior": "Return older drained steering text to the front so the user instructions are delivered in arrival order."
+        },
+        {
+          "pinned_test": "test_sustained_wedge_with_probes_never_exceeds_the_inflight_cap",
+          "local_test": "test_saturated_closed_gate_still_admits_one_bounded_probe",
+          "local_behavior": "At normal capacity, reserve one recovery probe. If it also wedges, subsequent calls stop at capacity plus one."
+        }
+      ],
+      "local_behavior_commit": "500824609"
+    },
+    "focused_tests": {
+      "agent": {
+        "passed": 24
+      }
+    },
+    "github_ci_snapshot": {
+      "commit": "83c6358dc",
+      "queued": 16,
+      "in_progress": 2,
+      "skipped": 1
+    },
+    "services": "Both services remained active. The dashboard reported READY. This change affects the test harness.",
+    "checklist": {
+      "completed_rows": 19,
+      "total_rows": 30
+    }
   }
 }
