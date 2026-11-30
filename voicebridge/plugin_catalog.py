@@ -88,21 +88,27 @@ def _known_bad_path(cfg: Any) -> Path:
 def _installed_catalog_map() -> Dict[str, Dict[str, Any]]:
     """Installed plugins keyed by catalog name: ``name -> {plugin, revision}``.
 
-    Reads the installer-owned metadata sidecar (the same record installs
-    write): ``catalog.name`` when present, plus the plugin dir name as a
-    fallback key. Empty on any failure — an unknown install state never
-    blocks serving the index.
+    Match the installer-owned metadata sidecar to a plugin tree that still
+    exists. Index it by ``catalog.name`` and by the installed directory name.
     """
     try:
         _prepare_runtime_no_home()
-        from qubit_cli.plugins_cmd_git import (  # type: ignore
-            _read_install_metadata)
+        from qubit_cli.plugins_cmd import _looks_like_plugin_dir, _sanitize_plugin_name
+        from qubit_cli.plugins_cmd_git import _install_metadata_path, _read_install_metadata
+
+        plugins = _install_metadata_path().parent
         meta = _read_install_metadata()
     except Exception:
         return {}
     out: Dict[str, Dict[str, Any]] = {}
     for plugin_name, rec in (meta or {}).items():
         if not isinstance(rec, dict):
+            continue
+        try:
+            tree = _sanitize_plugin_name(plugin_name, plugins, allow_subdir=True)
+            if not tree.is_dir() or not _looks_like_plugin_dir(tree):
+                continue
+        except (OSError, RuntimeError, ValueError):
             continue
         block = rec.get("catalog") or {}
         keys = {str(plugin_name)}
