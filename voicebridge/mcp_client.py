@@ -39,8 +39,9 @@ import signal
 import subprocess
 import threading
 import time
+from itertools import chain
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 SCHEMA = "qubit-mcp-client/1"
 
@@ -688,28 +689,44 @@ def _call_stdio(cfg: Any, record: Dict[str, Any], method: str,
 # ---------------------------------------------------------------------------
 # streamable HTTP transport
 # ---------------------------------------------------------------------------
-def _parse_body(body: str, content_type: str, want_id: int) -> Any:
-    """Parse a JSON or SSE JSON-RPC response body, matching ``want_id``."""
-    body = body or ""
-    if "text/event-stream" in (content_type or "").lower() \
-            or body.lstrip().startswith(("event:", "data:")):
-        candidates: List[str] = []
-        for line in body.splitlines():
-            line = line.strip()
-            if line.startswith("data:"):
-                candidates.append(line[len("data:"):].strip())
-        for chunk in reversed(candidates):
-            if not chunk or chunk == "[DONE]":
-                continue
-            try:
-                message = json.loads(chunk)
-            except ValueError:
-                continue
-            got = _select_message(message, want_id)
-            if got is not _MISS:
-                return got
-        raise McpClientError(PROTOCOL_CODE,
-                             "MCP http SSE response carried no matching frame")
+def _read_sse(lines: Iterable[bytes], want_id: int, *, deadline: float = 0) -> Any:
+    """Read only through the complete SSE event carrying this request's reply."""
+    data = []
+    received = 0
+    # Treat EOF as an event boundary for older servers which omit the last blank line.
+    for raw in chain(lines, (b"",)):
+        if deadline and time.monotonic() >= deadline:
+            raise TimeoutError("MCP SSE response deadline expired")
+        received += len(raw)
+        if received > MAX_OUTPUT_CHARS:
+            raise McpClientError(PROTOCOL_CODE, "MCP http SSE response exceeded its size limit")
+        line = raw.rstrip(b"\r\n")
+        if line:
+            field, _, value = line.partition(b":")
+            if field == b"data":
+                data.append(value.removeprefix(b" "))
+            continue
+        if not data:
+            continue
+        chunk = b"\n".join(data)
+        data.clear()
+        try:
+            message = json.loads(chunk)
+        except ValueError:
+            continue
+        # An SSE notification or unrelated reply can arrive before our result.
+        if isinstance(message, dict) and message.get("id") != want_id:
+            continue
+        result = _select_message(message, want_id)
+        if result is not _MISS:
+            return result
+    raise McpClientError(PROTOCOL_CODE, "MCP http SSE response carried no matching frame")
+
+
+def _parse_body(body: str, want_id: int) -> Any:
+    """Parse a JSON response, also accepting SSE mislabeled as JSON."""
+    if body.lstrip().startswith(("event:", "data:")):
+        return _read_sse(body.encode("utf-8").splitlines(keepends=True), want_id)
     if not body.strip():
         return None
     try:
@@ -767,14 +784,21 @@ def _call_http(cfg: Any, record: Dict[str, Any], method: str,
         headers["Authorization"] = f"Bearer {token}"
 
     def _post(message: Dict[str, Any]) -> Tuple[Any, str]:
+        deadline = time.monotonic() + timeout_s
         request = urllib.request.Request(
             url, data=json.dumps(message).encode("utf-8"),
             headers=headers, method="POST")
         try:
             with urllib.request.urlopen(request, timeout=timeout_s) as resp:
-                body = resp.read(MAX_OUTPUT_CHARS + 1).decode("utf-8", "replace")
                 sid = resp.headers.get("Mcp-Session-Id", "") or ""
+                want_id = message.get("id")
+                if want_id is None:
+                    return None, sid
                 ctype = resp.headers.get("Content-Type", "") or ""
+                if "text/event-stream" in ctype.lower():
+                    lines = iter(lambda: resp.readline(MAX_OUTPUT_CHARS + 1), b"")
+                    return _read_sse(lines, want_id, deadline=deadline), sid
+                body = resp.read(MAX_OUTPUT_CHARS + 1).decode("utf-8", "replace")
         except urllib.error.HTTPError as exc:
             exc.close()
             raise McpClientError(
@@ -790,7 +814,7 @@ def _call_http(cfg: Any, record: Dict[str, Any], method: str,
             raise McpClientError(
                 CONNECT_CODE,
                 f"MCP http connect failed: {_redact(reason)}") from exc
-        parsed = _parse_body(body, ctype, int(message.get("id") or 0))
+        parsed = _parse_body(body, want_id)
         return parsed, sid
 
     offered_version = "2024-11-05"
