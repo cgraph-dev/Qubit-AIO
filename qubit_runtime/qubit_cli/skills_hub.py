@@ -1536,6 +1536,28 @@ def _tap_cli(args) -> None:
     do_tap(tap_action, repo=getattr(args, "repo", "") or getattr(args, "name", ""))
 
 
+def _show_installed_skill(name: str) -> bool:
+    """Read the raw skill text without activating it or running its templates."""
+    from tools.skill_manager_tool import _find_skill
+    from tools.skills_tool import skill_lookup_path_error
+
+    if error := skill_lookup_path_error(name):
+        print(json.dumps({"state": "failed", "code": "SKILL_INVALID", "detail": error}))
+        return False
+    result = _find_skill(name)
+    if result is None:
+        print(json.dumps({"state": "MISSING", "code": "SKILL_NOT_FOUND", "name": name}))
+        return False
+    path = result["path"] / "SKILL.md"
+    try:
+        content = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        print(json.dumps({"state": "failed", "code": "SKILL_UNREADABLE", "name": name}))
+        return False
+    print(json.dumps({"name": name, "path": str(path), "content": content}, indent=2))
+    return True
+
+
 # `qubit skills <action>` -> handler(args). Lambdas late-bind the do_* names so
 # tests that patch("qubit_cli.skills_hub.do_install") still intercept.
 _CLI_ACTIONS = {
@@ -1546,6 +1568,7 @@ _CLI_ACTIONS = {
                                     skip_confirm=getattr(a, "yes", False),
                                     name_override=getattr(a, "name", "") or ""),
     "inspect": lambda a: do_inspect(a.identifier),
+    "show": lambda a: _show_installed_skill(a.name),
     "list": lambda a: do_list(source_filter=a.source,
                               enabled_only=getattr(a, "enabled_only", False)),
     "check": lambda a: do_check(name=getattr(a, "name", None)),
@@ -1570,7 +1593,7 @@ def skills_command(args) -> Optional[int]:
     """Router for `qubit skills <subcommand>` — called from qubit_cli/main.py."""
     handler = _CLI_ACTIONS.get(getattr(args, "skills_action", None))
     if handler is None:
-        _console.print("Usage: qubit skills [browse|search|install|inspect|list|list-modified|diff|check|update|audit|uninstall|reset|opt-out|opt-in|publish|snapshot|tap]\n")
+        _console.print("Usage: qubit skills [browse|search|install|inspect|show|list|list-modified|diff|check|update|audit|uninstall|reset|opt-out|opt-in|publish|snapshot|tap]\n")
         _console.print("Run 'qubit skills <command> --help' for details.\n")
         return None
     # A handler reporting a real failure (install/update/uninstall's False) must exit non-zero: the
