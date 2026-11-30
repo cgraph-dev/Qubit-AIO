@@ -75,6 +75,39 @@ def test_toolset_toggle_route_stages_instead_of_false_success(
     assert out["confirmation_id"]
 
 
+def test_named_toolset_approval_updates_only_the_owning_runtime(tmp_path, monkeypatch):
+    from voicebridge import qubit_compat as QC
+    from voicebridge import toolsets as TS
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    home = tmp_path / "runtime"
+    monkeypatch.setenv("QUBIT_HOME", str(home))
+    profile = home / "profiles" / "audit-sibling"
+    profile.mkdir(parents=True)
+    (profile / "config.yaml").write_text(
+        "platform_toolsets:\n  cli: [web, terminal, no_mcp]\n"
+        "agent:\n  disabled_toolsets: [terminal]\n")
+    body = {"enabled": False, "profile": "audit-sibling"}
+    path = {"id": "web"}
+    code, staged = QC.h_toolset_toggle(cfg, {}, body, path)
+    assert code == 409, staged
+    cid = staged["confirmation_id"]
+    code, out = QC.h_toolset_toggle(cfg, {}, {"enabled": False, "confirmation_id": cid}, path)
+    assert code == 409 and out["code"] == TS.UNKNOWN_CODE
+    code, out = QC.h_ops_confirm(cfg, {}, {"confirmation_id": cid}, {})
+    assert code == 200 and out["ok"], out
+
+    import yaml
+
+    saved = yaml.safe_load((profile / "config.yaml").read_text())
+    assert "web" not in saved["platform_toolsets"]["cli"]
+    assert {"no_mcp", "terminal"} <= set(saved["platform_toolsets"]["cli"])
+    assert saved["agent"]["disabled_toolsets"] == ["terminal"]
+    assert _read_rows(cfg)["web"] is True
+    code, rows = QC.h_toolsets(cfg, {"profile": "audit-sibling"}, {}, {})
+    assert code == 200 and not next(row["enabled"] for row in rows if row["name"] == "web")
+
+
 def test_staged_toolset_mutation_is_cancellable(tmp_path, monkeypatch):
     from voicebridge import dashboard_ops as OPS
     from voicebridge import toolsets as TS

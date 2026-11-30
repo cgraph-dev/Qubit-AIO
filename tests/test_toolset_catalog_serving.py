@@ -91,13 +91,14 @@ def test_h_toolsets_rows_carry_available_matching_enabled(tmp_path):
         assert row["available"] is row["enabled"], row
 
 
-def test_h_toolsets_available_tracks_persisted_disable(tmp_path):
+def test_h_toolsets_available_tracks_persisted_disable(tmp_path, monkeypatch):
     """A persisted dashboard disable flips BOTH fields (a stale ``available``
     would render a disabled toolset as usable)."""
     from voicebridge import toolsets as TS
 
+    monkeypatch.setenv("QUBIT_HOME", str(tmp_path / "runtime"))
     cfg = _Cfg(tmp_path)
-    TS.apply_toolset_mutation(cfg, "web", False, actor="dashboard:user")
+    assert TS.apply_toolset_mutation(cfg, "web", False, actor="dashboard:user")["ok"]
     _code, rows = QC.h_toolsets(cfg, {}, {}, {})
     web = {row["name"]: row for row in rows}["web"]
     assert web["enabled"] is False
@@ -110,11 +111,9 @@ def test_pinned_toolset_rows_carry_available_matching_enabled(tmp_path, monkeypa
     from voicebridge import toolsets as TS
     from voicebridge.gateway import rpc
 
-    monkeypatch.setattr(TS, "platform_toolset_states",
-                        lambda cfg: {"web": True, "terminal": False})
+    monkeypatch.setattr(TS, "platform_toolset_catalog",
+                        lambda cfg: {"web": {"enabled": True}, "terminal": {"enabled": False}})
     monkeypatch.setattr(TS, "toolset_states", lambda cfg: {})
-    monkeypatch.setattr(TS, "effective_toolset_enabled",
-                        lambda cfg, name: name == "web")
 
     rows = {row["name"]: row for row in rpc._pin_toolset_rows(_Cfg(tmp_path))}
     assert rows["web"]["enabled"] is True and rows["web"]["available"] is True
