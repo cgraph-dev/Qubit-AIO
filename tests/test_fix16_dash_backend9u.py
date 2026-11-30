@@ -232,6 +232,30 @@ def test_install_body_accepts_url_only(tmp_path):
     assert body.url == "https://github.com/owner/repo.git"
 
 
+def test_dashboard_plugin_update_confirms_exact_target_once(tmp_path, monkeypatch):
+    from qubit_cli import plugins_cmd
+    from voicebridge import qubit_compat as HC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    touched = []
+
+    def update(name):
+        touched.append(name)
+        return {"ok": True, "name": name, "unchanged": False}
+
+    monkeypatch.setattr(plugins_cmd, "dashboard_update_user_plugin", update)
+    route = "/api/dashboard/agent-plugins/fixture/update"
+    status, staged = HC.dispatch(cfg, "POST", route, {}, {})
+    assert status == 409 and staged["confirmation_id"]
+    cid = staged["confirmation_id"]
+    sibling = "/api/dashboard/agent-plugins/other/update"
+    assert HC.dispatch(cfg, "POST", sibling, {}, {"confirmation_id": cid})[0] == 409
+    assert not touched
+    assert HC.h_ops_confirm(cfg, {}, {"confirmation_id": cid}, {})[0] == 200
+    assert HC.h_ops_confirm(cfg, {}, {"confirmation_id": cid}, {})[0] == 400
+    assert touched == ["fixture"]
+
+
 # ── config schema defaults ───────────────────────────────────────────────
 
 def test_config_defaults_carry_worktrees_and_hosted_rooms():
