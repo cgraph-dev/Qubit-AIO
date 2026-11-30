@@ -944,7 +944,7 @@ class TestEnsureClientReloadsEnv:
         ))
 
         assert out["status"] == "submitted"
-        assert out["session_id"].startswith("hermes-remember-")
+        assert out["session_id"].startswith("qubit-remember-")
         assert out["session_uri"] == f"viking://user/default/sessions/{out['session_id']}"
         assert out["message_status"] == "accepted"
         assert out["extraction_status"] == "accepted"
@@ -1016,8 +1016,8 @@ class TestEnsureClientReloadsEnv:
         second = json.loads(provider._tool_remember({"content": "second"}))
 
         assert first["session_id"] != second["session_id"]
-        assert first["session_id"].startswith("hermes-remember-")
-        assert second["session_id"].startswith("hermes-remember-")
+        assert first["session_id"].startswith("qubit-remember-")
+        assert second["session_id"].startswith("qubit-remember-")
         assert all("/api/v1/content/write" not in path for path, _ in posts)
 
     def test_remember_reports_unknown_message_submission_failure(self, monkeypatch):
@@ -1061,7 +1061,7 @@ class TestEnsureClientReloadsEnv:
         out = json.loads(provider._tool_remember({"content": "stable fact"}))
 
         assert out["error"].startswith(
-            "Memory message was accepted, but commit failed for session hermes-remember-"
+            "Memory message was accepted, but commit failed for session qubit-remember-"
         )
         assert out["error"].endswith(": commit rejected")
         assert out["failure_stage"] == "commit"
