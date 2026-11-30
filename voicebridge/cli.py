@@ -5457,22 +5457,33 @@ def _cmd_mcp_inspect_source(args) -> int:
     source = args.source_config
     if source is None and args.source == "openclaw":
         source = os.environ.get("OPENCLAW_CONFIG_PATH")
+    if source is None and args.source == "picoclaw":
+        from .agent_compat.adapters import picoclaw
+
+        source = picoclaw.config_override()
     if source:
         adapter = replace(adapter, mcp_config_paths=(str(source),))
     loader = McpConfigLoader([adapter])
     entries, errors = loader.read_with_errors()
     servers = []
+    pico = args.source == "picoclaw"
     for entry in entries:
         spec = entry.spec
         transport = spec.get("transport")
+        if pico and transport is None:
+            transport = spec.get("type")
         if transport is None:
-            transport = "stdio" if spec.get("command") else "http" if spec.get("url") else None
+            if spec.get("command"):
+                transport = "stdio"
+            elif spec.get("url"):
+                transport = "sse" if pico else "http"
         if transport not in ("stdio", "http", "streamable-http", "sse"):
             transport = "unknown"
         servers.append({
             "name": entry.name,
             "transport": transport,
             "disabled": spec.get("enabled") is False,
+            **({"deferred": entry.deferred} if entry.deferred is not None else {}),
         })
     state = "DISCOVERED" if servers else "NO_SERVERS_DISCOVERED"
     if errors:
@@ -7040,8 +7051,13 @@ def _cmd_skills_inspect_source(args) -> int:
     from .agent_compat import SkillLoader, registry
 
     adapter = registry.get(args.source)
-    if args.source_root is not None:
-        adapter = replace(adapter, skill_roots=(str(args.source_root),))
+    root = args.source_root
+    if root is None and args.source == "picoclaw":
+        from .agent_compat.adapters import picoclaw
+
+        root = picoclaw.skill_root()
+    if root is not None:
+        adapter = replace(adapter, skill_roots=(str(root),))
     entries = SkillLoader([adapter]).enumerate()
     print(json.dumps({
         "source": args.source,

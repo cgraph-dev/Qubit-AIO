@@ -546,6 +546,37 @@ def test_mcp_loader_keeps_each_ecosystem_selector_and_server_identity(tmp_path):
     ]
 
 
+@pytest.mark.parametrize("module", ["voicebridge", "qubit_cli.main"])
+def test_picoclaw_preview_reads_configured_workspace_and_mcp_metadata(tmp_path, monkeypatch, module):
+    source = tmp_path / "custom.json"
+    workspace = tmp_path / "chosen-workspace"
+    _skill(workspace / "skills", "fixture", "---\nname: configured\n---\nprivate instructions")
+    source.write_text(json.dumps({
+        "agents": {"defaults": {"workspace": str(workspace)}},
+        "tools": {"mcp": {"enabled": True, "discovery": {"enabled": True}, "servers": {
+            "remote": {"enabled": True, "type": "sse", "url": "https://example.invalid/private"},
+            "eager": {"enabled": True, "deferred": False, "command": "private-command"},
+            "disabled-default": {"command": "private-command"},
+        }}},
+    }))
+    monkeypatch.setenv("PICOCLAW_CONFIG", str(source))
+    monkeypatch.delenv("PICOCLAW_AGENTS_DEFAULTS_WORKSPACE", raising=False)
+
+    mcp = _inspect_source(module, tmp_path, "mcp", "inspect-source", "picoclaw")
+    assert mcp.returncode == 0, mcp.stderr
+    servers = {row["name"]: row for row in json.loads(mcp.stdout)["servers"]}
+    assert servers == {
+        "remote": {"name": "remote", "transport": "sse", "disabled": False, "deferred": True},
+        "eager": {"name": "eager", "transport": "stdio", "disabled": False, "deferred": False},
+        "disabled-default": {"name": "disabled-default", "transport": "stdio", "disabled": True, "deferred": True},
+    }
+
+    skills = _inspect_source(module, tmp_path, "skills", "inspect-source", "picoclaw")
+    assert skills.returncode == 0, skills.stderr
+    assert [row["name"] for row in json.loads(skills.stdout)["skills"]] == ["configured"]
+    assert "private" not in mcp.stdout + mcp.stderr + skills.stdout + skills.stderr
+
+
 @pytest.mark.parametrize("servers", [
     "'[{\"name\":\"shared\",\"command\":\"openjarvis-fixture\"}]'",
     '"servers.json"',
