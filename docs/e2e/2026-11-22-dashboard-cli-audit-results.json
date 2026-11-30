@@ -4260,5 +4260,82 @@
       "current_matrix": "in progress"
     },
     "pending": "Approved external OAuth and external catalog pin verification. The active messaging gateway was not restarted."
+  },
+  "current_retired_plugin_catalog_and_external_pins": {
+    "date": "2026-11-30",
+    "base": "b3a4fe92d",
+    "fix": "91407915b",
+    "deployed_checkout": "f63c13ba6",
+    "checklist": "19 of 30 complete. External OAuth and one curated pin remain open. Live Obsidian is retired.",
+    "baseline": "The live catalog labeled Obsidian installed, although its tree was in the retired directory and the note API returned PLUGIN_NOT_FOUND. The recorded pin was still present in install metadata.",
+    "catalog_fix": "A pinned row and the same-pin install shortcut now require a confined on-disk plugin tree. A disposable test retired the tree without changing the metadata, observed READY in the catalog, and verified that the next confirmed install reached the installer at the same pin.",
+    "curated_github_pin_checks": [
+      {
+        "name": "qubit-media-studio",
+        "pin": "e8d59971d2b7901405b39dac7b03bdd616272d0d",
+        "commit_matches": false
+      },
+      {
+        "name": "qubit-telegram-business",
+        "pin": "e905f3bc5eeaa5a9dab9bc5155601b3ebec75757",
+        "commit_matches": true
+      },
+      {
+        "name": "plugin-llm-example",
+        "pin": "38fe0fb53eff98d477f807432e965429e665ca33",
+        "commit_matches": true,
+        "subdir_exists": true
+      },
+      {
+        "name": "plugin-llm-async-example",
+        "pin": "38fe0fb53eff98d477f807432e965429e665ca33",
+        "commit_matches": true,
+        "subdir_exists": true
+      },
+      {
+        "name": "qubit-plugin-chrome-profiles",
+        "pin": "03d24e95e7b14125c5227797a3a6682c3d890c84",
+        "commit_matches": true
+      }
+    ],
+    "unresolved_pin": "GitHub returned HTTP 404 for both the Media Studio repository and the commit request. Its source could not be verified with the current access.",
+    "obsidian_pin": "11239984e82caa6dbf02106ce315e3019368b5fc",
+    "obsidian_fixture_public_blob_match": {
+      "dashboard/api.py": true,
+      "dashboard/manifest.json": true,
+      "plugin.yaml": true
+    },
+    "external_activity": "GitHub metadata reads only. No external OAuth exchange, plugin fetch or install was performed against the live profile.",
+    "focused_tests": {
+      "plugin_catalog_and_memory_receipts": {
+        "passed": 39,
+        "skipped": 1
+      },
+      "native_oauth_and_plugin_route_auth": {
+        "passed": 27
+      }
+    },
+    "previous_ci": {
+      "code": "ca4920f97",
+      "passed": 20,
+      "skipped": [
+        "macOS core install and launchd contract"
+      ]
+    },
+    "deployment": {
+      "voicebridge": "READY",
+      "obsidian_catalog_state": "READY",
+      "obsidian_installed": false,
+      "obsidian_api": {
+        "status": 404,
+        "code": "PLUGIN_NOT_FOUND"
+      },
+      "gateway": {
+        "pid": 2603,
+        "healthy": true,
+        "active_agents": 1
+      }
+    },
+    "pending": "External OAuth with an approved test account, access to the Media Studio source pin, an active live Obsidian plugin and vault, and rollout of native updates when the messaging gateway is idle."
   }
 }

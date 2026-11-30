@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**External integration checks (2026-11-30).** GitHub confirmed four curated pins and the pinned Obsidian fixture files. Media Studio returned 404 for its repository and commit. Continue after access to that source, an approved OAuth account, and an active live Obsidian plugin and vault are available. The dashboard plugin update revision recorded twenty successful GitHub checks and one skipped macOS check. [Catalog and pin evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Plugin fixture lifecycle verified (2026-11-30).** The dashboard update and rollback cases now pass with a synthetic catalog and local Git origin, including independent native plugin invocation. Continue approved external OAuth and catalog pin verification. GitHub checks on the update commit are running. The messaging gateway still has an active agent. [Dashboard plugin update evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Plugin and Markdown skill lifecycle progress (2026-11-30).** Named editor isolation, public CLI Markdown, pinned clean install and activation controls passed in disposable fixtures. The pinned source index file comparison was skipped because the JSON file is absent in this checkout. The native update and rollback paths passed focused transaction checks. Continue the dashboard versioned update and rollback path and approved external OAuth. The previous frontend CI job passed on the corrected tests. [Plugin and Markdown skill evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
