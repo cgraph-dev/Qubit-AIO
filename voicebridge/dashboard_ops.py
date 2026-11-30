@@ -794,6 +794,8 @@ def cancel_compat_op(cfg: Any, confirmation_id: Optional[str] = None, *,
     config write could only expire. Deny them here with the same journal and
     audit semantics ``confirm_op`` uses to settle them.
     """
+    from . import mcp_servers as MS
+
     journal = _journal(cfg)
     try:
         items = [a for a in journal.pending()
@@ -808,8 +810,11 @@ def cancel_compat_op(cfg: Any, confirmation_id: Optional[str] = None, *,
     count = 0
     for item in items:
         try:
-            journal.respond(item.id, "deny")
-            count += 1
+            if item.capability == MS.DASHBOARD_INVOKE_APPROVAL:
+                count += int(MS.cancel_dashboard_invocation(cfg, item.id, session))
+            else:
+                journal.respond(item.id, "deny")
+                count += 1
         except Exception:
             pass
     if count:
@@ -1193,8 +1198,12 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
                         supplied: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """Settle one ``qubit.*`` journal entry once and run its real backend."""
     from .approvals import ABORTED, COMPLETE, DENIED
+    from .mcp_servers import DASHBOARD_INVOKE_APPROVAL
 
     capability = str(getattr(item, "capability", "") or "")
+    if capability == DASHBOARD_INVOKE_APPROVAL:
+        return {"state": "failed", "code": "MCP_RECONFIRM_IN_FORM",
+                "detail": "Confirm the call in its MCP invocation form."}
     meta = getattr(item, "meta", {}) or {}
     action = str(meta.get("action") or capability[len("qubit."):] or "")
     runner = _compat_runner(action)
