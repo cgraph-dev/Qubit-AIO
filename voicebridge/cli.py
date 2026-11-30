@@ -4816,6 +4816,8 @@ def main(argv=None) -> int:
     # `qubit agent <args…>` dispatches verbatim. `qubit` stays as an
     # undeclared migration alias (never advertised in help/completions) so old
     # scripts keep working without carrying upstream identity in the product.
+    from . import cli_qubit_forward as _qubit_forward
+    _route = None
     if raw and raw[0] in ("agent", "hermes"):
         from . import qubit_runtime
         from .branding import help_overlay
@@ -4827,16 +4829,19 @@ def main(argv=None) -> int:
         forwarded = raw[1:]
         if raw[0] == "agent" and len(raw) > 1 and raw[1] in ("roles", "run"):
             forwarded = raw
-        with help_overlay.active():
-            return qubit_runtime.run([*profile_argv, *forwarded])
+        if forwarded and forwarded[0] in {"claw", "import-agent"}:
+            _route = _qubit_forward.route(forwarded, profile_argv=profile_argv, native_importer=True)
+        if _route is None:
+            with help_overlay.active():
+                return qubit_runtime.run([*profile_argv, *forwarded])
     # Agent 1: forward supported `<family> <sub>` pairs to the real vendored
     # fork (same in-process runtime as `qubit agent`). Only pairs the Qubit
     # parser does not own are routed, so native commands are never shadowed.
     # Wave 1 whole-family routes are resolved here too: read-only subcommands
     # forward verbatim, mutating subcommands need Qubit's --confirm, and
     # unclassified subcommands are typed refusals (never a raw bypass).
-    from . import cli_qubit_forward as _qubit_forward
-    _route = _qubit_forward.route(raw, profile_argv=profile_argv)
+    if _route is None:
+        _route = _qubit_forward.route(raw, profile_argv=profile_argv)
     if _route is not None:
         if _route.kind in ("needs-confirm", "refused"):
             envelope = {"state": _route.kind, "code": _route.code,

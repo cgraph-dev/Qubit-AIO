@@ -742,16 +742,18 @@ def confirm_pair(argv: list, cfg=None, *, profile_argv=()) -> Optional[FamilyRou
     return FamilyRoute("forward", [*mapped, *args])
 
 
-def importer_route(argv: list, cfg=None, *, profile_argv=()) -> Optional[FamilyRoute]:
+def importer_route(argv: list, cfg=None, *, profile_argv=(), native_importer=False) -> Optional[FamilyRoute]:
     """Keep native inventory and route the catalog importer's explicit commands."""
     family, *tail = argv
     if family == "claw":
         subcommand = tail[0] if tail else ""
         can_write = bool(tail)
-    elif family == "import-agent" and tail and tail[0] in {
+    elif family == "import-agent" and (native_importer or (tail and tail[0] in {
         "openclaw", "claude-code", "codex", "cursor", "--sync",
-    }:
-        subcommand = tail[0]
+    })):
+        subcommand = tail[0] if tail and not tail[0].startswith("-") else "auto"
+        if "--sync" in _command_options(tail):
+            subcommand = "--sync"
         can_write = True
     else:
         return None
@@ -836,12 +838,22 @@ def family_refusal(argv: list) -> Optional[FamilyRoute]:
     return None
 
 
-def route(argv: list, cfg=None, *, profile_argv=()) -> Optional[FamilyRoute]:
+def route(argv: list, cfg=None, *, profile_argv=(), native_importer=False) -> Optional[FamilyRoute]:
     """Resolve any fork-backed read-only/confirm-gated Qubit CLI call.
 
     Returns ``None`` when the Qubit parser owns the call.
     """
     try:
+        if native_importer and argv:
+            family, *tail = argv
+            # Keep the native scheduled sync and other ecosystems on their
+            # existing passthrough. The hosted reader handles OpenClaw only.
+            if family == "claw" or (
+                family == "import-agent" and "--sync" not in _command_options(tail)
+                and (not tail or tail[0] == "openclaw" or tail[0].startswith("-"))
+            ):
+                return importer_route(argv, cfg, profile_argv=profile_argv, native_importer=True)
+            return None
         return _route(argv, cfg, profile_argv=profile_argv)
     except _LauncherArgumentError as exc:
         return FamilyRoute("refused", [], code="CLI_BAD_INPUT", detail=str(exc))
