@@ -3981,5 +3981,32 @@
       "sha256": "47b507a01e2580ae701cb09169bc0392554a63f3f6fe5442c044702e4a81ee78",
       "source_head": "38a554004ecb1332f995f958d7fc06dadbcfa7bb"
     }
+  },
+  "current_mcp_streaming_response_boundaries": {
+    "date": "2026-11-30",
+    "base": "4f57545a8",
+    "fix": "c455853ab",
+    "checklist": "17 of 30 complete. The MCP and toolsets and memory integration rows remain open.",
+    "baseline": "A valid multiline SSE tool-call response arrived promptly, but both stateless and stateful HTTP invocations waited for the held connection and timed out.",
+    "dashboard": {
+      "discovered": true,
+      "unconfirmed_refused": true,
+      "confirmed_sse_echo": true,
+      "completed_before_stream_close": true,
+      "terminated_sessions": 2
+    },
+    "transport": "Both HTTP fixture modes returned the matching multiline event after a heartbeat and a notification. The stateful path sent the negotiated version and session ID and issued DELETE after the reply. The native initial legacy-SSE fallback tests also passed.",
+    "focused_tests": {
+      "dashboard_broker_and_client": 35,
+      "native_sse_fallback": 9
+    },
+    "test_harness": "The root pytest invocation initially selected the test gateway package and four named-profile cases failed to import gateway.config_loader. The unchanged base reproduced all four failures. Preloading the real runtime gateway module allowed the complete focused selection to pass.",
+    "memory_read_only": "The live OpenViking 0.5.0 config explicitly selects JSON extraction with ollama/qubit-brain:latest, and Studio health returned ready. The authenticated live Obsidian route returned PLUGIN_NOT_FOUND. No live memory writes or plugin lifecycle changes were made.",
+    "deployment": {
+      "voicebridge": "READY",
+      "gateway_active_agents": 1,
+      "gateway_pid": 2603,
+      "studio_ready": true
+    }
   }
 }
