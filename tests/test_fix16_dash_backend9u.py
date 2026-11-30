@@ -198,6 +198,29 @@ def test_git_url_install_routes_to_runtime_with_confirmation(tmp_path, monkeypat
     assert calls["confirm"] is True
 
 
+def test_git_plugin_install_requires_explicit_confirmation_of_its_source(tmp_path, monkeypatch):
+    from qubit_cli import plugins_cmd
+    from voicebridge import qubit_compat as HC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    calls = []
+
+    def install(identifier, **_kwargs):
+        calls.append(identifier)
+        return {"ok": True, "plugin_name": "fixture"}
+
+    monkeypatch.setattr(plugins_cmd, "dashboard_install_plugin", install)
+    body = {"url": "https://example.invalid/fixtures/plugin.git"}
+    route = "/api/dashboard/agent-plugins/install"
+    for unconfirmed in ({"confirmation_id": "unrelated"}, {"confirm": "false"}):
+        status, out = HC.dispatch(cfg, "POST", route, {}, {**body, **unconfirmed})
+        assert status == 409 and out["code"] == "CONFIRM_REQUIRED"
+    assert not calls
+    status, result = HC.dispatch(cfg, "POST", route, {}, {**body, "confirm": True})
+    assert status == 200 and result["ok"] and result["plugin_name"] == "fixture", result
+    assert calls == [body["url"]]
+
+
 def test_install_body_accepts_url_only(tmp_path):
     runtime = REPO_ROOT / "qubit_runtime"
     if str(runtime) not in sys.path:
