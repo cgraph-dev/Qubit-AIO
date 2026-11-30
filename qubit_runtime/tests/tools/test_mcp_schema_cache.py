@@ -170,3 +170,39 @@ class TestWriteThroughPreservesSchema:
         assert schema is not None, "lazy path did not register the tool"
         assert set(schema["parameters"].get("properties", {})) == {"query", "model"}
         assert schema["parameters"].get("required") == ["query", "model"]
+
+    def test_imported_filter_agrees_after_cache_round_trip_and_empty_refresh(self, tmp_path, monkeypatch):
+        from unittest.mock import patch
+
+        from mcp.types import Tool
+        import tools.mcp_tool as mt
+        from tools.registry import ToolRegistry
+
+        monkeypatch.setattr(msc, "_cache_path", lambda: tmp_path / "cache.json")
+        for attr in ("_lazy_server_tool_names", "_lazy_server_configs", "_lazy_server_fingerprints",
+                     "_mcp_tool_server_names", "_server_trust_levels", "_tool_read_only_hints"):
+            monkeypatch.setattr(mt, attr, {})
+        name = "imported"
+        config = {"tools": {
+            "include": ["read*"], "exclude": ["read_private"], "exclude_overrides_include": True,
+            "resources": False, "prompts": False,
+        }}
+        fingerprint = msc.config_fingerprint(config)
+        server = mt.MCPServerTask(name)
+
+        def publish(*offered):
+            server._tools = [Tool(name=tool, inputSchema=self._SCHEMA) for tool in offered]
+            with patch("tools.registry.registry", ToolRegistry()):
+                return _mcp_registration._register_server_tools(name, server, config)
+
+        def restore():
+            cache = msc.get_cached_entry(name, fingerprint)
+            assert cache is not None
+            with patch("tools.registry.registry", ToolRegistry()):
+                return _mcp_registration._register_from_cache_sync(name, config, cache)
+
+        assert publish("read-file", "read_file", "read_safe", "read_private") == ["mcp__imported__read_safe"]
+        assert restore() == ["mcp__imported__read_safe"]
+
+        assert publish("read_private", "write_file") == []
+        assert restore() == []

@@ -487,7 +487,9 @@ def _register_server_tools(name: str, server: "MCPServerTask", config: dict) -> 
         name, _resolve_name_collisions(name, candidates),
         check_fn=_make_check_fn(name), scope=lambda: _core._server_registry_scope(key), lazy=False, key=key,
         execution_timeout=config.get("timeout"))
-    if registered and not (_core._server_registry_scope(key) or '').startswith('editor-session:'):
+    # An empty filtered inventory also replaces the last successful snapshot.
+    # Otherwise a later lazy startup could advertise tools the server removed.
+    if not (_core._server_registry_scope(key) or '').startswith('editor-session:'):
         _write_schema_cache(name, server, config, should_register)
     return registered
 
@@ -677,7 +679,8 @@ def _register_from_cache_sync(name: str, config: dict, entry: dict) -> list[str]
     utilities = _filter_imported_utilities(name, config, utility_tools_from_cache_entry(entry))
     candidates += _utility_candidates(name, utilities, tool_timeout)
     registered = _register_candidates(
-        name, candidates, check_fn=_make_check_fn(name), scope=_core._mcp_registry_scope, lazy=True,
+        name, _resolve_name_collisions(name, candidates),
+        check_fn=_make_check_fn(name), scope=_core._mcp_registry_scope, lazy=True,
         execution_timeout=config.get("timeout"))
     if registered:
         with _core._lock:
