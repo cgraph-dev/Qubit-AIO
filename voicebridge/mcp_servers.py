@@ -21,9 +21,11 @@ dashboard created.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import re
+import secrets
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -56,6 +58,8 @@ INVOKE_OPERATOR_CODE = "MCP_CLIENT_INVOCATION_OPERATOR_REQUIRED"
 INVOKE_READY_CODE = "MCP_INVOCATION_READY"
 INVOKE_ESTOP_CODE = "MCP_ESTOP"
 INVOKE_CONFIRM_CODE = "MCP_CONFIRM_REQUIRED"
+DASHBOARD_INVOKE_APPROVAL = "qubit.mcp.invoke"
+_DASHBOARD_APPROVAL_KEY = secrets.token_bytes(32)
 INVOKE_NOT_FOUND_CODE = "MCP_NOT_FOUND"
 CONFIG_CHANGED = "MCP_CONFIG_CHANGED"
 _CONFIG_CHANGED_DETAIL = (
@@ -1338,18 +1342,29 @@ def _approval_journal(cfg: Any):
                            default_ttl_s=120.0)
 
 
-def _consume_journal_approval(cfg: Any, capability: str, confirmation_id: str,
-                              scope: Dict[str, str]) -> bool:
-    from .approvals import EXECUTING, IN_PROGRESS
+def _invocation_approval_lock(cfg: Any):
     from qubit_cli.config import _env_write_lock
 
-    path = Path(cfg.state_dir()) / "approvals.jsonl"
-    with _env_write_lock(path):
+    return _env_write_lock(Path(cfg.state_dir()) / "approvals.jsonl")
+
+
+def _consume_journal_approval(cfg: Any, capability: str, confirmation_id: str,
+                              scope: Dict[str, str], request_proof: str = "") -> bool:
+    from .approvals import EXECUTING, IN_PROGRESS
+
+    with _invocation_approval_lock(cfg):
         journal = _approval_journal(cfg)
         item = journal.get(confirmation_id.strip())
-        if item is None or item.capability != capability or item.decision not in (None, "approve"):
+        if item is None or item.decision not in (None, "approve"):
             return False
-        bound_scope = (item.meta or {}).get("mcp_target")
+        meta = item.meta or {}
+        if item.capability == DASHBOARD_INVOKE_APPROVAL:
+            if (capability != "mcp.invoke" or not request_proof
+                    or not hmac.compare_digest(str(meta.get("request_proof", "")), request_proof)):
+                return False
+        elif item.capability != capability:
+            return False
+        bound_scope = meta.get("mcp_target")
         if bound_scope != scope and (bound_scope is not None or profile_home() is not None):
             return False
         if item.state == IN_PROGRESS:
@@ -1361,14 +1376,15 @@ def _consume_journal_approval(cfg: Any, capability: str, confirmation_id: str,
 
 
 def _authorize(cfg: Any, capability: str, *, name: str, tool: str = "",
-               confirmed: bool, confirmation_id: str, requested_by: str) -> None:
+               confirmed: bool, confirmation_id: str, requested_by: str,
+               request_proof: str = "") -> None:
     """One gate: e-stop -> shared durable journal confirmation, fail closed."""
     if _estop(cfg):
         raise McpServerError(INVOKE_ESTOP_CODE, "emergency stop is latched")
     scope = {"home": str(runtime_home(cfg).resolve()), "server": name, "tool": tool}
     if confirmation_id:
         try:
-            accepted = _consume_journal_approval(cfg, capability, confirmation_id, scope)
+            accepted = _consume_journal_approval(cfg, capability, confirmation_id, scope, request_proof)
         except Exception:
             accepted = False
         if not accepted:
@@ -1548,11 +1564,51 @@ def list_capability(cfg: Any, name: str, capability: str, *,
     return result
 
 
+def _dashboard_request_proof(record: Optional[Dict[str, Any]], args: Dict[str, Any]) -> str:
+    try:
+        serialized = json.dumps([record, args], sort_keys=True, separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise McpServerError("MCP_BAD_INPUT", "arguments must be a JSON object") from exc
+    return hmac.digest(_DASHBOARD_APPROVAL_KEY, serialized.encode(), "sha256").hex()
+
+
+def stage_dashboard_invocation(cfg: Any, name: str, tool: str, args: Dict[str, Any]):
+    """Stage an exact form replay without persisting the tool arguments."""
+    if _estop(cfg):
+        raise McpServerError(INVOKE_ESTOP_CODE, "emergency stop is latched")
+    clean = _check_name(name)
+    rec = _stored_record(cfg, clean)
+    if rec is None:
+        raise McpServerError(INVOKE_NOT_FOUND_CODE, f"no brokered server {clean!r}")
+    try:
+        MC.check_invocable(rec, tool)
+    except MC.McpClientError as exc:
+        raise McpServerError(exc.code, exc.detail) from exc
+    home = runtime_home(cfg).resolve()
+    return _approval_journal(cfg).create(
+        DASHBOARD_INVOKE_APPROVAL, f"Call MCP tool {tool!r} on {clean!r} in profile {home.name!r}.",
+        session="dashboard", actor="dashboard:user",
+        mcp_target={"home": str(home), "server": clean, "tool": tool},
+        request_proof=_dashboard_request_proof(rec, args))
+
+
+def cancel_dashboard_invocation(cfg: Any, confirmation_id: str, session: str) -> bool:
+    from .approvals import DENIED, IN_PROGRESS
+
+    with _invocation_approval_lock(cfg):
+        journal = _approval_journal(cfg)
+        item = journal.get(confirmation_id)
+        if (item is None or item.capability != DASHBOARD_INVOKE_APPROVAL
+                or item.state != IN_PROGRESS or (item.meta or {}).get("session") != session):
+            return False
+        return journal.respond(confirmation_id, "deny").state == DENIED
+
+
 def invoke(cfg: Any, name: str, *, tool: str = "",
            args: Optional[Dict[str, Any]] = None, confirmed: bool = False,
            confirmation_id: str = "",
            requested_by: str = "cli:user",
-           timeout_s: Optional[float] = None) -> Dict[str, Any]:
+           timeout_s: Optional[float] = None, dashboard_replay: bool = False) -> Dict[str, Any]:
     """Canonical MCP client-invocation entry point (CLI, voice, gateway).
 
     Order: emergency stop -> shared-journal confirmation -> the server exists
@@ -1568,9 +1624,16 @@ def invoke(cfg: Any, name: str, *, tool: str = "",
     ``MCP_TOOL_NOT_ALLOWED`` / ``MCP_SECRET_UNRESOLVED``).
     """
     clean = _check_name(name)
+    request_proof = ""
+    rec = None
+    if dashboard_replay and confirmation_id:
+        rec = _stored_record(cfg, clean)
+        request_proof = _dashboard_request_proof(rec, args or {})
     _authorize(cfg, "mcp.invoke", name=clean, tool=tool, confirmed=confirmed,
-               confirmation_id=confirmation_id, requested_by=requested_by)
-    rec = _stored_record(cfg, clean)
+               confirmation_id=confirmation_id, requested_by=requested_by,
+               request_proof=request_proof)
+    if not request_proof:
+        rec = _stored_record(cfg, clean)
     if isinstance(rec, dict) and _invocable(rec):
         if timeout_s is None:
             timeout_s = _cfg_timeout(cfg, "timeout_s", MC.DEFAULT_TIMEOUT_S)

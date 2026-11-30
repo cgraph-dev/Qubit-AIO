@@ -150,6 +150,34 @@ def test_invoke_without_confirm_stages_and_connects_nothing(
     assert code == 409, (code, out)
     assert out["code"] == "CONFIRM_REQUIRED", out
     assert out["state"] == "NEEDS_CONFIRMATION", out
+    assert out["confirmation_id"]
+
+
+def test_invocation_approval_only_accepts_the_original_form_once(tmp_path, monkeypatch):
+    from voicebridge import qubit_compat as HC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    _seed_echo(cfg, tmp_path)
+    route = {"name": "echo-srv"}
+    args = {"value": "private-mcp-fixture-argument"}
+    form = {"tool": "echo", "args": args}
+    status, staged = HC.mcp_invoke(cfg, {}, form, route)
+    assert status == 409
+    cid = staged["confirmation_id"]
+    receipt = {"confirm": True, "confirmation_id": cid}
+    status, refusal = HC.h_ops_confirm(cfg, {}, receipt, {})
+    assert status == 400 and refusal["code"] == "MCP_RECONFIRM_IN_FORM"
+    assert HC.mcp_invoke(cfg, {}, {**form, **receipt, "args": {"value": "changed"}}, route)[0] == 409
+    status, result = HC.mcp_invoke(cfg, {}, {**form, **receipt}, route)
+    assert status == 200 and _echo_text(result) == args
+    assert HC.mcp_invoke(cfg, {}, {**form, **receipt}, route)[0] == 409
+    assert args["value"] not in (Path(cfg.state_dir()) / "approvals.jsonl").read_text()
+
+    status, staged = HC.mcp_invoke(cfg, {}, form, route)
+    assert status == 409
+    cancelled = {"confirmation_id": staged["confirmation_id"]}
+    assert HC.h_ops_cancel(cfg, {}, cancelled, {})[0] == 200
+    assert HC.mcp_invoke(cfg, {}, {**form, **cancelled}, route)[0] == 409
 
 
 def test_invoke_reads_the_canonical_registry_not_a_second_store(
