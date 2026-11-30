@@ -4052,6 +4052,8 @@
       "legacy_sse": "Initial Streamable HTTP request returned 405, fallback latched, authenticated echo worked across two sessions, and both streams closed."
     },
     "focused_tests_passed": 93,
+    "next_row_preflight": {"bridge_inventory_discovery_and_capabilities": 39, "native_utility_gating": 9, "result": "Passed in separate pytest processes to isolate the two conftest packages."},
+    "github_checks_snapshot": {"commit": "8acbc085f", "passed": 9, "skipped": 1, "pending": 11, "linux_artifact_install": "passed", "runtime_compile": "passed", "full_release_gate": "pending"},
     "runner": "Packaged interpreter with repository runtime on PYTHONPATH and native gateway.config_loader preloaded before invoking pytest.",
     "deployment": {
       "voicebridge": "READY",
