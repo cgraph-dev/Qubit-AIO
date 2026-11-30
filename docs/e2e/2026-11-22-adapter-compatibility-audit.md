@@ -33,3 +33,13 @@ Official contracts describe native Hermes `plugin.yaml` with `register(ctx)`, po
 ## Previous audit and merge status
 
 The six product repairs from the previous dashboard audit are committed and passed their targeted isolated checks. The [dashboard and CLI follow-up](2026-11-22-dashboard-cli-audit-followup.md) lists the remaining Manga assertions, live provider and action checks, and deployment evidence still required for merge. The adapter changes add two more product repairs. They do not close those release gates.
+
+## OpenJarvis compatibility boundary (2026-11-30)
+
+| Surface | Qubit behavior and evidence |
+| --- | --- |
+| MCP inventory | `qubit mcp inspect-source openjarvis` and `python -m voicebridge mcp inspect-source openjarvis` report names, transport labels and disabled state. Fixtures covered legacy TOML tables, inline JSON and a JSON file beside the config. Connections, launch arguments and credentials stay out of the preview. Broken, missing and outside-directory JSON references return `INVALID_SOURCE_CONFIG` with exit 2. An empty list returns `NO_SERVERS_DISCOVERED` with exit 0. |
+| Skills inventory | `skills inspect-source openjarvis` lists directory Markdown and labels pipelines `requires-runtime`. Mixed skills use the Markdown name and still report the pipeline. Instructions and templates stay out of the preview. The fixture's adjacent Python module was left unloaded. |
+| Runtime and eight roles | `qubit runtime engines` lists engine availability. The diagnostic `qubit agent runtime run --engine openjarvis` delegates to the separate pinned `jarvis ask` adapter once configured. A missing binary returned `openjarvis_unavailable` in both launchers. The eight absorbed roles are registered in Qubit and use its native role contracts. |
+
+The preview supports metadata discovery only. Pipeline execution and native OpenJarvis Python tool registration require a separate execution contract. The standalone diagnostic is pinned to `05839014127772bd077ba9ba2a2393a007f63ac6`. This run exercised its fixture contract and missing-binary behavior. [OpenJarvis MCP guide](https://open-jarvis.github.io/OpenJarvis/user-guide/mcp-external-servers/) · [OpenJarvis skill guide](https://open-jarvis.github.io/OpenJarvis/user-guide/skills/) · [Fixture evidence](2026-11-22-dashboard-cli-audit-results.json)
