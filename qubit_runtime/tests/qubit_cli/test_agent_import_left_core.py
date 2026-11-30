@@ -8,10 +8,37 @@ stand-ins (the live install is exercised end to end outside the unit suite).
 from __future__ import annotations
 
 import sys
+from types import SimpleNamespace
 
 import pytest
 
 import qubit_cli.left_core_migration as lcm
+
+
+@pytest.mark.parametrize(
+    ("detected", "sync", "expected"),
+    [("openclaw", False, "migration"), ("claude-code", False, "plugin"),
+     (None, False, None), ("openclaw", True, "plugin")],
+)
+def test_pinned_importer_dispatches_detected_openclaw_to_native_reader(detected, sync, expected, monkeypatch):
+    from qubit_cli import main, openclaw_migration_legacy
+
+    calls = []
+
+    def resolve(args):
+        calls.append("resolve")
+        return detected
+
+    def handler(args):
+        assert args.agent == (None if sync else detected)
+        return "plugin"
+
+    monkeypatch.setattr(sys.modules[__name__], "_resolve_agent", resolve, raising=False)
+    monkeypatch.setattr(openclaw_migration_legacy, "_cmd_migrate", lambda args: "migration")
+    wrapped = main._agent_importers_v1_handler("import-agent", handler)
+
+    assert wrapped(SimpleNamespace(agent=None, sync=sync)) == expected
+    assert calls == ([] if sync else ["resolve"])
 
 
 @pytest.fixture(autouse=True)
