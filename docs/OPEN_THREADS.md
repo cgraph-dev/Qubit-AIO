@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**OpenClaw authenticated fixture follow-up (2026-11-30).** The native JavaScript SDK baseline and Qubit's migrated mTLS and shared OAuth access passed on loopback. Continue the host-isolated importer CLI, the Qubit-side JavaScript execution boundary, OAuth authorization and token issuance with an approved test provider, and transport-specific permission conformance. The OpenClaw checklist row stays open. [OpenClaw runtime evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **OpenClaw importer follow-up (2026-11-30).** The cold install, named pin check, source detection, and disposable migration and restore passed. Host mode still leaves the catalog importer's CLI commands unavailable. Continue native JavaScript SDK invocation, transport and permission conformance, and approved OAuth and mTLS handshakes. The checklist row stays open. [OpenClaw evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Portable Agent Plugins row closed (2026-11-30).** The isolated Git-pinned fixture passed the full stdio lifecycle and an independent Streamable HTTP tool call. The portable manifest policy fix is on main. The live gateway reported two active agents and will load the fix at its next restart. Continue remaining Hermes, OpenClaw, and release checks. [Portable gateway evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
