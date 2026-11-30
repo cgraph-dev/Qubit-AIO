@@ -561,6 +561,7 @@ class McpConfigLoader:
     exists but cannot be parsed contributes nothing for that path and no fabricated entry.
     JSON and TOML use the standard library. YAML uses the existing minimal reader.
     A named-list adapter may reference a JSON file within the configuration directory.
+    Invalid references are reported against the containing config.
     """
 
     def __init__(self, adapters: Sequence[ForeignAdapter]) -> None:
@@ -618,18 +619,18 @@ class McpConfigLoader:
             try:
                 value = json.loads(value)
             except ValueError:
+                directory = path.parent.resolve()
                 try:
-                    directory = path.parent.resolve()
                     reference = (directory / value).resolve()
-                    if reference.suffix != ".json" or not reference.is_relative_to(directory):
-                        return {}
-                    value = json.loads(reference.read_text(encoding="utf-8"))
-                except (OSError, RuntimeError, ValueError):
-                    return {}
+                except RuntimeError as exc:
+                    raise ValueError("Invalid MCP server reference") from exc
+                if reference.suffix != ".json" or not reference.is_relative_to(directory):
+                    raise ValueError("MCP server references must point to JSON within the config directory")
+                value = json.loads(reference.read_text(encoding="utf-8-sig"))
         if isinstance(value, dict):
             value = [value]
         if not isinstance(value, list):
-            return {}
+            raise ValueError("Expected an MCP server object or list")
         servers: Dict[str, object] = {}
         for row in value:
             if isinstance(row, dict) and isinstance(row.get("name"), str) and row["name"].strip():
@@ -673,7 +674,12 @@ class McpConfigLoader:
             mapping = mappings[parser_key]
             if mapping is None:
                 continue  # unparseable: contributes nothing, invents nothing
-            servers = self._entries_from(mapping, path, adapter)
+            try:
+                servers = self._entries_from(mapping, path, adapter)
+            except (OSError, ValueError, RecursionError):
+                if path not in errors:
+                    errors.append(path)
+                continue
             disabled = bool(adapter.mcp_enabled_key) and self._value(mapping, adapter.mcp_enabled_key) is False
             for name, spec in servers.items():
                 key = (adapter.name, name)
