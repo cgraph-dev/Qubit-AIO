@@ -4849,5 +4849,150 @@
       "total_rows": 30
     },
     "pending": "Combined System and integration coverage still includes approved external account checks and physical device enrollment."
+  },
+  "current_openjarvis_preview_and_runtime_boundary": {
+    "date": "2026-11-30",
+    "base_commit": "c200ad38f",
+    "fix_commit": "46ddcdc81",
+    "scope": "OpenJarvis preview and compatibility boundary in disposable fixtures",
+    "mcp_and_skill_preview": {
+      "same_entry_points": true,
+      "read_only_and_redacted": true,
+      "default": {
+        "exit": 0,
+        "state": "DISCOVERED",
+        "servers": [
+          {
+            "name": "legacy",
+            "transport": "stdio",
+            "disabled": false
+          }
+        ]
+      },
+      "inline": {
+        "exit": 0,
+        "state": "DISCOVERED",
+        "servers": [
+          {
+            "name": "fixture-stdio",
+            "transport": "stdio",
+            "disabled": true
+          },
+          {
+            "name": "fixture-http",
+            "transport": "http",
+            "disabled": true
+          }
+        ]
+      },
+      "file": {
+        "exit": 0,
+        "state": "DISCOVERED",
+        "servers": [
+          {
+            "name": "fixture-http",
+            "transport": "http",
+            "disabled": false
+          }
+        ]
+      },
+      "empty": {
+        "exit": 0,
+        "state": "NO_SERVERS_DISCOVERED",
+        "servers": []
+      },
+      "bad": {
+        "exit": 2,
+        "state": "INVALID_SOURCE_CONFIG",
+        "servers": []
+      },
+      "missing": {
+        "exit": 2,
+        "state": "INVALID_SOURCE_CONFIG",
+        "servers": []
+      },
+      "outside": {
+        "exit": 2,
+        "state": "INVALID_SOURCE_CONFIG",
+        "servers": []
+      },
+      "skills": [
+        {
+          "name": "markdown-md"
+        },
+        {
+          "name": "mixed-md",
+          "pipeline": "requires-runtime",
+          "markdown": true
+        },
+        {
+          "name": "pipeline-steps",
+          "pipeline": "requires-runtime",
+          "markdown": false
+        }
+      ]
+    },
+    "previous_invalid_reference_results": {
+      "bad": {
+        "exit": 0,
+        "state": "NO_SERVERS_DISCOVERED",
+        "servers": []
+      },
+      "missing": {
+        "exit": 0,
+        "state": "NO_SERVERS_DISCOVERED",
+        "servers": []
+      },
+      "outside": {
+        "exit": 0,
+        "state": "NO_SERVERS_DISCOVERED",
+        "servers": []
+      }
+    },
+    "installed_launchers_and_roles": {
+      "entry_points": 2,
+      "roles": [
+        "digest",
+        "monitor",
+        "openhands",
+        "operative",
+        "orchestrator",
+        "react",
+        "researcher",
+        "simple"
+      ],
+      "typed_missing_engine": true,
+      "runtime_engines_works": true
+    },
+    "pinned_standalone_contract": {
+      "repository": "https://github.com/open-jarvis/OpenJarvis",
+      "commit": "05839014127772bd077ba9ba2a2393a007f63ac6",
+      "entrypoint": "jarvis ask",
+      "verified": "The real Qubit launchers reported an unavailable binary with the typed state. Focused native tests covered the pinned command shape using subprocess fixtures. The separate external engine was not installed for this run."
+    },
+    "focused_tests": {
+      "preview_and_role_audit": {
+        "passed": 62,
+        "skipped": 3
+      },
+      "cli_forwarding": {
+        "passed": 78,
+        "skipped": 4
+      },
+      "native_runtime_and_roles": {
+        "passed": 132
+      }
+    },
+    "checklist": {
+      "completed_rows": 20,
+      "total_rows": 30,
+      "closed_row": "OpenJarvis"
+    },
+    "excluded_from_claim": [
+      "native OpenJarvis Python plugin execution in Qubit",
+      "automatic pipeline execution or import",
+      "preview references outside the source config directory",
+      "compatibility with later external engine versions"
+    ]
   }
 }
