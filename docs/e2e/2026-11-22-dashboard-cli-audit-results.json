@@ -4681,6 +4681,34 @@
       "passed": 9,
       "in_progress": 9,
       "skipped": 1
+    },
+    "frozen_symbol_inventory": {
+      "upstream_rev": "088f657ecf77674c7b8e2ededf4e3576d82e042c",
+      "verdict": "NOT_AT_TARGET",
+      "production_missing": 1,
+      "test_missing": 3,
+      "short_ports": [
+        {
+          "path": "hermes_cli/update_cmd_git.py",
+          "missing": 1,
+          "baseline_defs": 47
+        },
+        {
+          "path": "tests/agent/test_lock_fallback_base_semantics.py",
+          "missing": 1,
+          "baseline_defs": 6
+        },
+        {
+          "path": "tests/agent/test_memory_stalled_background_call.py",
+          "missing": 1,
+          "baseline_defs": 17
+        },
+        {
+          "path": "tests/e2e/core/upgrade/test_install_fresh.py",
+          "missing": 1,
+          "baseline_defs": 12
+        }
+      ]
     }
   }
 }
