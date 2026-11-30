@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**MCP streaming transport audit (2026-11-30).** Stateless, stateful and authenticated dashboard reply checks passed with a multiline SSE fixture and observed cleanup. The legacy-SSE fallback unit tests passed. Continue the wider MCP lifecycle and transport checks. The live OpenViking configuration already selects the verified JSON extraction mode. Obsidian remains unavailable on the live dashboard. [MCP streaming and live memory checks](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **OpenViking Studio and model extraction (2026-11-30).** Browser resource upload and edit reached the configured OpenViking server, and CLI read-back matched. Model-based extraction, disk persistence and fresh agent recall passed with JSON mode in a disposable workspace. Default-mode compatibility with the tested model and live Obsidian verification remain open. The live OpenViking configuration was left as found. [OpenViking Studio and extraction evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **OpenViking recovery verified in an isolated store (2026-11-30).** CLI and agent resource and memory checks passed, including reindex, recall, deletion, sibling scope and restart. Studio health tracked the outage and recovery. Continue external-store dashboard resource actions, model-based extraction, and live Obsidian verification. The messaging gateway remained active with one agent. [OpenViking recovery evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
