@@ -105,18 +105,14 @@ def _server_presence(decl: Any, liveness_raw: Any, title: str) -> Presence:
 
 def presence(entry: Any) -> Presence:
     """The app state of one catalog entry on this host. The worst server wins (missing, then not running)."""
-    from qubit_cli.agent_plugins import _server_declarations
+    from qubit_cli.agent_plugins import _manifest_server_settings, _server_declarations
 
     manifest = _pinned_manifest(entry.repo, entry.sha, entry.subdir)
     if not manifest:
         return UNKNOWN
-    extensions = manifest.get("extensions") or {}
-    namespace = extensions.get("com.nousresearch.qubit") or extensions.get("com.nousresearch.hermes") or {}
-    raw_servers = namespace.get("servers") or {}
-    if not isinstance(raw_servers, dict) or not raw_servers:
-        return UNKNOWN
     try:
-        declarations = _server_declarations(manifest, {name: {} for name in raw_servers})
+        raw_servers = _manifest_server_settings(manifest)
+        declarations = _server_declarations(raw_servers, {name: {} for name in raw_servers})
     except Exception as exc:
         logger.debug("plugin catalog presence: %s declaration invalid: %s", entry.name, exc)
         return UNKNOWN
