@@ -580,22 +580,34 @@ def guard_confirm(argv: list, family: str, sub: str,
     return None
 
 
-def _strip_qubit_globals(argv: list) -> list:
-    """Drop Qubit-only global flags (and ``--config``'s value) from ``argv``."""
+class _LauncherArgumentError(ValueError):
+    pass
+
+
+def _command_options(argv: list) -> list:
+    """Return the launcher option region, before the literal-argument marker."""
+    return argv[:argv.index("--")] if "--" in argv else argv
+
+
+def _strip_launcher_globals(argv: list, flags: frozenset[str]) -> list:
+    """Drop Qubit launcher flags while preserving the literal argument tail."""
+    options = _command_options(argv)
     out: list = []
     i = 0
-    while i < len(argv):
-        tok = argv[i]
+    while i < len(options):
+        tok = options[i]
         name = tok.split("=", 1)[0]
-        if name in _QUBIT_GLOBALS:
-            if name == "--config" and "=" not in tok and i + 1 < len(argv):
+        if name in flags:
+            if name == "--config" and "=" not in tok:
+                if i + 1 >= len(options) or options[i + 1].startswith("-"):
+                    raise _LauncherArgumentError("--config requires a path.")
                 i += 2
                 continue
             i += 1
             continue
         out.append(tok)
         i += 1
-    return out
+    return [*out, *argv[len(options):]]
 
 
 def translate(argv: list) -> Optional[list]:
@@ -609,7 +621,7 @@ def translate(argv: list) -> Optional[list]:
     mapped = FORWARD_TABLE.get((raw[0], raw[1]))
     if mapped is None:
         return None
-    return [*mapped, *_strip_qubit_globals(raw[2:])]
+    return [*mapped, *_strip_launcher_globals(raw[2:], _QUBIT_GLOBALS)]
 
 
 def maybe_forward(argv: list) -> Optional[int]:
@@ -627,22 +639,20 @@ def maybe_forward(argv: list) -> Optional[int]:
     return qubit_runtime.run(mapped)
 
 
-def _strip_family_globals(argv: list) -> list:
-    """Drop Qubit-only family flags (``--confirm``/``--config``/…) from argv."""
-    out: list = []
+def _family_subcommand(argv: list) -> str:
+    """Read the action after any runtime profile selector before it."""
     i = 0
     while i < len(argv):
-        tok = argv[i]
-        name = tok.split("=", 1)[0]
-        if name in _FAMILY_GLOBALS:
-            if name == "--config" and "=" not in tok and i + 1 < len(argv):
-                i += 2
-                continue
+        token = argv[i]
+        if token.startswith("--profile="):
             i += 1
-            continue
-        out.append(tok)
-        i += 1
-    return out
+        elif token in ("-p", "--profile"):
+            if i + 1 >= len(argv) or argv[i + 1].startswith("-"):
+                raise _LauncherArgumentError("--profile requires a profile name.")
+            i += 2
+        else:
+            return token if not token.startswith("-") else ""
+    return ""
 
 
 def route_family(argv: list, cfg=None, *, profile_argv=()) -> Optional[FamilyRoute]:
@@ -662,36 +672,35 @@ def route_family(argv: list, cfg=None, *, profile_argv=()) -> Optional[FamilyRou
         return None
     fork_family, readonly, confirm = entry
     tail = raw[1:]
+    options = _command_options(tail)
+    args = _strip_launcher_globals(tail, _FAMILY_GLOBALS)
     # Upstream help is a read-only surface and is always preserved.
-    if any(tok in ("-h", "--help") for tok in tail):
-        return FamilyRoute("forward",
-                           [fork_family, *_strip_family_globals(tail)])
+    if any(tok in ("-h", "--help") for tok in options):
+        return FamilyRoute("forward", [fork_family, *args])
     if family == "pause":
         # The fork's ESTOP is a second emergency-stop authority; Qubit owns one.
         # With --confirm this defers to Qubit's native `qubit pause` handler
         # (the shared PowerControl latch); a bare `qubit pause` stays a typed
         # refusal so the fork sentinel is never engaged.
-        if "--confirm" in raw:
+        if "--confirm" in options:
             return None
         return FamilyRoute(
             "refused", [], code="ESTOP_QUBIT_OWNED",
             detail=("qubit pause maps to the Qubit emergency stop, not a second "
                     "fork sentinel; use `qubit pause --confirm` (or "
                     "`qubit power emergency-stop --confirm`)"))
-    sub = tail[0] if tail and not tail[0].startswith("-") else ""
+    sub = _family_subcommand(args)
     if family == "worktree" and sub in ("add", "remove", "switch") \
-            and "--confirm" in raw:
+            and "--confirm" in options:
         # Qubit-native, confirmation-gated git worktree lifecycle; the pinned
         # fork only owns list/prune. Unconfirmed calls still hit the typed
         # refusal below, so no unconfirmed write ever runs.
         return None
     label = f"qubit {family} {sub}".strip()
     if ANY in readonly or sub in readonly:
-        return FamilyRoute("forward",
-                           [fork_family, *_strip_family_globals(tail)])
+        return FamilyRoute("forward", [fork_family, *args])
     if ANY in confirm or sub in confirm:
-        args = _strip_family_globals(tail)
-        if "--confirm" not in raw:
+        if "--confirm" not in options:
             return FamilyRoute(
                 "needs-confirm", [fork_family, *args], code="CONFIRM_REQUIRED",
                 detail=f"{label} requires --confirm (explicit human authorization)")
@@ -719,9 +728,10 @@ def confirm_pair(argv: list, cfg=None, *, profile_argv=()) -> Optional[FamilyRou
     mapped = CONFIRM_TABLE.get((raw[0], raw[1]))
     if mapped is None:
         return None
-    args = _strip_family_globals(raw[2:])
+    options = _command_options(raw[2:])
+    args = _strip_launcher_globals(raw[2:], _FAMILY_GLOBALS)
     label = f"qubit {raw[0]} {raw[1]}"
-    if "--confirm" not in raw:
+    if "--confirm" not in options:
         return FamilyRoute(
             "needs-confirm", [*mapped, *args], code="CONFIRM_REQUIRED",
             detail=f"{label} requires --confirm (explicit human authorization)")
@@ -745,10 +755,11 @@ def importer_route(argv: list, cfg=None, *, profile_argv=()) -> Optional[FamilyR
     else:
         return None
 
-    forwarded = [family, *_strip_family_globals(tail)]
-    read_only = any(flag in tail for flag in ("--dry-run", "--help", "-h"))
+    options = _command_options(tail)
+    forwarded = [family, *_strip_launcher_globals(tail, _FAMILY_GLOBALS)]
+    read_only = any(flag in options for flag in ("--dry-run", "--help", "-h"))
     if can_write and not read_only:
-        if "--confirm" not in tail:
+        if "--confirm" not in options:
             return FamilyRoute(
                 "needs-confirm", forwarded, code="CONFIRM_REQUIRED",
                 detail=f"qubit {family} {subcommand} requires --confirm. Use --dry-run to preview.",
@@ -778,7 +789,7 @@ def chat_route(argv: list) -> Optional[FamilyRoute]:
     raw = list(argv or [])
     if not raw or raw[0] != "chat":
         return None
-    return FamilyRoute("forward", ["chat", *_strip_family_globals(raw[1:])])
+    return FamilyRoute("forward", ["chat", *_strip_launcher_globals(raw[1:], _FAMILY_GLOBALS)])
 
 
 def serve_route(argv: list) -> Optional[FamilyRoute]:
@@ -799,7 +810,7 @@ def serve_route(argv: list) -> Optional[FamilyRoute]:
     raw = list(argv or [])
     if not raw or raw[0] != "serve":
         return None
-    return FamilyRoute("forward", ["serve", *_strip_family_globals(raw[1:])])
+    return FamilyRoute("forward", ["serve", *_strip_launcher_globals(raw[1:], _FAMILY_GLOBALS)])
 
 
 def family_refusal(argv: list) -> Optional[FamilyRoute]:
@@ -829,6 +840,13 @@ def route(argv: list, cfg=None, *, profile_argv=()) -> Optional[FamilyRoute]:
 
     Returns ``None`` when the Qubit parser owns the call.
     """
+    try:
+        return _route(argv, cfg, profile_argv=profile_argv)
+    except _LauncherArgumentError as exc:
+        return FamilyRoute("refused", [], code="CLI_BAD_INPUT", detail=str(exc))
+
+
+def _route(argv: list, cfg=None, *, profile_argv=()) -> Optional[FamilyRoute]:
     raw = list(argv or [])
     if len(raw) >= 2 and ((raw[0], raw[1]) in NATIVE_MCP_READS or
                           (raw[0] == "mcp" and raw[1] in
