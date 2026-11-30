@@ -63,3 +63,11 @@ The earlier Markdown frontmatter benchmark measured local file scanning. This ru
 | Hermes, OpenClaw, OpenJarvis and PicoClaw format fixtures | Source metadata previews | Configured source transports | Nineteen focused cases passed in isolated homes, including redaction, invalid-input diagnostics and Markdown listing. Execution evidence stays with the ecosystem-specific checks above. |
 
 The supported schemas are version 1.0.0. The optional MCP SDK was present in the disposable managed environment throughout the final lifecycle. [Agent Plugins manifest schema](https://agent-plugins.org/schemas/1.0.0/plugin.schema.json) · [Agent Plugins MCP schema](https://agent-plugins.org/schemas/1.0.0/mcp.schema.json) · [Pinned fixture evidence](2026-11-22-dashboard-cli-audit-results.json)
+
+## OpenClaw managed catalog install and migration (2026-11-30)
+
+The bundled catalog resolved and installed `agent-importers` 1.1.0 at `b5932f1b03ccd0f7738cb4975318df990408f3a3` in a disposable profile with managed Python 3.14.9. Three installed files were checked against that commit. The named update confirmed the installed revision matched the catalog pin. A second published revision was outside this check.
+
+Auto-detected imports now share Qubit's explicit OpenClaw reader. Before the fix, the native CLI behind the public launcher returned a successful preview while silently omitting the JSON5 MCP entry. After the fix, it listed the entry. A custom root with strict JSON selected a different entry. Preview left the target config byte-identical. Confirmed apply wrote the selected entry and created a ZIP containing the baseline config. Restoring it with the public launcher recovered the original config bytes. Explicit inspector selection beat the environment value. Malformed config and missing explicit files or source directories returned exit 2.
+
+Host mode returned the typed plugin-required result even with the importer enabled. Plugin host mode keeps parser registration in-process. Native JavaScript invocation and approved OAuth and mTLS handshakes remain open. [Machine evidence](2026-11-22-dashboard-cli-audit-results.json)
