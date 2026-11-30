@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**OpenViking recovery verified in an isolated store (2026-11-30).** CLI and agent resource and memory checks passed, including reindex, recall, deletion, sibling scope and restart. Studio health tracked the outage and recovery. Continue external-store dashboard resource actions, model-based extraction, and live Obsidian verification. The messaging gateway remained active with one agent. [OpenViking recovery evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Memory integration progress (2026-11-29).** Obsidian note creation and refresh passed with the pinned plugin in disposable vaults. Graft passed fixture indexing, rebuild and MCP queries. Continue OpenViking writes, recall and offline recovery, and live Obsidian verification after the plugin is available. The installed Graft release skips qubit_compat.py because the file exceeds its 1 MB indexing limit. The messaging gateway still reports one active agent and its restart remains pending. [Obsidian and Graft evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Logs, Files, Reports and Analytics checklist row complete (2026-11-29).** Current disposable checks cover retained Logs, file mutations, saved report reads, and large cross-profile Analytics histories. Seventeen of thirty rows are complete. The Config row and live gateway restart remain open. [Reports and Analytics evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
