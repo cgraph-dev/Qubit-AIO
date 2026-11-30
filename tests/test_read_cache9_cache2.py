@@ -188,7 +188,7 @@ def test_toolsets_cache_and_mutation_invalidation(cfg, monkeypatch):
     original = TS.toolset_rows
     monkeypatch.setattr(
         TS, "toolset_rows",
-        lambda c, n: calls.append(1) or original(c, n))
+        lambda c, n, **kwargs: calls.append(1) or original(c, n, **kwargs))
 
     first = QC.h_toolsets(cfg, {}, {}, {})
     second = QC.h_toolsets(cfg, {}, {}, {})

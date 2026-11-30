@@ -3513,7 +3513,7 @@ def _terminal_follow_main_model(cfg: Any, profile_id: str, *,
             "terminal_detail": ""}
 
 
-def _toolsets_cache_key(cfg: Any) -> Any:
+def _toolsets_cache_key(cfg: Any, profile_home: Optional[Path] = None) -> Any:
     """Cache identity for the toolset catalog read.
 
     The catalog is derived from the runtime config (platform-enabled sets) and
@@ -3523,91 +3523,33 @@ def _toolsets_cache_key(cfg: Any) -> Any:
     extra = []
     try:
         from . import qubit_runtime as QR
-        home = QR.runtime_home_for_cfg(cfg)
-        if home is not None:
-            extra.append(Path(home) / "config.yaml")
+        home = profile_home or QR.use_qubit_home(cfg)
+        extra.append(home / "config.yaml")
     except Exception:  # noqa: BLE001
         pass
     try:
         extra.append(Path(cfg.state_dir()) / "toolsets.json")
     except Exception:  # noqa: BLE001
         pass
-    return _rc.cfg_key(cfg, "toolsets", _rc.stamp_of(*extra))
+    return _rc.cfg_key(cfg, "toolsets", (str(profile_home or ""), _rc.stamp_of(*extra)))
 
 
 def h_toolsets(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                p: Dict[str, str]) -> Tuple[int, Any]:
     from . import toolsets as TS
 
-    cache_key = _toolsets_cache_key(cfg)
+    try:
+        home = settings_profile_home(cfg, q)
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    profile = str(q.get("profile") or "").strip() if home else ""
+    cache_key = _toolsets_cache_key(cfg, home)
     cached = _rc.get(cache_key)
     if cached is not None:
         return cached[0], cached[1]
-    # The canonical toolset catalog is the vendored configurable toolset list
-    # (the same list `qubit tools` and the runtime resolver use), NOT the broker
-    # action inventory: broker actions (``local.*``) are single capabilities,
-    # not toolsets, and rendering them produced placeholder rows with no label.
-    names: List[str] = []
-    meta: Dict[str, Dict[str, Any]] = {}
-    enabled: Dict[str, bool] = {}
-    resolve = None
-    try:
-        from . import qubit_runtime
-
-        qubit_runtime.ensure_path()
-        # Resolve the Qubit-owned runtime home explicitly; never let the catalog
-        # read the vendored config/registry through the external ~/.hermes.
-        try:
-            qubit_runtime.use_qubit_home(cfg)
-        except Exception:  # noqa: BLE001 - keep serving the catalog on a resolution miss
-            pass
-        # Bind the serving profile's secret scope around the vendored catalog
-        # read: under multiplexing its credential probes (``XAI_API_KEY``,
-        # ``HERMES_INFERENCE_PROVIDER``) fail closed with ``UnscopedSecretError``
-        # and this broad except would otherwise degrade the catalog to empty.
-        with qubit_runtime.profile_secret_scope(cfg):
-            from qubit_cli.tools_config import (  # type: ignore
-                _get_effective_configurable_toolsets,
-                _get_platform_tools,
-            )
-            from qubit_cli.config import load_config as _load_qubit_config  # type: ignore
-            from toolsets import resolve_toolset  # type: ignore
-
-            resolve = resolve_toolset
-            platform_on = set(_get_platform_tools(_load_qubit_config(), "cli"))
-            for name, label, desc in _get_effective_configurable_toolsets():
-                key = str(name)
-                meta[key] = {"label": str(label or name),
-                             "description": str(desc or "")}
-                enabled[key] = key in platform_on
-                names.append(key)
-    except Exception:
-        meta = {}
-        enabled = {}
-    # A toolset with a persisted dashboard state still belongs in the list, and
-    # its settled enabled/disabled state overrides the resolved default.
-    for _name, _is_on in TS.toolset_states(cfg).items():
-        if _name not in names:
-            names.append(_name)
-        enabled[_name] = _is_on
-    rows = TS.toolset_rows(cfg, names)
-    for row in rows:
-        key = str(row.get("name"))
-        m = meta.get(key)
-        if m:
-            row["label"] = m["label"]
-            row["description"] = m["description"]
-        if key in enabled:
-            row["enabled"] = enabled[key]
-        # Parity with the vendored handler (``web_routers/tools.py``): the wire
-        # row carries ``available`` alongside ``enabled``. The dashboard picker
-        # and every row consumer read the same boolean the route computes.
-        row["available"] = bool(row.get("enabled"))
-        if resolve is not None:
-            try:
-                row["tools"] = sorted(set(resolve(key)))
-            except Exception:
-                pass
+    catalog = TS.platform_toolset_catalog(cfg, profile)
+    names = list(catalog) if profile else list(dict.fromkeys((*catalog, *TS.toolset_states(cfg))))
+    rows = TS.toolset_rows(cfg, names, catalog=catalog)
     result = (200, rows)
     _rc.put(cache_key, result, _rc.ttl_seconds("toolsets", 300.0))
     return result
@@ -14167,11 +14109,17 @@ def h_toolset_toggle(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     if enabled is None:
         return h_toolset_write(cfg, q, b, p)
     from . import toolsets as TS
+    profile = str(b.get("profile") or q.get("profile") or "").strip()
+    try:
+        if settings_profile_home(cfg, {"profile": profile}) is None:
+            profile = ""
+    except Exception as exc:
+        return _settings_profile_error(exc)
     cid = str(b.get("confirmation_id", "")
               or q.get("confirmation_id", "") or "")
     out = TS.handle_toolset_mutation(
         cfg, name, _truthy(enabled), confirmation_id=cid,
-        actor="dashboard:user", session="dashboard")
+        actor="dashboard:user", session="dashboard", profile=profile)
     if out.get("state") == "needs-confirm" and _truthy(b.get("confirm")):
         # Backward-compatible boolean settle: stage then immediately consume the
         # real id (idempotent, single-use, audited).

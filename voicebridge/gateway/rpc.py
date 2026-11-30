@@ -1627,25 +1627,9 @@ def _pinned_usage(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
 def _pin_toolset_rows(cfg: Any) -> list:
     from .. import toolsets as TS
 
-    # The canonical toolset catalog is the vendored configurable-toolset list
-    # (the same authority ``qubit_compat.h_toolsets`` / CLI ``qubit tools``
-    # serve), NOT the broker action inventory. ``platform_toolset_states``
-    # yields every catalog name; persisted dashboard records are unioned in so a
-    # toolset recorded outside the platform list still appears.
-    names = list(TS.platform_toolset_states(cfg))
-    for name in TS.toolset_states(cfg):
-        if name not in names:
-            names.append(name)
-    rows = TS.toolset_rows(cfg, names)
-    # ``toolset_rows`` defaults an unrecorded toolset to enabled; reconcile with
-    # the same authority the dashboard read path serves
-    # (``effective_toolset_enabled``: persisted record -> vendored platform
-    # state -> default) so the pinned gateway catalog never reports a
-    # platform-disabled toolset as enabled.
-    for row in rows:
-        row["enabled"] = TS.effective_toolset_enabled(cfg, str(row.get("name")))
-        row["available"] = bool(row["enabled"])
-    return rows
+    catalog = TS.platform_toolset_catalog(cfg)
+    names = list(dict.fromkeys((*catalog, *TS.toolset_states(cfg))))
+    return TS.toolset_rows(cfg, names, catalog=catalog)
 
 
 def _pinned_tools_catalog(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:

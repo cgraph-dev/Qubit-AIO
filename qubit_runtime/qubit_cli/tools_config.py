@@ -788,7 +788,10 @@ def _warn_all_invalid_platform_toolsets(platform: str, explicit: list, config: d
             platform, ", ".join(named))
 
 
-def _save_platform_tools(config: dict, platform: str, enabled_toolset_keys: set[str]):
+def _save_platform_tools(
+    config: dict, platform: str, enabled_toolset_keys: set[str], *,
+    reconcile_disabled: set[str] | None = None,
+):
     """Save the selected toolset keys for a platform to config."""
     config.setdefault("platform_toolsets", {})
     # Drop platform-scoped toolsets that don't apply here, so the "Configure all platforms" checklist (or a
@@ -820,6 +823,8 @@ def _save_platform_tools(config: dict, platform: str, enabled_toolset_keys: set[
     # See #49995.
     agent_cfg = config.get("agent")
     newly_enabled = enabled_toolset_keys - preserved_entries
+    if reconcile_disabled is not None:
+        newly_enabled &= reconcile_disabled
     if isinstance(agent_cfg, dict) and agent_cfg.get("disabled_toolsets") and newly_enabled:
         from agent.skill_utils import parse_config_string_list
         parsed_disabled = parse_config_string_list(agent_cfg["disabled_toolsets"])
