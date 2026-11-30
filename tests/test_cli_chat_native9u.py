@@ -108,6 +108,10 @@ def test_tty_bare_chat_opens_the_real_chat(monkeypatch):
     assert rc == 0 and calls == [["chat"]], calls
 
 
+def test_literal_chat_flag_does_not_select_one_shot_mode():
+    assert CLI._chat_requires_tty(["--", "--query"])
+
+
 @pytest.mark.parametrize("tail", [
     ["-q", "hi"],
     ["--query", "hi"],

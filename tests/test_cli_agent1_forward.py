@@ -129,6 +129,7 @@ def test_translate_maps_family_and_preserves_trailing_args():
 
     assert translate(["schedules", "doctor"]) == ["cron", "doctor"]
     assert translate(["flags", "path"]) == ["config", "path"]
+    assert translate(["config", "get", "--", "--mute"]) == ["config", "get", "--", "--mute"]
     assert translate(["frontier", "list", "--json"]) == \
         ["fallback", "list", "--json"]
     assert translate(["sessions", "stats", "extra", "value"]) == \
@@ -236,7 +237,7 @@ def test_forwarded_config_path_executes_real_fork(tmp_path):
     assert r.stdout.strip().endswith("config.yaml")
 
 
-def test_leading_profile_routes_both_runtime_and_bridge_commands(tmp_path):
+def test_profile_routes_both_runtime_and_bridge_commands(tmp_path):
     env = _sandbox_env(tmp_path)
     home = tmp_path / "runtime"
     env["QUBIT_HOME"] = str(home)
@@ -252,15 +253,24 @@ def test_leading_profile_routes_both_runtime_and_bridge_commands(tmp_path):
         skill.mkdir(parents=True)
         (skill / "SKILL.md").write_text(
             f"---\nname: fixture-colors\ndescription: Fixture colors.\n---\n\n{profile}-markdown\n")
-        (profile_home / "config.yaml").write_text(f"model:\n  default: {profile}-model\n")
+        (profile_home / "config.yaml").write_text(
+            f'model:\n  default: {profile}-model\n"--mute": {profile}-literal\n'
+            f'hermes-inspect: {profile}-alias-as-data\n')
 
     config = invoke("-p", "work", "config", "get", "model.default")
     assert config.returncode == 0 and config.stdout.strip() == "work-model", config.stderr
-    skill = invoke("--profile=work", "skills", "show", "fixture-colors")
+    for key, value in (("--mute", "work-literal"), ("hermes-inspect", "work-alias-as-data")):
+        literal = invoke("-p", "work", "config", "get", "--", key)
+        assert literal.returncode == 0 and literal.stdout.strip() == value, literal.stderr
+    skill = invoke("skills", "show", "fixture-colors", "--profile=work")
     assert skill.returncode == 0, skill.stderr
     assert json.loads(skill.stdout)["content"].endswith("\nwork-markdown\n")
-    missing = invoke("-p", "missing", "mcp", "list")
+    inventory = invoke("mcp", "--profile", "work", "list")
+    assert inventory.returncode == 0, inventory.stderr
+    missing = invoke("mcp", "list", "-p", "missing")
     assert missing.returncode == 1 and json.loads(missing.stdout)["code"] == "PROFILE_NOT_FOUND"
+    ambiguous = invoke("-p", "work", "mcp", "list", "--profile=sibling")
+    assert ambiguous.returncode == 2 and "Specify the profile once" in ambiguous.stderr
 
 
 @pytest.mark.parametrize("argument", ["unpaired", "=value"])

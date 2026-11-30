@@ -420,7 +420,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog=_launcher_name(),
         description="Qubit Agent (Qubit VoiceBridge): local push-to-talk voice interface (ASR + intent + gateway + TTS).",
-        epilog="Place -p PROFILE before a forwarded runtime command, MCP registry command, or skills list/show.")
+        epilog="Use -p PROFILE before a forwarded runtime command, or on MCP registry commands and skills list/show.")
     common = argparse.ArgumentParser(add_help=False)
     # NOTE: these options also exist at the top level so `voicebridge --config X
     # <subcommand> …` works. Each subparser re-declares them via `parents=[common]`;
@@ -4668,6 +4668,8 @@ def _chat_requires_tty(tail: list) -> bool:
     non-TTY stdin is gated.
     """
     for tok in tail:
+        if tok == "--":
+            break
         if tok in ("-h", "--help"):
             return False
         if tok.split("=", 1)[0] in _CHAT_HEADLESS_FLAGS:
@@ -4741,23 +4743,52 @@ def _install_pty_detach_on_term() -> None:
         pass
 
 
+def _profile_option(raw: list[str], index: int) -> tuple[str | None, int]:
+    token = raw[index]
+    if token.startswith("--profile="):
+        return token.split("=", 1)[1], 1
+    if token not in ("-p", "--profile"):
+        return None, 0
+    if index + 1 >= len(raw) or raw[index + 1].startswith("-"):
+        raise ValueError("--profile requires a profile name.")
+    return raw[index + 1], 2
+
+
 def _profile_selector(raw: list[str]) -> tuple[list[str], list[str]]:
-    """Separate a leading runtime profile selector from the command."""
+    """Normalize the runtime selector while leaving child and literal args intact."""
     if not raw:
         return [], raw
-    if raw[0].startswith("--profile="):
-        return ["--profile", raw[0].split("=", 1)[1]], raw[1:]
-    if raw[0] in ("-p", "--profile"):
-        if len(raw) < 2 or raw[1].startswith("-"):
-            return ["--profile", ""], raw[1:]
-        return ["--profile", raw[1]], raw[2:]
-    return [], raw
+    profile, consumed = _profile_option(raw, 0)
+    command = raw[consumed:]
+    if command and command[0] in ("mcp", "skills"):
+        filtered = [command[0]]
+        index = 1
+        while index < len(command):
+            if command[index] == "--":
+                filtered.extend(command[index:])
+                break
+            candidate, width = _profile_option(command, index)
+            if candidate is None:
+                filtered.append(command[index])
+                index += 1
+                continue
+            if profile is not None:
+                raise ValueError("Specify the profile once.")
+            profile = candidate
+            index += width
+        command = filtered
+    if profile is None:
+        return [], command
+    if not profile.strip():
+        raise ValueError("--profile requires a profile name.")
+    return ["--profile", profile], command
 
 
 def main(argv=None) -> int:
-    profile_argv, raw = _profile_selector(list(sys.argv[1:] if argv is None else argv))
-    if profile_argv and not profile_argv[1].strip():
-        print("Error: --profile requires a profile name.", file=sys.stderr)
+    try:
+        profile_argv, raw = _profile_selector(list(sys.argv[1:] if argv is None else argv))
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
         return 2
     # Startup fast path: `qubit --version` is a pure identity probe. It must run
     # before the legacy-env adapter, alias mapping and the full argparse tree
@@ -4778,7 +4809,8 @@ def main(argv=None) -> int:
     _legacy_cmd_aliases = {"hermes-inspect": "legacy-inspect",
                            "hermes-migrate": "legacy-migrate",
                            "hermes-rollback": "legacy-rollback"}
-    raw = [_legacy_cmd_aliases.get(tok, tok) for tok in raw]
+    if raw:
+        raw[0] = _legacy_cmd_aliases.get(raw[0], raw[0])
     # Passthrough to the vendored Qubit Agent runtime must not be re-parsed by
     # Qubit's argparse (leading --help/--version/--flags would be swallowed).
     # `qubit agent <args…>` dispatches verbatim. `qubit` stays as an
