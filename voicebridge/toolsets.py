@@ -4,11 +4,10 @@ The SPA toolset toggle (``PUT /api/tools/toolsets/{name}``) previously granted a
 permission record but never persisted the ``enabled`` flag, and the read path
 hard-coded ``enabled: True`` -- so toggling a toolset was a user-visible no-op.
 
-This module is the canonical, persisted toolset state for the route layer:
+Configurable toolsets use the native runtime config. Bridge-only entries
+keep their existing persisted state in ``<state_dir>/toolsets.json``.
 
-* :func:`toolset_states` / :func:`toolset_enabled` -- the read path. Any toolset
-  with no recorded state defaults to enabled (unchanged behavior); a recorded
-  ``false`` stays false across reloads/restarts.
+* :func:`toolset_enabled` reads the effective state.
 * :func:`stage_toolset_mutation` -- mint a single-use durable confirmation on
   the shared ``approvals.jsonl`` journal. Enabling grants a capability
   (``elevated``); disabling removes one (``reversible``). The envelope always
@@ -16,8 +15,6 @@ This module is the canonical, persisted toolset state for the route layer:
 * :func:`settle_toolset_mutation` / :func:`handle_toolset_mutation` -- consume
   the id once and persist idempotently.
 
-State lives in ``<state_dir>/toolsets.json`` (0600, atomic), separate from the
-plugin registry.
 """
 from __future__ import annotations
 
@@ -25,6 +22,7 @@ import json
 import os
 import re
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -158,81 +156,114 @@ def toolset_states(cfg: Any) -> Dict[str, bool]:
 
 
 def toolset_enabled(cfg: Any, name: str, default: bool = True) -> bool:
-    """Persisted enabled flag for one toolset (``default`` when never set)."""
-    rec = _load(cfg)["toolsets"].get(str(name or ""))
-    if isinstance(rec, dict):
-        return bool(rec.get("enabled", default))
-    return bool(default)
+    """Enabled flag for one toolset."""
+    return effective_toolset_enabled(cfg, name, default)
 
 
-def platform_toolset_states(cfg: Any) -> Dict[str, bool]:
-    """Platform-derived ``name -> enabled`` for the configurable toolset catalog.
+@contextmanager
+def _native_scope(cfg: Any, profile: str):
+    from . import qubit_runtime
 
-    Mirrors exactly what the read path (``qubit_compat.h_toolsets``) serves so
-    the mutation authority and the read authority cannot disagree. A toolset
-    absent from the returned map is unknown to the catalog (the caller falls
-    back to its default). An empty map means the vendored catalog could not be
-    resolved -- callers keep their existing default behavior.
-    """
+    if profile:
+        qubit_runtime.use_qubit_home(cfg)
+        from qubit_cli.web_server_profiles import _config_profile_scope
+
+        with _config_profile_scope(profile):
+            yield
+    else:
+        with qubit_runtime.profile_secret_scope(cfg):
+            yield
+
+
+def _profile_identity() -> list[int]:
+    from qubit_constants import get_qubit_home
+
+    info = get_qubit_home().stat()
+    return [info.st_dev, info.st_ino]
+
+
+def platform_toolset_catalog(cfg: Any, profile: str = "") -> Dict[str, Dict[str, Any]]:
+    """Native toolset metadata and enabled states for the serving profile."""
     try:
         from . import qubit_runtime
 
         qubit_runtime.ensure_path()
-        try:
-            qubit_runtime.use_qubit_home(cfg)
-        except Exception:  # noqa: BLE001 - keep the fallback on a resolution miss
-            pass
-        with qubit_runtime.profile_secret_scope(cfg):
-            from qubit_cli.tools_config import (  # type: ignore
+        with _native_scope(cfg, profile):
+            from qubit_cli.config import load_config
+            from qubit_cli.platforms import platform_label
+            from qubit_cli.tools_config import (
                 _get_effective_configurable_toolsets,
                 _get_platform_tools,
+                _toolset_configuration_platform,
             )
-            from qubit_cli.config import load_config as _load_qubit_config  # type: ignore
+            from toolsets import resolve_toolset
 
-            platform_on = set(_get_platform_tools(_load_qubit_config(), "cli"))
+            config = load_config()
+            catalog = _get_effective_configurable_toolsets()
+            platforms = {name: _toolset_configuration_platform(name)
+                         for name, _, _ in catalog}
+            enabled = {
+                platform: _get_platform_tools(config, platform, include_default_mcp_servers=False)
+                for platform in set(platforms.values())
+            }
             return {
-                str(name): (str(name) in platform_on)
-                for name, _label, _desc in _get_effective_configurable_toolsets()
+                name: {
+                    "label": label or name,
+                    "description": desc or "",
+                    "platform": platforms[name],
+                    "platform_label": platform_label(platforms[name], platforms[name]),
+                    "enabled": _native_enabled(config, name, enabled[platforms[name]]),
+                    "tools": resolve_toolset(name),
+                }
+                for name, label, desc in catalog
             }
     except Exception:  # noqa: BLE001 - vendored catalog unavailable
         return {}
 
 
+def _native_enabled(config: dict, name: str, enabled: set[str]) -> bool:
+    from qubit_cli.tools_config import _CONFIG_ONLY_TOOLSETS
+    from utils import is_truthy_value
+
+    if name in _CONFIG_ONLY_TOOLSETS:
+        section = config.get(name)
+        return is_truthy_value(section.get("enabled", True), default=True) if isinstance(section, dict) else True
+    return name in enabled
+
+
+def platform_toolset_states(cfg: Any) -> Dict[str, bool]:
+    """Native enabled states for the configurable toolset catalog."""
+    return {name: row["enabled"] for name, row in platform_toolset_catalog(cfg).items()}
+
+
 def effective_toolset_enabled(cfg: Any, name: str,
                               default: bool = True) -> bool:
-    """The state the read path and the mutation authority agree on.
-
-    A persisted dashboard record wins; otherwise the vendored platform-derived
-    state; otherwise ``default``. This is the same precedence ``h_toolsets``
-    serves (store overrides platform), so enabling a platform-disabled toolset
-    observes ``current=False`` and stages/applies the change instead of
-    reporting a false ``already`` success while the list still shows disabled.
-    """
-    rec = _load(cfg)["toolsets"].get(str(name or ""))
-    if isinstance(rec, dict):
-        return bool(rec.get("enabled", default))
-    return platform_toolset_states(cfg).get(str(name), bool(default))
+    """The native state for catalog entries and persisted state for bridge entries."""
+    key = str(name or "")
+    native = platform_toolset_states(cfg)
+    if key in native:
+        return native[key]
+    return toolset_states(cfg).get(key, bool(default))
 
 
-def toolset_rows(cfg: Any, names: List[str]) -> List[Dict[str, Any]]:
-    """Render toolset wire rows with the persisted ``enabled`` state.
-
-    The route layer can return these directly in place of the hard-coded
-    ``enabled: True`` it served before.
-    """
-    states = _load(cfg)["toolsets"]
+def toolset_rows(cfg: Any, names: List[str], *,
+                 catalog: Optional[Dict[str, Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """Render wire rows from the native catalog and bridge-only state."""
+    states = toolset_states(cfg)
+    if catalog is None:
+        catalog = platform_toolset_catalog(cfg)
     rows: List[Dict[str, Any]] = []
     for name in names:
-        rec = states.get(str(name))
-        enabled = bool(rec.get("enabled", True)) if isinstance(rec, dict) \
-            else True
-        rows.append({
+        row = {
             "name": str(name), "label": str(name),
             "description": "Qubit broker capability",
             "platform": "qubit", "platform_label": "Qubit",
-            "enabled": enabled, "available": enabled,
+            "enabled": states.get(str(name), True),
             "configured": True, "tools": [str(name)],
-        })
+        }
+        row.update(catalog.get(str(name), {}))
+        row["available"] = row["enabled"]
+        rows.append(row)
     return rows
 
 
@@ -242,31 +273,90 @@ def toolset_risk(enabled: bool) -> str:
     return RISK_ELEVATED if bool(enabled) else RISK_REVERSIBLE
 
 
+def _write_native_toolset(cfg: Any, name: str, enabled: bool, profile: str,
+                          profile_identity: Optional[list[int]]) -> Optional[bool]:
+    """Apply a native toggle and check it through the fresh runtime resolver."""
+    from . import qubit_runtime
+
+    try:
+        qubit_runtime.ensure_path()
+    except (ImportError, RuntimeError):
+        return None
+    with _native_scope(cfg, profile):
+        from qubit_cli.config import get_config_path, is_managed, load_config, save_config
+        from qubit_cli.config_backend import config_write_lock
+        from qubit_cli.tools_config import (
+            _CONFIG_ONLY_TOOLSETS, _coerce_platform_toolsets_value,
+            _get_effective_configurable_toolsets, _get_platform_tools,
+            _save_platform_tools, _toolset_configuration_platform,
+        )
+        from qubit_cli.web_routers._common import _CONFIG_MUTATION_LOCK
+
+        configurable = {key for key, _, _ in _get_effective_configurable_toolsets()}
+        if name not in configurable:
+            return None
+        platform = _toolset_configuration_platform(name)
+        with _CONFIG_MUTATION_LOCK, config_write_lock(get_config_path()):
+            if profile_identity is not None and profile_identity != _profile_identity():
+                raise ValueError("the approved profile home has changed")
+            config = load_config()
+            selected = _get_platform_tools(config, platform, include_default_mcp_servers=False)
+            if _native_enabled(config, name, selected) == enabled:
+                return False
+            if is_managed():
+                raise PermissionError("the installation manages configuration writes")
+            if name in _CONFIG_ONLY_TOOLSETS:
+                section = config.get(name)
+                config[name] = {**(section if isinstance(section, dict) else {}), "enabled": enabled}
+                save_config(config)
+            else:
+                existing = _coerce_platform_toolsets_value(
+                    (config.get("platform_toolsets") or {}).get(platform), platform)
+                if isinstance(existing, list):
+                    selected.update(str(key) for key in existing
+                                    if str(key) in configurable or key == "no_mcp")
+                if enabled:
+                    selected.add(name)
+                else:
+                    selected.discard(name)
+                _save_platform_tools(config, platform, selected,
+                                     reconcile_disabled={name} if enabled else set())
+            actual = load_config()
+            effective = _get_platform_tools(actual, platform, include_default_mcp_servers=False)
+            if _native_enabled(actual, name, effective) != enabled:
+                raise ValueError("the runtime configuration did not reach the requested toolset state")
+            return True
+
+
 def apply_toolset_mutation(cfg: Any, name: str, enabled: bool, *,
-                           actor: str = "dashboard:user") -> Dict[str, Any]:
+                           actor: str = "dashboard:user", profile: str = "",
+                           profile_identity: Optional[list[int]] = None) -> Dict[str, Any]:
     """Persist one already-authorized toolset state (idempotent)."""
     try:
         clean = _check_name(name)
     except ValueError as exc:
         return _fail(MALFORMED_CODE, str(exc), 400)
-    state = _load(cfg)
-    rec = state["toolsets"].get(clean)
-    # Derive ``current`` from the SAME authority the read path serves
-    # (persisted record -> platform-derived default): a platform-disabled
-    # toolset with no record is NOT already enabled, so enabling it persists.
-    current = effective_toolset_enabled(cfg, clean)
-    if current == bool(enabled):
-        return {"ok": True, "state": "executed", "code": "OK", "name": clean,
-                "enabled": current, "already": True, "http": 200}
-    if len(state["toolsets"]) >= MAX_TOOLSETS and rec is None:
-        return _fail(MALFORMED_CODE, "toolset limit reached", 400)
-    state["toolsets"][clean] = {"enabled": bool(enabled),
-                                "updated_at": _now(),
-                                "updated_by": str(actor)[:64]}
+    enabled = bool(enabled)
     try:
-        _save(cfg, state)
-    except OSError as exc:
-        return _fail(STAGE_CODE, f"toolset store write failed: {exc}", 500)
+        changed = _write_native_toolset(cfg, clean, enabled, profile, profile_identity)
+        if changed is None:
+            if profile:
+                return _fail(MALFORMED_CODE, "toolset is unavailable in the requested profile", 400)
+            state = _load(cfg)
+            rec = state["toolsets"].get(clean)
+            current = bool(rec.get("enabled", True)) if isinstance(rec, dict) else True
+            changed = current != enabled
+            if changed:
+                if len(state["toolsets"]) >= MAX_TOOLSETS and rec is None:
+                    return _fail(MALFORMED_CODE, "toolset limit reached", 400)
+                state["toolsets"][clean] = {"enabled": enabled, "updated_at": _now(),
+                                            "updated_by": str(actor)[:64]}
+                _save(cfg, state)
+    except Exception as exc:
+        return _fail(STAGE_CODE, "toolset write failed: " + _redact(str(exc))[:160], 500)
+    if not changed:
+        return {"ok": True, "state": "executed", "code": "OK", "name": clean,
+                "enabled": enabled, "already": True, "http": 200}
     try:
         from . import read_cache
 
@@ -283,6 +373,7 @@ def apply_toolset_mutation(cfg: Any, name: str, enabled: bool, *,
 def stage_toolset_mutation(cfg: Any, name: str, enabled: bool, *,
                            actor: str = "dashboard:user",
                            session: str = "dashboard",
+                           profile: str = "",
                            ttl_s: float = DEFAULT_TTL_S) -> Dict[str, Any]:
     """Validate and stage one toolset enable/disable on the shared journal."""
     if not _is_human(actor):
@@ -296,22 +387,32 @@ def stage_toolset_mutation(cfg: Any, name: str, enabled: bool, *,
         clean = _check_name(name)
     except ValueError as exc:
         return _fail(MALFORMED_CODE, str(exc), 400)
-    # Same authority as the read path (see ``effective_toolset_enabled``): a
-    # platform-disabled toolset with no record must stage a real enable.
-    current = effective_toolset_enabled(cfg, clean)
+    if profile:
+        catalog = platform_toolset_catalog(cfg, profile)
+        if clean not in catalog:
+            return _fail(MALFORMED_CODE, "toolset is unavailable in the requested profile", 400)
+        current = catalog[clean]["enabled"]
+    else:
+        current = effective_toolset_enabled(cfg, clean)
     if current == bool(enabled):
         return {"ok": True, "state": "executed", "code": "OK", "name": clean,
                 "enabled": current, "already": True, "http": 200}
     risk = toolset_risk(enabled)
     verb = "enable" if enabled else "disable"
-    detail = (f"toolset {verb} {clean!r} is a {risk} capability change and "
+    target = f"{clean!r} in profile {profile!r}" if profile else repr(clean)
+    detail = (f"toolset {verb} {target} is a {risk} capability change and "
               "requires a durable human confirmation")
     try:
         journal = _journal(cfg)
+        profile_identity = None
+        if profile:
+            with _native_scope(cfg, profile):
+                profile_identity = _profile_identity()
         approval = journal.create(
             TOOLSET_CAPABILITY, detail,
             ttl_s=max(1.0, min(float(ttl_s), MAX_TTL_S)),
-            action=verb, name=clean, enabled=bool(enabled), risk=risk,
+            action=verb, name=clean, enabled=bool(enabled), risk=risk, profile=profile,
+            profile_identity=profile_identity,
             actor=str(actor)[:64], session=str(session)[:64])
     except Exception as exc:  # noqa: BLE001 - typed at the boundary
         return _fail(STAGE_CODE,
@@ -327,7 +428,8 @@ def stage_toolset_mutation(cfg: Any, name: str, enabled: bool, *,
 
 def settle_toolset_mutation(cfg: Any, confirmation_id: str, *,
                             actor: str = "dashboard:user",
-                            session: str = "dashboard") -> Dict[str, Any]:
+                            session: str = "dashboard",
+                            expected: Optional[tuple[str, bool, str]] = None) -> Dict[str, Any]:
     """Consume one staged toolset confirmation once and persist the change."""
     from .approvals import (ABORTED, COMPLETE, DENIED, EXECUTING, IN_PROGRESS)
 
@@ -349,6 +451,10 @@ def settle_toolset_mutation(cfg: Any, confirmation_id: str, *,
         return _fail(UNKNOWN_CODE,
                      "unknown or wrong-capability confirmation id", 409)
     meta = item.meta if isinstance(item.meta, dict) else {}
+    target = (str(meta.get("name", "")), bool(meta.get("enabled", True)),
+              str(meta.get("profile", "") or ""))
+    if expected is not None and expected != target:
+        return _fail(UNKNOWN_CODE, "confirmation belongs to another toolset change", 409)
     if str(meta.get("session", "dashboard") or "dashboard") != str(session):
         return _fail(SESSION_CODE,
                      "that confirmation belongs to another session", 403)
@@ -369,8 +475,9 @@ def settle_toolset_mutation(cfg: Any, confirmation_id: str, *,
     if item.state != EXECUTING:
         return _fail(UNKNOWN_CODE, "that confirmation is not executable", 409)
     journal.finish(cid)
-    return apply_toolset_mutation(cfg, str(meta.get("name", "")),
-                                  bool(meta.get("enabled", True)), actor=actor)
+    name, enabled, profile = target
+    return apply_toolset_mutation(cfg, name, enabled, actor=actor, profile=profile,
+                                  profile_identity=meta.get("profile_identity"))
 
 
 def settle_toolset_mutation_if_owned(cfg: Any, confirmation_id: str, *,
@@ -454,13 +561,18 @@ def cancel_toolset_mutation_if_owned(cfg: Any, confirmation_id: str, *,
 def handle_toolset_mutation(cfg: Any, name: str, enabled: bool, *,
                             confirm: bool = False, confirmation_id: str = "",
                             actor: str = "dashboard:user",
-                            session: str = "dashboard") -> Dict[str, Any]:
+                            session: str = "dashboard", profile: str = "") -> Dict[str, Any]:
     """Route-friendly entry point: settle with an id, otherwise stage."""
     cid = str(confirmation_id or "").strip()
     if cid:
-        return settle_toolset_mutation(cfg, cid, actor=actor, session=session)
+        try:
+            clean = _check_name(name)
+        except ValueError as exc:
+            return _fail(MALFORMED_CODE, str(exc), 400)
+        return settle_toolset_mutation(cfg, cid, actor=actor, session=session,
+                                       expected=(clean, bool(enabled), profile))
     return stage_toolset_mutation(cfg, name, enabled, actor=actor,
-                                  session=session)
+                                  session=session, profile=profile)
 
 
 def toolset_enable(cfg: Any, name: str, **kwargs: Any) -> Dict[str, Any]:

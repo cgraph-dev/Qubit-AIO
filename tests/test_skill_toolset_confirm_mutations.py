@@ -24,6 +24,7 @@ def _cfg(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "c"))
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "s"))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "d"))
+    monkeypatch.setenv("QUBIT_HOME", str(tmp_path / "runtime"))
     p = tmp_path / "voice.yaml"
     p.write_text("logging:\n  jsonl: false\n")
     return C.Config.load(p)
@@ -274,7 +275,10 @@ def test_toolset_toggle_persists_and_reflects_enabled(tmp_path, monkeypatch):
     done = TS.settle_toolset_mutation(cfg, staged["confirmation_id"])
     assert done["state"] == "executed" and done["enabled"] is False
     assert TS.toolset_enabled(cfg, "web") is False
-    assert TS.toolset_states(cfg) == {"web": False}
+    from qubit_cli.config import load_config
+    from qubit_cli.tools_config import _get_platform_tools
+
+    assert "web" not in _get_platform_tools(load_config(), "cli")
     assert TS.toolset_rows(cfg, ["web"])[0]["enabled"] is False
 
     # consume-once + idempotent restage
