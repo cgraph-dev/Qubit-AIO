@@ -4008,5 +4008,58 @@
       "gateway_pid": 2603,
       "studio_ready": true
     }
+  },
+  "current_mcp_lifecycle_and_native_toolsets": {
+    "date": "2026-11-30",
+    "base": "8a07960df",
+    "fix": "8acbc085f",
+    "deployed_checkout": "25cf637bf",
+    "checklist": "18 of 30 complete. MCP and toolsets fixture lifecycle complete. Named-profile MCP and external integration coverage remain open.",
+    "toolset_baseline": "After approving disable for web, the dashboard reported disabled while a fresh native resolver still listed it as enabled.",
+    "toolsets": {
+      "name": "web",
+      "decline_preserved_state": true,
+      "after_confirmed_disable": {
+        "dashboard": false,
+        "native": false
+      },
+      "reenabled": true,
+      "named_profile_isolated": true,
+      "replay_rejected": true,
+      "cross_profile_id_rejected": true,
+      "no_mcp_preserved": true
+    },
+    "toolsets_readback": "Authenticated VoiceBridge /agent/api/tools/toolsets and independent qubit tools --summary through a PTY agreed in the default and named disposable profiles. The named approval rejected use on the default route, settled through the banner, and rejected replay.",
+    "legacy_state": "Native catalog entries read the runtime configuration. Previous bridge-only records are retained on disk, with no automatic replay into native config. Entries outside the native catalog still use the bridge store.",
+    "mcp_dashboard_and_cli": {
+      "catalog_read": true,
+      "create_declined": true,
+      "manual_create_and_edit": true,
+      "independent_cli_readback": true,
+      "probe_and_invoke": true,
+      "disable_enable_remove": true,
+      "termination_counts": [
+        2,
+        3
+      ],
+      "edited_connected_before_probe": false
+    },
+    "mcp_dashboard_readback": "Authenticated manual create, URL edit, disable, enable and remove settled through the banner. A declined create wrote no record. Probe and echo reached the correct endpoint. Each lifecycle mutation was checked with an independent python -m voicebridge mcp list. Catalog installation and cancellation were covered with a registry fixture.",
+    "native_transports": {
+      "stdio": "Discovered and called echo, then repeated after reconnect and reaped the subprocess.",
+      "streamable_http_stateless": "Bearer authentication, discovery, echo, reconnect and clean shutdown.",
+      "streamable_http_stateful": "Bearer authentication, discovery, echo, a fresh session after reconnect and DELETE for both sessions.",
+      "legacy_sse": "Initial Streamable HTTP request returned 405, fallback latched, authenticated echo worked across two sessions, and both streams closed."
+    },
+    "focused_tests_passed": 93,
+    "runner": "Packaged interpreter with repository runtime on PYTHONPATH and native gateway.config_loader preloaded before invoking pytest.",
+    "deployment": {
+      "voicebridge": "READY",
+      "authenticated_catalog_rows": 37,
+      "gateway_healthy": true,
+      "gateway_pid": 2603,
+      "gateway_active_agents": 1
+    },
+    "pending": "Approved external MCP invocation, named-profile credential and mirror lifecycle, generated resources and prompts, discovery schema changes, and filter/cache behavior."
   }
 }
