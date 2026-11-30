@@ -265,7 +265,9 @@ def test_resolver_matches_frontmatter_name_when_dir_differs(tmp_path,
     assert detail["path"] == str(md)
     names = {e["name"] for e in SC.catalog_entries(cfg)}
     assert "sparse-autoencoder-training" in names
-    assert SC.show_skill(cfg, "sparse-autoencoder-training")["path"] == str(md)
+    shown = SC.show_skill(cfg, "sparse-autoencoder-training", include_content=True)
+    assert shown["path"] == str(md)
+    assert shown["content"] == detail["content"] == md.read_text()
 
 
 def test_edit_and_delete_resolve_frontmatter_name(tmp_path, monkeypatch):

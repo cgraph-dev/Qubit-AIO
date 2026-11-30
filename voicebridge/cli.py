@@ -1078,7 +1078,7 @@ def build_parser() -> argparse.ArgumentParser:
     sk_inspect.add_argument("source", choices=_FOREIGN_AGENT_SOURCES)
     sk_inspect.add_argument("--source-root", type=Path,
                             help="override the foreign agent's skill roots")
-    sk_show = sk_sub.add_parser("show", parents=[common], help="show one skill manifest")
+    sk_show = sk_sub.add_parser("show", parents=[common], help="show a skill's Markdown or manifest")
     sk_show.add_argument("skill_id")
     sk_check = sk_sub.add_parser("check", parents=[common],
                                  help="validate a manifest file (read-only)")
@@ -6976,7 +6976,12 @@ def _cmd_skills(cfg, args) -> int:
             # manifest-only skills through the permissioned store.
             from . import skill_catalog as _SC
 
-            s = _SC.show_skill(cfg, args.skill_id)
+            try:
+                s = _SC.show_skill(cfg, args.skill_id, include_content=True)
+            except _SC.SkillAuthorityError as exc:
+                print(_json.dumps({"state": "failed", "code": exc.code,
+                                   "detail": exc.detail}, indent=2))
+                return 2
             if s is None:
                 print(_json.dumps({"state": "MISSING",
                                    "detail": f"no skill {args.skill_id}"},

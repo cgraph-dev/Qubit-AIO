@@ -443,6 +443,14 @@ def find_skill_path(cfg: Any, name: str) -> Optional[Path]:
     return resolved["skill_dir"] if resolved is not None else None
 
 
+def _read_skill_markdown(name: str, path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise SkillAuthorityError(
+            SkillAuthorityError.UNREADABLE, f"Skill {name!r} could not be read: {exc}") from exc
+
+
 def read_skill_content(cfg: Any, name: str) -> Optional[Dict[str, Any]]:
     """Raw SKILL.md text for the dashboard editor (live ``get_skill_content``).
 
@@ -457,17 +465,7 @@ def read_skill_content(cfg: Any, name: str) -> Optional[Dict[str, Any]]:
     resolved = resolve_skill(cfg, clean)
     if resolved is not None:
         skill_md = resolved["skill_md"]
-        if not skill_md.exists():
-            raise SkillAuthorityError(
-                SkillAuthorityError.UNREADABLE,
-                f"Skill {clean!r} has no SKILL.md.")
-        try:
-            content = skill_md.read_text(encoding="utf-8")
-        except OSError as exc:
-            raise SkillAuthorityError(
-                SkillAuthorityError.UNREADABLE,
-                f"Skill {clean!r} could not be read: {exc}") from exc
-        return {"name": clean, "content": content, "path": str(skill_md),
+        return {"name": clean, "content": _read_skill_markdown(clean, skill_md), "path": str(skill_md),
                 "origin": "catalog"}
     try:
         from .permissions import permissions_store
@@ -485,7 +483,7 @@ def read_skill_content(cfg: Any, name: str) -> Optional[Dict[str, Any]]:
             "origin": "permissioned"}
 
 
-def show_skill(cfg: Any, name: str) -> Optional[Dict[str, Any]]:
+def show_skill(cfg: Any, name: str, *, include_content: bool = False) -> Optional[Dict[str, Any]]:
     """One skill for CLI/voice ``show``: on-disk metadata first (through
     :func:`resolve_skill`), then the permissioned record. Returns ``None`` when
     neither authority holds it."""
@@ -499,6 +497,8 @@ def show_skill(cfg: Any, name: str) -> Optional[Dict[str, Any]]:
         out = dict(entry) if entry is not None else {"name": clean}
         out.setdefault("origin", "catalog")
         out["path"] = str(resolved["skill_md"])
+        if include_content:
+            out["content"] = _read_skill_markdown(clean, resolved["skill_md"])
         return out
     try:
         from .permissions import permissions_store
