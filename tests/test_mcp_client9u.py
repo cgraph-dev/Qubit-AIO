@@ -414,6 +414,18 @@ class _FakeMcpHttpHandler(BaseHTTPRequestHandler):
             return
         else:
             body = {"jsonrpc": "2.0", "id": mid, "result": {}}
+        if method == "tools/call" and self.server.stream_calls:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            reply = json.dumps(body, indent=2).splitlines()
+            self.wfile.write(b": heartbeat\n\n")
+            self.wfile.write(b'data: {"jsonrpc":"2.0","method":"notifications/progress"}\n\n')
+            self.wfile.write("\n".join(f"data: {line}" for line in reply).encode("utf-8"))
+            self.wfile.write(b"\n\n")
+            self.wfile.flush()
+            self.server.release_stream.wait(5)
+            return
         data = json.dumps(body).encode("utf-8")
         self.send_response(200)
         if method == "initialize" and self.session_id:
@@ -446,11 +458,14 @@ def http_mcp(request):
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.terminated_sessions = 0
+    server.stream_calls = False
+    server.release_stream = threading.Event()
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
         yield server, f"http://127.0.0.1:{server.server_address[1]}/mcp"
     finally:
+        server.release_stream.set()
         server.shutdown()
         server.server_close()
 
@@ -471,6 +486,22 @@ def test_http_success_round_trips_a_tool_call(tmp_path, monkeypatch, http_mcp):
     assert out["transport"] == "http"
     assert "echo:" in out["text"]
     assert server.terminated_sessions == (2 if server.RequestHandlerClass.session_id else 0)
+
+
+def test_http_accepts_multiline_sse_without_waiting_for_disconnect(tmp_path, monkeypatch, http_mcp):
+    from voicebridge import mcp_servers as MS
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    server, url = http_mcp
+    server.stream_calls = True
+    MS.upsert(cfg, "web", {"transport": "http", "url": url,
+                           "capabilities": ["echo"]})
+    MS.set_enabled(cfg, "web", True)
+
+    out = MS.invoke(cfg, "web", tool="echo", args={"value": "streamed"},
+                    confirmed=True, timeout_s=0.75)
+    assert out["state"] == "OK" and 'echo:{"value": "streamed"}' in out["text"], out
+    assert server.terminated_sessions == (1 if server.RequestHandlerClass.session_id else 0)
 
 
 def test_http_timeout_is_typed(tmp_path, monkeypatch, http_mcp):
