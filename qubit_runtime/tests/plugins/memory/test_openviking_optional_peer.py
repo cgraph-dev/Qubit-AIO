@@ -329,7 +329,7 @@ def test_wire_requests_keep_writes_and_session_messages_in_the_selected_scope(
     remember_messages = [
         (path, payload)
         for path, _, payload in records
-        if path.startswith("/api/v1/sessions/hermes-remember-")
+        if path.startswith("/api/v1/sessions/qubit-remember-")
         and path.endswith("/messages")
     ]
     assert len(remember_messages) == 1
