@@ -919,6 +919,14 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
             return HC.h_mem_reset(cfg, {}, {"confirm": True, "target": target},
                                   {})
         return _run
+    if action == "agent_plugin_update":
+        def _run(cfg: Any, payload: Dict[str, Any]) -> Any:
+            from . import qubit_compat as HC
+
+            query = {"profile": str(payload.get("profile") or "")}
+            return HC.agent_update(cfg, query, {"confirm": True},
+                                   {"id": str(payload.get("name") or "")})
+        return _run
     if action == "hooks.declare":
         def _run(cfg: Any, payload: Dict[str, Any]) -> Any:
             from . import qubit_compat as HC
@@ -1214,7 +1222,7 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     payload = dict(meta.get("payload") or meta.get("args") or {})
     if isinstance(supplied, dict) and not (
             action.startswith(("cron.", "mcp_server_", "skills_", "sessions.", "webhook_", "kanban."))
-            or action in {"config.write", "mcp.catalog_install", "messaging.platform_update",
+            or action in {"config.write", "mcp.catalog_install", "messaging.platform_update", "agent_plugin_update",
                           "workspaces.reorder"}):
         payload.update(supplied)
     if _estop(cfg):
