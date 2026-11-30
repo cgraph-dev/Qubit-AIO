@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**OpenJarvis compatibility row closed (2026-11-30).** The disposable metadata and redaction matrix passed for both launchers. The pinned standalone command remains a separate runtime contract. Native Python registration and automatic pipeline execution remain outside the preview surface. Continue with PicoClaw and the other CLI ecosystem rows. [OpenJarvis evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Webhook delivery approval follow-up (2026-11-30).** A destination edit now requires fresh confirmation for pending Test and Retry actions. The authenticated disposable receiver saw two signed requests across the initial failure and the newly approved retry. Six deployed route reads passed after VoiceBridge recovered. External account checks and physical device enrollment remain open. [Webhook approval evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Pinned test follow-up (2026-11-30).** The fresh-install login-shell lookup passed the isolated home-reset regression. The remaining pinned inventory rows represent local behavior differences introduced in `500824609`. The local tests verify arrival-order steering and a bounded extra probe for memory recovery. The full fresh-install cases and current release matrix remain open. [Shell and pinned test evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
