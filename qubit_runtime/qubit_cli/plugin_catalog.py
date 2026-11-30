@@ -123,8 +123,10 @@ class PluginCatalogEntry:
 
 
 def get_catalog_dir() -> Path:
-    """The ``plugin-catalog/`` directory shipped with this checkout."""
-    return Path(__file__).resolve().parent.parent / "plugin-catalog"
+    """Resolve the catalog shipped in a checkout or sealed Python package."""
+    package = Path(__file__).resolve().parent
+    catalog = package.parent / "plugin-catalog"
+    return catalog if catalog.is_dir() else package / "data" / "plugin-catalog"
 
 
 # ── Parsing ──────────────────────────────────────────────────────────────────
