@@ -96,21 +96,38 @@ _SERVER_DECLARATION_KEYS = frozenset({"app", "requires", "liveness", "trust", "t
 _SERVER_POLICY_KEYS = frozenset({"trust", "timeout", "costs", "spend_limit", "cost_unit"})
 
 
+def _manifest_server_settings(manifest: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """Read both supported namespaces without dropping declared policy."""
+    extensions = manifest.get("extensions", {}) or {}
+    settings: dict[str, dict[str, Any]] = {}
+    for namespace in (_HERMES_EXTENSION, _QUBIT_EXTENSION):
+        extension = extensions.get(namespace, {})
+        if not isinstance(extension, dict):
+            raise AgentPluginError(f"extension '{namespace}' must be an object")
+        servers = extension.get("servers", {})
+        if not isinstance(servers, dict):
+            raise AgentPluginError(f"extension '{namespace}'.servers must be an object")
+        for name, raw in servers.items():
+            if not isinstance(raw, dict):
+                raise AgentPluginError(f"server declaration '{name}' must be an object")
+            current = settings.setdefault(name, {})
+            for key, value in raw.items():
+                if key in _SERVER_DECLARATION_KEYS and key in current and (
+                    json.dumps(current[key], sort_keys=True) != json.dumps(value, sort_keys=True)
+                ):
+                    raise AgentPluginError(f"conflicting declarations for server '{name}' field '{key}'")
+                current[key] = value
+    return settings
+
+
 def _server_declarations(
-    manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[str, Any]],
+    raw_servers: Mapping[str, dict[str, Any]], mcp_servers: Mapping[str, dict[str, Any]],
     diagnostics: list[AgentPluginDiagnostic] | None = None,
 ) -> dict[str, AgentPluginServerDeclaration]:
-    extensions = manifest.get("extensions", {}) or {}
-    namespace = extensions.get(_QUBIT_EXTENSION) or extensions.get(_HERMES_EXTENSION, {})
-    raw_servers = namespace.get("servers", {})
-    if not isinstance(raw_servers, dict):
-        raise AgentPluginError(f"extension '{_HERMES_EXTENSION}'.servers must be an object")
     declarations: dict[str, AgentPluginServerDeclaration] = {}
     for name, raw in raw_servers.items():
         if name not in mcp_servers:
             raise AgentPluginError(f"server declaration '{name}' has no matching mcp.json server")
-        if not isinstance(raw, dict):
-            raise AgentPluginError(f"server declaration '{name}' must be an object")
         # A key added by a newer Hermes must not make the package uninstallable here: the older
         # release ignores it with a diagnostic, like unknown top-level fields. A key whose absence
         # would be unsafe needs the catalog entry's requires_hermes, not a hard failure on every release:
@@ -145,19 +162,18 @@ def _server_declarations(
     return declarations
 
 
-def _server_trust(manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[str, Any]]) -> dict[str, str]:
-    """Servers the package asks Hermes to gate: ``extensions.com.nousresearch.hermes.servers.<name>.trust``.
+def _server_trust(raw_servers: Mapping[str, dict[str, Any]]) -> dict[str, str]:
+    """Apply the trust policy declared for each portable server.
 
     The package may only narrow access. ``untrusted`` makes every write-capable call to that server
     ask the user first (the native ``trust: untrusted`` gate); ``full`` is the default and so changes
     nothing. A package can never widen a server the user configured: a ``config.yaml`` server with
     the same name replaces the package's entry, trust included.
     """
-    raw_servers = manifest.get("extensions", {}).get(_HERMES_EXTENSION, {}).get("servers", {})
     trust: dict[str, str] = {}
-    for name, raw in (raw_servers.items() if isinstance(raw_servers, dict) else ()):
-        if not isinstance(raw, dict) or "trust" not in raw or name not in mcp_servers:
-            continue  # shape errors are raised by _server_declarations
+    for name, raw in raw_servers.items():
+        if "trust" not in raw:
+            continue
         value = raw["trust"]
         if value not in ("full", "untrusted"):
             raise AgentPluginError(f"server declaration '{name}' trust must be 'untrusted' or 'full', not {value!r}")
@@ -166,12 +182,11 @@ def _server_trust(manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[st
     return trust
 
 
-def _server_timeouts(manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[str, Any]]) -> dict[str, float]:
-    """Translate optional Hermes call deadlines without changing other servers' defaults."""
-    raw_servers = manifest.get("extensions", {}).get(_HERMES_EXTENSION, {}).get("servers", {})
+def _server_timeouts(raw_servers: Mapping[str, dict[str, Any]]) -> dict[str, float]:
+    """Translate optional call deadlines without changing other servers' defaults."""
     timeouts: dict[str, float] = {}
-    for name, raw in (raw_servers.items() if isinstance(raw_servers, dict) else ()):
-        if not isinstance(raw, dict) or "timeout" not in raw or name not in mcp_servers:
+    for name, raw in raw_servers.items():
+        if "timeout" not in raw:
             continue
         value = raw["timeout"]
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value <= threading.TIMEOUT_MAX:
@@ -180,16 +195,13 @@ def _server_timeouts(manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict
     return timeouts
 
 
-def _server_costs(manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def _server_costs(raw_servers: Mapping[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """Translate ``costs``/``spend_limit``/``cost_unit`` into the native ``tool_costs``/``spend_limit``/``cost_unit``
     keys (``tools.mcp_tool_costs``). A malformed table disables the package: a budget the author declared must
     never be dropped while the server still spends."""
     from tools.mcp_tool_costs import parse_cost_policy
-    raw_servers = manifest.get("extensions", {}).get(_HERMES_EXTENSION, {}).get("servers", {})
     translated: dict[str, dict[str, Any]] = {}
-    for name, raw in (raw_servers.items() if isinstance(raw_servers, dict) else ()):
-        if not isinstance(raw, dict) or name not in mcp_servers:
-            continue
+    for name, raw in raw_servers.items():
         declared = {key: raw[key] for key in ("costs", "spend_limit", "cost_unit") if key in raw}
         if not declared:
             continue
@@ -506,13 +518,14 @@ def load_agent_plugin(plugin_root: Path, data_root: Path) -> AgentPluginPackage:
     resolved_data = Path(data_root).resolve(strict=False)
     skills = _discover_skills(root, diagnostics)
     mcp_servers = _discover_mcp(root, resolved_data, diagnostics)
-    for name, tier in _server_trust(manifest, mcp_servers).items():
+    raw_servers = _manifest_server_settings(manifest)
+    server_declarations = _server_declarations(raw_servers, mcp_servers, diagnostics)
+    for name, tier in _server_trust(raw_servers).items():
         mcp_servers[name] = {**mcp_servers[name], "trust": tier}
-    for name, timeout in _server_timeouts(manifest, mcp_servers).items():
+    for name, timeout in _server_timeouts(raw_servers).items():
         mcp_servers[name] = {**mcp_servers[name], "timeout": timeout}
-    for name, costs in _server_costs(manifest, mcp_servers).items():
+    for name, costs in _server_costs(raw_servers).items():
         mcp_servers[name] = {**mcp_servers[name], **costs}
-    server_declarations = _server_declarations(manifest, mcp_servers, diagnostics)
     return AgentPluginPackage(
         name=manifest["name"], version=manifest.get("version", ""),
         description=manifest.get("description", ""), root=root, data_root=resolved_data,
