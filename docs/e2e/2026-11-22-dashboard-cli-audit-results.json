@@ -5358,5 +5358,52 @@
       "total_rows": 30,
       "open_row": "OpenClaw"
     }
+  },
+  "current_openclaw_host_mode_migration": {
+    "date": "2026-12-01",
+    "implementation_commit": "3f64a0446",
+    "scope": "Checkout launcher, managed Python 3.14.9, reviewed agent-importers 1.1.0 pin, disposable profile with plugins.isolation set to host.",
+    "public_launcher": {
+      "claw_help_exit": 0,
+      "claw_json5_bom_preview_exit": 0,
+      "explicit_import_json5_bom_preview_exit": 0,
+      "auto_detected_import_json5_bom_preview_exit": 0,
+      "preview_config_readback_unchanged": true,
+      "unconfirmed_direct_mutation_exit": 3,
+      "unconfirmed_native_alias_mutation_exit": 3,
+      "confirmed_apply_exit": 0,
+      "applied_config_contains_expected_mcp_entry": true,
+      "pre_migration_backup_created": true,
+      "restore_exit": 0,
+      "restored_config_matched_baseline_bytes": true,
+      "cleanup_preview_exit": 0,
+      "source_config_unchanged": true,
+      "disabled_plugin_exit": 3,
+      "unsupported_sync_preview_exit": 2
+    },
+    "focused_tests": {
+      "bridge_importer_route_and_isolation": {
+        "passed": 5,
+        "deselected": 6
+      },
+      "native_migration_and_dispatch": {
+        "passed": 53,
+        "warnings": 1
+      },
+      "native_catalog_dispatch_and_setup_invocation": {
+        "passed": 16
+      },
+      "catalog_plugin_and_optional_skill_override_execution_receipts": 0
+    },
+    "frozen_symbol_inventory": {
+      "production_missing": 0,
+      "test_missing": 2
+    },
+    "services": "Both services stayed active. The dashboard reported READY. The CLI-only change required no restart.",
+    "checklist": {
+      "completed_rows": 22,
+      "total_rows": 30,
+      "open_row": "OpenClaw"
+    }
   }
 }
