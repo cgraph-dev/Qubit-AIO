@@ -47,17 +47,15 @@ _OPENCLAW_UTILITY_NAMES = {
 _OPENCLAW_GLOB_LITERALS = str.maketrans({"?": "[?]", "[": "[[]"})
 
 
-def _filter_imported_utilities(name: str, config: dict, entries: Iterable[dict]) -> list[dict]:
+def _utility_source_name(entry: dict) -> str | None:
+    key = entry.get("handler_key") if isinstance(entry, dict) else None
+    return _OPENCLAW_UTILITY_NAMES.get(key) if isinstance(key, str) else None
+
+
+def _filter_imported_utilities(config: dict, entries: Iterable[dict], allows: Callable[[str], bool]) -> list[dict]:
     if (config.get("tools") or {}).get("exclude_overrides_include") is not True:
         return list(entries)
-    allows = _make_tool_filter(name, config)
-    selected = []
-    for entry in entries:
-        key = entry.get("handler_key") if isinstance(entry, dict) else None
-        source_name = _OPENCLAW_UTILITY_NAMES.get(key) if isinstance(key, str) else None
-        if source_name and allows(source_name):
-            selected.append(entry)
-    return selected
+    return [entry for entry in entries if (name := _utility_source_name(entry)) and allows(name)]
 
 
 def _normalize_server_trust(value: Any) -> str:
@@ -205,7 +203,9 @@ def _remove_server_scope(key, scope: str) -> None:
     _restore_server_toolset_alias(key)
 
 
-def _select_utility_schemas(server_name: str, server: "MCPServerTask", config: dict) -> list[dict]:
+def _select_utility_schemas(
+    server_name: str, server: "MCPServerTask", config: dict, *, filter_imported: bool = True,
+) -> list[dict]:
     """Utility schemas allowed by config (``tools.resources``/``tools.prompts``) and advertised
     capabilities. ``initialize_result.capabilities`` is the truth (sub-object non-None iff the
     family is served); without it fall back to the legacy session-method check, which never
@@ -227,13 +227,30 @@ def _select_utility_schemas(server_name: str, server: "MCPServerTask", config: d
         # Legacy gate (no initialize_result): the ClientSession method shares the handler key.
         return None if hasattr(server.session, handler_key) else f"session lacks {handler_key}"
     selected: list[dict] = []
-    for entry in _filter_imported_utilities(server_name, config, _build_utility_schemas(server_name)):
+    for entry in _build_utility_schemas(server_name):
         reason = _skip_reason(entry["handler_key"])
         if reason:
             logger.debug("MCP server '%s': skipping utility '%s' (%s)", server_name, entry["handler_key"], reason)
         else:
             selected.append(entry)
-    return selected
+    if not filter_imported or tools_filter.get("exclude_overrides_include") is not True:
+        return selected
+    names = _filter_source_names(getattr(server, "_tools", ()), selected)
+    return _filter_imported_utilities(config, selected, _make_tool_filter(server_name, config, names))
+
+
+def _filter_source_names(tools: Iterable[Any], utilities: Iterable[dict]) -> set[str]:
+    return {tool.name.strip() for tool in tools if isinstance(tool.name, str)} | {
+        name for entry in utilities if (name := _utility_source_name(entry))
+    }
+
+
+def _live_schema_policy(name: str, server: "MCPServerTask", config: dict):
+    imported = (config.get("tools") or {}).get("exclude_overrides_include") is True
+    utilities = _select_utility_schemas(name, server, config, filter_imported=False)
+    raw_names = _filter_source_names(server._tools, utilities) if imported else None
+    allows = _make_tool_filter(name, config, raw_names)
+    return allows, _filter_imported_utilities(config, utilities, allows), raw_names
 
 
 def _existing_tool_names() -> list[str]:
@@ -267,7 +284,7 @@ def _existing_tool_names() -> list[str]:
     return names
 
 
-def _make_tool_filter(name: str, config: dict) -> Callable[[str], bool]:
+def _make_tool_filter(name: str, config: dict, raw_names: set[str] | None = None) -> Callable[[str], bool]:
     """Include/exclude predicate for a server's tool names: ``tools.include`` is a whitelist (``[]`` = register
     nothing), ``tools.exclude`` a blacklist; entries are exact names or fnmatch globs.
     Native entries give inclusion precedence unless the imported policy opts into exclusions."""
@@ -284,13 +301,26 @@ def _make_tool_filter(name: str, config: dict) -> Callable[[str], bool]:
     if tools_filter.get("exclude_overrides_include") is True:
         # OpenClaw treats only "*" as a wildcard. In particular, "?" and
         # bracket expressions in a source tool name must stay literal.
+        include_set = {entry.strip() for entry in include_set}
+        exclude_set = {entry.strip() for entry in exclude_set}
         allowed = [p.translate(_OPENCLAW_GLOB_LITERALS) for p in include_set if "*" in p]
         denied = [p.translate(_OPENCLAW_GLOB_LITERALS) for p in exclude_set if "*" in p]
+        if raw_names is not None:
+            from qubit_cli.openclaw_tool_names import openclaw_server_prefix, resolve_openclaw_exact_names
+
+            prefix = tools_filter.get("openclaw_server_prefix")
+            if not isinstance(prefix, str) or not prefix:
+                prefix = openclaw_server_prefix(name)
+            include_set = resolve_openclaw_exact_names(include_set, raw_names, prefix, exclude=False)
+            exclude_set = resolve_openclaw_exact_names(exclude_set, raw_names, prefix, exclude=True)
         has_include = isinstance(include_raw, (str, list, tuple, set))
-        return lambda tool: (
-            (not has_include or tool in include_set or any(fnmatchcase(tool, p) for p in allowed))
-            and tool not in exclude_set and not any(fnmatchcase(tool, p) for p in denied)
-        )
+
+        def permits(tool: str) -> bool:
+            tool = tool.strip()
+            return ((not has_include or tool in include_set or any(fnmatchcase(tool, p) for p in allowed))
+                    and tool not in exclude_set and not any(fnmatchcase(tool, p) for p in denied))
+
+        return permits
     if isinstance(include_raw, (str, list, tuple, set)):
         return lambda tool_name: matches_name_filter(tool_name, include_set)
     return lambda tool_name: not (exclude_set and matches_name_filter(tool_name, exclude_set))
@@ -302,7 +332,7 @@ def _cached_tools(raws: Iterable[Any]) -> list[SimpleNamespace]:
     return [SimpleNamespace(name=raw["name"], description=raw.get("description") or "",
                             inputSchema=raw["inputSchema"] if isinstance(raw.get("inputSchema"), dict) else {},
                             annotations=raw["annotations"] if isinstance(raw.get("annotations"), dict) else None)
-            for raw in raws if isinstance(raw, dict) and raw.get("name")]
+            for raw in raws if isinstance(raw, dict) and isinstance(raw.get("name"), str) and raw["name"]]
 
 
 @dataclass
@@ -433,7 +463,8 @@ def _register_candidates(name: str, candidates: list[_Candidate], *, check_fn: C
     return registered
 
 
-def _write_schema_cache(name: str, server: "MCPServerTask", config: dict, should_register) -> None:
+def _write_schema_cache(name: str, server: "MCPServerTask", config: dict, should_register,
+                        utilities: list[dict], raw_names: set[str] | None) -> None:
     """Write-through: persist the manifest so the next startup registers this server lazily (no spawn). Never raises."""
     try:
         # Write-through (#56832): refresh the on-disk schema cache after a live connect so the next startup
@@ -454,10 +485,10 @@ def _write_schema_cache(name: str, server: "MCPServerTask", config: dict, should
                 "inputSchema": schema_obj if isinstance(schema_obj, dict) else {},
                 "annotations": {"readOnlyHint": _annotation_read_only_hint(t)},  # lazy path trust-gates identically
             })
-        utility_payload = [{"schema": e["schema"], "handler_key": e["handler_key"]}
-                           for e in _select_utility_schemas(name, server, config)]
+        utility_payload = [{"schema": e["schema"], "handler_key": e["handler_key"]} for e in utilities]
         cache_meta = getattr(server, "_list_cache_meta", None) or {}
         write_cache_entry(name, config_fingerprint(config), tools=tools_payload, utility_tools=utility_payload,
+                          filter_names=sorted(raw_names) if raw_names is not None else None,
                           ttl_ms=cache_meta.get("ttl_ms"), cache_scope=cache_meta.get("cache_scope"))
     except Exception as exc:
         logger.debug("MCP schema cache write failed for '%s': %s", name, exc)
@@ -467,12 +498,12 @@ def _register_server_tools(name: str, server: "MCPServerTask", config: dict) -> 
     """Register a connected server's tools plus utilities (initial discovery and list_changed
     refresh); returns the names. Toolset aliases derive from the live registry, not
     ``toolsets.TOOLSETS``; lossy normalization collisions (``read-file``/``read_file``) fail closed."""
-    should_register = _make_tool_filter(name, config)
+    should_register, utilities, raw_names = _live_schema_policy(name, server, config)
     key = _server_key_for_task(server)
     _record_tool_trust_metadata(name, config, server._tools, key)
     _warn_unknown_cost_keys(name, key, [t.name for t in server._tools if getattr(t, "name", None)])
     candidates = _tool_candidates(name, server._tools, should_register, server.tool_timeout)
-    candidates += _utility_candidates(name, _select_utility_schemas(name, server, config), server.tool_timeout)
+    candidates += _utility_candidates(name, utilities, server.tool_timeout)
     # Judged by the connection's owner scope (the ``(scope, name)`` key the registration below
     # publishes into), never by the bare name resolved in the caller's context.
     if (_core._server_registry_scope(key) or '').startswith('editor-session:'):
@@ -490,7 +521,7 @@ def _register_server_tools(name: str, server: "MCPServerTask", config: dict) -> 
     # An empty filtered inventory also replaces the last successful snapshot.
     # Otherwise a later lazy startup could advertise tools the server removed.
     if not (_core._server_registry_scope(key) or '').startswith('editor-session:'):
-        _write_schema_cache(name, server, config, should_register)
+        _write_schema_cache(name, server, config, should_register, utilities, raw_names)
     return registered
 
 
@@ -648,9 +679,9 @@ def _register_connected_into_current_scope(servers: dict) -> int:
         _record_scope_trust(name, config, scope)
         if registry.get_tool_names_for_toolset(f"mcp-{name}"):
             continue
-        candidates = _tool_candidates(name, server._tools, _make_tool_filter(name, config), server.tool_timeout)
-        candidates += _utility_candidates(
-            name, _select_utility_schemas(name, server, config), server.tool_timeout)
+        allows, utilities, _ = _live_schema_policy(name, server, config)
+        candidates = _tool_candidates(name, server._tools, allows, server.tool_timeout)
+        candidates += _utility_candidates(name, utilities, server.tool_timeout)
         names = _register_candidates(
             name, _resolve_name_collisions(name, candidates),
             check_fn=_make_check_fn(name), scope=lambda: scope, lazy=False, key=key,
@@ -675,9 +706,16 @@ def _register_from_cache_sync(name: str, config: dict, entry: dict) -> list[str]
     tool_timeout = _resolve_tool_timeout(config)
     cached_tools = _cached_tools(tools_from_cache_entry(entry))
     _record_tool_trust_metadata(name, config, cached_tools)
-    candidates = _tool_candidates(name, cached_tools, _make_tool_filter(name, config), tool_timeout)
-    utilities = _filter_imported_utilities(name, config, utility_tools_from_cache_entry(entry))
-    candidates += _utility_candidates(name, utilities, tool_timeout)
+    utilities = utility_tools_from_cache_entry(entry)
+    raw_names = None
+    if (config.get("tools") or {}).get("exclude_overrides_include") is True:
+        raw_names = _filter_source_names(cached_tools, utilities)
+        saved_names = entry.get("filter_names")
+        if isinstance(saved_names, list):
+            raw_names.update(n for n in saved_names if isinstance(n, str) and n)
+    allows = _make_tool_filter(name, config, raw_names)
+    candidates = _tool_candidates(name, cached_tools, allows, tool_timeout)
+    candidates += _utility_candidates(name, _filter_imported_utilities(config, utilities, allows), tool_timeout)
     registered = _register_candidates(
         name, _resolve_name_collisions(name, candidates),
         check_fn=_make_check_fn(name), scope=_core._mcp_registry_scope, lazy=True,

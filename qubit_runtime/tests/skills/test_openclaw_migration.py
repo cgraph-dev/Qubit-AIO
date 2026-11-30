@@ -105,6 +105,10 @@ def test_migrate_mcp_preserves_openclaw_transport_timeouts_and_tool_filters(tmp_
             "command": "unused-fixture",
             "toolFilter": {"include": []},
         },
+        "DOCS": {
+            "command": "unused-fixture",
+            "toolFilter": {"exclude": ["DOCS-2__read_private"]},
+        },
         "legacy": {
             "command": "unused-fixture",
             "tools": {"include": ["read_*"], "exclude": ["read_private"]},
@@ -119,6 +123,8 @@ def test_migrate_mcp_preserves_openclaw_transport_timeouts_and_tool_filters(tmp_
     assert servers["docs"]["transport"] == "sse"
     assert servers["docs"]["timeout"] == 12.5
     assert servers["docs"]["connect_timeout"] == 3.0
+    assert servers["DOCS"]["tools"]["openclaw_server_prefix"] == "DOCS-2"
+    assert not _make_tool_filter("DOCS", servers["DOCS"], {"read_private"})("read_private")
     accepts = _make_tool_filter("docs", servers["docs"])
     assert accepts("read_public")
     assert not accepts("read_private")
