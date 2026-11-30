@@ -4710,5 +4710,46 @@
         }
       ]
     }
+  },
+  "current_updater_frozen_production_symbol": {
+    "date": "2026-11-30",
+    "base_commit": "3a7c8c1d7",
+    "fix_commit": "7bed563f7",
+    "upstream_source": {
+      "repository": "https://github.com/NousResearch/hermes-agent",
+      "commit": "088f657ecf77674c7b8e2ededf4e3576d82e042c",
+      "path": "hermes_cli/update_cmd_git.py",
+      "license": "MIT, Copyright (c) 2025 Nous Research",
+      "local_change": "Restored the previously shipped _UPSTREAM_ADD_CMD definition and reused it in both skip messages. The hint still derives its URL from Qubit's install source."
+    },
+    "frozen_symbol_inventory": {
+      "command": ".venv/bin/python scripts/frozen_target_progress.py",
+      "production_missing_before": 1,
+      "production_missing": 0,
+      "test_missing": 3,
+      "verdict": "AT_TARGET"
+    },
+    "disposable_git_prompt": {
+      "assume_yes_keeps_remotes_and_does_not_record_decline": true,
+      "decline_persists_without_git_change": true,
+      "both_hints_use_configured_repository": true,
+      "accepted_prompt_adds_exact_configured_remote": true
+    },
+    "focused_tests": {
+      "bridge": 13,
+      "native": 10
+    },
+    "github_ci_snapshot": {
+      "commit": "7bed563f7",
+      "queued": 11,
+      "in_progress": 7,
+      "skipped": 1
+    },
+    "services": "Both services stayed active. Dashboard health reported READY on port 8890.",
+    "checklist": {
+      "completed_rows": 19,
+      "total_rows": 30
+    },
+    "pending": "Behavioral release verification and the three test-symbol gaps remain open."
   }
 }
