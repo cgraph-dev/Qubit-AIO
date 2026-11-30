@@ -368,3 +368,40 @@ def test_reinstall_at_same_pin_is_idempotent_success(tmp_path, monkeypatch):
                                 requested_by="test")
     assert out["ok"] is True and out.get("unchanged") is True, out
     assert out["revision"] == pin
+
+
+def test_retired_plugin_metadata_does_not_report_an_active_install(tmp_path, monkeypatch):
+    from voicebridge import plugin_catalog as PC
+    from voicebridge.plugin_runtime import PluginRuntimeError
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    PC._prepare_runtime(cfg)
+    from qubit_cli import plugins_cmd_catalog
+    from qubit_cli.plugins_cmd import PluginOperationError
+    from qubit_cli.plugins_cmd_git import _install_metadata_path
+
+    name = "agent-log"
+    pin = next(r["pinned_ref"] for r in PC.pinned_index_entries() if r["name"] == name)
+    metadata = _install_metadata_path()
+    plugin = metadata.parent / name
+    plugin.mkdir(parents=True)
+    (plugin / "plugin.yaml").write_text("name: agent-log\n")
+    metadata.write_text(json.dumps({name: {"revision": pin, "pinned": True}}))
+    row = next(r for r in PC.pinned_index_entries() if r["name"] == name)
+    assert row["installed"] is True and row["install_state"] == "INSTALLED"
+    plugin.rename(tmp_path / "retired-plugin")
+    assert name not in PC._installed_catalog_map()
+    row = next(r for r in PC.pinned_index_entries() if r["name"] == name)
+    assert not row.get("installed") and row["install_state"] == "READY"
+
+    attempted = []
+
+    def install(entry, **_kwargs):
+        attempted.append(entry.sha)
+        raise PluginOperationError("fixture stopped at install")
+
+    monkeypatch.setattr(plugins_cmd_catalog, "install_catalog_entry", install)
+    with pytest.raises(PluginRuntimeError, match="fixture stopped at install"):
+        PC.install_from_index(cfg, name, ref=pin, confirmed=True)
+    assert attempted == [pin]
+    assert name in json.loads(metadata.read_text())
