@@ -5254,5 +5254,63 @@
       "total_rows": 30,
       "closed_row": "Portable Agent Plugins and future compatibility"
     }
+  },
+  "current_openclaw_managed_importer_migration": {
+    "date": "2026-11-30",
+    "implementation_commit": "8d63f0c1635b5e508732c574e7b4196082781a81",
+    "scope": "Disposable managed profile with separate operator and Qubit homes. The live profile was untouched.",
+    "catalog": {
+      "plugin": "agent-importers",
+      "version": "1.1.0",
+      "pin": "b5932f1b03ccd0f7738cb4975318df990408f3a3",
+      "managed_python": "3.14.9",
+      "cold_install_disabled_exit": 0,
+      "enable_exit": 0,
+      "verified_source_files": [
+        "plugin.yaml",
+        "cli.py",
+        "openclaw.py"
+      ],
+      "named_update_exit": 0,
+      "named_update_result": "already at catalog pin"
+    },
+    "public_launcher": {
+      "claw_preview_json5_with_utf8_bom_exit": 0,
+      "explicit_openclaw_preview_exit": 0,
+      "catalog_auto_detection": "qubit agent import-agent --dry-run now identifies the expected MCP entry from the same JSON5 source.",
+      "custom_directory_strict_json_preview_exit": 0,
+      "preview_preserved_target_config": true,
+      "confirmed_apply_exit": 0,
+      "independent_yaml_apply_readback": true,
+      "archive_config_matched_baseline": true,
+      "restore_exit": 0,
+      "restored_config_matches_baseline_bytes": true,
+      "default_source_unchanged": true,
+      "inspector_explicit_config_precedence_exit": 0,
+      "invalid_source_exit": 2,
+      "missing_source_exit": 2,
+      "raw_invalid_input_omitted_from_diagnostics": true,
+      "isolated_plugin_host_exit": 3,
+      "isolated_plugin_host_result": "Plugin CLI registration is unavailable under host isolation."
+    },
+    "focused_tests": {
+      "import_dispatch_setup_and_migration": {
+        "passed": 53,
+        "warnings": 1
+      },
+      "utility_filters_tls_configuration_and_oauth_refresh": {
+        "passed": 20
+      }
+    },
+    "frozen_symbol_inventory": {
+      "production_missing": 0,
+      "test_missing": 2
+    },
+    "services": "Both live services remained active and the dashboard returned READY. The CLI-only fix did not require a service restart.",
+    "checklist": {
+      "completed_rows": 22,
+      "total_rows": 30,
+      "open_row": "OpenClaw"
+    }
   }
 }
