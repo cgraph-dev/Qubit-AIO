@@ -29,6 +29,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import pytest
+
 
 def _make_init_result(*, resources: bool, prompts: bool):
     """Build a fake ``InitializeResult`` whose ``capabilities`` sub-object
@@ -209,3 +211,19 @@ def test_openclaw_filter_does_not_treat_literal_punctuation_as_globs():
     }})
     assert allows("literal?") and allows("data_[x]part") and allows("get_private1")
     assert not allows("literala") and not allows("data_x") and not allows("get_private?")
+
+
+@pytest.mark.parametrize(("policy", "expected"), [
+    ({"include": ["archive__lookup"]}, {"archive__lookup"}),
+    ({"include": ["archive__list_files", "archive__resources_list"]}, {"list_files", "resources_list"}),
+    ({"include": ["archive__*"]}, {"archive__lookup"}),
+    ({"include": ["archive__get-note", "archive__Item-2"]}, set()),
+    ({"exclude": ["archive__get-note", "archive__Item-2", "archive__lookup"]},
+     {"lookup", "list_files", "item", "resources_list"}),
+])
+def test_openclaw_probe_aliases_resolve_against_unfiltered_inventory(policy, expected):
+    from tools.mcp_tool_registration import _make_tool_filter
+
+    raw = set("lookup list_files archive__lookup get.note get-note item Item Item-2 resources_list".split())
+    allows = _make_tool_filter("archive", {"tools": {**policy, "exclude_overrides_include": True}}, raw)
+    assert {name for name in raw if allows(name)} == expected
