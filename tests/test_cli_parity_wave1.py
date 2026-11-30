@@ -172,6 +172,26 @@ def test_confirm_flag_stripped_and_globals_ignored(monkeypatch):
     assert calls == [["sessions", "pin", "sess1"]]
 
 
+@pytest.mark.parametrize("prefix", [["--profile", "work"], ["--config", "/tmp/fixture.yaml"]])
+def test_worktree_action_classified_after_launcher_options(prefix):
+    route = HF.route(["worktree", *prefix, "prune"])
+    assert route.kind == "needs-confirm"
+
+
+def test_literal_flags_follow_confirmation_classification():
+    route = HF.route(["sessions", "pin", "--", "--confirm"])
+    assert route.kind == "needs-confirm"
+    assert route.argv == ["sessions", "pin", "--", "--confirm"]
+
+
+def test_missing_launcher_config_is_typed_bad_input(monkeypatch):
+    calls = _capture(monkeypatch)
+    rc, out = _main(["sessions", "pin", "fixture", "--config"])
+    assert rc == 3
+    assert json.loads(out)["code"] == "CLI_BAD_INPUT"
+    assert calls == []
+
+
 # ---------------------------------------------------------------------------
 # Typed refusals: no fork call, no bypass.
 # (qubit argv, expected typed code)
