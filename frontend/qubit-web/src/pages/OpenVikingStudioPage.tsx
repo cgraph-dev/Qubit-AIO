@@ -40,9 +40,7 @@ import {
 } from "@/components/console-ui";
 import { fetchJSON } from "@/lib/api";
 
-/** The OpenViking server (systemd user unit `openviking.service`). Loopback. */
-const STUDIO_ORIGIN = "http://127.0.0.1:1933";
-const STUDIO_HOME = `${STUDIO_ORIGIN}/studio/home`;
+const STUDIO_HOME = "/studio/home";
 
 /** The studio's own top-level groups, shown as a jump bar (its real routes). */
 const STUDIO_GROUPS: Array<{ label: string; items: Array<{ label: string; path: string }> }> = [
@@ -90,16 +88,20 @@ type Health = "checking" | "running" | "unreachable";
 export default function OpenVikingStudioPage() {
   const [health, setHealth] = useState<Health>("checking");
   const [detail, setDetail] = useState<string>("");
+  const [studioBase, setStudioBase] = useState("");
   const [route, setRoute] = useState<string>(STUDIO_HOME);
   const [nonce, setNonce] = useState<number>(0);
   const [wiring, setWiring] = useState<string>("");
+  const studioUrl = studioBase ? `${studioBase}${route}` : "";
 
   const probe = useCallback(async () => {
     setHealth("checking");
+    setDetail("");
+    setStudioBase("");
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5000);
     try {
-      // The served CSP blocks a cross-origin fetch to :1933 from this origin,
+      // The served CSP blocks a cross-origin fetch to Studio from this origin,
       // so probe through the Qubit backend (same-origin) instead. The route
       // returns the health payload at { result: {...} } per the family
       // convention (see ocFamilyVikingApi). A missing route surfaces as a
@@ -109,10 +111,13 @@ export default function OpenVikingStudioPage() {
           ok?: boolean;
           version?: string;
           auth_mode?: string;
+          studio_base?: string;
           error?: string;
         };
-      }>("/api/qubit/viking/studio-health");
+      }>("/api/qubit/viking/studio-health", { signal: ctrl.signal });
       const r = res?.result;
+      const base = r?.studio_base || "";
+      if (base && new URL(base).origin !== window.location.origin) setStudioBase(base);
       if (r?.ok) {
         setHealth("running");
         setDetail(
@@ -188,7 +193,7 @@ export default function OpenVikingStudioPage() {
         />
         <SettingsRow
           title="Endpoint"
-          control={<SettingsValue>{STUDIO_ORIGIN}</SettingsValue>}
+          control={<SettingsValue>{studioBase || "—"}</SettingsValue>}
         />
         <SettingsRow
           title="Qubit memory provider"
@@ -202,20 +207,22 @@ export default function OpenVikingStudioPage() {
           title="Actions"
           control={
             <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={() => void probe()}>
+              <Button onClick={() => void probe()} disabled={health === "checking"}>
                 <RefreshCw className="mr-1 h-3.5 w-3.5" aria-hidden /> Recheck
               </Button>
               {/* A plain anchor, not a Button: ButtonProps has no `asChild`
                   (see button.d.ts), and the repo idiom for a link action is a
                   styled <a> (OmniRoutePage.tsx:83-90). */}
-              <a
-                href={route}
-                target="_blank"
-                rel="noreferrer"
-                className="btn btn--outlined btn--sm inline-flex items-center"
-              >
-                <ExternalLink className="mr-1 h-3.5 w-3.5" /> Open in new tab
-              </a>
+              {studioUrl && (
+                <a
+                  href={studioUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn--outlined btn--sm inline-flex items-center"
+                >
+                  <ExternalLink className="mr-1 h-3.5 w-3.5" /> Open in new tab
+                </a>
+              )}
             </div>
           }
         />
@@ -231,12 +238,13 @@ export default function OpenVikingStudioPage() {
               </div>
               <div className="flex flex-col gap-1">
                 {group.items.map((item) => {
-                  const active = route.endsWith(item.path);
+                  const active = route === item.path;
                   return (
                     <Button
                       key={item.path}
                       variant="secondary"
-                      onClick={() => setRoute(`${STUDIO_ORIGIN}${item.path}`)}
+                      onClick={() => setRoute(item.path)}
+                      disabled={!studioBase}
                       className={"text-left text-xs " + (active ? "font-semibold" : "opacity-80")}
                     >
                       {item.label}
@@ -252,16 +260,18 @@ export default function OpenVikingStudioPage() {
       <SettingsSection title="Embed">
         {health === "unreachable" ? (
           <div className="px-1 py-3 text-sm opacity-80">
-            The OpenViking server is not answering on {STUDIO_ORIGIN}. Start it with{" "}
-            <code>systemctl --user start openviking.service</code>, then Recheck. The embed
-            stays hidden rather than showing a broken frame.
+            OpenViking is unavailable. Check the configured server, then select Recheck.
           </div>
-        ) : (
+        ) : health === "running" && !studioUrl ? (
+          <div className="px-1 py-3 text-sm opacity-80">
+            Studio requires an OpenViking server on a separate loopback origin.
+          </div>
+        ) : health === "running" && (
           <div className="overflow-hidden rounded-md border border-[var(--border)]">
             <iframe
               key={nonce}
               title="OpenViking Studio"
-              src={route}
+              src={studioUrl}
               className="h-[75vh] w-full bg-white"
               // The studio is our own loopback service; it needs no elevated
               // privileges. No allow-same-origin coupling to THIS origin.
@@ -270,10 +280,10 @@ export default function OpenVikingStudioPage() {
             />
           </div>
         )}
-        {health !== "unreachable" ? (
+        {health === "running" && studioUrl ? (
           <div className="flex items-center justify-between px-1 pt-2">
             <span className="text-xs opacity-60">
-              Showing {route.replace(STUDIO_ORIGIN, "")}
+              Showing {route}
             </span>
             <Button variant="secondary" onClick={() => setNonce((n) => n + 1)}>
               <RefreshCw className="mr-1 h-3.5 w-3.5" aria-hidden /> Reload frame
