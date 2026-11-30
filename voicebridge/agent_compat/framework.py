@@ -113,6 +113,8 @@ class ForeignAdapter:
     # Distinctive package-root manifests identify a format without loading any code.
     manifest_filenames: Tuple[str, ...] = ()
     mcp_enabled_key: str = ""
+    mcp_require_enabled: bool = False
+    mcp_discovery_key: str = ""
     mcp_named_list: bool = False
     mcp_json5: bool = False
     skill_pipeline_filename: str = ""
@@ -414,6 +416,7 @@ class McpServerEntry:
     spec: Dict[str, object]
     source: pathlib.Path
     adapter: str = ""
+    deferred: Optional[bool] = None
 
 
 def _read_frontmatter(text: str) -> Dict[str, object]:
@@ -680,15 +683,21 @@ class McpConfigLoader:
                 if path not in errors:
                     errors.append(path)
                 continue
-            disabled = bool(adapter.mcp_enabled_key) and self._value(mapping, adapter.mcp_enabled_key) is False
+            enabled = self._value(mapping, adapter.mcp_enabled_key) if adapter.mcp_enabled_key else None
+            disabled = enabled is False or (adapter.mcp_require_enabled and enabled is not True)
+            discovery = self._value(mapping, adapter.mcp_discovery_key) is True if adapter.mcp_discovery_key else None
             for name, spec in servers.items():
                 key = (adapter.name, name)
                 if key in seen or not isinstance(spec, dict):
                     continue
                 seen.add(key)
-                if disabled:
+                if disabled or (adapter.mcp_require_enabled and spec.get("enabled") is not True):
                     spec = {**spec, "enabled": False}
-                entries.append(McpServerEntry(name=name, spec=spec, source=path, adapter=adapter.name))
+                deferred = discovery
+                if discovery is not None and isinstance(spec.get("deferred"), bool):
+                    deferred = spec["deferred"]
+                entries.append(McpServerEntry(name=name, spec=spec, source=path,
+                                              adapter=adapter.name, deferred=deferred))
         return entries, errors
 
     def report(self) -> Dict[str, object]:
