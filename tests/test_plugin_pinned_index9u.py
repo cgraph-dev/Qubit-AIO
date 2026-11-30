@@ -152,8 +152,8 @@ def test_pinned_index_search_filters_real_entries(tmp_path, monkeypatch):
     assert out["pinned_index"]["entries"] == []
 
 
-def test_install_requires_confirmation_then_fetches_at_pin(tmp_path,
-                                                             monkeypatch):
+@pytest.mark.parametrize("enable", [True, False])
+def test_install_requires_confirmation_then_fetches_at_pin(tmp_path, monkeypatch, enable):
     from voicebridge import qubit_compat as HC
 
     cfg = _cfg(tmp_path, monkeypatch)
@@ -186,12 +186,13 @@ def test_install_requires_confirmation_then_fetches_at_pin(tmp_path,
     monkeypatch.setattr(_PA, "activate_plugin_now", lambda *a, **k: {})
     code, out = HC.dispatch(
         cfg, "POST", "/api/dashboard/agent-plugins/install", {},
-        {"catalog_name": "plugin-llm-example", "confirm": True})
+        {"catalog_name": "plugin-llm-example", "confirm": True, "enable": enable})
     assert code == 200, out
     assert out["ok"] is True and out["state"] == "INSTALLED", out
     assert out["revision"] == out["pinned_ref"]
     assert calls["sha"] == out["pinned_ref"]
-    assert calls.get("enabled") is True
+    assert out["enabled"] is enable
+    assert bool(calls.get("enabled")) is enable
 
 
 def test_install_off_pin_ref_is_a_typed_mismatch(tmp_path, monkeypatch):
