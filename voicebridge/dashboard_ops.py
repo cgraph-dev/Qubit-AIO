@@ -1125,12 +1125,16 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
                                  "detail": "Stage the webhook deletion again to confirm its target."}
                 return HC.webhooks_delete(cfg, {}, {"confirm": True, "id": sid},
                                           {"id": sid})
-            handler = {"webhook_rotate": HC.webhooks_rotate,
-                       "webhook_test": HC.webhooks_test,
+            if action == "webhook_rotate":
+                return HC.webhooks_rotate(cfg, {}, {"confirm": True}, {"id": sid})
+            handler = {"webhook_test": HC.webhooks_test,
                        "webhook_retry": HC.webhooks_retry}.get(action)
             if handler is not None:
-                return handler(cfg, {}, {"confirm": True, "id": sid},
-                               {"id": sid})
+                target = staged.get("target")
+                if not isinstance(target, str) or not target:
+                    return 409, {"ok": False, "code": "WEBHOOK_APPROVAL_INCOMPLETE",
+                                 "detail": "Stage the delivery again to confirm its target."}
+                return handler(cfg, {}, {"confirm": True}, {"id": sid}, expected_target=target)
             return None
         return _run
     kanban_handlers = {

@@ -175,6 +175,42 @@ def test_invalid_webhook_secret_cannot_enter_approval_journal(tmp_path, monkeypa
     assert [entry.id for entry in journal.pending()] == before
 
 
+@pytest.mark.parametrize("action", ["test", "retry"])
+@pytest.mark.parametrize("settlement", ["form", "banner"])
+def test_webhook_delivery_requires_new_approval_after_edit(tmp_path, monkeypatch, action, settlement):
+    from voicebridge import dashboard_ops as ops, qubit_compat as compat, webhooks
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    webhooks.add(cfg, "fixture", "http://127.0.0.1:9999/old", ["test"],
+                 "env:FIXTURE_WEBHOOK", confirmed=True)
+    if action == "retry":
+        webhooks._receipt(cfg, "fixture", "FAILED", "fixture")
+
+    route = f"/api/webhooks/fixture/{action}"
+    code, staged = compat.dispatch(cfg, "POST", route, {}, {})
+    assert code == 409 and staged["confirmation_id"]
+    approval = ops._journal(cfg).get(staged["confirmation_id"])
+    assert "127.0.0.1" not in str(approval.meta)
+    assert "FIXTURE_WEBHOOK" not in str(approval.meta)
+    current = webhooks.show(cfg, "fixture")["subscription"]
+    webhooks.update(cfg, "fixture", {"url": "http://127.0.0.1:9999/new"},
+                    expected_created_at=current["created_at"], confirmed=True)
+
+    def unexpected(*_args, **_kwargs):
+        pytest.fail("a delivery was attempted with a stale approval")
+
+    monkeypatch.setattr(webhooks, "_deliver", unexpected)
+    if settlement == "banner":
+        result = ops.confirm_op(cfg, staged["confirmation_id"], actor="dashboard:user", session="dashboard")
+        assert result["state"] == "failed"
+        assert "WEBHOOK_DELIVERY_CHANGED" in str(result), result
+    else:
+        code, result = compat.dispatch(cfg, "POST", route, {},
+                                       {"confirm": True, "confirmation_id": staged["confirmation_id"]})
+        assert code == 409 and result["code"] == "CONFIRM_REQUIRED"
+        assert result["confirmation_id"] != staged["confirmation_id"]
+
+
 def test_webhook_signed_retry_respects_delivery_switches(tmp_path, monkeypatch):
     import hashlib
     import hmac
@@ -182,7 +218,7 @@ def test_webhook_signed_retry_respects_delivery_switches(tmp_path, monkeypatch):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from threading import Thread
 
-    from voicebridge import qubit_compat as compat
+    from voicebridge import dashboard_ops as ops, qubit_compat as compat
 
     cfg = _cfg(tmp_path, monkeypatch)
     key = "disposable-webhook-secret"
@@ -219,7 +255,9 @@ def test_webhook_signed_retry_respects_delivery_switches(tmp_path, monkeypatch):
                              url=f"http://127.0.0.1:{receiver.server_port}/hook",
                              secret_ref=f"file:{secret}")
         assert code == 200 and created["secret"] == "file:<reference>", created
-        code, failed = send("POST", test)
+        code, approval = compat.dispatch(cfg, "POST", test, {}, {})
+        assert code == 409
+        code, failed = send("POST", test, confirmation_id=approval["confirmation_id"])
         assert code == 200 and failed["verdict"] == "FAILED" and failed["http_status"] == 502, failed
         assert calls == [("webhook.test", True)]
         assert send("PUT", sub + "/enabled", enabled=False)[0] == 200
@@ -228,9 +266,15 @@ def test_webhook_signed_retry_respects_delivery_switches(tmp_path, monkeypatch):
         assert send("POST", route + "/enable", enabled=False)[0] == 200
         assert send("POST", retry)[0] == 400 and len(calls) == 1
         assert send("POST", route + "/enable", enabled=True)[0] == 200
-        code, retried = send("POST", retry)
-        assert code == 200 and retried["delivered"] is True, retried
+        code, approval = compat.dispatch(cfg, "POST", retry, {}, {})
+        assert code == 409
+        retried = ops.confirm_op(cfg, approval["confirmation_id"], actor="dashboard:user",
+                                 session="dashboard")
+        assert retried["state"] == "executed", retried
         assert calls == [("webhook.test", True), ("webhook.retry", True)]
+        duplicate = ops.confirm_op(cfg, approval["confirmation_id"], actor="dashboard:user",
+                                   session="dashboard")
+        assert duplicate["state"] == "failed" and len(calls) == 2
         code, receipt = compat.dispatch(cfg, "GET", sub + "/deliveries", {})
         assert code == 200 and [row["verdict"] for row in receipt["deliveries"]] == ["FAILED", "DELIVERED"]
         assert key not in json.dumps(receipt)

@@ -4715,6 +4715,8 @@ def _webhook_error(exc: Exception) -> Tuple[int, Dict[str, Any]]:
     detail = _redact(getattr(exc, "detail", None) or str(exc))[:300]
     if code == "WEBHOOK_NOT_FOUND":
         return 404, {"ok": False, "code": code, "detail": detail}
+    if code == "WEBHOOK_DELIVERY_CHANGED":
+        return 409, {"ok": False, "code": code, "detail": detail}
     if code in ("WEBHOOK_BAD_INPUT", "WEBHOOK_BAD_URL", "WEBHOOK_EXISTS",
                 "WEBHOOK_STORE_CORRUPT"):
         return 400, {"ok": False, "code": code, "detail": detail}
@@ -16571,24 +16573,32 @@ def webhooks_rotate(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return _ok(ok=True, **res)
 
 
-def webhooks_test(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
-                  p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
-    """POST /api/webhooks/{id}/test -> confirmed real signed test delivery."""
+def _webhook_deliver(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                     p: Dict[str, str], *, action: str,
+                     expected_target: str | None = None) -> Tuple[int, Dict[str, Any]]:
     from . import webhooks as W
+
     sub_id = str(p.get("id", "") or b.get("id", "") or "")
-    guard = _compat_confirm(
-        cfg, "webhook_test",
-        f"sending a real signed test delivery to {_redact(sub_id)!r} requires "
-        "explicit confirmation: re-POST with {\"confirm\": true}", q, b,
-        payload={"id": sub_id}, match_payload=True)
-    if guard is not None:
-        return guard
+    label, deliver = ("Send a signed test delivery to", W.test_delivery) if action == "webhook_test" else (
+        "Retry the last failed delivery for", W.retry_delivery)
     try:
-        res = W.test_delivery(cfg, sub_id, requested_by="dashboard:user",
-                              confirmed=True)
+        target = expected_target if expected_target is not None else W.delivery_target(cfg, sub_id)
+        guard = _compat_confirm(
+            cfg, action, f"{label} {_redact(sub_id)!r}?", q, b,
+            payload={"id": sub_id, "target": target}, match_payload=True)
+        if guard is not None:
+            return guard
+        res = deliver(cfg, sub_id, requested_by="dashboard:user",
+                      confirmed=True, expected_target=target)
     except Exception as exc:
         return _webhook_error(exc)
     return _ok(ok=True, **res)
+
+
+def webhooks_test(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                  p: Dict[str, str], *, expected_target: str | None = None) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/webhooks/{id}/test -> confirmed real signed test delivery."""
+    return _webhook_deliver(cfg, q, b, p, action="webhook_test", expected_target=expected_target)
 
 
 def webhooks_deliveries(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -16608,23 +16618,9 @@ def webhooks_deliveries(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
 
 
 def webhooks_retry(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
-                   p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+                   p: Dict[str, str], *, expected_target: str | None = None) -> Tuple[int, Dict[str, Any]]:
     """POST /api/webhooks/{id}/retry -> confirmed re-delivery of a failure."""
-    from . import webhooks as W
-    sub_id = str(p.get("id", "") or b.get("id", "") or "")
-    guard = _compat_confirm(
-        cfg, "webhook_retry",
-        f"retrying the last failed delivery for {_redact(sub_id)!r} requires "
-        "explicit confirmation: re-POST with {\"confirm\": true}", q, b,
-        payload={"id": sub_id}, match_payload=True)
-    if guard is not None:
-        return guard
-    try:
-        res = W.retry_delivery(cfg, sub_id, requested_by="dashboard:user",
-                               confirmed=True)
-    except Exception as exc:
-        return _webhook_error(exc)
-    return _ok(ok=True, **res)
+    return _webhook_deliver(cfg, q, b, p, action="webhook_retry", expected_target=expected_target)
 
 
 # Raw credentials stay in the originating form. The process key binds the

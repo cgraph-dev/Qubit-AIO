@@ -60,6 +60,7 @@ BAD_URL_CODE = "WEBHOOK_BAD_URL"
 BAD_INPUT_CODE = "WEBHOOK_BAD_INPUT"
 BAD_SIGNATURE_CODE = "WEBHOOK_BAD_SIGNATURE"
 STALE_CODE = "WEBHOOK_STALE"
+DELIVERY_CHANGED_CODE = "WEBHOOK_DELIVERY_CHANGED"
 REPLAY_CODE = "WEBHOOK_REPLAY"
 AUTH_CODE = "WEBHOOK_AUTH_MISSING"
 TOO_LARGE_CODE = "WEBHOOK_TOO_LARGE"
@@ -531,17 +532,36 @@ def _require_delivery_enabled(state: Dict[str, Any], rec: Dict[str, Any]) -> Non
                            "webhook delivery is disabled at the store level")
 
 
+def _delivery_target(rec: Dict[str, Any]) -> str:
+    fields = [rec.get(field) for field in ("id", "created_at", "url", "secret_ref")]
+    return hashlib.sha256(json.dumps(fields, separators=(",", ":")).encode()).hexdigest()
+
+
+def delivery_target(cfg: Any, sub_id: str) -> str:
+    """Identify the saved destination without exposing its URL or signing reference."""
+    return _delivery_target(_get(_load(cfg), sub_id))
+
+
+def _delivery_subscription(cfg: Any, sub_id: str, expected_target: str | None) -> Dict[str, Any]:
+    state = _load(cfg)
+    rec = _get(state, sub_id)
+    if expected_target is not None and _delivery_target(rec) != expected_target:
+        raise WebhookError(DELIVERY_CHANGED_CODE,
+                           "The delivery target changed. Review it and confirm again.")
+    _require_delivery_enabled(state, rec)
+    return rec
+
+
 def test_delivery(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
                   confirmed: bool = False,
+                  expected_target: str | None = None,
                   timeout_s: float = DELIVERY_TIMEOUT_S) -> Dict[str, Any]:
     """Send a real signed test delivery to the subscription's URL."""
     if not confirmed:
         raise WebhookError(CONFIRM_CODE,
                            "a test delivery sends a real signed request; "
                            "explicit --confirm required")
-    state = _load(cfg)
-    rec = _get(state, sub_id)
-    _require_delivery_enabled(state, rec)
+    rec = _delivery_subscription(cfg, sub_id, expected_target)
     body = {"event": "webhook.test", "subscription": rec["id"],
             "test": True, "sent_at": _now()}
     out = _deliver(cfg, rec, body=body, event="webhook.test",
@@ -552,6 +572,7 @@ def test_delivery(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
 
 def retry_delivery(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
                    confirmed: bool = False,
+                   expected_target: str | None = None,
                    timeout_s: float = DELIVERY_TIMEOUT_S) -> Dict[str, Any]:
     """Re-issue a signed delivery when a prior delivery failed.
 
@@ -564,9 +585,7 @@ def retry_delivery(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
         raise WebhookError(CONFIRM_CODE,
                            "retrying a delivery sends a real signed request; "
                            "explicit --confirm required")
-    state = _load(cfg)
-    rec = _get(state, sub_id)
-    _require_delivery_enabled(state, rec)
+    rec = _delivery_subscription(cfg, sub_id, expected_target)
     history = deliveries(cfg, rec["id"], limit=200).get("deliveries", [])
     failed = [r for r in history if isinstance(r, dict)
               and r.get("verdict") == "FAILED"]
