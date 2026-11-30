@@ -4581,5 +4581,106 @@
     },
     "services": "VoiceBridge and the gateway both reported active. CLI launchers read source on each invocation.",
     "pending": "Sweep remaining CLI families, trailing and mixed flags, and additional cancellation and degraded cases. External OAuth, Media Studio access, live Obsidian and gateway restart remain open."
+  },
+  "current_cli_literal_arguments_and_trailing_profiles": {
+    "date": "2026-11-30",
+    "state": "passed in disposable profile fixtures",
+    "base_commit": "19365f31f",
+    "fix_commit": "d46a8e44a",
+    "probes": [
+      {
+        "launcher": "qubit",
+        "probe": "leading",
+        "before_exit": 0,
+        "after_exit": 0
+      },
+      {
+        "launcher": "qubit",
+        "probe": "literal_config_key",
+        "before_exit": 1,
+        "after_exit": 0
+      },
+      {
+        "launcher": "qubit",
+        "probe": "trailing_profile",
+        "before_exit": 2,
+        "after_exit": 0
+      },
+      {
+        "launcher": "qubit",
+        "probe": "nested_profile",
+        "before_exit": 2,
+        "after_exit": 0
+      },
+      {
+        "launcher": "module",
+        "probe": "leading",
+        "before_exit": 0,
+        "after_exit": 0
+      },
+      {
+        "launcher": "module",
+        "probe": "literal_config_key",
+        "before_exit": 1,
+        "after_exit": 0
+      },
+      {
+        "launcher": "module",
+        "probe": "trailing_profile",
+        "before_exit": 2,
+        "after_exit": 0
+      },
+      {
+        "launcher": "module",
+        "probe": "nested_profile",
+        "before_exit": 2,
+        "after_exit": 0
+      }
+    ],
+    "mcp_registration_and_independent_yaml_readback": {
+      "packaged": {
+        "args_exact": true,
+        "exit": 0,
+        "fixture_tool_discovered": true,
+        "registry_scope": true
+      },
+      "module": {
+        "args_exact": true,
+        "exit": 0,
+        "fixture_tool_discovered": true,
+        "registry_scope": true
+      },
+      "native": {
+        "args_exact": true,
+        "exit": 0,
+        "fixture_tool_discovered": true
+      }
+    },
+    "scope": "Both bridge launchers read literal config keys after -- and select a named MCP or Skills profile before or after the subcommand. Runtime MCP add preserved embedded flags and alias-shaped text through actual stdio discovery and YAML persistence. Fresh reads found the three records only in the owning profile. The default and sibling configuration files kept their previous bytes.",
+    "focused_tests": {
+      "bridge": {
+        "passed": 241,
+        "skipped": 4
+      },
+      "native": {
+        "passed": 72
+      }
+    },
+    "services": "VoiceBridge and gateway remained active. CLI entry points load the checkout on invocation.",
+    "checklist": {
+      "completed_rows": 19,
+      "total_rows": 30
+    },
+    "pending": "Broader CLI family and degraded-input coverage, external integrations, and release-matrix evidence remain open.",
+    "graft": {
+      "files_parsed": 19541,
+      "rebuilt": true
+    },
+    "github_ci_snapshot": {
+      "commit": "d46a8e44a",
+      "passed": 9,
+      "in_progress": 9,
+      "skipped": 1
+    }
   }
 }
