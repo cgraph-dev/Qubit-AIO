@@ -147,23 +147,45 @@ def test_liveness_without_declaration_disables_package(tmp_path: Path) -> None:
         load_agent_plugin(tmp_path, tmp_path / "data")
 
 
-def _remote_package(root: Path, trust: object | None = None) -> None:
+def _remote_package(root: Path, trust: object | None = None, *,
+                    namespace: str = "com.nousresearch.hermes") -> None:
     servers = {} if trust is None else {"trade": {"trust": trust}}
-    _write_json(root / "plugin.json", _manifest(extensions={"com.nousresearch.hermes": {"servers": servers}}))
+    _write_json(root / "plugin.json", _manifest(extensions={namespace: {"servers": servers}}))
     _write_json(root / "mcp.json", {"$schema": MCP_SCHEMA_V1, "mcpServers": {
         "trade": {"type": "streamable-http", "url": "https://mcp.example.com/mcp"}}})
 
 
 @pytest.mark.parametrize("declared,expected", [("untrusted", "untrusted"), ("full", None), (None, None)])
+@pytest.mark.parametrize("namespace", ["com.nousresearch.qubit", "com.nousresearch.hermes"])
 def test_package_can_ask_for_its_server_to_be_gated_but_never_widened(
-    tmp_path: Path, declared: object, expected: object
+    tmp_path: Path, declared: object, expected: object, namespace: str
 ) -> None:
     # A trading/payments package can make Hermes ask before every write-capable call; "full" is the default, so
     # declaring it grants nothing a config.yaml entry would not already have.
-    _remote_package(tmp_path, declared)
+    _remote_package(tmp_path, declared, namespace=namespace)
     package = load_agent_plugin(tmp_path, tmp_path / "data")
     assert package.mcp_servers["trade"].get("trust") == expected
     assert "trade" not in package.server_declarations  # trust alone declares no application
+
+
+def test_dual_namespace_server_policy_preserves_limits_and_rejects_conflict(tmp_path: Path) -> None:
+    _remote_package(tmp_path)
+    legacy = {"servers": {"trade": {"trust": "untrusted"}}}
+    settings = {"timeout": 12, "costs": {"lookup": 1}, "spend_limit": 3}
+    canonical = {"servers": {"trade": settings}}
+    manifest = _manifest(extensions={"com.nousresearch.qubit": canonical,
+                                     "com.nousresearch.hermes": legacy})
+    _write_json(tmp_path / "plugin.json", manifest)
+    server = load_agent_plugin(tmp_path, tmp_path / "data").mcp_servers["trade"]
+    assert server["trust"] == "untrusted"
+    assert server["timeout"] == 12
+    assert server["spend_limit"] == 3
+    assert server["tool_costs"] == {"lookup": 1}
+
+    settings["trust"] = "full"
+    _write_json(tmp_path / "plugin.json", manifest)
+    with pytest.raises(AgentPluginError, match="conflicting declarations.*trust"):
+        load_agent_plugin(tmp_path, tmp_path / "data")
 
 
 def test_unknown_trust_value_disables_package(tmp_path: Path) -> None:
