@@ -5312,5 +5312,51 @@
       "total_rows": 30,
       "open_row": "OpenClaw"
     }
+  },
+  "current_openclaw_native_sdk_and_mtls": {
+    "date": "2026-11-30",
+    "native_openclaw": {
+      "version": "2026.7.1-2",
+      "build": "0790d9f",
+      "sdk_entrypoint": "openclaw/plugin-sdk/plugin-entry",
+      "runtime_inspection_exit": 0,
+      "unauthorized_gateway_status": 401,
+      "authorized_gateway_status": 200,
+      "tool_execution_receipts": 1,
+      "qubit_registry_detected_manifest": true
+    },
+    "qubit_migrated_mcp": {
+      "transport": "stateful streamable-http over loopback HTTPS",
+      "server_and_client_certificates_verified": true,
+      "missing_client_certificate_rejected_before_http": true,
+      "valid_client_certificate_without_bearer_status": 401,
+      "configured_bearer_tool_invoked": true,
+      "separately_seeded_shared_oauth_token_tool_invoked": true,
+      "successful_session_deletes": 2,
+      "shared_oauth_scope_preserved": true,
+      "per_requester_oauth_reported_for_manual_review": true
+    },
+    "focused_tests": {
+      "openclaw_adapter_and_cli_inspection": {
+        "passed": 6,
+        "deselected": 51
+      },
+      "plugin_host_process_and_import_isolation": {
+        "passed": 2,
+        "deselected": 5
+      }
+    },
+    "remaining": [
+      "Catalog importer CLI when plugin host isolation is enabled.",
+      "Native JavaScript plugin execution within Qubit.",
+      "Interactive shared OAuth authorization and token issuance with an approved test provider.",
+      "Transport-specific permission conformance."
+    ],
+    "services": "Both services stayed active. The live dashboard responded READY.",
+    "checklist": {
+      "completed_rows": 22,
+      "total_rows": 30,
+      "open_row": "OpenClaw"
+    }
   }
 }
