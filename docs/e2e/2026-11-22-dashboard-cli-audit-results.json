@@ -3930,5 +3930,24 @@
       "live_obsidian_status": 404,
       "live_obsidian_code": "PLUGIN_NOT_FOUND"
     }
+  },
+  "current_openviking_isolated_store_recovery": {
+    "date": "2026-11-30",
+    "base": "cae49f072",
+    "fix": "83cc2d25e",
+    "checklist": "17 of 30 complete. The combined memory integration row remains open.",
+    "baseline": "A real memory search result from the fixture server was labeled memorie by Qubit. Newly submitted recovery receipts carried a legacy ID prefix.",
+    "environment": "Installed OpenViking 0.5.0 HTTP server, disposable workspace, two explicit fixture users, and loopback deterministic embedding and completion endpoints.",
+    "cli_and_agent": "The CLI imported and updated a resource and Qubit search and read returned the updated bytes. A private memory was written and reindexed through the CLI, recalled and deleted by Qubit, and absent in an independent CLI read and server search. The second user received PERMISSION_DENIED on the private memory read.",
+    "remember": "Qubit returned a submitted receipt and the provider committed the input into one archive. The CLI could still resolve the older receipt and resolved the new Qubit-prefixed receipt. The other fixture user could not read either session. The deterministic completion endpoint did not establish model-based extraction quality.",
+    "recovery": "After stopping the disposable server, Studio health became unavailable, the CLI health probe failed and the same Qubit provider instance returned an error. Restarting on the same workspace restored Studio health, CLI read-back, and agent search and read.",
+    "focused_tests": 7,
+    "remaining": "Dashboard resource actions against the external store, model-based extraction, and live Obsidian remain open.",
+    "deployment": {
+      "voicebridge": "READY",
+      "studio_ready": true,
+      "gateway_pid": 2603,
+      "active_agents": 1
+    }
   }
 }
