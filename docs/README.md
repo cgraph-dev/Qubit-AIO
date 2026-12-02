@@ -102,6 +102,9 @@ git show --diff-filter=D --name-only --format='' eafb54e26 | grep -c '^docs/'   
 | `REBRAND-EVIDENCE-2026-10-27.md` | D19 evidence framing rebrand — raw captures preserved |
 | `REBRAND-PROSE-2026-10-27.md` | D17/D18 prose cleanup — comments/docstrings only |
 | `REBRAND-WEBSITE-2026-10-27.md` | D16 vendored website rebrand — counts and exceptions |
+| `PARITY_PLAN.md` | 1:1 parity plan — HUD/Office, Workbench, browser extension |
+| `PARITY_STATUS.md` | Measured parity status — HUD, Workbench, browser extension |
+| `PARITY_LEDGER.md` | Per-file parity ledger report (regenerate; JSON is the data) |
 | `PLAN.md` | Qubit PLAN — where the real plan lives, and the rules for claiming progress |
 | `PORT-PLAN.md` | PORT PLAN — closing the upstream gap in finishable chunks |
 | `POST_RESTART_VERIFICATION_2026-10-10.md` | Post-Restart Verification + Health Baseline — 2026-10-10 |
@@ -179,3 +182,4 @@ done
 | `QUBIT-OFFICE-IMPROVEMENTS-2026.md` | 2026 release/UI/map/scale review — improvements, budgets, problems and technical choices |
 | `QUBIT-OFFICE-BROWSER-REVIEW.md` | Browser comparison — other builders, bad practices, corrections and sources |
 | `QUBIT-OFFICE-VS-HABBLAD.md` | Qubit Office vs Habblaud vs StarNet — designs, capability map and Qubit gaps |
+| `QUBIT-DIRECTION-AND-GAP-REVIEW.md` | Qubit direction and gap review — intended product, current state, missing pieces |

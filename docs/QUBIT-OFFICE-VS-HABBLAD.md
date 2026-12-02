@@ -576,6 +576,9 @@ of that runtime, not a view of someone else's sessions.
 
 ## 10. What is missing for Qubit
 
+For the broader intended-product review, the recovered archived contracts, and the full open
+register, see `docs/QUBIT-DIRECTION-AND-GAP-REVIEW.md`.
+
 This is the gap list the comparison produces, **not a parity debt**. A row is a real gap only when
 the capability is absent from Qubit, or exists but has no route/page. The "not gaps" list is just
 as important: several Habblaud/StarNet features are already in Qubit, and several others are
