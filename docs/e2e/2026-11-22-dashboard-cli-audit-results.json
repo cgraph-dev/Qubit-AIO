@@ -5627,5 +5627,46 @@
       "total_rows": 30,
       "open_row": "OpenClaw"
     }
+  },
+  "current_openclaw_nix_package": {
+    "date": "2026-12-02",
+    "implementation_commit": "67274c001",
+    "build_source": "Local checkout a05f0ff67bc457a52b436a85d3efd48c5e40252a with the three implementation fixes applied to the archived runtime.",
+    "nix": {
+      "version": "2.34.9",
+      "image_digest": "sha256:53b5ec518b696373829ea305c3c07a8c870113e44648c88ec484ef078550fd4f",
+      "target": "packages.x86_64-linux.minimal",
+      "build_exit": 0,
+      "output": "/nix/store/avn6bkh29s52hssg9mf3l7kq5irivspw-qubit-0.0.0",
+      "nested_sandbox": false,
+      "packaged_python": "3.14.6",
+      "release_identity": "Unstamped path build"
+    },
+    "resolved_failures": [
+      "Offline npm ENOTCACHED after removing overrides",
+      "TUI output path mismatch at package assembly",
+      "Bundled migration reader lookup through a symlinked Python environment"
+    ],
+    "wrapped_cli": {
+      "host_mode": true,
+      "json5_bom_previews": 2,
+      "apply_readback": true,
+      "restore_config_hash_matched": true,
+      "external_reader_executed": false,
+      "exit": 0
+    },
+    "focused_tests": {
+      "passed": 34,
+      "warnings": 1
+    },
+    "frozen_symbol_inventory": {
+      "production_missing": 0,
+      "test_missing": 2
+    },
+    "checklist": {
+      "completed_rows": 22,
+      "total_rows": 30,
+      "open_row": "OpenClaw"
+    }
   }
 }
