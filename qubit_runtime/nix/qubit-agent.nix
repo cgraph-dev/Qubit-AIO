@@ -192,7 +192,7 @@ let
       optional-mcps = toString bundledOptionalMcps;
     };
     frontends = {
-      tui = "${hermesTui}/lib/qubit-tui";
+      tui = "${hermesTui}/lib/hermes-tui";
       web = toString hermesWeb;
     };
     ref = if dirty then null else rev;

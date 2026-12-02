@@ -18,7 +18,8 @@ from qubit_cli.setup import (Colors, color, print_header, print_info, print_succ
 
 logger = logging.getLogger(__name__)
 
-PROJECT_ROOT = Path(__file__).parent.parent.resolve()
+# Sealed Nix environments may link individual module files into site-packages.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 # Owner decision #21 (2026-09-23): `qubit-migration` is the canonical migration
 # skill. The retired `openclaw-migration` frame is retained as a read-old
