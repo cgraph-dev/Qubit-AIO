@@ -5904,5 +5904,181 @@
       "row": "Cross-platform and release",
       "status": "in progress"
     }
+  },
+  "continuation_prompt_row_reconciliation_2026_12_03": {
+    "source": "Numbered by top-level checkbox order in qubit-vscode-continuation-prompt.md. Completion uses the demonstrated scope of the continuation audit.",
+    "completed_rows": 21,
+    "open_rows": 9,
+    "total_rows": 30,
+    "count_correction": [
+      {
+        "number": 10,
+        "reason": "The 2026-11-24 coverage table counted session history. The 2026-11-28 browser archive and recovery evidence counted that row again."
+      },
+      {
+        "number": 16,
+        "reason": "The 2026-11-25 Logs, Files, Reports and Analytics evidence counted the row. The 2026-11-29 expanded analytics evidence counted it again."
+      }
+    ],
+    "rows": [
+      {
+        "number": 1,
+        "title": "Linux packaged wheel",
+        "status": "complete"
+      },
+      {
+        "number": 2,
+        "title": "Installed chat and streaming",
+        "status": "complete"
+      },
+      {
+        "number": 3,
+        "title": "Restart, populated-state upgrade, rollback and backup",
+        "status": "complete"
+      },
+      {
+        "number": 4,
+        "title": "Authorization and data handling",
+        "status": "complete"
+      },
+      {
+        "number": 5,
+        "title": "Gateway readiness and process recovery",
+        "status": "complete"
+      },
+      {
+        "number": 6,
+        "title": "Structured artifact and CI evidence",
+        "status": "complete"
+      },
+      {
+        "number": 7,
+        "title": "Deployed Chat and Workbench lifecycle",
+        "status": "complete"
+      },
+      {
+        "number": 8,
+        "title": "Named gateway ownership and emergency stop",
+        "status": "complete"
+      },
+      {
+        "number": 9,
+        "title": "Named chat images, per-turn settings and retry",
+        "status": "complete"
+      },
+      {
+        "number": 10,
+        "title": "Session history and maintenance",
+        "status": "complete"
+      },
+      {
+        "number": 11,
+        "title": "Provider-aware model picker",
+        "status": "complete"
+      },
+      {
+        "number": 12,
+        "title": "Terminal model handoff and fallback",
+        "status": "complete"
+      },
+      {
+        "number": 13,
+        "title": "Dashboard route and action audit",
+        "status": "open"
+      },
+      {
+        "number": 14,
+        "title": "Seven dashboard defect rechecks",
+        "status": "complete"
+      },
+      {
+        "number": 15,
+        "title": "Config, Keys and Approvals",
+        "status": "open"
+      },
+      {
+        "number": 16,
+        "title": "Logs, Files, Reports and Analytics",
+        "status": "complete"
+      },
+      {
+        "number": 17,
+        "title": "Cron and scheduler lifecycle",
+        "status": "complete"
+      },
+      {
+        "number": 18,
+        "title": "System, Gateway, Channels, Webhooks, Pairing and Devices",
+        "status": "open"
+      },
+      {
+        "number": 19,
+        "title": "Profiles, workspace, boards, agents, operations and achievements",
+        "status": "open"
+      },
+      {
+        "number": 20,
+        "title": "MCP and toolsets",
+        "status": "complete"
+      },
+      {
+        "number": 21,
+        "title": "Named-profile MCP policy and schema behavior",
+        "status": "complete"
+      },
+      {
+        "number": 22,
+        "title": "Plugins and Markdown skills",
+        "status": "open"
+      },
+      {
+        "number": 23,
+        "title": "OpenViking, Obsidian and Graft",
+        "status": "open"
+      },
+      {
+        "number": 24,
+        "title": "Expanded CLI behavior",
+        "status": "open"
+      },
+      {
+        "number": 25,
+        "title": "Hermes compatibility",
+        "status": "open"
+      },
+      {
+        "number": 26,
+        "title": "OpenClaw compatibility",
+        "status": "complete"
+      },
+      {
+        "number": 27,
+        "title": "OpenJarvis compatibility",
+        "status": "complete"
+      },
+      {
+        "number": 28,
+        "title": "PicoClaw compatibility",
+        "status": "complete"
+      },
+      {
+        "number": 29,
+        "title": "Portable Agent Plugins",
+        "status": "complete"
+      },
+      {
+        "number": 30,
+        "title": "Cross-platform and release engineering",
+        "status": "open"
+      }
+    ],
+    "windows_follow_up": {
+      "run": 46998098420,
+      "historical_job": 143882911942,
+      "historical_report_cases": 11,
+      "historical_setup_errors": 11,
+      "observed_error": "git rev-parse of d04056d609bb53530843a6c630493243b2ebdc24 failed with exit 128 (unknown revision).",
+      "other_shards_at_check": "4 in progress"
+    }
   }
 }
