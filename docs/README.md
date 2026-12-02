@@ -183,3 +183,4 @@ done
 | `QUBIT-OFFICE-BROWSER-REVIEW.md` | Browser comparison — other builders, bad practices, corrections and sources |
 | `QUBIT-OFFICE-VS-HABBLAD.md` | Qubit Office vs Habblaud vs StarNet — designs, capability map and Qubit gaps |
 | `QUBIT-DIRECTION-AND-GAP-REVIEW.md` | Qubit direction and gap review — intended product, current state, missing pieces |
+| `QUBIT-ONE-PAGE-STATUS.md` | Qubit one-page status — what works, what doesn't, fix order |
