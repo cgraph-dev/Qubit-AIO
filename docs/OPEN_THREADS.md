@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**OpenClaw OAuth follow-up (2026-12-02).** Interactive shared OAuth passed against a loopback provider, including browser decline, approval and cold token reuse. Review the OpenClaw JavaScript execution boundary inside Qubit and verify the full Nix build on a Nix runner. A third-party OAuth provider, if used, still needs an approved test account. [OAuth evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **OpenClaw packaged importer follow-up (2026-12-01).** The wheel passed in managed Python 3.14.9 from outside the checkout. The sealed layout passed after setuptools staged the reader and catalog next to the runtime. Continue a full Nix build on a Nix runner, JavaScript execution inside Qubit, and interactive OAuth authorization with an approved test provider. [Packaging evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **OpenClaw probe-alias follow-up (2026-12-01).** The importer preserves source order for colliding server prefixes. Older imports with colliding server names need a fresh migration to capture the original assignment. Continue JavaScript execution inside Qubit, interactive OAuth authorization, and installed packaging with the host isolated. The live gateway still had one active agent at verification. [Alias evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
