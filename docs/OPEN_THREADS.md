@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Hermes live provider follow-up (2026-12-02).** Hermes-style Streamable HTTP authentication passed for a configured bearer and shared OAuth with PKCE. Both historical xAI provider modules passed authenticated HTTP against a synthetic endpoint. The row still needs a call to an approved external provider test destination with a defined credential scope. [Hermes authentication evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Hermes provider and MCP follow-up (2026-12-02).** The pinned Python plugin lifecycle, Markdown read-back and xAI web provider imports passed. Continue with a real provider call against an approved test destination and with Hermes-specific remote MCP authentication. [Hermes evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **OpenClaw continuation row closed (2026-12-02).** The verified host supports explicitly selected tool-only JavaScript packages with Node and bubblewrap on Linux. Broader SDK capabilities and full-feature cross-platform Nix builds remain outside this fixture evidence. Continue remaining Hermes and release checks. [OpenClaw host evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)

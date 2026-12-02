@@ -5780,5 +5780,43 @@
       "row": "Hermes",
       "status": "in progress"
     }
+  },
+  "hermes_remote_mcp_auth_and_provider_http_2026_12_02": {
+    "runtime_commit": "e85c89b6ab68843701504e40f38e8a6530238a00",
+    "worktree_commit": "082b0b28a",
+    "environment": "Linux checkout launcher, isolated homes and fresh subprocesses, synthetic credentials, no provider account. Network destinations limited to loopback in both probes.",
+    "mcp": {
+      "configuration": "Hermes-format mcp_servers with native Streamable HTTP, auth: oauth and Authorization cases. Copied the compatible config into a disposable Qubit profile after a read-only source preview.",
+      "entry_points": [
+        "qubit agent mcp inspect-source hermes --source-config",
+        "python -m voicebridge mcp login --confirm",
+        "MCPServerTask using the hermes_cli.mcp_config alias"
+      ],
+      "oauth_callback": "Local HTTP client followed the fixture authorization redirect through the real CLI callback.",
+      "metadata_preview_redacted": true,
+      "source_config_byte_exact": true,
+      "hermes_config_module_identity": true,
+      "static_bearer_call": true,
+      "pkce_code_exchanges": 1,
+      "cold_oauth_tool_call": true,
+      "mode_0600": true,
+      "sibling_authenticated_sessions": 0,
+      "authorized_tool_calls": 2
+    },
+    "xai_web_provider": {
+      "historical_provider_modules": 2,
+      "bearer_authenticated_http_calls": 2,
+      "request_payload_and_result_verified": true,
+      "endpoint": "synthetic loopback",
+      "external_provider_call": "Pending a named, approved test destination and credential scope.",
+      "unpinned_external_service_access": false
+    },
+    "services": "Local gateway and VoiceBridge active. Dashboard health READY.",
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "row": "Hermes",
+      "status": "in progress"
+    }
   }
 }
