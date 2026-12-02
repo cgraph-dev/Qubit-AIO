@@ -5568,5 +5568,40 @@
       "total_rows": 30,
       "open_row": "OpenClaw"
     }
+  },
+  "current_openclaw_interactive_shared_oauth": {
+    "date": "2026-12-02",
+    "implementation_commit": "8ea83ed56",
+    "scope": "Public Qubit launcher, Chromium and disposable loopback provider with synthetic credentials.",
+    "browser_consent": {
+      "declined_before_fix_exit": 0,
+      "declined_after_fix_exit": 1,
+      "decline_stored_no_token": true,
+      "approved_exit": 0,
+      "issued_tokens": 1,
+      "pkce_exchange_verified": true,
+      "migrated_scope_preserved": true,
+      "fresh_process_invoked_mcp_tool": true,
+      "owner_token_mode": "0600",
+      "sibling_token_absent": true,
+      "per_requester_oauth_reported_for_manual_review": true
+    },
+    "focused_tests": {
+      "passed": 81
+    },
+    "dashboard_oauth_backend_fixture": {
+      "passed_checks": 34,
+      "scope": "Production session functions, real HTTP, real disk persistence"
+    },
+    "frozen_symbol_inventory": {
+      "production_missing": 0,
+      "test_missing": 2
+    },
+    "services": "Both services active. Dashboard READY. The CLI change required no restart.",
+    "checklist": {
+      "completed_rows": 22,
+      "total_rows": 30,
+      "open_row": "OpenClaw"
+    }
   }
 }
