@@ -969,11 +969,12 @@ def _reauth_oauth_server(name: str, server_config: dict, *, flow: str | None = N
         return False
 
 
-def cmd_mcp_login(args):
+def cmd_mcp_login(args) -> int:
     """Run an explicit browser or device authorization for an OAuth-based MCP server."""
     cfg = _lookup_server(args.name, _get_mcp_servers())
-    if cfg is not None:
-        _reauth_oauth_server(args.name, cfg, flow=getattr(args, "flow", None))
+    if cfg is None:
+        return 2
+    return 0 if _reauth_oauth_server(args.name, cfg, flow=getattr(args, "flow", None)) else 1
 
 
 def cmd_mcp_reauth(args):
