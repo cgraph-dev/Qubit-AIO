@@ -75,6 +75,7 @@ NPM_LOCKFILE_VERSION = "10.9.8"
 NPM_WEBSITE_VERSION = "11.17.0"
 NPM_LOCKFILE_DIRS = (
     "frontend/qubit-web",
+    "frontend/qubit-shared",
     "qubit_runtime",
     "qubit_runtime/scripts/whatsapp-bridge",
 )
