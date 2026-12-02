@@ -5603,5 +5603,29 @@
       "total_rows": 30,
       "open_row": "OpenClaw"
     }
+  },
+  "current_openclaw_brokered_javascript_invocation": {
+    "date": "2026-12-02",
+    "baseline_head": "5518d668e",
+    "openclaw_version": "2026.7.1-2",
+    "scope": "Authenticated disposable Qubit dashboard, HTTP MCP fixture relay and separate loopback OpenClaw gateway.",
+    "gateway_missing_token_status": 401,
+    "initial_approval_required_status": 409,
+    "wrong_profile_approval_rejected": true,
+    "changed_arguments_rejected": true,
+    "replayed_approval_rejected": true,
+    "declined_approval_rejected": true,
+    "authenticated_broker_call_status": 200,
+    "independent_javascript_receipts": 1,
+    "remaining": [
+      "Qubit-managed JavaScript plugin host",
+      "Full Nix build"
+    ],
+    "services": "Dashboard READY. Live gateway remained active with one agent.",
+    "checklist": {
+      "completed_rows": 22,
+      "total_rows": 30,
+      "open_row": "OpenClaw"
+    }
   }
 }
