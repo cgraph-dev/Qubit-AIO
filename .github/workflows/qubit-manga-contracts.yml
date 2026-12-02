@@ -10,6 +10,8 @@ on:
       - 'frontend/qubit-web/src/components/**'
       - 'frontend/qubit-web/package.json'
       - 'frontend/qubit-web/package-lock.json'
+      - 'frontend/qubit-shared/package.json'
+      - 'frontend/qubit-shared/package-lock.json'
       - '.github/workflows/qubit-manga-contracts.yml'
   push:
     branches: [main]
@@ -21,6 +23,8 @@ on:
       - 'frontend/qubit-web/src/components/**'
       - 'frontend/qubit-web/package.json'
       - 'frontend/qubit-web/package-lock.json'
+      - 'frontend/qubit-shared/package.json'
+      - 'frontend/qubit-shared/package-lock.json'
       - '.github/workflows/qubit-manga-contracts.yml'
   workflow_dispatch:
 
@@ -42,13 +46,15 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: frontend/qubit-web/package-lock.json
+          cache-dependency-path: |
+            frontend/qubit-web/package-lock.json
+            frontend/qubit-shared/package-lock.json
       - name: Install web dependencies
         working-directory: frontend/qubit-web
         run: npm ci --legacy-peer-deps --no-audit --no-fund
       - name: Install shared dependencies
         working-directory: frontend/qubit-shared
-        run: npm install --include=dev --legacy-peer-deps --no-audit --no-fund --no-package-lock
+        run: npm ci --include=dev --legacy-peer-deps --no-audit --no-fund
       - name: Run Manga UI contracts
         working-directory: frontend/qubit-web
         run: npm run test -- src/manga-skin/
