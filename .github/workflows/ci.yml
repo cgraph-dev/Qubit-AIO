@@ -60,6 +60,7 @@ jobs:
           set -euo pipefail
           for dir in \
             frontend/qubit-web \
+            frontend/qubit-shared \
             qubit_runtime \
             qubit_runtime/scripts/whatsapp-bridge; do
             if [ ! -f "$dir/package-lock.json" ]; then
@@ -179,7 +180,9 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: frontend/qubit-web/package-lock.json
+          cache-dependency-path: |
+            frontend/qubit-web/package-lock.json
+            frontend/qubit-shared/package-lock.json
       - name: Install dashboard dependencies
         working-directory: frontend/qubit-web
         run: npm ci --legacy-peer-deps --no-audit --no-fund
@@ -187,10 +190,9 @@ jobs:
         # qubit-web's tsconfig includes ../qubit-shared/src and those modules
         # import react/lucide-react. Module resolution walks up from the shared
         # source tree, so a clean clone needs frontend/qubit-shared/node_modules
-        # even though the package itself is a link. Its versions are pinned in
-        # package.json; do not write a lockfile into the checkout.
+        # even though the package itself is a link.
         working-directory: frontend/qubit-shared
-        run: npm install --include=dev --legacy-peer-deps --no-audit --no-fund --no-package-lock
+        run: npm ci --include=dev --legacy-peer-deps --no-audit --no-fund
       - name: Typecheck
         working-directory: frontend/qubit-web
         run: npm run typecheck
