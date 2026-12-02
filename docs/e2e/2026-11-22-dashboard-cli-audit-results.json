@@ -5818,5 +5818,43 @@
       "row": "Hermes",
       "status": "in progress"
     }
+  },
+  "current_release_frontend_lockfile_and_hosted_platforms_2026_12_03": {
+    "dashboard_build_commit": "f1e51171a2b16841624aea5e604394029b635710",
+    "local_ci_lockfile_preflight_commit": "8d119adaab6df314dea60d0861e726b0270a3fe6",
+    "build": {
+      "command": "NODE_ENV=production npm_config_omit=dev bash scripts/build_dashboard.sh",
+      "node": "22.22.3",
+      "npm": "10.9.8",
+      "checkout_clean_before_and_after": true,
+      "web_and_shared_lockfile_sha256_unchanged": true,
+      "dashboard_output_and_clean_source_stamp": true,
+      "node_modules_removed_after_build": true
+    },
+    "focused_checks": {
+      "local_ci_pytest_passed": 20,
+      "bash_syntax": true,
+      "actionlint": true
+    },
+    "hosted_baseline": {
+      "commit": "8027a03cc95302ab907cd923e66a86c64ac00064",
+      "qualification_run": 46876504972,
+      "linux_frontend_and_unsigned_artifact_qualification": "success",
+      "macos_launchd_job": "cancelled before any step started",
+      "windows_ci_run": 46874128081,
+      "windows_ci": "success",
+      "e2e_run": 46874128254,
+      "e2e_shards_passed": 8,
+      "windows_install_update_run": 46867606501,
+      "windows_install_update_commit": "8580aecb3328f81d3235d3365c9165b8b659fce4",
+      "windows_install_update": "cancelled in the install/update pytest step near the one-hour job limit. The crash-cell manifest check was skipped."
+    },
+    "services": "Local gateway and VoiceBridge active. Dashboard health READY. Verification built in a separate checkout.",
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "row": "Cross-platform and release",
+      "status": "in progress"
+    }
   }
 }
