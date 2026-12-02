@@ -28,6 +28,10 @@ def build_mcp_parser(subparsers, *, cmd_mcp: Callable) -> None:
     mcp_sub = mcp_parser.add_subparsers(dest="mcp_action")
     add_source_preview(mcp_sub, kind="MCP servers", path_flag="--source-config")
 
+    host = mcp_sub.add_parser("host-openclaw", help="Host selected OpenClaw JavaScript tools over stdio")
+    host.add_argument("--plugin", required=True, help="Local plugin directory with its pinned SDK installed")
+    host.add_argument("--tool", required=True, action="append", help="Declared tool to expose (repeatable)")
+
     mcp_serve_p = mcp_sub.add_parser(
         "serve", help="Run Qubit as an MCP server (expose conversations to other agents)")
     mcp_serve_p.add_argument(
