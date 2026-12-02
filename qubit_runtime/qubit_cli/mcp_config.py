@@ -1141,6 +1141,9 @@ _MCP_USAGE = (
 def mcp_command(args):
     """Main dispatcher for ``qubit mcp`` subcommands."""
     action = getattr(args, "mcp_action", None)
+    if action == "host-openclaw":
+        from qubit_cli.openclaw_tool_host import run_openclaw_tool_host
+        return run_openclaw_tool_host(args)
     if action == "serve":
         from mcp_serve import run_mcp_server
         run_mcp_server(verbose=getattr(args, "verbose", False))
