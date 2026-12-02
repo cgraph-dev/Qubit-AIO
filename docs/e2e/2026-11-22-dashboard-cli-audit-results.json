@@ -5856,5 +5856,53 @@
       "row": "Cross-platform and release",
       "status": "in progress"
     }
+  },
+  "current_windows_install_update_matrix_2026_12_03": {
+    "workflow_commit": "c18f2dde9119f39c6df9e756ce2dcbf0b58cfe81",
+    "prior_hosted_evidence": {
+      "recent_runs_checked": 40,
+      "cancelled": 40,
+      "inspected_run": 46867606501,
+      "inspected_job": 143442477224,
+      "last_active_step": "Run Windows install + update E2E",
+      "retained_artifacts": 0
+    },
+    "local_evidence": {
+      "actionlint": "passed",
+      "workflow_policy_tests_passed": 22,
+      "focused_crash_oracle_and_dispatch_tests_passed": 40,
+      "powershell_test_file_selection": {
+        "shards": 5,
+        "files": 13,
+        "duplicates": 0,
+        "omissions": 0
+      },
+      "manifest_cases": {
+        "complete": "accepted",
+        "partial": "rejected",
+        "failed": "rejected",
+        "empty": "rejected"
+      }
+    },
+    "historical_fixture": {
+      "pinned_commit": "d04056d609bb53530843a6c630493243b2ebdc24",
+      "available_in_upstream_hermes": true,
+      "qubit_aio_and_production_commit_lookup": "HTTP 422 No commit found"
+    },
+    "hosted": {
+      "run": 46998098420,
+      "status_at_observation": "in progress",
+      "shards_started": 5,
+      "preceding_linux_qualification": {
+        "run": 46993030629,
+        "status": "success"
+      }
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "row": "Cross-platform and release",
+      "status": "in progress"
+    }
   }
 }
