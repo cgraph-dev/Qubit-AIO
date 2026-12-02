@@ -733,6 +733,7 @@ qubit_cli = [
   "_vendor/json5/LICENSE",
   "observability/schemas/*.json",
   "data/*.json",
+  "data/openclaw_tool_worker.mjs",
   "data/plugin-catalog/*.yaml",
   "local_runtime/*.json",
 ]
