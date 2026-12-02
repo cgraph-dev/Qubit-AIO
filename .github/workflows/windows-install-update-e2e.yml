@@ -21,15 +21,21 @@ concurrency:
 
 jobs:
   install-update:
-    name: Windows install + update E2E
+    name: Windows install + update E2E (${{ matrix.suite }})
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 105
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [crash, historical, general-0, general-1, general-2]
     defaults:
       run:
         shell: pwsh
         working-directory: qubit_runtime
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
       - name: Set up Python 3.12
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
@@ -42,15 +48,36 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[test]" pytest psutil pyyaml pathspec
       - name: Run Windows install + update E2E
+        timeout-minutes: 85
         env:
+          QUBIT_WINDOWS_SUITE: ${{ matrix.suite }}
           HERMES_E2E_STRICT_ACCEPTANCE: ${{ inputs.strict_acceptance }}
           HERMES_E2E_ARTIFACTS: ${{ runner.temp }}/qubit-e2e-artifacts
           HERMES_E2E_WINDOWS_INSTALL: "1"
           QUBIT_E2E_WINDOWS_INSTALL: "1"
-        run: >
-          python -m pytest -q -p no:cacheprovider -m platforms
-          tests/e2e/core/windows_update/
+        run: |
+          $suiteRoot = "tests/e2e/core/windows_update"
+          $crash = "test_crash_cells.py"
+          $historical = "test_upgrade_over_old_gateway.py"
+          if ($env:QUBIT_WINDOWS_SUITE -eq "crash") {
+            $files = @("$suiteRoot/$crash")
+          } elseif ($env:QUBIT_WINDOWS_SUITE -eq "historical") {
+            $files = @("$suiteRoot/$historical")
+          } elseif ($env:QUBIT_WINDOWS_SUITE -match "^general-([0-2])$") {
+            $shard = [int]$Matches[1]
+            $general = @(Get-ChildItem -LiteralPath $suiteRoot -Filter "test_*.py" -File |
+              Where-Object { $_.Name -notin @($crash, $historical) } | Sort-Object Name)
+            $files = @(for ($i = $shard; $i -lt $general.Count; $i += 3) { $general[$i].FullName })
+          } else {
+            throw "Unknown Windows test shard: $env:QUBIT_WINDOWS_SUITE"
+          }
+          if ($files.Count -eq 0) { throw "No tests selected for $env:QUBIT_WINDOWS_SUITE" }
+          $files | ForEach-Object { Write-Host "Selected: $_" }
+          New-Item -ItemType Directory -Force -Path $env:HERMES_E2E_ARTIFACTS | Out-Null
+          $report = Join-Path $env:HERMES_E2E_ARTIFACTS "junit.xml"
+          python -m pytest -vv -ra --durations=10 -p no:cacheprovider -m platforms "--junitxml=$report" @files
       - name: Every crash cell ran
+        if: matrix.suite == 'crash' && !cancelled()
         env:
           HERMES_E2E_ARTIFACTS: ${{ runner.temp }}/qubit-e2e-artifacts
         run: |
@@ -59,6 +86,19 @@ jobs:
           if (-not (Test-Path -LiteralPath $manifest)) {
             throw "the crash journey did not publish its manifest at $manifest"
           }
-          $failed = @(Get-Content -LiteralPath $manifest | Where-Object { $_ -match ': failed$' })
-          if ($failed.Count -gt 0) { throw "crash cell(s) did not run to a verdict: $($failed -join '; ')" }
+          $lines = @(Get-Content -LiteralPath $manifest)
+          $expected = @("install", "installed", "mid_fetch", "tree_moved", "desktop_handoff",
+                        "orphaned_update", "mid_git", "mid_git_bootstrap")
+          $missing = @($expected | Where-Object { ('{0}: ok' -f $_) -cnotin $lines })
+          if ($missing.Count -gt 0) { throw "Missing or failed crash cell(s): $($missing -join ', ')" }
           Write-Host (Get-Content -LiteralPath $manifest -Raw)
+      - name: Upload Windows test results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: windows-install-update-${{ matrix.suite }}
+          path: |
+            ${{ runner.temp }}/qubit-e2e-artifacts/junit.xml
+            ${{ runner.temp }}/qubit-e2e-artifacts/crash-cells-ran.txt
+          if-no-files-found: warn
+          retention-days: 7
