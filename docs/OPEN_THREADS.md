@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Nix OpenClaw follow-up (2026-12-02).** The minimal x86-64 Linux Nix package and isolated importer passed in the official Nix container. The full feature and cross-platform Nix matrix and Qubit-managed JavaScript host remain open. [Nix build evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **OpenClaw JavaScript follow-up (2026-12-02).** The Qubit broker reached a native SDK tool through an explicitly configured fixture relay. Continue the Qubit-managed JavaScript host and full Nix build. The fixture relay establishes the execution boundary and remains outside the shipped product. [Brokered invocation evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **OpenClaw OAuth follow-up (2026-12-02).** Interactive shared OAuth passed against a loopback provider, including browser decline, approval and cold token reuse. Review the OpenClaw JavaScript execution boundary inside Qubit and verify the full Nix build on a Nix runner. A third-party OAuth provider, if used, still needs an approved test account. [OAuth evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
