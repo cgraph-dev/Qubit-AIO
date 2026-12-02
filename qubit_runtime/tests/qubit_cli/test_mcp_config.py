@@ -751,7 +751,7 @@ class TestMcpLogin:
     def test_login_rejects_unknown_server(self, tmp_path, capsys):
         _seed_config(tmp_path, {})
         from qubit_cli.mcp_config import cmd_mcp_login
-        cmd_mcp_login(_make_args(name="ghost"))
+        assert cmd_mcp_login(_make_args(name="ghost")) == 2
         out = capsys.readouterr().out
         assert "not found" in out
 
@@ -779,7 +779,7 @@ class TestMcpLogin:
         # No token file is created → _oauth_tokens_present() returns False.
         from qubit_cli.mcp_config import cmd_mcp_login
 
-        cmd_mcp_login(_make_args(name="googledrive"))
+        assert cmd_mcp_login(_make_args(name="googledrive")) == 1
         out = capsys.readouterr().out
 
         assert "no OAuth token was obtained" in out
@@ -810,7 +810,7 @@ class TestMcpLogin:
 
         from qubit_cli.mcp_config import cmd_mcp_login
 
-        cmd_mcp_login(_make_args(name="realserver"))
+        assert cmd_mcp_login(_make_args(name="realserver")) == 0
         out = capsys.readouterr().out
 
         assert "Authenticated — 3 tool(s) available" in out
