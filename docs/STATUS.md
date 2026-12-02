@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**OpenClaw continuation row closed (2026-12-02).** The Linux OpenClaw tool host loaded the pinned SDK in an isolated Node process. The checkout launcher and installed wheel discovered and invoked a declared tool. The dashboard approved the same host's invocation and rejected edited arguments, cross-profile use, cancellation and replay. Forty-five focused tests passed. Twenty-three of thirty continuation rows are complete. [OpenClaw host evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Linux Nix package and OpenClaw host-mode migration (2026-12-02).** The minimal Linux Nix package built after fixes for offline npm overrides, the TUI install path and the migration reader's package lookup. The wrapped CLI passed JSON5 preview, apply and byte-for-byte config restore in a disposable profile with host isolation enabled. Thirty-four focused tests passed. The checklist remains twenty-two of thirty rows. [Nix build evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Brokered OpenClaw JavaScript invocation (2026-12-02).** An authenticated Qubit dashboard request used the existing MCP approval path and reached one real OpenClaw SDK tool through a disposable loopback relay. Wrong-profile, changed-argument, cancelled and replayed confirmations produced zero additional executions. The tool ran in the separate OpenClaw process. The checklist remains twenty-two of thirty rows. [Brokered invocation evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
