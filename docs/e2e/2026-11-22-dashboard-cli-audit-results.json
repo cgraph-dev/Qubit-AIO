@@ -5709,5 +5709,76 @@
       "Cross-platform builds and lifecycle hooks are outside the measured JavaScript host surface.",
       "The Nix minimal package was built for the importer; this host still requires Linux bubblewrap."
     ]
+  },
+  "hermes_pinned_python_plugin_and_markdown_2026_12_02": {
+    "runtime_source": "6971938fbb07174fd2cb841e27ab225c21a46495",
+    "worktree_commit": "f8871444f30039723056b62fd70efda088c99ac7",
+    "environment": "Disposable profile on Linux using the checkout VoiceBridge launcher and managed Python 3.14.9 for plugin dependency admission. Local Git mirrors preserve the upstream blobs and have fixture-specific commit IDs. Runtime probes used the Qubit dispatchers with no provider credentials.",
+    "upstream": {
+      "repository": "NousResearch/hermes-agent",
+      "earlier": {
+        "tag": "v2026.9.14",
+        "commit": "345cd2b057a452236de401d3534b8502a7465e8d",
+        "disk_cleanup_entry_blob": "6320d8bccbd75082b05d7ef951aac2d216fcb4bd",
+        "disk_cleanup_helper_blob": "a42479c690eb63332a58a4e0ab60ce0ceacf4a24",
+        "disk_cleanup_manifest_blob": "fe005c88491b067250d8f667fb51bca218a1976b",
+        "xai_web_provider_blob": "693a8e881492182ff0e71072bac25a8c658d2ef9",
+        "skill_version": "2.0.0",
+        "skill_blob": "1209c3411ccfe64fb4c0054fd1dafe6461ca9520"
+      },
+      "later": {
+        "commit": "bd0affe5e5f723579df8902852f5d0c47795f355",
+        "disk_cleanup_entry_blob": "9446fa27b0868f93d429770c89d378915d64a8a6",
+        "disk_cleanup_helper_blob": "faea158d4526b0e9ca4aa035cc1ce569285ae49f",
+        "disk_cleanup_manifest_blob": "5643e23bfc63df7c2d34f882742784a0827c378c",
+        "xai_web_provider_blob": "18b12fc09d31ff096ff5f53589f68d8a75ea05f7",
+        "skill_version": "2.1.0",
+        "skill_blob": "24c20b8a1b74fefefba5897e6112eeaf79cfc6db"
+      }
+    },
+    "plugin": {
+      "path": "plugins/disk-cleanup",
+      "pinned_install_disabled": true,
+      "enable": true,
+      "invoke_slash_status": true,
+      "registered_post_tool_and_session_end_cleaned_disposable_file": true,
+      "later_pre_tool_preserves_existing_file": true,
+      "ordinary_pinned_update_exit": 1,
+      "explicit_pin_reinstall_update": true,
+      "disable_removed_slash_registration": true,
+      "rollback_exact_source_and_runtime_behavior": true,
+      "remove_deleted_installed_tree_and_slash_registration": true,
+      "module_identity": [
+        "hermes_cli/qubit_cli",
+        "hermes_constants/qubit_constants"
+      ]
+    },
+    "skill": {
+      "path": "skills/software-development/requesting-code-review/SKILL.md",
+      "foreign_source_metadata_only_preview": true,
+      "profile_cli_byte_exact_readback_both_versions": true,
+      "staged_from_verified_files_into_separate_profiles": true
+    },
+    "provider": {
+      "path": "plugins/web/xai/provider.py",
+      "earlier": {
+        "foreign_import": true,
+        "local_config_read": true
+      },
+      "later": {
+        "foreign_import": true,
+        "local_config_read": true
+      },
+      "config_module_identity": "hermes_cli.config is qubit_cli.config",
+      "live_provider_call": "Pending an approved test destination and scope.",
+      "remote_mcp_authentication": "Pending Hermes-specific end-to-end evidence."
+    },
+    "services": "Local gateway and VoiceBridge active. Dashboard health READY.",
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "row": "Hermes",
+      "status": "in progress"
+    }
   }
 }
