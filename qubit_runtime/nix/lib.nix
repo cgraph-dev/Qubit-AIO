@@ -212,11 +212,12 @@ let
   # keep in sync with it.
   npmDeps = importNpmLock.importNpmLock {
     npmRoot = npmDepsSrc;
-    # The lock already records override resolutions. importNpmLock changes
-    # direct specs to file:/nix/store tarballs, which conflict with the
-    # original semver overrides (EOVERRIDE). Drop them only from this offline
-    # build manifest; the hook restores the repository manifest afterwards.
-    package = builtins.removeAttrs rootPackageJson [ "overrides" ];
+    # Keep transitive overrides so npm can validate the pinned dependency tree
+    # offline. Match the root js-yaml dependency by reference because
+    # importNpmLock rewrites its spec to a local tarball before npm ci.
+    package = rootPackageJson // {
+      overrides = rootPackageJson.overrides // { "js-yaml@^4" = "$js-yaml"; };
+    };
   };
 
   # Build a per-package npm source: workspace resolution files + the
