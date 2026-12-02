@@ -5668,5 +5668,46 @@
       "total_rows": 30,
       "open_row": "OpenClaw"
     }
+  },
+  "current_openclaw_managed_javascript_tools": {
+    "date": "2026-12-02",
+    "implementation_commit": "8580aecb3",
+    "scope": "Linux tool-only Node host with bubblewrap, verified against OpenClaw SDK 2026.7.1-2.",
+    "checkout_stdio": {
+      "tool_discovery": true,
+      "tool_call": true,
+      "unselected_tool_rejected": true
+    },
+    "installed_voicebridge_wheel": {
+      "python": "3.14.9",
+      "worker_resource_present": true,
+      "tool_discovery_and_invocation": true
+    },
+    "dashboard_broker": {
+      "profile_scoped_approval": true,
+      "changed_arguments_rejected": true,
+      "replay_rejected": true,
+      "decline_rejected": true,
+      "approved_tool_call": true,
+      "outside_file_inaccessible": true,
+      "host_environment_marker_inaccessible": true
+    },
+    "focused_tests": {
+      "passed": 45
+    },
+    "frozen_symbol_inventory": {
+      "production_missing": 0,
+      "test_missing": 2
+    },
+    "services": "Dashboard READY. Live gateway remained active with two agents.",
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "closed_row": "OpenClaw"
+    },
+    "release_limits": [
+      "Cross-platform builds and lifecycle hooks are outside the measured JavaScript host surface.",
+      "The Nix minimal package was built for the importer; this host still requires Linux bubblewrap."
+    ]
   }
 }
