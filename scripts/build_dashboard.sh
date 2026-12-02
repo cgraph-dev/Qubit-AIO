@@ -61,7 +61,7 @@ ln -sfn ../qubit-shared "$APPS_DIR/shared"
 
 cd "$WEB_DIR"
 # A globally-exported NODE_ENV=production makes npm default to `omit=dev`, so
-# `npm install` silently installs ONLY the production dependencies: no
+# npm silently installs ONLY the production dependencies: no
 # typescript, no vite. `npx tsc` then dies with "This is not the tsc command you
 # are looking for" and -- with `set -e`/`|| build_failed` -- the build aborts
 # before vite ever runs. The bundle keeps serving whatever stale build is on
@@ -70,21 +70,19 @@ cd "$WEB_DIR"
 export NODE_ENV=development
 export npm_config_omit=
 export npm_config_include=dev
-npm install --include=dev --legacy-peer-deps --no-audit --no-fund \
-  || build_failed "npm install failed (network/registry unavailable?)"
+npm ci --include=dev --legacy-peer-deps --no-audit --no-fund \
+  || build_failed "frontend/qubit-web dependency install failed"
 # Guard against a silently dev-less install regressing to the broken state.
 if [ ! -x "$WEB_DIR/node_modules/.bin/tsc" ] || \
    [ ! -x "$WEB_DIR/node_modules/.bin/vite" ]; then
-  build_failed "npm install omitted devDependencies (tsc/vite missing from node_modules/.bin); check NODE_ENV/npm_config_omit in the build environment"
+  build_failed "npm ci omitted devDependencies (tsc/vite missing from node_modules/.bin); check NODE_ENV/npm_config_omit in the build environment"
 fi
 # tsconfig.app.json includes ../qubit-shared/src, and those modules import
 # react/lucide-react. Node resolves from the shared source tree upward, so a
 # clean clone needs frontend/qubit-shared/node_modules as well; the web install
-# only links the package. Its versions are pinned in package.json, and no
-# lockfile is committed for this private package: do not write one into the
-# checkout (release_qualify.py blocks a dirty tree).
+# only links the package.
 cd "$SHARED_DIR"
-npm install --include=dev --legacy-peer-deps --no-audit --no-fund --no-package-lock \
+npm ci --include=dev --legacy-peer-deps --no-audit --no-fund \
   || build_failed "frontend/qubit-shared dependency install failed"
 cd "$WEB_DIR"
 # NODE_ENV=development above forces devDependencies in for the install. It must

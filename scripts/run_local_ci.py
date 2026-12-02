@@ -403,8 +403,8 @@ def plan_frontend(ctx: Context) -> JobPlan:
         ),
         Step(
             name="install shared package dependencies",
-            argv=(npm, "install", "--include=dev", "--legacy-peer-deps",
-                  "--no-audit", "--no-fund", "--no-package-lock"),
+            argv=(npm, "ci", "--include=dev", "--legacy-peer-deps",
+                  "--no-audit", "--no-fund"),
             cwd=ctx.cwd("frontend/qubit-shared"),
         ),
         Step(name="typecheck", argv=(npm, "run", "typecheck"),
