@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**OpenClaw JavaScript follow-up (2026-12-02).** The Qubit broker reached a native SDK tool through an explicitly configured fixture relay. Continue the Qubit-managed JavaScript host and full Nix build. The fixture relay establishes the execution boundary and remains outside the shipped product. [Brokered invocation evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **OpenClaw OAuth follow-up (2026-12-02).** Interactive shared OAuth passed against a loopback provider, including browser decline, approval and cold token reuse. Review the OpenClaw JavaScript execution boundary inside Qubit and verify the full Nix build on a Nix runner. A third-party OAuth provider, if used, still needs an approved test account. [OAuth evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **OpenClaw packaged importer follow-up (2026-12-01).** The wheel passed in managed Python 3.14.9 from outside the checkout. The sealed layout passed after setuptools staged the reader and catalog next to the runtime. Continue a full Nix build on a Nix runner, JavaScript execution inside Qubit, and interactive OAuth authorization with an approved test provider. [Packaging evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
