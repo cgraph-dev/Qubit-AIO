@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Pinned Hermes compatibility (2026-12-02).** An unmodified historical Python plugin passed install, activation, command and hook dispatch, explicit pin update, rollback, disable and remove in a disposable profile. Two pinned Markdown revisions returned exact installed bytes, and two pinned xAI web provider modules loaded and read local Qubit config. Live provider and remote MCP authentication checks remain open. The checklist is twenty-three of thirty rows. [Hermes evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **OpenClaw continuation row closed (2026-12-02).** The Linux OpenClaw tool host loaded the pinned SDK in an isolated Node process. The checkout launcher and installed wheel discovered and invoked a declared tool. The dashboard approved the same host's invocation and rejected edited arguments, cross-profile use, cancellation and replay. Forty-five focused tests passed. Twenty-three of thirty continuation rows are complete. [OpenClaw host evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Linux Nix package and OpenClaw host-mode migration (2026-12-02).** The minimal Linux Nix package built after fixes for offline npm overrides, the TUI install path and the migration reader's package lookup. The wrapped CLI passed JSON5 preview, apply and byte-for-byte config restore in a disposable profile with host isolation enabled. Thirty-four focused tests passed. The checklist remains twenty-two of thirty rows. [Nix build evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
