@@ -9165,5 +9165,47 @@
       "unauthenticated_api_http": 401
     },
     "row_status": "open"
+  },
+  "managed_obsidian_plugin_lifecycle_2026_12_03": {
+    "date": "2026-12-03",
+    "fix_commit": "7fd8334fd",
+    "checklist_rows": [
+      22,
+      23
+    ],
+    "plugin": "obsidian-memory",
+    "pin": "11239984e82caa6dbf02106ce315e3019368b5fc",
+    "source": "https://github.com/okyssta/hermes-obsidian-memory/commit/11239984e82caa6dbf02106ce315e3019368b5fc",
+    "baseline": "The catalog and dashboard loaded the plugin, but agent plugin discovery logged a missing __init__.py although the upstream package contains only a dashboard component.",
+    "scope": "Real pinned GitHub source fetched by the installed catalog in a disposable Qubit runtime. The fixture used two local vaults and a synthetic dashboard credential.",
+    "readback": {
+      "unauthenticated": 401,
+      "unconfirmed_install": 409,
+      "off_pin_install": 403,
+      "installed_disabled_then_activated": true,
+      "exact_install_metadata_pin": true,
+      "cli_enabled_and_catalog_revision": true,
+      "dashboard_note_and_disk_readback": true,
+      "disable_then_reenable": true,
+      "refresh_after_filesystem_edit": true,
+      "filesystem_delete_reflected_after_refresh": true,
+      "read_only_refusal": true,
+      "uninstall_preserved_vault_data": true,
+      "sibling_vault_unchanged": true
+    },
+    "focused_tests_passed": 16,
+    "deployment": {
+      "voicebridge_restarted": true,
+      "gateway_pid_before": 2888,
+      "gateway_pid_after": 2888,
+      "chat_http": 200,
+      "health_http": 200,
+      "live_obsidian_install_state": "READY",
+      "live_obsidian_installed": false,
+      "live_openviking_healthy": true,
+      "live_openviking_version": "0.5.0",
+      "memory_provider": "openviking"
+    },
+    "remaining": "Personal-vault activation and direct note deletion through the dashboard are outside the verified fixture. Prior OpenViking evidence covers the configured JSON extraction mode."
   }
 }
