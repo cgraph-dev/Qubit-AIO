@@ -787,7 +787,7 @@ const LEGACY_SIDEBAR_COLLAPSED_KEY = "hermes-sidebar-collapsed";
 export default function App() {
   const { t } = useI18n();
   const { pathname } = useLocation();
-  const { manifests, loading: pluginsLoading } = usePlugins();
+  const { manifests, loading: pluginsLoading } = usePlugins(pathname);
   const { theme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   // The right-hand panel plays this same file; two elements on one duration

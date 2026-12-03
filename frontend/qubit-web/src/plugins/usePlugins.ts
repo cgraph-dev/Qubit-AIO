@@ -7,7 +7,8 @@
  * 4. Waits for plugins to call register() and resolves them
  */
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { matchPath } from "react-router";
 import { api, QUBIT_BASE_PATH } from "@/lib/api";
 import type { PluginManifest, RegisteredPlugin } from "./types";
 import {
@@ -139,7 +140,7 @@ export function canSeedLoadedFromCache(
   return !cached.some((m) => m.tab?.override === "/chat");
 }
 
-export function usePlugins() {
+export function usePlugins(pathname: string) {
   // Lazy initialisers run once at mount — safe to read sessionStorage here.
   // This avoids the "cannot access ref during render" lint error that would
   // occur if we stored the cached value in a useRef and read .current in the
@@ -160,6 +161,13 @@ export function usePlugins() {
     () => !canSeedLoadedFromCache(getCachedManifests()),
   );
   const loadedScripts = useRef<Set<string>>(new Set());
+  const officeOpen = matchPath("/qubit-office", pathname) !== null;
+  // Office registers only a page. Keep its manifest available for routing,
+  // but load the large game bundle only when that page is requested.
+  const activeManifests = useMemo(
+    () => officeOpen ? manifests : manifests.filter((m) => m.name !== "qubit-office"),
+    [manifests, officeOpen],
+  );
 
   // Always re-fetch in the background to keep the cache fresh.
   // This handles: new plugins added, plugins removed, manifest changes.
@@ -198,11 +206,14 @@ export function usePlugins() {
 
   // Load plugin assets when manifests arrive.
   useEffect(() => {
-    if (manifests.length === 0) return;
+    if (activeManifests.length === 0) {
+      if (manifests.length > 0) setLoading(false);
+      return;
+    }
 
     const injectedScripts: HTMLScriptElement[] = [];
 
-    for (const manifest of manifests) {
+    for (const manifest of activeManifests) {
       // Static fleet plugins ship inside the served SPA (`/plugins/<name>`);
       // compat overlay plugins are served by the backend overlay root.
       const assetRoot = `${QUBIT_BASE_PATH}${pluginAssetRoot(manifest)}`;
@@ -270,7 +281,7 @@ export function usePlugins() {
         }
       }
     };
-  }, [manifests]);
+  }, [activeManifests, manifests.length]);
 
   // Listen for plugin registrations and resolve them against manifests.
   useEffect(() => {
@@ -284,7 +295,8 @@ export function usePlugins() {
       }
       setPlugins(resolved);
       // If all plugins registered, stop loading early.
-      if (resolved.length === manifests.length && manifests.length > 0) {
+      if (activeManifests.length > 0 &&
+          activeManifests.every((manifest) => getPluginComponent(manifest.name))) {
         setLoading(false);
       }
     }
@@ -292,7 +304,7 @@ export function usePlugins() {
     resolvePlugins();
     const unsub = onPluginRegistered(resolvePlugins);
     return unsub;
-  }, [manifests]);
+  }, [activeManifests, manifests]);
 
   return { plugins, manifests, loading };
 }
