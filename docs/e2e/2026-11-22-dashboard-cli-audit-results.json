@@ -6431,5 +6431,35 @@
       "row": "Cross-platform and release",
       "status": "in progress"
     }
+  },
+  "windows_nested_checkout_crash_recovery_2026_12_03": {
+    "fix_commit": "06d05d0e8",
+    "hosted_failure": {
+      "run": 47036423451,
+      "job": 144013645148,
+      "mid_git": "Launch failed to import qubit_constants after Git unlinked it.",
+      "mid_git_bootstrap": "Launch failed to import qubit_bootstrap after Git unlinked it."
+    },
+    "local_replay": {
+      "platform": "Linux with real Git and the installed launcher Python payload",
+      "cases": [
+        "missing constants",
+        "missing bootstrap with published recovery",
+        "missing bootstrap with recovery rebuilt from Git objects"
+      ],
+      "assertions": [
+        "application reached",
+        "original file bytes restored",
+        "recovery marker cleared",
+        "checkout clean"
+      ],
+      "focused_tests_passed": 93
+    },
+    "native_windows": "Pending for this change. Previous dirty-checkout and desktop handoff failures also remain open.",
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
