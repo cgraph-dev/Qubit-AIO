@@ -1,3 +1,46 @@
+function Get-QubitRuntimeRoot {
+    param([Parameter(Mandatory = $true)][string]$InstallRoot)
+
+    $nested = Join-Path $InstallRoot 'qubit_runtime'
+    if (Test-Path -LiteralPath (Join-Path $nested 'pm') -PathType Container) {
+        return $nested
+    }
+    return $InstallRoot
+}
+
+function Read-QubitLauncherCommand {
+    param([string]$Launcher, [string]$Module)
+
+    $json = & $Launcher --print-runtime-command --module $Module
+    if ($LASTEXITCODE) { throw "Installation launcher failed (exit $LASTEXITCODE): $Launcher" }
+    $command = @(($json -join "`n") | ConvertFrom-Json)
+    if ($command.Count -lt 2 -or @($command | Where-Object { $_ -isnot [string] -or -not $_ }).Count) {
+        throw "Installation launcher returned invalid command: $Launcher"
+    }
+    return $command
+}
+
+function Get-QubitRuntimeCommand {
+    param(
+        [Parameter(Mandatory = $true)][string]$InstallRoot,
+        [string]$Module = 'qubit_cli.main'
+    )
+
+    $runtimeRoot = Get-QubitRuntimeRoot -InstallRoot $InstallRoot
+    foreach ($name in @('qubit.exe', 'qubit.cmd')) {
+        $launcher = Join-Path $runtimeRoot ".qubit/bin/$name"
+        if (Test-Path -LiteralPath $launcher -PathType Leaf) {
+            return @(Read-QubitLauncherCommand -Launcher $launcher -Module $Module)
+        }
+    }
+
+    if ($Module -eq 'qubit_cli.main' -and
+        -not (Test-Path -LiteralPath (Join-Path $runtimeRoot 'qubit_cli') -PathType Container)) {
+        $Module = 'hermes_cli.main'
+    }
+    return @(Get-HermesRuntimeCommand -InstallRoot $runtimeRoot -Module $Module)
+}
+
 function Get-HermesRuntimeCommand {
     param(
         [Parameter(Mandatory = $true)][string]$InstallRoot,
@@ -9,13 +52,7 @@ function Get-HermesRuntimeCommand {
     foreach ($name in @('hermes.exe', 'hermes.cmd')) {
         $launcher = Join-Path $InstallRoot ".hermes\bin\$name"
         if (Test-Path -LiteralPath $launcher -PathType Leaf) {
-            $json = & $launcher --print-runtime-command --module $Module
-            if ($LASTEXITCODE) { throw "Installation launcher failed (exit $LASTEXITCODE): $launcher" }
-            $command = @((($json -join "`n") | ConvertFrom-Json))
-            if ($command.Count -lt 2 -or @($command | Where-Object { $_ -isnot [string] -or -not $_ }).Count) {
-                throw "Installation launcher returned invalid command: $launcher"
-            }
-            return $command
+            return @(Read-QubitLauncherCommand -Launcher $launcher -Module $Module)
         }
     }
 
