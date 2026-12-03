@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Windows interrupted-update follow-up (2026-12-03).** The normal install, update and following turn passed on hosted Windows. The interrupted-pull case still reports an unexpected dirty checkout. The installer now pins line endings before clone writes files. Recheck native interrupted-update outcomes and distinguish crash recovery from the two desktop handoff cases. [Windows run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47036423451) · [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Nested updater cleanup follow-up (2026-12-03).** Line-ending-only changes now clear from the owning Git checkout, including frontend paths outside the runtime directory. Continue the hosted managed Git and cleanup results. The cause of the prior Windows dirty-file reports still needs native evidence. [Windows run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47036423451) · [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Windows update after first-launch recovery (2026-12-03).** The shorter profile resolved the observed DLL startup failure in the fresh-install journey. Managed Git lookup now resolves the owning checkout. Wait for the next Windows run to establish whether update fetch now works. Historical and separate gateway recovery cases stay open. [Windows run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47015612660) · [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
