@@ -9,6 +9,7 @@ import shlex
 import subprocess
 import sys
 import time
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -250,6 +251,25 @@ def test_workflow_requires_the_crash_journey_manifest(tmp_path, monkeypatch):
     crash._record_cells_ran(j)
     assert (tmp_path / "artifacts" / crash.CELLS_RAN_MANIFEST).read_text(encoding="utf-8") == (
         "install: ok\nmid_fetch: failed\n")
+
+
+def test_crash_fixture_reports_the_install_error_before_running_cells(tmp_path, monkeypatch):
+    cleaned = []
+
+    def install():
+        raise RuntimeError("installer prerequisite failed")
+
+    machine = SimpleNamespace(install=install, teardown=lambda: cleaned.append(True))
+    monkeypatch.setattr(crash, "FakeLLMServer", lambda: nullcontext(SimpleNamespace(base_url="fixture")))
+    monkeypatch.setattr(crash, "new_machine", lambda *_args, **_kwargs: machine)
+    monkeypatch.setenv("HERMES_E2E_ARTIFACTS", str(tmp_path))
+
+    with pytest.raises(RuntimeError, match="installer prerequisite failed"):
+        next(crash.journey.__wrapped__(SimpleNamespace(mktemp=lambda _: tmp_path)))
+
+    assert cleaned == [True]
+    assert (tmp_path / crash.CELLS_RAN_MANIFEST).read_text(encoding="utf-8") == (
+        "install: failed\ninstalled: failed\n")
 
 
 # Review 5411223855 (crash-cell timing): while the hold filter blocks git, the op and index.lock
