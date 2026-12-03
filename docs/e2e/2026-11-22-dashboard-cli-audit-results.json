@@ -6480,5 +6480,27 @@
       "separate TUI product marker dirty-file report",
       "desktop handoff assertions"
     ]
+  },
+  "windows_desktop_handoff_and_tui_marker_2026_12_03": {
+    "handoff_fix": "90713fcb2",
+    "marker_fix": "0a8a255a6",
+    "workflow_fix": "e266be1f9",
+    "previous_windows_crash_job": 144013645148,
+    "previous_windows_observations": [
+      "Desktop handoff and orphan cases exited 3 before reaching the update child",
+      "The TUI ownership marker appeared in a dirty-checkout report without byte-level evidence"
+    ],
+    "local_replay": {
+      "handoff": "PowerShell reproduced the missing function on both layouts. The fixed helper returned an installation-bound command that executed the custom verifier from each checkout.",
+      "marker": "Git checked the original marker out as CRLF under inherited autocrlf=true and reported it dirty after disabling conversion. With the new attribute the checkout retained LF and stayed clean.",
+      "focused_tests_passed": 42,
+      "focused_tests_platform_skips": 13
+    },
+    "native_windows": "Pending for the revised checkout and Desktop handoff.",
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
