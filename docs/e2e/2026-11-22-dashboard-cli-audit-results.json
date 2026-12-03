@@ -8876,5 +8876,27 @@
       "mid_git_bootstrap": "ok"
     },
     "scope": "Native Windows with the source checkout lock enabled. Pins the live marker to the surviving updater PID and requires the expected checkout, receipt, follow-up turn and successful follow-up update."
+  },
+  "native_windows_git_loader_standard_user_pass_2026_12_03": {
+    "date": "2026-12-03",
+    "run": 47091171539,
+    "job": 144200213139,
+    "source_sha": "6fe08747d",
+    "passed": 3,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "tested": [
+      "test_install_from_non_ascii_profile_with_spaces",
+      "test_qubit_works_and_updates_from_that_profile",
+      "test_managed_tools_stay_executable_for_standard_user"
+    ],
+    "readback": "The standalone native Git executable ran --version under the filtered standard-user token after update. The profile path included spaces and non-ASCII characters.",
+    "scope": "Fresh bootstrap and subsequent update with the current installer. This does not measure repair of an already-installed pre-fix tools tree or a live historical gateway transition.",
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
