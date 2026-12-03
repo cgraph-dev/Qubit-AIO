@@ -710,26 +710,43 @@ def install_from_index(cfg: Any, catalog_name: str, *, ref: str = "",
     PR._audit("index_install_request", requested_by,
               {"catalog_name": entry["name"], "pinned_ref": pin,
                "repo": entry.get("repo", "")})
-    # Idempotent reinstall: already installed at exactly this pin is success
-    # with no fetch — never an ALREADY_EXISTS error for clicking Install twice.
+    # Resolve the installed tree and any activation in the same runtime home.
+    _prepare_runtime(cfg)
     try:
         installed_here = _installed_catalog_map().get(
             str(entry.get("name") or "").lower())
     except Exception:
         installed_here = None
     if installed_here and installed_here.get("revision") == pin:
-        PR._audit("index_install_noop", requested_by,
-                  {"catalog_name": entry["name"], "pinned_ref": pin,
-                   "plugin_name": installed_here.get("plugin")})
-        return {
+        installed_name = installed_here["plugin"]
+        out = {
             "ok": True, "state": "INSTALLED", "catalog_name": entry["name"],
-            "plugin_name": installed_here.get("plugin"), "pinned_ref": pin,
+            "plugin_name": installed_name, "pinned_ref": pin,
             "revision": pin, "unchanged": True,
             "detail": "already installed at the pinned ref; nothing fetched",
             "review": "curated" if entry.get("curated") else "unreviewed",
             "install_capability": PR.INSTALL_CAPABILITY,
         }
-    _prepare_runtime(cfg)
+        if enable:
+            from qubit_cli.plugins_cmd import dashboard_set_agent_plugin_enabled
+
+            toggle = dashboard_set_agent_plugin_enabled(installed_name, enabled=True)
+            out["enabled"] = bool(toggle.get("ok"))
+            if out["enabled"]:
+                out["unchanged"] = toggle.get("unchanged", False)
+                if not out["unchanged"]:
+                    out["activation"] = {
+                        key: toggle[key]
+                        for key in ("activation", "gateway_reloaded", "restart_required")
+                        if key in toggle
+                    }
+            else:
+                error = toggle.get("error") or "activation failed"
+                out["enable_note"] = f"installed but enable refused: {error}"
+        PR._audit("index_install_noop" if out["unchanged"] else "index_install_reenabled",
+                  requested_by, {"catalog_name": entry["name"], "pinned_ref": pin,
+                                 "plugin_name": installed_name, "enabled": out.get("enabled")})
+        return out
     from qubit_cli import plugin_catalog as _VC  # type: ignore
     from qubit_cli import plugins_cmd_catalog as _VCC  # type: ignore
     from qubit_cli.plugins_admission import AdmissionRefused  # type: ignore

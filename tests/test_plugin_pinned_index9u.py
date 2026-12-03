@@ -349,7 +349,17 @@ def test_index_rows_reflect_installed_state(tmp_path, monkeypatch):
     assert row["installed_plugin"] == "agent-log", row
 
 
-def test_reinstall_at_same_pin_is_idempotent_success(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "enable,toggle_reply,unchanged",
+    [
+        (False, None, True),
+        (True, {"ok": True, "unchanged": True}, True),
+        (True, {"ok": True, "unchanged": False, "restart_required": False}, False),
+        (True, {"ok": False, "error": "fixture admission refused"}, True),
+    ],
+)
+def test_reinstall_at_same_pin_reuses_files_and_honors_enable(tmp_path, monkeypatch,
+                                                            enable, toggle_reply, unchanged):
     from voicebridge import plugin_catalog as PC
 
     cfg = _cfg(tmp_path, monkeypatch)
@@ -358,16 +368,34 @@ def test_reinstall_at_same_pin_is_idempotent_success(tmp_path, monkeypatch):
     monkeypatch.setattr(PC, "_installed_catalog_map", lambda: {
         "agent-log": {"plugin": "agent-log", "revision": pin,
                       "pinned": True}})
-    from qubit_cli import plugins_cmd_catalog as _VCC
+    from qubit_cli import plugins_cmd, plugins_cmd_catalog as _VCC
 
     def _boom(entry, **kw):
         raise AssertionError("fetch core must not run for same-pin reinstall")
 
     monkeypatch.setattr(_VCC, "install_catalog_entry", _boom)
+    toggles = []
+
+    def toggle(name, *, enabled):
+        toggles.append((name, enabled))
+        assert toggle_reply is not None
+        return toggle_reply
+
+    monkeypatch.setattr(plugins_cmd, "dashboard_set_agent_plugin_enabled", toggle)
     out = PC.install_from_index(cfg, "agent-log", confirmed=True,
-                                requested_by="test")
-    assert out["ok"] is True and out.get("unchanged") is True, out
+                                enable=enable, requested_by="test")
+    assert out["ok"] is True and out["unchanged"] is unchanged, out
     assert out["revision"] == pin
+    if not enable:
+        assert not toggles
+        assert "enabled" not in out
+        return
+    assert toggles == [("agent-log", True)]
+    assert out["enabled"] is toggle_reply["ok"]
+    if not toggle_reply["ok"]:
+        assert "fixture admission refused" in out["enable_note"]
+    if not unchanged:
+        assert out["activation"]["restart_required"] is False
 
 
 def test_retired_plugin_metadata_does_not_report_an_active_install(tmp_path, monkeypatch):
