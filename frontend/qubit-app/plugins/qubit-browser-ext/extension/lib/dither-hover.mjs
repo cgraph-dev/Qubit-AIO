@@ -221,6 +221,8 @@ const CAN_HOVER = '(hover: hover)';
 // the browser put it. A label that wraps to several lines returns null: the
 // effect would draw one line where there are two, so the static hover stays.
 function measureLabels(button, rect) {
+  // Setup can move focus before a button has a drawable box.
+  if (Math.round(rect.width) < 1 || Math.round(rect.height) < 1) return null;
   const nodes = [...button.childNodes]
     .flatMap((child) => (child.nodeType === 3 ? [child] : [...child.childNodes].filter((n) => n.nodeType === 3)))
     .filter((n) => n.nodeValue.trim());
