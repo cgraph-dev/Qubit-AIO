@@ -11,6 +11,8 @@ on:
           - crash
           - historical
           - git-holders
+          - tool-access
+          - checkout-lock
           - general-0
           - general-1
           - general-2
@@ -86,6 +88,10 @@ jobs:
             $files = @("$suiteRoot/$historical")
           } elseif ($env:QUBIT_WINDOWS_SUITE -eq "git-holders") {
             $files = @("$suiteRoot/test_git_and_holders.py")
+          } elseif ($env:QUBIT_WINDOWS_SUITE -eq "tool-access") {
+            $files = @("$suiteRoot/test_paths_and_acls.py")
+          } elseif ($env:QUBIT_WINDOWS_SUITE -eq "checkout-lock") {
+            $files = @("$suiteRoot/test_update_lock_tree.py")
           } elseif ($env:QUBIT_WINDOWS_SUITE -match "^general-([0-2])$") {
             $shard = [int]$Matches[1]
             $general = @(Get-ChildItem -LiteralPath $suiteRoot -Filter "test_*.py" -File |
