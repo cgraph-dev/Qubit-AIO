@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Windows strict orphan marker read-back (2026-12-03).** Check the native crash job for all six assertions, including marker liveness while the child runs and cleanup after it exits. Check the standard-user Git diagnostics separately. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Windows orphan marker and tool access (2026-12-03).** The Desktop handoff child needs to keep the update marker live after its parent dies. Retest the native standard-user ACL case with the before-and-after evidence. The historical Windows fixture still requires its pinned revision. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Windows general-0 native follow-up (2026-12-03).** Recheck the checkout receipt and damaged-checkout diagnostics on the corrected revision. Inspect the standard-user denial for the staged Git executable. The ongoing crash and gateway run started from an earlier revision. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
