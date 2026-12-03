@@ -148,6 +148,9 @@ def checkout_lock(root):
     # hermes_cli/update_lock.py::checkout_lock_path: <git common dir>/hermes-update.lock, else <root>/.hermes-update.lock.
     plain=os.path.join(root,'.hermes-update.lock');dot=os.path.join(root,'.git')
     try:
+        if os.path.basename(os.path.normpath(root))=='qubit_runtime' and not os.path.exists(dot):
+            root=os.path.dirname(os.path.normpath(root))
+            dot=os.path.join(root,'.git')
         if os.path.isdir(dot):gitdir=dot
         elif os.path.isfile(dot):
             with open(dot,encoding='utf-8-sig') as stream:text=stream.read().strip()
@@ -239,6 +242,7 @@ export const WINDOWS_CHECKOUT_LOCK_PS = [
   'function Get-CheckoutLockPath([string]$root){',
   '$plain=[IO.Path]::Combine($root,".hermes-update.lock");$dot=[IO.Path]::Combine($root,".git");$gitdir=$null',
   'try{',
+  'if((Split-Path -Leaf $root) -ceq "qubit_runtime" -and -not (Test-Path -LiteralPath $dot)){$root=Split-Path -Parent $root;$dot=Join-Path $root ".git"}',
   'if([IO.Directory]::Exists($dot)){$gitdir=$dot}elseif([IO.File]::Exists($dot)){$text=[IO.File]::ReadAllText($dot).Trim();if($text.StartsWith("gitdir:")){$gitdir=[IO.Path]::Combine($root,$text.Substring(7).Trim())}}',
   'if($gitdir){$common=[IO.Path]::Combine($gitdir,"commondir");if([IO.File]::Exists($common)){$gitdir=[IO.Path]::Combine($gitdir,[IO.File]::ReadAllText($common).Trim())}}',
   '}catch{return $plain}',
