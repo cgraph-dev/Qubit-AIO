@@ -4,6 +4,9 @@
 switch; Phase 2 Qubit adapter v1 (status/tower/stream/business reads, server-to-server
 token); Phase 3 rebrand; Phase 4 dashboard launcher and retirement of the embedded
 `/qubit-office` nav/route. The live Office page is unchanged until those phases pass.
+Phase 1 is done at `338ed34` (configurable port, `/health`, backend switch; `qubit` mode is an
+empty shell with a typed not-configured state). Next: Phase 2 Qubit adapter v1
+(status/tower/stream/business reads, server-to-server token), then rebrand and launcher.
 
 # OPEN_THREADS.md — durable handoff ledger
 

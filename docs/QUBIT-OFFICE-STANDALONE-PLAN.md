@@ -87,6 +87,14 @@ server bundles built. Qubit adapter, rebrand and launcher are not started.
 **Acceptance:** `npm start` serves the app; `/health` is 200; Claude/Codex modes still render; the
 Qubit mode returns a typed "adapter not configured" refusal, not a crash.
 
+**Phase 1 evidence (2026-12-03):** commit `338ed34` in `cgraph-dev/Qubit-Office`; CI run
+`47084729754` **success**. `QUBIT_OFFICE_PORT`/`QUBIT_OFFICE_HOST` override the upstream
+`HABBLAUD_*` values (default 4747 / 127.0.0.1); `QUBIT_OFFICE_BACKEND=auto|claude|codex|qubit`
+defaults to `auto`; `GET /health` is a lightweight launcher probe and `/api/health` carries
+`backend`/`qubit`; `qubit` mode starts without Claude/Codex sources or Claude-only services
+and reports `qubit:{configured:false}` until Phase 2. Local: typecheck; **116 files / 1337
+tests passed, 2 skipped**; client+server build.
+
 ### Phase 2 — Qubit adapter (server-side)
 
 Add a Qubit client in the Office Node server. It talks to Qubit's local API, not the browser.

@@ -216,7 +216,11 @@ typecheck, 114 files / 1330 tests passed with 2 skipped, client+server build). N
 `node_modules` or `dist` was committed. The baseline has no Qubit adapter, rebrand, or
 dashboard launcher yet; those are the next phases of
 `docs/QUBIT-OFFICE-STANDALONE-PLAN.md`. No change was made to the live `/qubit-office`
-page.
+page. Phase 1 then landed at `338ed34`: `QUBIT_OFFICE_PORT/HOST/BACKEND`, a lightweight
+`/health`, `backend`/`qubit` fields on `/api/health`, and a `qubit` mode that starts without
+Claude/Codex sources or Claude-only services and reports a typed `qubit:{configured:false}`
+state. CI run `47084729754` passed; local typecheck, **1337 tests (2 skipped)** and the
+client+server build passed. The Phase 2 Qubit adapter is next.
 
 **Direction and gap review (2026-11-27).** Added `docs/QUBIT-DIRECTION-AND-GAP-REVIEW.md` and indexed the parity plan/status/ledger in `docs/README.md`. It reconciles the intended product from the living docs and the recovered archived contracts (8TF one-product/one-authority, the 1:1 HUD/Workbench/extension parity plan, the capability/voice/authority contracts, and the game-office business OS) with the measured state: phase 0-7 PASS and phase 8 BLOCKED; HUD 0 ported / 44 rewired / 151 missing with 31 upstream POST routes absent; Workbench 82/105/2288 (98/104 backend files live); extension 365/105/684; the business OS M3 first dollar not done and M5/M7/M8 unbuilt; capability grants and invariant fixes still open; and the high-severity token injector remains code-level even though the live service binds loopback. No code was changed; the bare-Habblaud UI experiment was reverted and the worktree has only two unrelated modified mcp_config files from another session.
 
