@@ -1,0 +1,249 @@
+# Qubit Office — standalone app extraction plan
+
+**Status:** implementation plan. **Not a verdict.** No phase is done until its acceptance command
+and evidence exist. This plan does not close the HUD/Workbench/extension parity gaps or the
+business-OS gaps in `docs/QUBIT-DIRECTION-AND-GAP-REVIEW.md`; it changes how the Office is packaged
+and owned.
+
+**Owner decisions this plan implements:**
+
+- Qubit Office becomes a **standalone client+server app** in a new public repo,
+  `cgraph-dev/Qubit-Office`, with its own release cycle.
+- The Qubit dashboard sidebar becomes a **launcher** for that app; the embedded `/qubit-office`
+  page is retired after the standalone path works.
+- The repo carries **Habblaud completely** (client, server, mod, Docker, docs), rebranded to
+  **Qubit Office**, with the upstream MIT licence and attribution preserved.
+- The app supports **Qubit as a backend**, alongside Habblaud's existing Claude Code and Codex
+  paths.
+- The Qubit backend (`voicebridge/office`, `voicebridge/business`) **stays in Qubit** and is
+  reached through a versioned local API; it is not copied into the new repo.
+
+---
+
+## 1. Target architecture
+
+```text
+New tab / launcher
+      │
+      ▼
+Qubit-Office app (:4747 or configured)        Qubit dashboard (:8890)
+  Node server + shared client                    sidebar launcher
+      │                                            │
+      ├── Claude Code files  (Habblaud mode)       ├── health check / open URL
+      ├── Codex events       (Habblaud mode)       └── optional start/stop
+      └── Qubit local API    (Qubit mode)  ◀── server-to-server token, never browser CORS
+
+Qubit backend: voicebridge/office + voicebridge/business (source of truth)
+```
+
+Rules:
+
+1. **One UI owner.** The Qubit-Office app owns its UI. Qubit does not patch its DOM. No iframe
+   surgery, no injected menu/skin/brand.
+2. **One authority.** For Qubit mode, Qubit remains the data and agent authority. The Office app
+   reads/writes through the API; it does not open `office.db`, start a second agent loop, or keep a
+   second memory/bus.
+3. **Two builds, one client.** Standalone = full Habblaud server + shared client. Optional plugin =
+   client-only build served by Qubit. The client has a `backend: claude | codex | qubit` switch.
+4. **Server-to-server Qubit access.** The Office Node server calls Qubit's local API; the browser
+   only talks to the Office server. This avoids CORS, cookie and token-in-URL problems.
+5. **No paid art in the public repo.** Habblaud code/assets follow their MIT licence and NOTICE;
+   LimeZu packs are built locally from the owner's purchase and never committed.
+
+---
+
+## 2. Phases
+
+### Phase 0 — repo, licence, baseline
+
+- Create `cgraph-dev/Qubit-Office` **public** (owner: `cgraph-dev`; authenticated `gh` account is
+  `cgraph-dev`). Do not create it until the open questions in §6 are answered.
+- Import the **upstream full Habblaud repo at pin `4ccce2537472fe5a8d432f06974494d2e778ff15`**
+  (client, server, mod, Docker, docs, tests). This is the baseline, not the current vendored build.
+- Keep `LICENSE` (MIT, Copyright (c) 2026 Márcio Junior) and add `PROVENANCE.md` with the upstream
+  repo, pin, source paths and local changes. Keep the attribution; rebrand only product surfaces.
+- Decide what to do with the existing local Habblaud changes (2Five room art, Sakuga controls, theme
+  assets): start from clean upstream and port them as an **optional theme/patch branch**, not mixed
+  into the baseline. This is what makes future upstream upgrades cheap.
+- Add CI (lint, typecheck, tests, build), a README, and a `docs/` index.
+
+**Acceptance:** a clean checkout builds and runs upstream Habblaud at the pin; the licence and
+provenance are present; no Qubit code has been copied in yet.
+
+### Phase 1 — standalone app works
+
+- Keep Habblaud's Node server, mod and Docker. It runs at `localhost:<port>` as it does today.
+- Make the port configurable (`QUBIT_OFFICE_PORT`, default 4747) and add `/health`.
+- Add a single `backend` config: `claude | codex | qubit`.
+- Verify the three modes separately: Claude Code files, Codex events, and a Qubit stub.
+
+**Acceptance:** `npm start` serves the app; `/health` is 200; Claude/Codex modes still render; the
+Qubit mode returns a typed "adapter not configured" refusal, not a crash.
+
+### Phase 2 — Qubit adapter (server-side)
+
+Add a Qubit client in the Office Node server. It talks to Qubit's local API, not the browser.
+
+Contract (v1, versioned; add to Qubit as the stable Office API):
+
+- `GET  /api/office/v1/status` — connection, profile, schema version.
+- `GET  /api/office/v1/tower` — the same tower report Qubit Office uses today.
+- `GET  /api/office/v1/stream` — SSE snapshot/feed (or a server-side poll + local fan-out).
+- `GET  /api/office/v1/business/<read>` — the routed business reads (overview, directory, roles,
+  floors, war room, command center, operator timeline, agents, Etsy status).
+- `POST /api/office/v1/business/<write>` — only the operations the Office UI actually uses; every
+  mutation is confirmation-gated and payload-bound.
+- `GET  /api/office/v1/health` — liveness.
+
+Auth: a **local server-to-server token** stored in the Qubit profile and read by the Office server;
+never the dashboard session token, never a query string. Bind loopback. Typed errors for
+not-configured, wrong-profile, revoked and unavailable.
+
+Data mapping: reuse Qubit's existing `office_stream.to_snapshot`, tower, and business bridge shapes
+where possible; do not invent a second schema. The adapter should be thin.
+
+**Acceptance:** with Qubit running, the Office app (standalone) renders the real tower and stream;
+a read returns real data; a write either settles the shared approval or returns a typed refusal;
+wrong profile and bad token are refused; no browser CORS is involved.
+
+### Phase 3 — rebrand to Qubit Office
+
+- Rebrand **product surfaces only**: document title, PWA, wordmark, in-app labels, errors, docs,
+  favicon, screenshots.
+- Keep the upstream MIT `LICENSE`, `PROVENANCE.md`, the upstream copyright and the "based on
+  Habblaud" attribution. Do not delete legal notices.
+- Do not use the Habblaud logo/name as the product brand; replace the product identity, keep the
+  provenance.
+- Remove any Hermes/OpenClaw brand from user-facing copy where it is not attribution/legal.
+- Art: keep Habblaud's MIT imagery with notice; **exclude** LimeZu paid packs; ship the theme
+  recipe if a theme pack is used.
+
+**Acceptance:** a brand scan finds no legacy product name on user-visible surfaces except
+attribution/legal; the licence/provenance are intact; the app still builds.
+
+### Phase 4 — Qubit dashboard launcher
+
+- Add a config `office.url` (default `http://127.0.0.1:4747`) and an optional
+  `office.launch_service` (systemd user unit / Docker) for Start.
+- Replace the sidebar **Office** entry with a launcher: check `/health`; open the Office URL in a
+  new tab; if down, show a typed "not running" state with a Start action (if configured).
+- Keep the embedded `/qubit-office` route behind a feature flag (`office.mode: embedded|standalone`)
+  for one release. Remove the route/nav only after the standalone launcher passes.
+- Decide the service shape: `qubit-office.service` (systemd user) or Docker; the launcher and the
+  docs must agree on one.
+- Update voice commands: "open office" opens the standalone URL; the old page route is no longer the
+  product surface.
+- Update tests/docs that assert the sidebar entry and the `/qubit-office` page.
+
+**Acceptance:** from a clean dashboard, the sidebar opens the standalone app at the configured port;
+the health gate shows the real state; the embedded Office is either flagged or removed; no dead
+link; voice opens the same URL.
+
+### Phase 5 — optional client-only plugin (later)
+
+Only if the owner wants the Office inside the dashboard as well:
+
+- A `plugin/` build of the same client, with a manifest and an entry that calls
+  `window.__QUBIT_PLUGINS__.register`.
+- Token/base-path/CSP handling in the Qubit host; no Node server inside the dashboard.
+- A hidden tab or explicit install; it is a convenience build, not the default.
+
+**Acceptance:** the plugin build renders the same client against the Qubit adapter; it does not
+require the standalone server; it is not the default distribution.
+
+### Phase 6 — packaging and public release
+
+- Node + Docker run instructions; a downloadable release; checksums; no paid art.
+- Document the three backends and the Qubit API v1.
+- Add a compatibility table: Qubit-Office version ↔ Qubit API version ↔ Habblaud pin.
+- Public release only after the rebrand, licence and attribution checks pass.
+
+**Acceptance:** a fresh clone/install runs; the public tree has no secrets, no operator paths, no
+paid art; the licence/provenance are present; the API compatibility table exists.
+
+### Phase 7 — verification
+
+- Qubit mode: real tower, stream, a business read, a confirmed write and a typed refusal.
+- Claude/Codex modes: the existing upstream behaviour still works.
+- Rebrand scan; licence/provenance; no legacy brand on product surfaces.
+- Security: loopback, server-to-server token, no token in URL/logs, path traversal, SSE.
+- Multi-profile: the configured profile is the one served; a sibling profile is refused.
+- Restart/recovery: the Office app recovers; the Qubit API is not mutated by reads.
+- Dashboard launcher: health gate, open, start (if configured), dead-link refusal.
+- Docs: README, install, API v1, compatibility, rollback.
+
+---
+
+## 3. The Qubit API contract (v1)
+
+The existing Qubit office endpoints are close; this plan adds a stable version prefix and a
+server-to-server auth path. Do not expose the dashboard's browser session token to the Office app.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/office/v1/status` | schema, profile, health |
+| GET | `/api/office/v1/tower` | office tower report |
+| GET | `/api/office/v1/stream` | SSE snapshot/feed |
+| GET | `/api/office/v1/business/...` | routed business reads |
+| POST | `/api/office/v1/business/...` | confirmation-gated writes |
+| GET | `/api/office/v1/health` | liveness |
+
+Rules: versioned, typed errors, loopback default, server-to-server token, no query token, no
+write without confirmation, no dashboard session token in the Office app.
+
+---
+
+## 4. Migration and rollback
+
+- **Do not delete the embedded Office first.** The standalone app must pass Phase 2 and Phase 4
+  acceptance before the route/nav is removed.
+- Feature flag `office.mode: embedded|standalone` for one release; the launcher reads it.
+- Keep the current plugin bundle and route as the rollback until the standalone release is tagged.
+- Rollback: set the launcher back to the embedded route, stop the Office service, keep the data
+  untouched (the Office repo stores no Qubit data).
+
+---
+
+## 5. What this plan does **not** fix
+
+- The HUD control half (31 missing POST actions) and the HUD React port.
+- The Workbench/extension parity gaps.
+- The business-OS M3 first dollar, M5/M7/M8, capability grants, invariants and the unreachable
+  phase-5 modules.
+- Voice coverage and the security token injector (`_serve_qubit_index`).
+
+Those remain in `docs/QUBIT-DIRECTION-AND-GAP-REVIEW.md` and must be scheduled separately. This plan
+makes the Office a real app; it does not make the business real or the HUD complete.
+
+---
+
+## 6. Open questions (answer before Phase 0)
+
+1. **Repo owner/visibility:** `cgraph-dev/Qubit-Office`, public? (the authenticated `gh` account is
+   `cgraph-dev`; the name is free).
+2. **Service manager:** systemd user unit (`qubit-office.service`) or Docker as the default? Both?
+3. **Port:** 4747 or another? Configurable is required; what is the default?
+4. **Local Habblaud changes:** carry the 2Five/Sakuga/theme work into the new repo, or start clean
+   upstream and port it as an optional theme branch?
+5. **Rebrand depth:** replace the logo/art too, or keep Habblaud's MIT art with attribution and
+   rebrand only text/marks? (Paid LimeZu art is excluded either way.)
+6. **Qubit API auth:** a generated local token, or a one-time ticket exchanged for a session? Do we
+   want the Office server to hold a long-lived local token?
+7. **Plugin build:** build it now, or defer until the standalone app is stable?
+8. **Scope of the new repo:** client + server + mod + Docker (full Habblaud), or client + server
+   only? ("Completely" suggests all; the mod instruments Claude Code.)
+9. **Versioning:** how does Qubit-Office state its required Qubit API version and Habblaud pin?
+
+---
+
+## 7. Recommended first commit sequence
+
+1. `chore: scaffold Qubit-Office from Habblaud 4ccce25` (public repo, licence, provenance, CI).
+2. `feat: configurable port, health, backend switch`.
+3. `feat: Qubit adapter v1 (status/tower/stream/business reads)`.
+4. `feat: rebrand product surfaces; preserve licence/provenance`.
+5. `feat: dashboard launcher + health gate + feature flag`.
+6. `feat: Qubit adapter writes (confirmation-gated)`.
+7. `test: Qubit/Claude/Codex modes, rebrand, security, restart`.
+8. `docs: install, API v1, compatibility, rollback`.
+9. `chore: remove the embedded Office nav/route after the standalone release`.
