@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Windows bootstrap Git permissions (2026-12-03).** Recheck the standard-user Git assertion on the updated bootstrap. Checkout lock contention is still running. All assertions in the focused strict crash and holder shards passed. [Git permissions rerun](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47084632834) · [Checkout lock run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47079476586)
+
 **Focused native Windows checks (2026-12-03).** Read back checkout lock contention, PortableGit staging permissions and PM process reporting in their focused hosted runs. Retain the separate Windows gateway-survival case that stopped at clone setup, the strict crash rerun and the historical Windows transition. [Checkout run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47079476586) · [Tools run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47079482516) · [PM holder run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47078336276)
 
 **Windows crash completion follow-up (2026-12-03).** The earlier strict crash run passed all six checks. The later crash shard failed its final marker liveness check when a process was still present and the marker was absent. Verify the correlated completion rule and live delegate in the next strict run. [Later job](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47066153105/job/144124300711) · [Strict rerun](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47077687543)
