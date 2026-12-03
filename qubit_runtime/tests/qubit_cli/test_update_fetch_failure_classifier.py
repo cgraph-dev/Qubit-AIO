@@ -106,6 +106,21 @@ class TestPrintFetchFailure:
         out = capsys.readouterr().out.strip().splitlines()
         assert out == ["✗ Failed to fetch updates from origin."]
 
+    def test_only_a_damaged_local_checkout_gets_installer_repair(self, tmp_path, capsys):
+        import subprocess
+
+        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+        stderr = "fatal: not a git repository (or any of the parent directories): .git"
+        update_cmd._print_fetch_failure(stderr, git_cmd=["git"], root=tmp_path)
+        assert "Failed to fetch updates" in capsys.readouterr().out
+
+        (tmp_path / ".git" / "HEAD").unlink()
+        update_cmd._print_fetch_failure(stderr, git_cmd=["git"], root=tmp_path)
+        output = capsys.readouterr().out
+        assert "git data is damaged" in output
+        assert str(tmp_path / ".git") in output
+        assert "Run the installer again" in output
+
 
 def test_update_network_git_calls_never_prompt_for_credentials():
     """Every `git fetch`/`pull`/`push` in the updater runs with prompts disabled.
