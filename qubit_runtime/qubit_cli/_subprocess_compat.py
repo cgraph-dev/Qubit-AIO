@@ -410,7 +410,11 @@ def expose_pm_git(project_root: Path) -> None:
     ZIP install that never runs git, are untouched. Raises what ``pm.ensure``
     raises.
     """
-    if sys.platform != "win32" or not (Path(project_root) / ".git").exists():
+    if sys.platform != "win32":
+        return
+    from qubit_cli.update_cmd_common import checkout_root
+
+    if not (checkout_root(project_root) / ".git").exists():
         return
     from qubit_platform.resolver import locate_command
     from pm.paths import store_root
