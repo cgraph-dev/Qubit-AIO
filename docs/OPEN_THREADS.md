@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Windows orphan marker and tool access (2026-12-03).** The Desktop handoff child needs to keep the update marker live after its parent dies. Retest the native standard-user ACL case with the before-and-after evidence. The historical Windows fixture still requires its pinned revision. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Windows general-0 native follow-up (2026-12-03).** Recheck the checkout receipt and damaged-checkout diagnostics on the corrected revision. Inspect the standard-user denial for the staged Git executable. The ongoing crash and gateway run started from an earlier revision. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Release platform follow-up (2026-12-03).** The native macOS wheel install and dashboard probe passed. The artifact check covers the wheel and its installed runtime, with LaunchAgent dry-run evidence in the separate CI job. Continue Windows crash and gateway custody verification, historical fixture recovery, and the remaining cross-platform release checks. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
