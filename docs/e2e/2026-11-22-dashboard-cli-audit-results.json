@@ -6813,5 +6813,407 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "dashboard_actions_clean_build_and_office_loading_2026_12_03": {
+    "date": "2026-12-03",
+    "baseline_sha": "3df12d226987f3c6b7e10c73b9f9a05904e425b2",
+    "office_fix_and_build_sha": "fa25351f6fe7efba001e1f02876210168436e9e6",
+    "route_actions": {
+      "scope": "Disposable dashboard and isolated synthetic credentials, with no external target. The MCP fixture uses /bin/echo, the webhook points to loopback and the hook uses /bin/true.",
+      "counts": {
+        "read_total": 18,
+        "mutation_total": 6,
+        "E2E_PASS": 18,
+        "mutation_E2E_PASS": 6
+      },
+      "mutations": [
+        {
+          "name": "mcp_server_create_delete",
+          "classification": "E2E_PASS",
+          "steps": {
+            "stage": {
+              "http": 409,
+              "code": "CONFIRM_REQUIRED"
+            },
+            "confirm": {
+              "http": 200
+            },
+            "verify": {
+              "http": 200,
+              "ok": true
+            },
+            "restored": {
+              "http": 200,
+              "ok": true
+            }
+          }
+        },
+        {
+          "name": "cron_create_delete",
+          "classification": "E2E_PASS",
+          "steps": {
+            "stage": {
+              "http": 409,
+              "code": "CONFIRM_REQUIRED"
+            },
+            "confirm": {
+              "http": 200
+            },
+            "verify": {
+              "http": 200,
+              "ok": true
+            },
+            "restored": {
+              "http": 200,
+              "ok": true
+            }
+          }
+        },
+        {
+          "name": "webhook_create_delete",
+          "classification": "E2E_PASS",
+          "steps": {
+            "stage": {
+              "http": 409,
+              "code": "CONFIRM_REQUIRED"
+            },
+            "confirm": {
+              "http": 200
+            },
+            "verify": {
+              "http": 200,
+              "ok": true
+            },
+            "restored": {
+              "http": 200,
+              "ok": true
+            }
+          }
+        },
+        {
+          "name": "hook_create_delete",
+          "classification": "E2E_PASS",
+          "steps": {
+            "stage": {
+              "http": 409,
+              "code": "CONFIRM_REQUIRED"
+            },
+            "confirm": {
+              "http": 200
+            },
+            "verify": {
+              "http": 200,
+              "ok": true
+            },
+            "restored": {
+              "http": 200,
+              "ok": true
+            }
+          }
+        },
+        {
+          "name": "profile_create_delete",
+          "classification": "E2E_PASS",
+          "steps": {
+            "stage": {
+              "http": 409,
+              "code": "CONFIRM_REQUIRED"
+            },
+            "confirm": {
+              "http": 200
+            },
+            "verify": {
+              "http": 200,
+              "ok": true
+            },
+            "restored": {
+              "http": 200,
+              "ok": true
+            }
+          }
+        },
+        {
+          "name": "custom_endpoint_write_delete",
+          "classification": "E2E_PASS",
+          "steps": {
+            "stage": {
+              "http": 409,
+              "code": "CONFIRM_REQUIRED"
+            },
+            "confirm": {
+              "http": 200
+            },
+            "verify": {
+              "http": 200,
+              "ok": true
+            },
+            "restored": {
+              "http": 200,
+              "ok": true
+            }
+          }
+        }
+      ],
+      "independent_readback": "Dedicated GET verified each write and confirmed cleanup. A separate read-only SQLite connection verified that the seeded session retained two messages."
+    },
+    "baseline_clean_dashboard_build": {
+      "command": "bash scripts/build_dashboard.sh",
+      "duration_seconds": 25.38,
+      "peak_rss_kib": 1644084,
+      "output_files": 870,
+      "output_bytes": 14626575,
+      "js_css_files": 140,
+      "js_css_bytes": 5347585,
+      "js_css_individual_gzip_bytes": 1763866,
+      "largest_js_css": [
+        {
+          "name": "index-CUndwCn9.css",
+          "bytes": 806524
+        },
+        {
+          "name": "toggle.js",
+          "bytes": 505888
+        },
+        {
+          "name": "xterm-Zz990VCe.js",
+          "bytes": 473442
+        },
+        {
+          "name": "ui-B5pDeefd.js",
+          "bytes": 354850
+        },
+        {
+          "name": "react-vendor-DDYtKU1_.js",
+          "bytes": 225735
+        }
+      ]
+    },
+    "migration_rehearsal": {
+      "scope": "Isolated synthetic state. The migration and rollback exercise real filesystem moves. Upgrade and uninstall exercise the dry-plan contract.",
+      "preserved_files": 7,
+      "byte_for_byte": true,
+      "credential_excluded_from_backup": true
+    },
+    "browser": {
+      "scope": "Local headless Chromium, fresh contexts with third-party requests blocked and no network throttle. Resource Timing snapshots were taken after Chat navigation rendered or the known Sessions fixture appeared.",
+      "initial_office_game_encoded_bytes_on_sessions": 8077069,
+      "sessions_encoded_js_css_before_bytes": 8809743,
+      "sessions_encoded_js_css_after_bytes": 707123,
+      "baseline_samples": [
+        {
+          "path": "/chat",
+          "iteration": 1,
+          "status": 200,
+          "title": "Chat · Qubit AiO",
+          "domContentLoadedMs": 106,
+          "loadMs": 112,
+          "firstContentfulPaintMs": 232,
+          "jsCssRequests": 26,
+          "transferredJSAndCSSBytes": 635359,
+          "encodedJSAndCSSBytes": 627559,
+          "errors": [],
+          "localFailures": []
+        },
+        {
+          "path": "/chat",
+          "iteration": 2,
+          "status": 200,
+          "title": "Chat · Qubit AiO",
+          "domContentLoadedMs": 135,
+          "loadMs": 139,
+          "firstContentfulPaintMs": 288,
+          "jsCssRequests": 21,
+          "transferredJSAndCSSBytes": 625194,
+          "encodedJSAndCSSBytes": 618894,
+          "errors": [],
+          "localFailures": []
+        },
+        {
+          "path": "/chat",
+          "iteration": 3,
+          "status": 200,
+          "title": "Chat · Qubit AiO",
+          "domContentLoadedMs": 114,
+          "loadMs": 119,
+          "firstContentfulPaintMs": 272,
+          "jsCssRequests": 21,
+          "transferredJSAndCSSBytes": 625194,
+          "encodedJSAndCSSBytes": 618894,
+          "errors": [],
+          "localFailures": []
+        },
+        {
+          "path": "/sessions",
+          "iteration": 1,
+          "status": 200,
+          "title": "Sessions · Qubit AiO",
+          "domContentLoadedMs": 110,
+          "loadMs": 116,
+          "firstContentfulPaintMs": 260,
+          "jsCssRequests": 47,
+          "transferredJSAndCSSBytes": 8823843,
+          "encodedJSAndCSSBytes": 8809743,
+          "errors": [],
+          "localFailures": []
+        },
+        {
+          "path": "/sessions",
+          "iteration": 2,
+          "status": 200,
+          "title": "Sessions · Qubit AiO",
+          "domContentLoadedMs": 113,
+          "loadMs": 118,
+          "firstContentfulPaintMs": 304,
+          "jsCssRequests": 47,
+          "transferredJSAndCSSBytes": 8823843,
+          "encodedJSAndCSSBytes": 8809743,
+          "errors": [],
+          "localFailures": []
+        },
+        {
+          "path": "/sessions",
+          "iteration": 3,
+          "status": 200,
+          "title": "Sessions · Qubit AiO",
+          "domContentLoadedMs": 116,
+          "loadMs": 117,
+          "firstContentfulPaintMs": 228,
+          "jsCssRequests": 47,
+          "transferredJSAndCSSBytes": 8823843,
+          "encodedJSAndCSSBytes": 8809743,
+          "errors": [],
+          "localFailures": []
+        }
+      ],
+      "fixed_build_samples": [
+        {
+          "path": "/chat",
+          "iteration": 1,
+          "status": 200,
+          "title": "Chat · Qubit AiO",
+          "domContentLoadedMs": 136,
+          "loadMs": 143,
+          "firstContentfulPaintMs": 272,
+          "jsCssRequests": 23,
+          "transferredJSAndCSSBytes": 629391,
+          "encodedJSAndCSSBytes": 622491,
+          "errors": [],
+          "localFailures": []
+        },
+        {
+          "path": "/chat",
+          "iteration": 2,
+          "status": 200,
+          "title": "Chat · Qubit AiO",
+          "domContentLoadedMs": 102,
+          "loadMs": 107,
+          "firstContentfulPaintMs": 224,
+          "jsCssRequests": 21,
+          "transferredJSAndCSSBytes": 625270,
+          "encodedJSAndCSSBytes": 618970,
+          "errors": [],
+          "localFailures": []
+        },
+        {
+          "path": "/chat",
+          "iteration": 3,
+          "status": 200,
+          "title": "Chat · Qubit AiO",
+          "domContentLoadedMs": 90,
+          "loadMs": 95,
+          "firstContentfulPaintMs": 232,
+          "jsCssRequests": 21,
+          "transferredJSAndCSSBytes": 625270,
+          "encodedJSAndCSSBytes": 618970,
+          "errors": [],
+          "localFailures": []
+        },
+        {
+          "path": "/sessions",
+          "iteration": 1,
+          "status": 200,
+          "title": "Sessions · Qubit AiO",
+          "domContentLoadedMs": 97,
+          "loadMs": 102,
+          "firstContentfulPaintMs": 244,
+          "jsCssRequests": 45,
+          "transferredJSAndCSSBytes": 720623,
+          "encodedJSAndCSSBytes": 707123,
+          "errors": [],
+          "localFailures": []
+        },
+        {
+          "path": "/sessions",
+          "iteration": 2,
+          "status": 200,
+          "title": "Sessions · Qubit AiO",
+          "domContentLoadedMs": 91,
+          "loadMs": 98,
+          "firstContentfulPaintMs": 208,
+          "jsCssRequests": 45,
+          "transferredJSAndCSSBytes": 720623,
+          "encodedJSAndCSSBytes": 707123,
+          "errors": [],
+          "localFailures": []
+        },
+        {
+          "path": "/sessions",
+          "iteration": 3,
+          "status": 200,
+          "title": "Sessions · Qubit AiO",
+          "domContentLoadedMs": 92,
+          "loadMs": 98,
+          "firstContentfulPaintMs": 200,
+          "jsCssRequests": 45,
+          "transferredJSAndCSSBytes": 720623,
+          "encodedJSAndCSSBytes": 707123,
+          "errors": [],
+          "localFailures": []
+        }
+      ],
+      "office_navigation": [
+        {
+          "entry": "/sessions",
+          "finalPath": "/qubit-office",
+          "documentStatus": 200,
+          "responses": [
+            {
+              "path": "/dashboard-plugins/qubit-office/qubit-office.game.css",
+              "status": 200
+            },
+            {
+              "path": "/dashboard-plugins/qubit-office/qubit-office.game.js",
+              "status": 200
+            }
+          ],
+          "errors": [],
+          "frame": "Qubit Office",
+          "historyNavigation": true
+        },
+        {
+          "entry": "/qubit-office/?from=release-audit",
+          "finalPath": "/qubit-office/",
+          "documentStatus": 200,
+          "responses": [
+            {
+              "path": "/dashboard-plugins/qubit-office/qubit-office.game.css",
+              "status": 200
+            },
+            {
+              "path": "/dashboard-plugins/qubit-office/qubit-office.game.js",
+              "status": 200
+            }
+          ],
+          "errors": [],
+          "frame": "Qubit Office"
+        }
+      ],
+      "focused_frontend_plugin_tests_passed": 27
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
