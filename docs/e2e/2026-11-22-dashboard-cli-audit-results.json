@@ -9023,5 +9023,41 @@
       },
       "scope": "Registration comparison. Native dashboard tests independently exercised delegation writes against fixture config files. The compatibility fix and real listener read-back cover GET. Voice verification is pending."
     }
+  },
+  "profile_delegation_writes_2026_12_03": {
+    "date": "2026-12-03",
+    "fix_commit": "669172284",
+    "checklist_rows": [
+      13,
+      15
+    ],
+    "compat_endpoints": [
+      "PUT /agent/api/delegation/backend",
+      "PUT /agent/api/delegation/backends/model_map",
+      "PUT /agent/api/delegation/backends/profile_routes"
+    ],
+    "focused_tests_passed": 14,
+    "listener": {
+      "unauthenticated": 401,
+      "confirmation_required": 409,
+      "conflicting_profile": 400,
+      "malformed_body": 422,
+      "unknown_profile_route": 400,
+      "confirmed_writes": [
+        200,
+        200,
+        200
+      ],
+      "dashboard_readback": true,
+      "independent_config_readback": true,
+      "sibling_files_unchanged": true,
+      "synthetic_key_masked": true
+    },
+    "scope": "Disposable profiles and local listener. The request supplies confirm: true directly so its routing credentials are never staged in the approval journal. The regression proves an engaged emergency stop blocks a confirmed write. Provider inference and voice control were outside this probe.",
+    "compat_route_inventory": {
+      "ported": 256,
+      "gated": 35,
+      "missing": 16
+    }
   }
 }
