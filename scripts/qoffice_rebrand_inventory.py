@@ -64,8 +64,8 @@ def classify(path: str) -> str:
             or p.startswith("qubit_runtime/ui-tui/dist/")
             or name in ("qubit-office.game.js", "qubit-office.game.css")):
         return "generated"
-    if (p == "voicebridge/qubit_compat.py" or p == "voicebridge/webui.py"
-            or p == "scripts/public_tree_feature_parity.json"):
+    if p in ("voicebridge/qubit_compat.py", "voicebridge/qubit_compat_routes.py",
+             "voicebridge/webui.py", "scripts/public_tree_feature_parity.json"):
         return "public API"
     if p.startswith("docs/"):
         return "user-visible"
