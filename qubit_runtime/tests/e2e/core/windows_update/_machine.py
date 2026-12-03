@@ -470,7 +470,7 @@ class Machine:
         if run.returncode == 0 and self.hermes_exe.is_file():
             # advance() lands NEXT on main and publishes no release: follow main, not the stable
             # default an official-origin checkout gets (channel resolution has its own suites).
-            pin = self.hermes("update", "--set-channel", "main", label="pin-main-channel", as_user=as_user)
+            pin = self.qubit("update", "--set-channel", "main", label="pin-main-channel", as_user=as_user)
             assert pin.returncode == 0, f"could not pin the main channel\n{self.evidence()}"
         return run
 
@@ -483,7 +483,7 @@ class Machine:
 
     def update(self, *extra: str, label: str = "update", as_user: bool = False) -> Run:
         with self.gateway_phase():
-            return self.hermes("update", "--yes", *extra, label=label, timeout=UPDATE_TIMEOUT, as_user=as_user)
+            return self.qubit("update", "--yes", *extra, label=label, timeout=UPDATE_TIMEOUT, as_user=as_user)
 
     @contextlib.contextmanager
     def gateway_phase(self):
@@ -766,7 +766,7 @@ def one_shot_turn(machine: Machine, srv: Any, label: str, *, as_user: bool = Fal
     srv.drop_unconsumed()
     before = len(srv.main_requests())
     srv.push(Text(f"The answer is {reply_id}."))
-    res = machine.hermes("chat", "-q", f"Say the code {prompt_id}", "-Q", label=label, as_user=as_user)
+    res = machine.qubit("chat", "-q", f"Say the code {prompt_id}", "-Q", label=label, as_user=as_user)
     wired = any(prompt_id in last_user(body) for body in srv.main_requests()[before:])
     return Turn(res, reply_id, wired)
 

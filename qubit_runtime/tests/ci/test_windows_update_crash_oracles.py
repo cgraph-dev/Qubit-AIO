@@ -18,6 +18,7 @@ import pytest
 from _pytest.mark.expression import Expression
 
 import tests.e2e.core.windows_update.test_crash_cells as crash
+from tests.e2e.core.windows_update._machine import Machine
 from qubit_cli import update_lock
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -251,6 +252,24 @@ def test_workflow_requires_the_crash_journey_manifest(tmp_path, monkeypatch):
     crash._record_cells_ran(j)
     assert (tmp_path / "artifacts" / crash.CELLS_RAN_MANIFEST).read_text(encoding="utf-8") == (
         "install: ok\nmid_fetch: failed\n")
+
+
+def test_install_pins_main_with_the_published_qubit_launcher(tmp_path, monkeypatch):
+    machine = Machine(root=tmp_path, profile_name="fixture", base_url="http://127.0.0.1:1")
+    calls = []
+
+    def run_logged(argv, label, **_kwargs):
+        calls.append((label, argv))
+        if label == "install":
+            machine.qubit_exe.parent.mkdir(parents=True)
+            machine.qubit_exe.touch()
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(machine, "_run_logged", run_logged)
+
+    assert machine.install().returncode == 0
+    assert [label for label, _ in calls] == ["install", "pin-main-channel"]
+    assert calls[1][1] == [str(machine.qubit_exe), "update", "--set-channel", "main"]
 
 
 def test_crash_fixture_reports_the_install_error_before_running_cells(tmp_path, monkeypatch):
