@@ -148,6 +148,10 @@ audit_frozen.txt
 *.hermes-update.lock
 hermes-update.lock
 
+# The Windows installers write both receipts at the umbrella checkout root.
+/.hermes-bootstrap-complete
+/.qubit-bootstrap-complete
+
 # graphify knowledge-graph output — regenerable, and LARGE. Verified sizes at
 # time of writing: graphify-out/ = 680 MB, graphify-out.bloated-308k/ = 969 MB
 # (1.65 GB combined). These are build artifacts produced by `graphify .`, not
