@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Windows gateway recovery and holder reporting (2026-12-03).** Eleven hosted Windows checks passed, including every previously failing gateway pause and recovery case. The one skip exposed a read-only holder report that called a retired stub. The command now uses the active scanner, three focused tests passed, and a fresh synthetic venv process appeared and cleared in the local replay. A focused native Git and holder run is queued. [Gateway job](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47066155934/job/144113571653) · [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Product launcher survives a shared venv (2026-12-03).** The installer launcher now uses the product module when its package is installed, even when the native runtime has replaced the venv's qubit console script. A disposable launcher reproduced the module's migration preview and still dispatched qubit agent to the native runtime. Twenty-three installer checks passed. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Dashboard entry and Achievements controls (2026-12-03).** Eleven routes opened at both 390 and 1440 pixels. Each kept the query, focused Skip to content on the first Tab and fit the viewport. The Gateway alias landed on System's gateway section. In a disposable profile, Rescan incremented the independent scan counter, Cancel sent no reset, and Confirm sent one successful reset. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
