@@ -170,6 +170,24 @@ def test_apply_is_destination_only_journaled_and_reversible(tmp_path, monkeypatc
     assert not (cfg.state_dir() / "profiles.json").exists()
 
 
+def test_rollback_requires_a_database_snapshot(tmp_path, monkeypatch):
+    from voicebridge import chat_transport as CT
+    from voicebridge import qubit_migration as HM
+
+    cfg = _cfg(tmp_path, monkeypatch, tmp_path / "dest")
+    store = CT.store(cfg)
+    store.create("Pre-existing", session_id="keep-me")
+    backup = tmp_path / "incomplete-backup"
+    backup_dest = backup / "destination"
+    backup_dest.mkdir(parents=True)
+    (backup_dest / "asset__profiles.json").write_text("{}")
+
+    result = HM.rollback(cfg, backup_dir=backup, confirm=True)
+
+    assert result["state"] == "MISSING"
+    assert store.show("keep-me")["state"] == "OK"
+
+
 def test_second_apply_is_a_noop(tmp_path, monkeypatch):
     from voicebridge import chat_transport as CT
     from voicebridge import qubit_migration as HM
