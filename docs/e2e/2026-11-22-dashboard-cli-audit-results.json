@@ -8791,5 +8791,32 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "windows_git_private_stage_and_orphan_pid_readback_2026_12_03": {
+    "date": "2026-12-03",
+    "previous_native_tool_checks": {
+      "run": 47084632834,
+      "passed": 2,
+      "failed": 1,
+      "observed": "The same two-link Git binary remained inaccessible under a filtered token before and after the update despite the earlier directory inheritance change."
+    },
+    "private_git_executable_staging": {
+      "fix_sha": "383ce40b5",
+      "local_checks_passed": 54,
+      "local_skips": 1,
+      "run": 47088092174,
+      "detail": "Create separate copies before applying the user ACL in verified package staging. Preserve the link restrictions in the general home repair. Hosted coverage now also executes the native binary under the filtered token."
+    },
+    "checkout_lock_matrix_crash": {
+      "run": 47079473457,
+      "job": 144163278745,
+      "passed": 5,
+      "failed": 1,
+      "detail": "The orphan update completed, with a working next launch and update. The test recorded no delegate role. The revised check records the exact live marker holder PID and accepts the child holding either role."
+    },
+    "crash_rerun": {
+      "fix_sha": "d22dcbfdd",
+      "run": 47086859445
+    }
   }
 }
