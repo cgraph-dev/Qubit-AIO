@@ -62,7 +62,7 @@ def _print_archives(archives) -> None:
     if not archives:
         return
     import time
-    print(f"{len(archives)} archived worktree(s) (restore with `hermes worktree restore <name>`):")
+    print(f"{len(archives)} archived worktree(s) (restore with `qubit worktree restore <name> --confirm`):")
     for a in archives:
         age = (time.time() - a.created) / 86400 if a.created else 0
         skipped = len(a.meta.get("skipped_untracked") or [])
@@ -160,7 +160,7 @@ def _restore(_worktree_gc, repo_root: str, args) -> int:
     from qubit_cli.worktree_archive import ArchiveError, restore_archive
     name = getattr(args, "name", None)
     if not name:
-        print("Usage: hermes worktree restore <name> [--path DIR]")
+        print("Usage: qubit worktree restore <name> [--path DIR]")
         return 1
     try:
         result = restore_archive(repo_root, name, getattr(args, "path", None))
