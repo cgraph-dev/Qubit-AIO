@@ -6671,5 +6671,26 @@
       "Native verification of both fixes.",
       "A standard-user token was denied access to the staged Git executable."
     ]
+  },
+  "windows_native_crash_recovery_and_acl_follow_up_2026_12_03": {
+    "run": 47054219989,
+    "crash_job": 144082715779,
+    "passed": 5,
+    "expected_failures": 1,
+    "passed_cases": [
+      "mid_fetch",
+      "tree_moved",
+      "desktop_handoff",
+      "mid_git",
+      "mid_git_bootstrap"
+    ],
+    "expected_failure": "After the Desktop handoff exited, the orphaned update finished and the follow-up turn and update worked. The marker was judged dead while the update child was still running.",
+    "acl_diagnostics": "Record standard-user access before and after update, with link count and file attributes for denied files.",
+    "local_workflow_tests_passed": 40,
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
