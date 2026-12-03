@@ -6461,5 +6461,24 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "windows_checkout_filename_collision_2026_12_03": {
+    "fix_commit": "906418bde",
+    "prior_crash_job": 144013645148,
+    "checkout_paths_reported_dirty": [
+      "frontend/qubit-app/plugins/qubit-office/game/app/Timeline.test.ts",
+      "frontend/qubit-app/plugins/qubit-office/game/app/timeline.test.ts"
+    ],
+    "renamed_to": "frontend/qubit-app/plugins/qubit-office/game/app/timeline-core.test.ts",
+    "focused_vitest": {
+      "files_passed": 2,
+      "tests_passed": 29
+    },
+    "case_folded_git_tree_collisions": 0,
+    "remaining": [
+      "native Windows checkout read-back",
+      "separate TUI product marker dirty-file report",
+      "desktop handoff assertions"
+    ]
   }
 }
