@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Native gateway and managed Git access (2026-12-03).** The strict crash shard passed all six checks. The older general-0 shard repeated three failures. Read the updated general-0 ACL diagnostic and the updated general-1 gateway recovery result on their own revisions. The historical Windows migration and whole release gate remain open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Clean dashboard release follow-up (2026-12-03).** The disposable dashboard write checks cover MCP, Cron, Webhooks, hooks, Profiles and custom endpoints. Continue route and integration acceptance beyond those fixtures. The Sessions browser measurement covers startup transfer cost after the Office change. Sustained disk growth and the remaining native Windows assertions still need evidence. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Dashboard audit and Windows pause follow-up (2026-12-03).** The pinned reference source inventory is available in a disposable checkout. Continue route actions with fixtures and independent state read-back. Recheck the gateway shard with its nested runtime driver and the strict orphan marker result. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
