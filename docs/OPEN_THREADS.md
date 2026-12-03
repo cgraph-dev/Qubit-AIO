@@ -1,3 +1,11 @@
+**Work constraint — Qubit code frozen for this lane (2026-12-03).** Codex is running the
+Qubit verification checklist and fixing bugs, so this lane makes **no Qubit code changes**.
+Work is limited to the public `cgraph-dev/Qubit-Office` repo and Qubit **docs** (STATUS,
+OPEN_THREADS, plans) so the standalone extraction stays tracked. Do not remove the Office
+sidebar/route, change `voicebridge/office`/`business`, restart services, or edit the live
+`/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
+commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
+
 **Qubit Office standalone repo started (2026-12-03).** Public
 `cgraph-dev/Qubit-Office` (commit `bd00f2c`) is the full Habblaud baseline at
 `4ccce2537472`; CI is green. Next: Phase 1 configurable port + `/health` + `backend`
