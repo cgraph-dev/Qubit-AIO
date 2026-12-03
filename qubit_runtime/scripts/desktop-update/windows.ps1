@@ -1636,7 +1636,8 @@ try {
     }
 
     . (Join-Path $PSScriptRoot 'runtime.ps1')
-    $legacyInstall = -not (Test-Path -LiteralPath (Join-Path $InstallRoot 'pm') -PathType Container)
+    $runtimeRoot = Get-QubitRuntimeRoot -InstallRoot $InstallRoot
+    $legacyInstall = -not (Test-Path -LiteralPath (Join-Path $runtimeRoot 'pm') -PathType Container)
     try {
         $runtimeCommand = @(Get-QubitRuntimeCommand -InstallRoot $InstallRoot)
     } catch {
