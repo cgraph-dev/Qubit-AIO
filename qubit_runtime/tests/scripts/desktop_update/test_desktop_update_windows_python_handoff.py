@@ -4,7 +4,9 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
+import sys
 
 import pytest
 
@@ -33,6 +35,42 @@ def main():
 if __name__ == '__main__':
     sys.exit(main())
 """
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_handoff_resolves_the_published_qubit_runtime(tmp_path: Path, nested: bool) -> None:
+    powershell = shutil.which("powershell" if os.name == "nt" else "pwsh")
+    if not powershell:
+        pytest.skip("PowerShell is required")
+    install = tmp_path / "checkout with spaces"
+    runtime = install / "qubit_runtime" if nested else install
+    launcher = publish_fixture_launcher(runtime, CLI)
+    launcher.unlink()  # Current installs only require the canonical Qubit launcher.
+    verifier = runtime / "qubit_cli/desktop_update_verify.py"
+    verifier.write_text("from pathlib import Path\nprint(Path(__file__).resolve().as_posix())\n", encoding="utf-8")
+    if os.name != "nt":
+        bin_path = runtime / ".qubit/bin"
+        (bin_path / "qubit.exe").symlink_to(bin_path / "qubit")
+    helper = ROOT / "scripts/desktop-update/runtime.ps1"
+    script = (
+        "& { $ErrorActionPreference = 'Stop'; . $env:HANDOFF_HELPER; "
+        "$command = @(Get-QubitRuntimeCommand -InstallRoot $env:HANDOFF_INSTALL "
+        "-Module 'qubit_cli.desktop_update_verify'); ConvertTo-Json -InputObject $command -Compress }"
+    )
+    result = subprocess.run(
+        [powershell, "-NoProfile", "-Command", script],
+        cwd=tmp_path, env={**os.environ, "HANDOFF_HELPER": str(helper), "HANDOFF_INSTALL": str(install),
+                           "QUBIT_HOME": str(tmp_path / "profile")},
+        capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    command = json.loads(result.stdout)
+    assert Path(command[0]).resolve() == Path(sys.executable).resolve()
+    assert command[1:3] == ["-I", "-c"]
+    verified = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    assert verified.returncode == 0, verified.stdout + verified.stderr
+    assert Path(verified.stdout.strip()) == verifier.resolve()
+
 
 @pytest.mark.platforms('windows')
 @pytest.mark.parametrize(
