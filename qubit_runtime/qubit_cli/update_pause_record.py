@@ -383,8 +383,9 @@ def tree_is_whole(token: dict, root: Path | None = None) -> tuple[bool, str]:
     """May paused gateways start on this checkout now? ``(verdict, reason when not)``."""
     from qubit_cli._early_recovery import interrupted_pull_marker
     root = root or install_root()
-    if (_checkout(root) / ".git").exists():
-        if interrupted_pull_marker(root).exists():
+    checkout = _checkout(root)
+    if (checkout / ".git").exists():
+        if interrupted_pull_marker(checkout).exists():
             return False, "the checkout is mid-pull (interrupted-pull marker present)"
         head = head_sha(root)
         if head is None:

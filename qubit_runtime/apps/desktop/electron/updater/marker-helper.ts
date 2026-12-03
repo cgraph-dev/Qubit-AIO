@@ -240,9 +240,15 @@ function scriptLine(text: string, isWindows: boolean): string {
  * Throws when `.git` or `commondir` exists but cannot be read.
  */
 export function checkoutLockPath(updateRoot: string, isWindows: boolean): string {
-  const dot = path.join(updateRoot, '.git')
   const plain = path.join(updateRoot, '.hermes-update.lock')
-  const kind = statSync(dot, { throwIfNoEntry: false })
+  let root = updateRoot
+  let dot = path.join(root, '.git')
+  let kind = statSync(dot, { throwIfNoEntry: false })
+  if (!kind && path.basename(root) === 'qubit_runtime') {
+    root = path.dirname(root)
+    dot = path.join(root, '.git')
+    kind = statSync(dot, { throwIfNoEntry: false })
+  }
   let gitdir = dot
 
   if (kind?.isFile()) {
@@ -260,7 +266,7 @@ export function checkoutLockPath(updateRoot: string, isWindows: boolean): string
       return plain
     }
 
-    gitdir = path.resolve(updateRoot, named)
+    gitdir = path.resolve(root, named)
   } else if (!kind?.isDirectory()) {
     return plain
   }

@@ -101,10 +101,12 @@ def _git(root: Path, *args: str) -> str:
                                "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}).stdout.strip()
 
 
-def test_resume_waits_for_a_whole_tree(tmp_path):
-    root = tmp_path / "checkout"
-    root.mkdir()
-    _git(root, "init", "-q")
+@pytest.mark.parametrize("nested", [False, True])
+def test_resume_waits_for_a_whole_tree(tmp_path, nested):
+    checkout = tmp_path / "checkout"
+    root = checkout / "qubit_runtime" if nested else checkout
+    root.mkdir(parents=True)
+    _git(checkout, "init", "-q")
     for name in ("a.py", "b.py", "local.txt"):
         (root / name).write_text("v1\n", encoding="utf-8")
     _git(root, "add", ".")
@@ -118,7 +120,7 @@ def test_resume_waits_for_a_whole_tree(tmp_path):
     assert not whole and "a.py" in why
 
     (root / "a.py").write_text("v1\n", encoding="utf-8")
-    marker = root / ".git" / "hermes-update-pull"
+    marker = checkout / ".git" / "hermes-update-pull"
     marker.write_text("pid\n", encoding="utf-8")
     assert pause_record.tree_is_whole(token, root)[0] is False
     marker.unlink()
