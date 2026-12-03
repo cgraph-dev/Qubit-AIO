@@ -6502,5 +6502,29 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "macos_runner_and_ci_dependencies_2026_12_03": {
+    "previous_hosted_run": 47046260787,
+    "previous_macos_job": 144046666774,
+    "job_annotation": "The configuration 'macos-14-arm64-us-default' is not supported",
+    "runner_retirement": "https://github.com/actions/runner-images/issues/13518",
+    "new_runner": "macos-15",
+    "clean_replay": {
+      "platform": "Linux Python 3.12 with the workflow dependency set",
+      "before": [
+        "Product tests could not import PyYAML",
+        "Release-path suite could not import ruamel.yaml"
+      ],
+      "macos_installer_contract_tests_passed": 17,
+      "release_paths_tests_passed": 8,
+      "workflow_policy_tests_passed": 22,
+      "actionlint": "passed"
+    },
+    "native_macos": "Pending for the corrected runner and dependency set. This job runs core dry-run and contract checks.",
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
