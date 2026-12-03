@@ -8971,5 +8971,21 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "worktree_restore_cli_2026_12_03": {
+    "date": "2026-12-03",
+    "fix_commit": "a7ec56091",
+    "checklist_row": 24,
+    "scope": "Disposable Linux Git repository and CLI home, via python -m voicebridge, with independent Git index, branch and byte read-back.",
+    "command": "qubit worktree restore NAME --repo REPO [--path PATH] --confirm",
+    "results": {
+      "discovery": "Help shows restore destination and listing prints the public recovery command.",
+      "without_confirmation": "CONFIRM_REQUIRED; no worktree was created.",
+      "with_confirmation": "Exit 0; recovered the original branch, staged index content, unstaged content and exact untracked binary bytes at an alternate path.",
+      "occupied_destination": "Exit 1; the recovered binary remained intact.",
+      "missing_archive": "Exit 1; no destination was created.",
+      "default_destination": "Real-Git parser round-trip passed; restored recorded path, original HEAD, staged changes and raw file bytes beneath Git attribute rules."
+    },
+    "row_status": "open"
   }
 }
