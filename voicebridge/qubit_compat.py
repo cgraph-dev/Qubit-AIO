@@ -16561,14 +16561,6 @@ def _config_overrides_read_path(cfg: Any) -> Path:
                                "hermes_config_overrides.json")
 
 
-def _env_refs_path(cfg: Any) -> Path:
-    # PRB-02: the ONE canonical env-reference store (shared with CLI/voice via
-    # voicebridge.env_store). Never a second path or a side store.
-    from . import env_store
-
-    return env_store.store_path(cfg)
-
-
 def _load_json_store(path: Path) -> Dict[str, Any]:
     try:
         raw = json.loads(path.read_text())
