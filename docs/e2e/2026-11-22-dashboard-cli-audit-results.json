@@ -6284,5 +6284,39 @@
       "row": "Cross-platform and release",
       "status": "in progress"
     }
+  },
+  "packaged_browser_stamp_and_windows_crash_readback_2026_12_03": {
+    "extension": {
+      "commit": "799205e363596e0408f13af111c815ed103598aa",
+      "wheel_base_commit": "a42b3e9c2a6622162f8162a5bcec8725c30d4f92",
+      "wheel_scope": "Baseline checkout plus the exact extension stamp patch and a local dashboard build.",
+      "wheel_sha256": "4ab50d575abcb1101dab0d070a6ccf7d388dd2268b28cfee4a56292c1c2c8455",
+      "wheel_rebuild_byte_identical": true,
+      "extension_stamp": {
+        "contentSha256": "e1bfa44dd6cf2823a62306310ebfb15ffaa68ba39784c6da2ea6d6434038bba3",
+        "version": "0.4.0",
+        "file_count": 470
+      },
+      "browser": "Chromium read the packaged extension metadata and opened the side panel without missing build-info requests.",
+      "remaining_console": "Three refused gateway probes in the unconfigured browser profile.",
+      "same_version_content_change_detected": true,
+      "focused_release_tests_passed": 9
+    },
+    "windows": {
+      "run": 47015232907,
+      "crash_job": 143942938109,
+      "install_and_channel_pin_passed": true,
+      "crash_attempts_failed": 6,
+      "first_reported_update_blocker": "Could not determine Windows gateway service ownership: SCM service enumeration failed.",
+      "short_profile_run": 47015612660,
+      "short_profile_run_at_check": "pending"
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30,
+      "row": "Cross-platform and release",
+      "status": "in progress"
+    }
   }
 }
