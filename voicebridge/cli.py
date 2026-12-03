@@ -4809,8 +4809,10 @@ def main(argv=None) -> int:
     _legacy_cmd_aliases = {"hermes-inspect": "legacy-inspect",
                            "hermes-migrate": "legacy-migrate",
                            "hermes-rollback": "legacy-rollback"}
-    if raw:
-        raw[0] = _legacy_cmd_aliases.get(raw[0], raw[0])
+    if raw and raw[0] in _legacy_cmd_aliases:
+        raw[:1] = ["product", _legacy_cmd_aliases[raw[0]]]
+    elif len(raw) > 1 and raw[0] == "product":
+        raw[1] = _legacy_cmd_aliases.get(raw[1], raw[1])
     # Passthrough to the vendored Qubit Agent runtime must not be re-parsed by
     # Qubit's argparse (leading --help/--version/--flags would be swallowed).
     # `qubit agent <args…>` dispatches verbatim. `qubit` stays as an
