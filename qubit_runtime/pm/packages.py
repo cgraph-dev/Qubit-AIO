@@ -758,6 +758,11 @@ class Git(BinaryPackage):
             )
         shutil.rmtree(staged, ignore_errors=True)
         staged.mkdir(parents=True)
+        # PortableGit creates hard-linked aliases. Establish inheritance before
+        # the extractor creates them so repair never has to grant through a link.
+        from qubit_dir_acl import grant_user_access
+
+        grant_user_access(staged)
         # Execute a scratch copy, never the cached fetch-<sha> bytes: an executed
         # PE can stay handle-held (on-execute AV scan, the RunProgram children)
         # past pm's download-cleanup retry and fail the install (WinError 32).

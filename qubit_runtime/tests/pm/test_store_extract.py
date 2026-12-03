@@ -68,6 +68,7 @@ def test_git_unpack_executes_a_scratch_copy_never_the_cached_bytes(tmp_path, mon
     import subprocess
     from pathlib import Path
     import pm.packages
+    import qubit_dir_acl
     from pm.packages import Git
 
     monkeypatch.setattr(pm.packages, "_HOST_IS_WINDOWS", True)
@@ -75,7 +76,15 @@ def test_git_unpack_executes_a_scratch_copy_never_the_cached_bytes(tmp_path, mon
     _fake_run(monkeypatch, calls=calls)
     archive = _portable_git(tmp_path)
     staged = tmp_path / "scratch" / "tree"
+    grants = []
+
+    def grant(path):
+        assert path == staged and path.is_dir() and not calls
+        grants.append(path)
+
+    monkeypatch.setattr(qubit_dir_acl, "grant_user_access", grant)
     Git().unpack(archive, staged, "win32-x64")
+    assert grants == [staged]
     (argv, kwargs), = calls
     assert argv[1:] == [f"-o{staged}", "-y"]
     exe = Path(argv[0])

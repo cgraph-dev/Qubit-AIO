@@ -291,6 +291,48 @@ def _git(root: Path, *args: str) -> str:
     return subprocess.check_output(["git", "-C", str(root), *args], text=True, env=env).strip()
 
 
+def test_update_entry_refuses_checkout_owned_from_another_home(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from qubit_cli import main, update_cmd, update_owning_install
+
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    _git(checkout, "init", "-q")
+    runtime = checkout / "qubit_runtime"
+    runtime.mkdir()
+    home = tmp_path / "contender-home"
+    monkeypatch.setenv("QUBIT_HOME", str(home))
+    monkeypatch.setattr(main, "PROJECT_ROOT", runtime)
+    monkeypatch.setattr(main, "_update_preflight_handled", lambda args: False)
+    monkeypatch.setattr(main, "_install_hangup_protection", lambda **kwargs: None)
+    monkeypatch.setattr(update_owning_install, "retarget_to_owning_install", lambda root: None)
+    calls = []
+    monkeypatch.setattr(update_cmd, "_cmd_update_impl", lambda *args, **kwargs: calls.append(True))
+    ready = tmp_path / "holder-ready"
+    owner = _python(tmp_path, """
+        import sys, time
+        from pathlib import Path
+        sys.path.insert(0, sys.argv[1])
+        from qubit_cli.update_lock import UpdateLock
+        root, marker, ready = map(Path, sys.argv[2:])
+        with UpdateLock(path=marker, install_root=root) as lock:
+            assert lock.acquired
+            ready.touch()
+            time.sleep(120)
+    """, checkout, tmp_path / "owner-home" / "marker", ready)
+    try:
+        _wait_for(ready, owner)
+        with pytest.raises(SystemExit) as exc:
+            main.cmd_update(SimpleNamespace(gateway=False))
+        assert exc.value.code == 2 and not calls
+    finally:
+        owner.terminate()
+        owner.wait(timeout=10)
+
+    main.cmd_update(SimpleNamespace(gateway=False))
+    assert calls == [True]
+
+
 @posix_only
 def test_git_keeps_checkout_custody_after_its_updater_is_killed(tmp_path):
     """R2: `_git_run`'s git (and any program it runs) inherits the checkout lock. Pre-fix the
