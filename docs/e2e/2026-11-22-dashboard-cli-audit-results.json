@@ -8898,5 +8898,78 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "combined_windows_matrix_and_dashboard_snapshot_2026_12_03": {
+    "date": "2026-12-03",
+    "combined_windows_matrix": {
+      "sha": "6fe08747d",
+      "run": 47091168617,
+      "shards": {
+        "crash": {
+          "passed": 6,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0
+        },
+        "general-0": {
+          "passed": 16,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0
+        },
+        "general-1": {
+          "passed": 12,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0
+        },
+        "general-2": {
+          "passed": 9,
+          "errors": 0,
+          "failures": 0,
+          "skipped": 0
+        },
+        "historical": {
+          "passed": 0,
+          "errors": 11,
+          "failures": 0,
+          "skipped": 0
+        }
+      },
+      "historical_setup": "The original fixture commit is hosted in the historical upstream repository. The Qubit checkout cannot resolve it as part of its own Git history. All 11 cases stopped before the Windows installer ran."
+    },
+    "dashboard_session_mutation_snapshot": {
+      "sha": "54893a935",
+      "focused_passed": 7,
+      "http": {
+        "unauthenticated": 401,
+        "named_results": {
+          "one": [
+            7,
+            3
+          ],
+          "two": [
+            9,
+            2
+          ]
+        },
+        "default_absent": true,
+        "independent_readback": true
+      },
+      "refreshed_route_inventory": {
+        "counts": {
+          "GATED": 35,
+          "PORTED": 252,
+          "MISSING": 20
+        },
+        "matched": "GET /api/sessions/(?P<id>[^/]+)/mutation-snapshot -> h_session_mutation_snapshot"
+      },
+      "scope": "Disposable listener and independent SQLite read-back. The stored revision and generation returned for duplicated IDs belong to the requested profile. The default profile lacks the synthetic ID."
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
