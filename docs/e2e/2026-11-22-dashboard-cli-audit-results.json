@@ -8585,5 +8585,56 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "windows_checkout_lock_managed_acl_and_pm_holder_path_2026_12_03": {
+    "date": "2026-12-03",
+    "general_0": {
+      "source_sha": "ceed5a0dc14af6582ffc359a9da80179c473d2a1",
+      "run_id": 47064532782,
+      "job_id": 144108030515,
+      "junit": {
+        "tests": 16,
+        "errors": 1,
+        "failures": 2,
+        "skipped": 0
+      },
+      "damaged_checkout_diagnostics": "passed",
+      "worktree_checkout_receipts_absent_from_status": "passed",
+      "managed_git": "The non-elevated token got access denied on mingw64/bin/git.exe both before and after the update. NTFS reported two names and attributes 0x20.",
+      "cross_home_update": "The second update moved the same checkout while another home owned its lock. Its later dependency completion correctly refused the held lock.",
+      "gateway_survival": "The fixture failed before the assertion because the partial clone disconnected and exceeded the install timeout."
+    },
+    "fixes": {
+      "managed_git_staging": {
+        "sha": "dd69b1b11",
+        "approach": "Grant inheritable current-user access on the empty staging directory before the Git extractor creates link aliases. The existing grant-through-link refusal is preserved.",
+        "windows_run": 47079482516
+      },
+      "source_update_lock": {
+        "sha": "52191454c",
+        "approach": "Acquire checkout custody before mutating a Git working tree. A local subprocess holding one Git checkout under a sibling home blocked the updater entry until it exited.",
+        "windows_run": 47079476586
+      },
+      "managed_holder_path": {
+        "sha": "dd4ba9397",
+        "first_targeted_windows_run": 47075034050,
+        "first_targeted_junit": {
+          "tests": 3,
+          "errors": 0,
+          "failures": 1,
+          "skipped": 0
+        },
+        "approach": "Include the committed PM environment as well as the legacy resolver. The fixture detects the active install and excludes a neighboring environment.",
+        "windows_rerun": 47078336276,
+        "focused_tests_passed": 4
+      }
+    },
+    "focused_tests_passed": 55,
+    "workflow_lint": "passed",
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
