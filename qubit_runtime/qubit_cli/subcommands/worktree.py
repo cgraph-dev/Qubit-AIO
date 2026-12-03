@@ -42,6 +42,11 @@ def build_worktree_parser(subparsers) -> None:
     worktree_prune.add_argument(
         "--branches-only", action="store_true",
         help="Only delete merged local branches; leave worktrees alone")
+    worktree_restore = worktree_subparsers.add_parser(
+        "restore", help="Restore the index and files from an archived worktree")
+    worktree_restore.add_argument("name", help="Archive name from worktree list")
+    worktree_restore.add_argument("--repo", help="Repo root (default: current repo)")
+    worktree_restore.add_argument("--path", help="Restore destination (default: recorded path)")
 
     def _dispatch_worktree(_args):
         from qubit_cli.worktree_cmd import cmd_worktree
