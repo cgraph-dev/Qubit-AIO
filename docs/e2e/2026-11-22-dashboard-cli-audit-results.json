@@ -9059,5 +9059,62 @@
       "gated": 35,
       "missing": 16
     }
+  },
+  "native_webapp_surface_ownership_2026_12_03": {
+    "date": "2026-12-03",
+    "source": "79416f8d8",
+    "checklist_rows": [
+      13,
+      18,
+      30
+    ],
+    "compat_missing_count": 16,
+    "matching_native_registrations": 16,
+    "surface_ownership": {
+      "native_webapp": [
+        "GET /webapp/launch",
+        "GET /webapp/window",
+        "POST /api/chat/file-upload",
+        "POST /api/files/ticket",
+        "POST /api/webapp/socket-ticket",
+        "POST /api/webapp/window-ticket",
+        "POST /webapp/window-session",
+        "WEBSOCKET /api/host-terminal"
+      ],
+      "native_web_access_owner": [
+        "POST /api/webapp-access/restart",
+        "POST /api/webapp-access/start",
+        "POST /api/webapp-access/stop"
+      ],
+      "native_other": [
+        "GET /api/providers/oauth/nous/handoff",
+        "GET /api/shared-metrics/consent",
+        "PUT /api/shared-metrics/consent",
+        "POST /api/audio/stt-lease",
+        "WEBSOCKET /api/audio/transcribe-stream"
+      ]
+    },
+    "focused_native_results": {
+      "surface_windows_tickets_upload_restart_and_lease": {
+        "passed": 73,
+        "skipped": 0
+      },
+      "launch_and_owner_access": {
+        "passed": 15,
+        "skipped": 3,
+        "skip_scope": "Two macOS-only and one Windows-only launch cases on the Linux host"
+      }
+    },
+    "local_deployment": {
+      "service": "qubit-voicebridge.service",
+      "voicebridge_pid_before": 3749413,
+      "voicebridge_pid_after": 3930951,
+      "gateway_pid_before": 2888,
+      "gateway_pid_after": 2888,
+      "chat_http": 200,
+      "health_http": 200,
+      "unauthenticated_delegation_put_http": 401
+    },
+    "scope": "Native registrations checked from the loaded ASGI application. Focused fixture evidence is limited to tested calls. OAuth, consent, live speech streaming, remote exposure and installed cross-platform behavior were outside this run."
   }
 }
