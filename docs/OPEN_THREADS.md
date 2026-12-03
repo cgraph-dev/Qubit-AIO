@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Windows crash completion follow-up (2026-12-03).** The earlier strict crash run passed all six checks. The later crash shard failed its final marker liveness check when a process was still present and the marker was absent. Verify the correlated completion rule and live delegate in the next strict run. [Later job](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47066153105/job/144124300711) · [Strict rerun](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47077687543)
+
 **Windows venv holder native read-back (2026-12-03).** Verify the three Git and holder checks on the strict focused run. Continue the separate managed Git permissions job and historical Windows transition. The previous five gateway recovery failures are resolved in the hosted rerun. [Holder run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47075034050) · [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Historical state transition (2026-12-03).** The exact historical runtime database passed the safe Linux import, repeat and rollback journey. The separate historical Windows job still needs the old running gateway and its installer and update path, including a non-elevated read-back. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)

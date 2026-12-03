@@ -8554,5 +8554,36 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "windows_transaction_marker_oracle_and_migration_cli_aliases_2026_12_03": {
+    "date": "2026-12-03",
+    "later_crash_shard": {
+      "source_sha": "3df12d226987f3c6b7e10c73b9f9a05904e425b2",
+      "run_id": 47066153105,
+      "job_id": 144124300711,
+      "passed": 5,
+      "failed": 1,
+      "manifest_all_cells_ran": true,
+      "failed_assertion": "Marker absent 75.8 seconds after terminating the PowerShell wrapper, while the updater process was still alive. The same test passed its completion, checkout, follow-up turn and follow-up update checks."
+    },
+    "oracle_fix": {
+      "source_sha": "a286da355",
+      "decision": "Keep requiring a live delegate after the wrapper's death. In the absence of a marker, check the exact process, archived successful receipt, target checkout and new completion banner before classifying interpreter teardown.",
+      "local_replay": "Exact completion accepted and seven incomplete or foreign conditions rejected. Platform-marked native checks require Windows.",
+      "strict_rerun_id": 47077687543
+    },
+    "migration_cli_alias_fix": {
+      "source_sha": "eafeb7246",
+      "isolated_cli": "Both the direct and nested historical inspect spellings exited 2 before the fix. The generated qubit launcher then returned the canonical inspection result for both, with two sessions and three messages. The source SQLite hash was unchanged.",
+      "focused": {
+        "passed": 82,
+        "skipped": 4
+      }
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
