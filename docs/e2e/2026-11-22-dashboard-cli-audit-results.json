@@ -6165,5 +6165,37 @@
       "row": "Cross-platform and release",
       "status": "in progress"
     }
+  },
+  "windows_acceptance_launcher_and_browser_pairing_boundary_2026_12_03": {
+    "windows_general_2": {
+      "run": 46998098420,
+      "job": 143882911900,
+      "reports": {
+        "failure": 6,
+        "error": 3
+      },
+      "confirmed_failure": "The Windows acceptance harness completed the installer invocation and then called Machine.hermes while pinning the channel. The callable had been renamed to Machine.qubit.",
+      "fix_commit": "4da71f319c9a4483a74a3c6c21f35e930ecb83b9",
+      "stale_calls_replaced": 20,
+      "oracle_tests_passed": 40,
+      "windows_tests_collected_locally": 54,
+      "qualification": "Local tests confirmed invocation of the published launcher from the installer harness. A fresh hosted Windows run is still required."
+    },
+    "installed_browser_pairing": {
+      "scope": "Installed Linux wheel and running disposable API gateway. Only the current Browser Companion and pairing route were checked.",
+      "capabilities_http": 200,
+      "automatic_browser_pairing_advertised": false,
+      "pair_start_anonymous_http": 404,
+      "pair_start_with_api_key_http": 404,
+      "browser_companion_status_http": 200,
+      "manual_api_key_connection": "Verified in the previous installed browser test."
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30,
+      "row": "Cross-platform and release",
+      "status": "in progress"
+    }
   }
 }
