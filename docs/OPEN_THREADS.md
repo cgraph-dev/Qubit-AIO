@@ -10,6 +10,8 @@ empty shell with a typed not-configured state). Next: Phase 2 Qubit adapter v1
 
 # OPEN_THREADS.md — durable handoff ledger
 
+**Native Git private copies and marker PID (2026-12-03).** Read back the executable access and filtered-token process result on the private-copy stage. Read back the exact marker PID in the strict crash shard after the checkout lock change. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Windows bootstrap Git permissions (2026-12-03).** Recheck the standard-user Git assertion on the updated bootstrap. Checkout lock contention is still running. All assertions in the focused strict crash and holder shards passed. [Git permissions rerun](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47084632834) · [Checkout lock run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47079476586)
 
 **Focused native Windows checks (2026-12-03).** Read back checkout lock contention, PortableGit staging permissions and PM process reporting in their focused hosted runs. Retain the separate Windows gateway-survival case that stopped at clone setup, the strict crash rerun and the historical Windows transition. [Checkout run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47079476586) · [Tools run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47079482516) · [PM holder run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47078336276)
