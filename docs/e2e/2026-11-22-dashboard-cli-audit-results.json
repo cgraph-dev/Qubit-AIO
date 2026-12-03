@@ -7215,5 +7215,180 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "windows_strict_crash_disk_growth_and_local_dashboard_2026_12_03": {
+    "date": "2026-12-03",
+    "windows_strict_crash": {
+      "source_sha": "ceed5a0dc14af6582ffc359a9da80179c473d2a1",
+      "run_id": 47064528793,
+      "job_id": 144108018565,
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "tests": [
+        "test_update_killed_mid_fetch_leaves_a_runnable_install",
+        "test_update_killed_mid_git_leaves_a_runnable_install",
+        "test_update_killed_writing_the_launch_repairs_own_code_leaves_a_runnable_install",
+        "test_update_killed_after_the_tree_moved_leaves_a_runnable_install",
+        "test_desktop_handoff_killed_mid_run_leaves_a_runnable_install",
+        "test_desktop_handoff_script_killed_alone_keeps_the_marker_live_until_its_update_ends"
+      ],
+      "required_manifest_cells": {
+        "install": "ok",
+        "installed": "ok",
+        "mid_fetch": "ok",
+        "tree_moved": "ok",
+        "desktop_handoff": "ok",
+        "orphaned_update": "ok",
+        "mid_git": "ok",
+        "mid_git_bootstrap": "ok"
+      }
+    },
+    "windows_general_0_older_revision": {
+      "run_id": 47054219989,
+      "job_id": 144082716091,
+      "passed": 13,
+      "failed": 3,
+      "failures": [
+        "damaged checkout diagnostics",
+        "non-elevated managed Git access after update",
+        "bootstrap receipts appearing in Git status"
+      ],
+      "scope": "Predates the checkout fixes and enhanced managed Git ACL diagnostics. A newer native rerun is in progress."
+    },
+    "history_storage_growth": {
+      "source_sha": "e382ea7d13bf589019f3c1ad8d6fea6fb8bfba8c",
+      "method": "Linux disposable stores. Two writers add 25,000 messages each in batches of 100 to separate sessions. A leader connection stays open across all five samples. Independent SQLite reads verify total, payload lengths, trailing messages and quick_check.",
+      "fixtures": {
+        "repeated_prose": {
+          "initial": {
+            "db": 327680,
+            "wal": 1013552,
+            "shm": 32768
+          },
+          "samples": [
+            {
+              "rows": 10000,
+              "seconds": 5.584,
+              "db": 44560384,
+              "wal": 10934512,
+              "shm": 32768
+            },
+            {
+              "rows": 20000,
+              "seconds": 6.252,
+              "db": 88068096,
+              "wal": 22894872,
+              "shm": 65536
+            },
+            {
+              "rows": 30000,
+              "seconds": 7.444,
+              "db": 131670016,
+              "wal": 22894872,
+              "shm": 65536
+            },
+            {
+              "rows": 40000,
+              "seconds": 12.941,
+              "db": 176267264,
+              "wal": 27900672,
+              "shm": 65536
+            },
+            {
+              "rows": 50000,
+              "seconds": 12.056,
+              "db": 220352512,
+              "wal": 27900672,
+              "shm": 65536
+            }
+          ],
+          "after_last_close": {
+            "db": 220352512,
+            "wal": 0,
+            "shm": 0
+          },
+          "rows": 50000,
+          "content_bytes": 51200000,
+          "independent_sqlite_quick_check": "ok",
+          "sqlite_pages_bytes": {
+            "messages": 68435968,
+            "fts_data": 15921152,
+            "fts_trigram_data": 121573376
+          }
+        },
+        "high_entropy_hex": {
+          "initial": {
+            "db": 327680,
+            "wal": 1013552,
+            "shm": 32768
+          },
+          "samples": [
+            {
+              "rows": 10000,
+              "seconds": 7.591,
+              "db": 68841472,
+              "wal": 11803832,
+              "shm": 32768
+            },
+            {
+              "rows": 20000,
+              "seconds": 11.243,
+              "db": 137023488,
+              "wal": 30154312,
+              "shm": 65536
+            },
+            {
+              "rows": 30000,
+              "seconds": 8.885,
+              "db": 204455936,
+              "wal": 30154312,
+              "shm": 65536
+            },
+            {
+              "rows": 40000,
+              "seconds": 12.083,
+              "db": 273014784,
+              "wal": 45163472,
+              "shm": 98304
+            },
+            {
+              "rows": 50000,
+              "seconds": 12.491,
+              "db": 341585920,
+              "wal": 57951952,
+              "shm": 131072
+            }
+          ],
+          "after_last_close": {
+            "db": 341585920,
+            "wal": 0,
+            "shm": 0
+          },
+          "rows": 50000,
+          "content_bytes": 51200000,
+          "independent_sqlite_quick_check": "ok",
+          "sqlite_pages_bytes": {
+            "messages": 68435968,
+            "fts_data": 69050368,
+            "fts_trigram_data": 189046784
+          }
+        }
+      }
+    },
+    "local_deployment": {
+      "dashboard_build_sha": "0dba9009533fb80ce1e40c9d5568a9ac9df84fdf",
+      "scope": "Clean build from local VS Code branch, which carries its existing branch-only changes. Its complete dashboard bundle replaces the older local one. The prior bundle was retained for rollback.",
+      "voicebridge_previous_pid": 2890,
+      "voicebridge_pid": 2796506,
+      "gateway_pid": 2888,
+      "dashboard_state": "READY",
+      "auth_required": true
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
