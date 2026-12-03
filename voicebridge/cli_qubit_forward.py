@@ -159,7 +159,7 @@ FAMILY_FORWARD = {
                frozenset({"login", "open", "tools", "info", "status"})),
     "prompt-size": ("prompt-size", frozenset({ANY}), frozenset()),
     "worktree": ("worktree", frozenset({"list", "ls", "audit", ""}),
-                 frozenset({"prune"})),
+                 frozenset({"prune", "restore"})),
 }
 
 # Wave 6: first-class coverage for the fork families that were reachable only
