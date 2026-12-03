@@ -362,7 +362,7 @@ def _crash(machine, srv, label: str, start, point, hold: _GitHold | None = None,
         turn = one_shot_turn(machine, srv, f"{label}-next-launch")
         tree_after_launch = _tree(machine, label)
         marker_after_launch = (machine.hermes_home / MARKER).is_file()
-        follow_up = machine.hermes("update", "--yes", label=f"{label}-follow-up-update", timeout=UPDATE_TIMEOUT)
+        follow_up = machine.qubit("update", "--yes", label=f"{label}-follow-up-update", timeout=UPDATE_TIMEOUT)
     tree_final = _tree(machine, label)
     return {"label": label, "pre": pre, "target": target, "seen": seen, "tree_after_kill": tree_after_kill,
             "index_lock_after_kill": index_lock_after_kill, "held_missing_after_kill": held_missing_after_kill,
@@ -620,7 +620,7 @@ def _orphan(machine, srv, label: str) -> dict:
         marker_after_orphan = _read_marker(machine)
         marker_after_orphan_text = _marker_text(machine)
         turn = one_shot_turn(machine, srv, f"{label}-next-launch")
-        follow_up = machine.hermes("update", "--yes", label=f"{label}-follow-up-update", timeout=UPDATE_TIMEOUT)
+        follow_up = machine.qubit("update", "--yes", label=f"{label}-follow-up-update", timeout=UPDATE_TIMEOUT)
     return {"label": label, "pre": pre, "target": target, "seen": f"update child {child.pid}",
             "marker_at_kill": marker_at_kill, "orphan_finished": orphan_finished, "orphan_rc": rc,
             "orphan_reported_done": orphan_reported_done, "orphan_receipt": orphan_receipt,
