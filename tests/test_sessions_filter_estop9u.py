@@ -78,6 +78,23 @@ def test_list_order_created_uses_started_at(tmp_path, monkeypatch):
     assert [r["id"] for r in out["sessions"]] == ["s-old", "s-new"], out
 
 
+@pytest.mark.parametrize(("field", "code"), [
+    ("order", "SESSION_ORDER_INVALID"),
+    ("archived", "SESSION_ARCHIVE_FILTER_INVALID"),
+])
+def test_list_rejects_unknown_filter_value(tmp_path, monkeypatch, field, code):
+    from voicebridge import qubit_compat as HC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    _seed_sessions(cfg)
+
+    status, result = HC.h_sessions_list(cfg, {field: "not-a-value"}, {}, {})
+
+    assert status == 400
+    assert result["code"] == code
+    assert field in result["detail"]
+
+
 def test_session_mutations_refuse_while_estop_latched(tmp_path, monkeypatch):
     from voicebridge import chat_transport as CT
     from voicebridge import qubit_compat as HC
@@ -89,7 +106,7 @@ def test_session_mutations_refuse_while_estop_latched(tmp_path, monkeypatch):
     monkeypatch.setattr(HC, "_estop", lambda c: True)
     checks = [
         (HC.h_session_patch, {"name": "x"}, "session change refused"),
-        (HC.h_session_delete, {"confirm": True}, "session delete refused"),
+        (HC.h_session_delete, {"confirm": True}, "mutation refused"),
         (HC.h_session_resume, {}, "session resume refused"),
     ]
     for fn, body, detail in checks:
