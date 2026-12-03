@@ -8323,5 +8323,184 @@
     "rollback_fix": "Require an actual destination database backup before removing any SQLite sidecars. Do not query the closed store after replacing the database. The repeated journey emitted no stale file-generation warning.",
     "focused_tests_passed": 6,
     "remaining": "The Linux data import does not exercise a direct Windows binary upgrade over a running historical gateway."
+  },
+  "dashboard_control_entry_achievements_actions_2026_12_03": {
+    "date": "2026-12-03",
+    "dashboard_build_sha": "fa25351f6fe7efba001e1f02876210168436e9e6",
+    "scope": "Production dashboard bundle in a disposable authenticated Chromium fixture. Routes measured at 390 and 1440 pixels. Separately exercised Achievements Rescan, Reset and Cancel.",
+    "direct_entries": [
+      {
+        "path": "/profiles",
+        "landed": "/profiles",
+        "width": 390,
+        "document_status": 200,
+        "title": "Profiles \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/agent-workspace",
+        "landed": "/agent-workspace",
+        "width": 390,
+        "document_status": 200,
+        "title": "Agent Workspace \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/kanban",
+        "landed": "/kanban",
+        "width": 390,
+        "document_status": 200,
+        "title": "Kanban \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/agents",
+        "landed": "/agents",
+        "width": 390,
+        "document_status": 200,
+        "title": "Agents \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/operations",
+        "landed": "/operations",
+        "width": 390,
+        "document_status": 200,
+        "title": "Operations \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/achievements",
+        "landed": "/achievements",
+        "width": 390,
+        "document_status": 200,
+        "title": "Achievements \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/system",
+        "landed": "/system",
+        "width": 390,
+        "document_status": 200,
+        "title": "System \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/gateway",
+        "landed": "/system#gateway",
+        "width": 390,
+        "document_status": 200,
+        "title": "System \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/pairing",
+        "landed": "/pairing",
+        "width": 390,
+        "document_status": 200,
+        "title": "Pairing \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/devices",
+        "landed": "/devices",
+        "width": 390,
+        "document_status": 200,
+        "title": "Devices \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/webhooks",
+        "landed": "/webhooks",
+        "width": 390,
+        "document_status": 200,
+        "title": "Webhooks \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/profiles",
+        "landed": "/profiles",
+        "width": 1440,
+        "document_status": 200,
+        "title": "Profiles \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/agent-workspace",
+        "landed": "/agent-workspace",
+        "width": 1440,
+        "document_status": 200,
+        "title": "Agent Workspace \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/kanban",
+        "landed": "/kanban",
+        "width": 1440,
+        "document_status": 200,
+        "title": "Kanban \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/agents",
+        "landed": "/agents",
+        "width": 1440,
+        "document_status": 200,
+        "title": "Agents \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/operations",
+        "landed": "/operations",
+        "width": 1440,
+        "document_status": 200,
+        "title": "Operations \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/achievements",
+        "landed": "/achievements",
+        "width": 1440,
+        "document_status": 200,
+        "title": "Achievements \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/system",
+        "landed": "/system",
+        "width": 1440,
+        "document_status": 200,
+        "title": "System \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/gateway",
+        "landed": "/system#gateway",
+        "width": 1440,
+        "document_status": 200,
+        "title": "System \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/pairing",
+        "landed": "/pairing",
+        "width": 1440,
+        "document_status": 200,
+        "title": "Pairing \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/devices",
+        "landed": "/devices",
+        "width": 1440,
+        "document_status": 200,
+        "title": "Devices \u00b7 Qubit AiO"
+      },
+      {
+        "path": "/webhooks",
+        "landed": "/webhooks",
+        "width": 1440,
+        "document_status": 200,
+        "title": "Webhooks \u00b7 Qubit AiO"
+      }
+    ],
+    "covered_all_entries": [
+      "query retained",
+      "first Tab focused Skip to content",
+      "no horizontal document overflow",
+      "no local HTTP errors or page exceptions during the sampled entry"
+    ],
+    "achievements_rescan": {
+      "before_runs": 1,
+      "after_runs": 2,
+      "readback": "Separate authenticated scan-status HTTP read."
+    },
+    "achievements_reset": {
+      "cancellationRequests": 0,
+      "confirmedRequests": 1,
+      "status": 200,
+      "ok": true
+    },
+    "remaining": "Additional interactions, backend operations, and role-specific effects stay open. The browser test covered the reset response and dispatch count."
   }
 }

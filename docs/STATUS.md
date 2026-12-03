@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Dashboard entry and Achievements controls (2026-12-03).** Eleven routes opened at both 390 and 1440 pixels. Each kept the query, focused Skip to content on the first Tab and fit the viewport. The Gateway alias landed on System's gateway section. In a disposable profile, Rescan incremented the independent scan counter, Cancel sent no reset, and Confirm sent one successful reset. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Historical state import and rollback (2026-12-03).** The pinned historical runtime wrote two synthetic sessions and three messages. The isolated Qubit CLI imported all three in order, and a second import skipped both sessions. Rollback restored the original destination transcript and the source retained its original hash. Rollback now requires a database snapshot and avoids the stale-handle error after restoring it. Six focused tests passed. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Pinned reference dashboard reads (2026-12-03).** The pinned reference and Qubit served the same synthetic transcript and returned identical IDs and totals for the seeded and past-end session pages. Invalid session order and archive filters now return typed HTTP 400. Twenty of twenty-one sampled statuses agree, and the standalone reference gates its UI preferences route. Six focused tests passed. A refreshed Graft graph parsed 19,545 files and returned the updated dashboard plugin loader. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
