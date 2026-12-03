@@ -33,7 +33,7 @@ from pathlib import Path
 import psutil
 import pytest
 
-from tests.e2e.core.windows_update._machine import REQUIRES_OPT_IN, fail_with, new_machine
+from tests.e2e.core.windows_update._machine import REQUIRES_OPT_IN, fail_with, new_machine, runtime_git_path
 from tests.fakes.fake_llm_provider import FakeLLMServer
 
 pytestmark = [pytest.mark.platforms("windows"), pytest.mark.integration,
@@ -53,6 +53,10 @@ sys.path.insert(0, sys.argv[1])
 import qubit_bootstrap  # as every launch does: re-enters the managed interpreter with its dependencies
 from qubit_cli import update_pause_record as r
 
+assert r.install_root() == Path(sys.argv[1]).resolve(), (
+    "pause fixture imported recovery code outside its installed runtime", r.install_root(), sys.argv[1]
+)
+
 def stop_at(fn, texts, action, flag=None):
     lines, start = inspect.getsourcelines(fn)
     line = next(start + i for text in texts for i, t in enumerate(lines) if text in t)
@@ -70,7 +74,11 @@ def stop_at(fn, texts, action, flag=None):
 
 def orphan(profiles, **extra):
     # The record of an updater that died after recording (owner unowned = dead).
-    r.write(r.stamp_tree({"resume_needed": True, "profiles": profiles, **extra}), owner=r.UNOWNED)
+    token = r.stamp_tree({"resume_needed": True, "profiles": profiles, **extra})
+    assert token["baselines"] and token["baselines"][0]["pre_sha"], (
+        "pause fixture could not read the installed checkout", r.install_root(), r._git_executable()
+    )
+    r.write(token, owner=r.UNOWNED)
 """
 # Claim boundary: the new design publishes the claim (identity inside) then retires the source;
 # the old one renamed the source first and wrote its identity after.
@@ -89,8 +97,9 @@ def _driver(machine, name: str, body: str, *args: str) -> tuple[subprocess.Popen
     machine._seq += 1
     log = machine.logs / f"{machine._seq:02d}-driver-{name}.log"
     flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
+    runtime = (machine.install_dir / runtime_git_path("qubit_bootstrap.py")).parent
     with log.open("wb") as fh:
-        proc = subprocess.Popen([str(_python(machine)), "-u", "-c", _DRIVER + body, str(machine.install_dir), *args],
+        proc = subprocess.Popen([str(_python(machine)), "-u", "-c", _DRIVER + body, str(runtime), *args],
                                 cwd=machine.profile, env=machine.env(), stdin=subprocess.DEVNULL, stdout=fh,
                                 stderr=subprocess.STDOUT, creationflags=flags)
     machine._spawned.append(proc)
