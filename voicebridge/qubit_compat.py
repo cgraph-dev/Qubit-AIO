@@ -12673,6 +12673,7 @@ _r("GET", r"/api/config", "h_config")
 _r("GET", r"/api/config/schema", "h_config_schema")
 _r("GET", r"/api/config/defaults", "h_config_defaults")
 _r("GET", r"/api/config/effective", "h_config_effective")
+_r("GET", r"/api/delegation/routing", "h_delegation_routing")
 # Profile-local UI preferences (Hermes reference shape, Qubit profile scope).
 _r("GET", r"/api/ui-preferences", "h_ui_preferences")
 _r("PUT", r"/api/ui-preferences", "h_ui_preferences_write")
@@ -14281,6 +14282,27 @@ def _vendored_runtime(cfg: Any) -> None:
         qubit_runtime.use_qubit_home(cfg)
     except Exception:  # noqa: BLE001 - a resolution miss must not 500 the read
         pass
+
+
+def h_delegation_routing(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                         p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """Read the selected profile's routing through the native dashboard handler."""
+    import asyncio
+
+    try:
+        _vendored_runtime(cfg)
+        from fastapi import HTTPException
+        from qubit_cli.web_routers.delegation import get_delegation_routing
+    except Exception as exc:
+        return _fail(exc)
+
+    try:
+        profile = (q.get("profile") or "").strip() or None
+        return 200, asyncio.run(get_delegation_routing(profile))
+    except HTTPException as exc:
+        return exc.status_code, {"detail": _redact(str(exc.detail))}
+    except Exception as exc:
+        return _fail(exc)
 
 
 def h_gateway_migrate_plan(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -21641,6 +21663,7 @@ def h_credentials_pool_remove(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
 
 
 _EXTRA_HANDLERS: Dict[str, Handler] = {
+    "h_delegation_routing": h_delegation_routing,
     "h_openapi": h_openapi,
     "h_gateway_rpc": h_gateway_rpc,
     "h_gateway_rpc_methods": h_gateway_rpc_methods,
