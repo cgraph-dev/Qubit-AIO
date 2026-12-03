@@ -2506,10 +2506,14 @@ def cmd_update(args):
     from qubit_cli.update_lock import (
         UPDATE_EXIT_CONCURRENT,
         UpdateLock,
+        _git_common_dir,
         describe_holder,
     )
 
-    _update_lock = UpdateLock()
+    # Git source updates must hold the checkout lock before touching the tree,
+    # including when another home took the same checkout's lock.
+    checkout = PROJECT_ROOT if _git_common_dir(PROJECT_ROOT) is not None else None
+    _update_lock = UpdateLock(install_root=checkout)
     if not _update_lock.acquire():
         print(describe_holder(_update_lock.holder))
         _finalize_update_output(_update_io_state)
