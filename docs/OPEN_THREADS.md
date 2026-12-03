@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Windows crash read-back after native progress (2026-12-03).** The next native run must check the recovered turn after each interrupted Git write and both Desktop handoff cases. The new Windows job uses the same hosted-runner gateway setting as standard Windows CI. Recheck the gateway custody shard on the new revision. macOS core dry-run and release-path checks passed on macOS 15 ARM64. Native full installation remains a separate release requirement. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Platform acceptance read-back (2026-12-03).** Confirm the macOS 15 installer assertions with the fresh-runtime fixtures. The currently running Windows install and update job predates the gateway custody correction. Use the subsequent Windows run to read back the five prior gateway recovery failures. The Linux replays establish the checkout mismatch, with the full native failure causes still under review. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **macOS hosted read-back (2026-12-03).** Re-run the opt-in core installer and LaunchAgent job on macOS 15 ARM64. The earlier attempt was cancelled by the runner service. The local checks use dry runs and fixture services, so they do not establish a native install or any voice support. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
