@@ -95,6 +95,24 @@ def test_routing_reads_the_target_profile_and_never_returns_a_route_key(client):
     assert launch["configured"] == "model_map" and "not installed" in launch["blocked_reason"]
 
 
+def test_compat_routing_uses_the_same_profile_and_preserves_not_found(homes):
+    from voicebridge.config import Config
+    from voicebridge.qubit_compat import dispatch
+
+    root, _work = homes
+    config_path = root / "voice.yaml"
+    config_path.write_text("{}\n", encoding="utf-8")
+    config = Config.load(config_path)
+    endpoint = "/api/delegation/routing"
+    status, work = dispatch(config, "GET", endpoint, {"profile": "work"})
+    assert status == 200 and work["configured"] == "model_map"
+    assert work["blocked_reason"] is None
+    assert work["model_map"]["default"] == "deep" and SECRET not in str(work)
+
+    status, missing = dispatch(config, "GET", endpoint, {"profile": "missing"})
+    assert status == 404 and "missing" in missing["detail"]
+
+
 def test_a_backend_can_only_be_chosen_where_its_plugin_is_registered(client, homes):
     root, work = homes
     resp = client.put("/api/delegation/backend?profile=work", json={"backend": "profile_routes"})
