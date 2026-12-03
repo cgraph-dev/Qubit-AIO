@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Platform acceptance read-back (2026-12-03).** Confirm the macOS 15 installer assertions with the fresh-runtime fixtures. The currently running Windows install and update job predates the gateway custody correction. Use the subsequent Windows run to read back the five prior gateway recovery failures. The Linux replays establish the checkout mismatch, with the full native failure causes still under review. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **macOS hosted read-back (2026-12-03).** Re-run the opt-in core installer and LaunchAgent job on macOS 15 ARM64. The earlier attempt was cancelled by the runner service. The local checks use dry runs and fixture services, so they do not establish a native install or any voice support. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Windows Desktop handoff and TUI marker read-back (2026-12-03).** Check the native handoff and orphan cases after the PowerShell resolver repair. Check the TUI ownership marker alongside the Office filename fix and Git recovery cases. The earlier runner reported a dirty marker without recording its bytes. The local recreation demonstrates one mechanism and the new attribute covers that mechanism. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
