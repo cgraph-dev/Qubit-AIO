@@ -164,7 +164,16 @@ def _managed_tools(qubit_home: Path) -> list[Path]:
 
 
 def _tool_access(qubit_home: Path) -> dict[Path, str]:
-    return standard_user_access(_managed_tools(qubit_home))
+    verdicts = standard_user_access(_managed_tools(qubit_home))
+    for path, error in verdicts.items():
+        if not error:
+            continue
+        try:
+            info = path.lstat()
+            verdicts[path] = f"{error} (links={info.st_nlink}, attributes={info.st_file_attributes:#x})"
+        except OSError as exc:
+            verdicts[path] = f"{error} (file metadata unavailable: {exc})"
+    return verdicts
 
 
 @pytest.fixture(scope="module")
@@ -178,6 +187,7 @@ def journey(tmp_path_factory):
             if j.ok("install") and install.returncode == 0:
                 j.step("version", lambda: machine.qubit("--version"))
                 j.step("turn", lambda: one_shot_turn(machine, srv, "turn-unicode-profile"))
+                j.step("tool_access_before_update", lambda: _tool_access(machine.qubit_home))
                 machine.advance()
                 j.step("update", machine.update)
                 j.step("control", lambda: _standard_user_token_is_really_restricted(machine.root))
@@ -211,8 +221,13 @@ def test_managed_tools_stay_executable_for_standard_user(journey: Journey) -> No
     m, verdicts = journey.machine, journey["tool_access"]
     journey["control"]
     journey["update"]
+    before = journey["tool_access_before_update"]
     assert any(exe.name.lower() == "python.exe" for exe in verdicts), fail_with(
         m, f"no managed python.exe under {m.qubit_home / 'tools'}: {[str(e) for e in verdicts]}")
-    broken = [f"{exe.relative_to(m.qubit_home)}: {why}" for exe, why in verdicts.items() if why]
+    broken = [
+        f"{exe.relative_to(m.qubit_home)}: {why}; before update: "
+        f"{(before[exe] or 'allowed') if exe in before else 'absent'}"
+        for exe, why in verdicts.items() if why
+    ]
     assert not broken, fail_with(
         m, f"managed tools are not executable by a non-elevated process after update: {'; '.join(broken)}")
