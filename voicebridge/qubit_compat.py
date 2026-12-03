@@ -1360,6 +1360,22 @@ def h_session_export(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
 
 
 @_session_history_profiled
+def h_session_mutation_snapshot(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    _store, db, _sessions_dir = _chat_session_db(cfg)
+    if db is None:
+        return _fail(RuntimeError("canonical session store unavailable"))
+    sid = p["id"]
+    row = db.get_session(sid)
+    return 200, {
+        "session_id": sid,
+        "exists": row is not None,
+        "runtime_revision": row["runtime_revision"] if row else 0,
+        "runtime_generation": row["runtime_generation"] if row else None,
+    }
+
+
+@_session_history_profiled
 def h_session_latest_descendant(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                                 p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     _store, db, _sessions_dir = _chat_session_db(cfg)
@@ -12630,6 +12646,7 @@ _r("GET", r"/api/sessions", "h_sessions_list")
 _r("GET", r"/api/sessions/stats", "h_sessions_stats")
 _r("GET", r"/api/sessions/search", "h_sessions_list")
 _r("GET", r"/api/sessions/(?P<id>[^/]+)/export", "h_session_export")
+_r("GET", r"/api/sessions/(?P<id>[^/]+)/mutation-snapshot", "h_session_mutation_snapshot")
 _r("GET", r"/api/sessions/(?P<id>[^/]+)/latest-descendant", "h_session_latest_descendant")
 _r("GET", r"/api/sessions/(?P<id>[^/]+)/messages", "h_session_messages")
 # Durable timeline jump surface (reference sessions.py:619/641), served over
@@ -21938,6 +21955,7 @@ HANDLERS: Dict[str, Handler] = {
     "h_sessions_list": h_sessions_list, "h_sessions_stats": h_sessions_stats,
     "h_session_show": h_session_show, "h_session_messages": h_session_messages,
     "h_session_export": h_session_export,
+    "h_session_mutation_snapshot": h_session_mutation_snapshot,
     "h_session_latest_descendant": h_session_latest_descendant,
     "h_session_timeline": h_session_timeline,
     "h_session_messages_around": h_session_messages_around,
