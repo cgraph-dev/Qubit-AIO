@@ -87,6 +87,7 @@ from tests.e2e.core.windows_update._machine import (
     harness_git,
     new_machine,
     one_shot_turn,
+    runtime_git_path,
 )
 from tests.fakes.fake_llm_provider import FakeLLMServer
 
@@ -94,8 +95,10 @@ pytestmark = [pytest.mark.platforms("windows"), pytest.mark.integration,
               pytest.mark.live_system_guard_bypass, REQUIRES_OPT_IN]
 
 MARKER = ".hermes-update-in-progress"
-# Imported by every `hermes` launch: each crash target appends one statement to both.
-RUNTIME_FILES = ("qubit_constants.py", "qubit_cli/main.py")
+BOOTSTRAP_PATH = runtime_git_path("qubit_bootstrap.py")
+HELD_PATH = runtime_git_path("qubit_constants.py")
+# Imported by every launch. Each crash target appends one statement to both.
+RUNTIME_FILES = (HELD_PATH, runtime_git_path("qubit_cli/main.py"))
 
 
 def _git_op(proc, ops: tuple[str, ...]) -> tuple[str, int] | None:
@@ -129,7 +132,6 @@ LOCAL_GIT_OPS = ("merge", "reset", "checkout")
 HOLD_FILTER = "hermes-e2e-hold"
 # The last changed path in index order (".hermes-e2e-*" < "qubit_cli/main.py" <
 # "qubit_constants.py"): when git reaches it, the other two are already written at the target.
-HELD_PATH = "qubit_constants.py"
 # The smudge filter. Git runs it while it checks out HELD_PATH, inside unpack_trees with
 # .git/index.lock held and the old file already unlinked. One shot: the first run marks
 # `held` and waits (the kill lands here); any later checkout passes the bytes through.
@@ -720,7 +722,7 @@ def journey(tmp_path_factory):
                 "install", j["install"].returncode == 0, "install.ps1 failed", j["install"]))
             if j.ok("installed"):
                 hold = _GitHold(machine)
-                boot_hold = _GitHold(machine, "qubit_bootstrap.py")
+                boot_hold = _GitHold(machine, BOOTSTRAP_PATH)
                 _run_cells(machine, j, (
                     ("mid_fetch", lambda: _crash(machine, srv, "mid-fetch",
                                                  _cli_update(machine, "mid-fetch-update"), _git_fetching)),
@@ -735,7 +737,7 @@ def journey(tmp_path_factory):
                                                _cli_update(machine, "mid-git-update"), hold.point, hold)),
                     ("mid_git_bootstrap", lambda: _crash(
                         machine, srv, "mid-git-bootstrap", _cli_update(machine, "mid-git-bootstrap-update"),
-                        boot_hold.point, boot_hold, runtime_files=("qubit_bootstrap.py", *RUNTIME_FILES))),
+                        boot_hold.point, boot_hold, runtime_files=(BOOTSTRAP_PATH, *RUNTIME_FILES))),
                 ))
             _record_cells_ran(j)
             if not j.ok("installed"):
