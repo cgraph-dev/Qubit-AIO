@@ -6080,5 +6080,53 @@
       "observed_error": "git rev-parse of d04056d609bb53530843a6c630493243b2ebdc24 failed with exit 128 (unknown revision).",
       "other_shards_at_check": "4 in progress"
     }
+  },
+  "installed_linux_wheel_office_and_browser_extension_2026_12_03": {
+    "base_commit": "2726d861c3c6dc3f2e20d49b8aff801c1cc6aa03",
+    "artifact": {
+      "name": "qubit_voicebridge-0.0.15-py3-none-any.whl",
+      "sha256": "efc55d5cd3f0d48341b18a51696ccc603c9af3b392840cf12f62be8491d7250d",
+      "clean_source_stamp": true
+    },
+    "environment": "Linux, clean installed Python 3.14.9 virtual environment with declared dependencies, loopback dashboard started outside the checkout, and fresh persistent Chromium profiles.",
+    "installed_dependency_check": {
+      "packages": 93,
+      "result": "compatible"
+    },
+    "packaged_files": {
+      "office": 274,
+      "extension": 470,
+      "browser_companion": 30
+    },
+    "office": {
+      "http_route": "/qubit-office",
+      "inner_resource": "/plugin-apps/qubit-office/habblaud/",
+      "http_status": 200,
+      "browser_status": "Office connected, no rooms yet.",
+      "browser_console_errors": 0
+    },
+    "extension": {
+      "version": "0.4.0",
+      "manifest_version": 3,
+      "activation": "Loaded unpacked from the wheel installation, then opened sidepanel.html in Chromium.",
+      "initial_result": "The side panel opened and raised IndexSizeError during onboarding focus.",
+      "fix_commit": "13c04054a535273f581caead5eb0e4ba57ebb7d5",
+      "retested_wheel_sha256": "dcb612b383fe1aa79fc798a52bfc6865db69517a2b714f2ac972610e047b6622",
+      "retested_wheel_source": "Base commit plus the exact extension patch. The dashboard payload retained its clean baseline stamp.",
+      "retest": "A fresh Chromium profile rendered the setup screen with restored settings and no canvas exception.",
+      "remaining": "Two build-info resource misses and three refused local gateway probes in the unpaired browser. Gateway pairing and tool calls were outside this package smoke check."
+    },
+    "windows_install_update": {
+      "run": 46998098420,
+      "historical": "failed at setup as already recorded",
+      "other_shards_at_check": "four in progress"
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30,
+      "row": "Cross-platform and release",
+      "status": "in progress"
+    }
   }
 }
