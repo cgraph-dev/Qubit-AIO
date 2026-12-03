@@ -1,3 +1,10 @@
+**Qubit Office standalone repo started (2026-12-03).** Public
+`cgraph-dev/Qubit-Office` (commit `bd00f2c`) is the full Habblaud baseline at
+`4ccce2537472`; CI is green. Next: Phase 1 configurable port + `/health` + `backend`
+switch; Phase 2 Qubit adapter v1 (status/tower/stream/business reads, server-to-server
+token); Phase 3 rebrand; Phase 4 dashboard launcher and retirement of the embedded
+`/qubit-office` nav/route. The live Office page is unchanged until those phases pass.
+
 # OPEN_THREADS.md — durable handoff ledger
 
 **Focused native Windows checks (2026-12-03).** Read back checkout lock contention, PortableGit staging permissions and PM process reporting in their focused hosted runs. Retain the separate Windows gateway-survival case that stopped at clone setup, the strict crash rerun and the historical Windows transition. [Checkout run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47079476586) · [Tools run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47079482516) · [PM holder run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47078336276)

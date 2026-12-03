@@ -70,6 +70,13 @@ Rules:
 **Acceptance:** a clean checkout builds and runs upstream Habblaud at the pin; the licence and
 provenance are present; no Qubit code has been copied in yet.
 
+**Phase 0 evidence (2026-12-03):** public repo
+https://github.com/cgraph-dev/Qubit-Office at commit `bd00f2c` (462 files; no
+`node_modules` or `dist`); upstream MIT `LICENSE`, `PROVENANCE.md`, `QUBIT-INTEGRATION.md` and
+a README banner; CI run `47080197589` **success**. Local baseline: `npm ci`; `npm run
+typecheck`; `npm test` -> **114 files / 1330 passed, 2 skipped**; `npm run build` -> client and
+server bundles built. Qubit adapter, rebrand and launcher are not started.
+
 ### Phase 1 — standalone app works
 
 - Keep Habblaud's Node server, mod and Docker. It runs at `localhost:<port>` as it does today.
