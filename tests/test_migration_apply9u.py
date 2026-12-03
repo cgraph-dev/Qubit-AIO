@@ -188,6 +188,21 @@ def test_rollback_requires_a_database_snapshot(tmp_path, monkeypatch):
     assert store.show("keep-me")["state"] == "OK"
 
 
+def test_legacy_inspection_aliases_reach_the_product_command(tmp_path, monkeypatch, capsys):
+    from voicebridge.cli import main
+
+    _cfg(tmp_path, monkeypatch, tmp_path / "dest")
+    source = tmp_path / "src"
+    _make_source(source)
+    options = ["--home", str(source), "--json"]
+
+    assert main(["product", "legacy-inspect", *options]) == 0
+    expected = json.loads(capsys.readouterr().out)
+    for prefix in ([], ["product"]):
+        assert main([*prefix, "hermes-inspect", *options]) == 0
+        assert json.loads(capsys.readouterr().out) == expected
+
+
 def test_second_apply_is_a_noop(tmp_path, monkeypatch):
     from voicebridge import chat_transport as CT
     from voicebridge import qubit_migration as HM
