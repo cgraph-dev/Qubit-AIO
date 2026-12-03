@@ -167,7 +167,7 @@ def _paused_gateway(machine) -> int:
     """A real gateway, stopped the way a pause stops it (a clean ``hermes gateway stop``, not a
     hard kill whose stale lock state slows the next ``--replace``). Its (now dead) pid."""
     pid = _fresh_gateway(machine)
-    machine.hermes("gateway", "stop", label="pause-stop", timeout=180)
+    machine.qubit("gateway", "stop", label="pause-stop", timeout=180)
     deadline = time.monotonic() + 60
     while psutil.pid_exists(pid) and time.monotonic() < deadline:
         time.sleep(0.2)
@@ -176,7 +176,7 @@ def _paused_gateway(machine) -> int:
 
 
 def _launch(machine, label: str):
-    return machine.hermes("gateway", "status", label=label, timeout=600)
+    return machine.qubit("gateway", "status", label=label, timeout=600)
 
 
 def _claim_race(machine, out: dict) -> None:
@@ -296,7 +296,7 @@ def _never_asked(machine, out: dict) -> None:
     out["never_live_after_launch"] = psutil.pid_exists(live)
     out["never_owed_while"] = _owed(machine)
     # The user's deliberate stop, after the update's obligation was retired.
-    out["never_user_stop"] = machine.hermes("gateway", "stop", label="never-asked-user-stop", timeout=180)
+    out["never_user_stop"] = machine.qubit("gateway", "stop", label="never-asked-user-stop", timeout=180)
     out["never_gone"] = _gone(live, 60)
     out["never_launch_after"] = _launch(machine, "never-asked-after-user-stop")
     out["never_running_after"] = _running(machine, live, 30)
@@ -329,7 +329,7 @@ def journey(tmp_path_factory):
             # The cells start and stop the gateway ~10 times in a few minutes on purpose; the respawn-storm
             # breaker (5 starts / 120 s, then a 40 s sleep before boot) would otherwise outlast a resume's
             # 30 s readiness window and make "not verified" a property of the harness, not the code.
-            off = machine.hermes("config", "set", "gateway.respawn_storm.max_starts", "0", label="storm-breaker-off")
+            off = machine.qubit("config", "set", "gateway.respawn_storm.max_starts", "0", label="storm-breaker-off")
             assert off.returncode == 0, fail_with(machine, "harness: could not disable the respawn-storm breaker", off)
             with machine.gateway_phase():
                 for cell in (_claim_race, _publish_crash, _draining, _readiness, _never_asked, _asked):

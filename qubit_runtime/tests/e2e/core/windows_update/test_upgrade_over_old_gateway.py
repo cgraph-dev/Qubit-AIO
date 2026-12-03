@@ -167,22 +167,22 @@ def elevated(tmp_path_factory):
                     machine.advance()  # the new release lands on main: an update is available
                     j.step("update", machine.update)
                     j.step("new_state", lambda: _wait_new_gateway(machine, _pid(old) or None))
-                    j.step("status_admin", lambda: machine.hermes("gateway", "status", label="status-admin"))
-                    j.step("status_user", lambda: machine.hermes("gateway", "status", label="status-user",
+                    j.step("status_admin", lambda: machine.qubit("gateway", "status", label="status-admin"))
+                    j.step("status_user", lambda: machine.qubit("gateway", "status", label="status-user",
                                                                   as_user=True))
                     j.step("turn_admin", lambda: one_shot_turn(machine, srv, "turn-admin"))
                     j.step("user_access", lambda: _user_write_access(machine))
                     # The elevated gateway goes; the same user, unelevated, takes the lock next.
                     new_pid = _pid(j.results.get("new_state"))
-                    j.step("stop_admin", lambda: machine.hermes("gateway", "stop", label="stop-admin"))
+                    j.step("stop_admin", lambda: machine.qubit("gateway", "stop", label="stop-admin"))
                     j.step("admin_stopped", lambda: _stopped(new_pid))
                     j.step("spawn_user", lambda: machine.spawn_gateway(as_user=True))
                     j.step("user_state", lambda: _wait_new_gateway(machine, new_pid or None))
-                    j.step("user_status", lambda: machine.hermes("gateway", "status", label="status-user-gw",
+                    j.step("user_status", lambda: machine.qubit("gateway", "status", label="status-user-gw",
                                                                   as_user=True))
                     j.step("user_turn", lambda: one_shot_turn(machine, srv, "turn-user", as_user=True))
                     user_pid = _pid(j.results.get("user_state"))
-                    j.step("stop_user", lambda: machine.hermes("gateway", "stop", label="stop-user", as_user=True))
+                    j.step("stop_user", lambda: machine.qubit("gateway", "stop", label="stop-user", as_user=True))
                     j.step("user_stopped", lambda: _stopped(user_pid))
                     machine.kill_owned()
             yield j
@@ -211,11 +211,11 @@ def standard_user(tmp_path_factory):
                     machine.advance()
                     j.step("update", lambda: machine.update(as_user=True))
                     j.step("new_state", lambda: _wait_new_gateway(machine, _pid(old) or None))
-                    j.step("status_user", lambda: machine.hermes("gateway", "status", label="status-user",
+                    j.step("status_user", lambda: machine.qubit("gateway", "status", label="status-user",
                                                                   as_user=True))
                     j.step("user_turn", lambda: one_shot_turn(machine, srv, "turn-user", as_user=True))
                     new_pid = _pid(j.results.get("new_state"))
-                    j.step("stop_user", lambda: machine.hermes("gateway", "stop", label="stop-user", as_user=True))
+                    j.step("stop_user", lambda: machine.qubit("gateway", "stop", label="stop-user", as_user=True))
                     j.step("user_stopped", lambda: _stopped(new_pid))
                     machine.kill_owned()
             yield j
