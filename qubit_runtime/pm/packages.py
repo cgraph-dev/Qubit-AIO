@@ -760,7 +760,7 @@ class Git(BinaryPackage):
         staged.mkdir(parents=True)
         # PortableGit creates hard-linked aliases. Establish inheritance before
         # the extractor creates them so repair never has to grant through a link.
-        from qubit_dir_acl import grant_user_access
+        from qubit_dir_acl import grant_user_access, iter_tree_without_reparse_points
 
         grant_user_access(staged)
         # Execute a scratch copy, never the cached fetch-<sha> bytes: an executed
@@ -793,6 +793,21 @@ class Git(BinaryPackage):
                 "nothing under -y; usual causes: disk full, path-length limit, "
                 "antivirus lock)",
             )
+        linked_binaries = [
+            path for path, is_dir in iter_tree_without_reparse_points(staged, [])
+            if not is_dir and path.name.lower() == "git.exe" and path.lstat().st_nlink > 1
+        ]
+        for binary in linked_binaries:
+            # A fresh file can receive the user's ACL without changing the
+            # inode that the vendor's other names share.
+            with tempfile.NamedTemporaryFile(dir=binary.parent, delete=False) as copy:
+                copy_path = Path(copy.name)
+            try:
+                shutil.copyfile(binary, copy_path)
+                grant_user_access(copy_path)
+                os.replace(copy_path, binary)
+            finally:
+                copy_path.unlink(missing_ok=True)
 
     def env(self, entry: Path, target: str) -> dict:
         return {"PATH": [str(entry / "cmd"), str(entry / "usr" / "bin")]}

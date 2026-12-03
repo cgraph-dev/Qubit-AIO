@@ -192,6 +192,11 @@ def journey(tmp_path_factory):
                 j.step("update", machine.update)
                 j.step("control", lambda: _standard_user_token_is_really_restricted(machine.root))
                 j.step("tool_access", lambda: _tool_access(machine.qubit_home))
+                native_git = next(machine.qubit_home.glob("tools/git-*/mingw64/bin/git.exe"), None)
+                if native_git is not None:
+                    j.step("standard_git", lambda: machine._run_logged(
+                        [str(native_git), "--version"], "standard-git-version",
+                        timeout=60, as_user=True))
             yield j
         finally:
             machine.teardown()
@@ -231,3 +236,7 @@ def test_managed_tools_stay_executable_for_standard_user(journey: Journey) -> No
     ]
     assert not broken, fail_with(
         m, f"managed tools are not executable by a non-elevated process after update: {'; '.join(broken)}")
+    if "standard_git" in journey.results:
+        native_git = journey["standard_git"]
+        assert native_git.returncode == 0 and "git version " in native_git.stdout, fail_with(
+            m, "the native Git executable could not run as the standard user", native_git)

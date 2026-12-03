@@ -561,6 +561,37 @@ function Get-Uv {
     return $uvExe
 }
 
+# Convert Git aliases into private files while the verified extraction is still
+# outside the live store. A vendor hard link can carry the extractor's ACL even
+# when its path is below a directory with the right inheritance.
+function Copy-StagedGitExecutables([string]$root, [Security.Principal.SecurityIdentifier]$user) {
+    $rule = [Security.AccessControl.FileSystemAccessRule]::new($user, "FullControl", "Allow")
+    $directories = [Collections.Generic.Stack[string]]::new()
+    $directories.Push($root)
+    while ($directories.Count -gt 0) {
+        $directory = $directories.Pop()
+        foreach ($item in (Get-ChildItem -LiteralPath $directory -Force)) {
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+            if ($item.PSIsContainer) {
+                $directories.Push($item.FullName)
+                continue
+            }
+            if ($item.Name -ne 'git.exe') { continue }
+            $copyPath = Join-Path $directory ".qubit-git-$([Guid]::NewGuid().ToString('N')).tmp"
+            $inputStream = [IO.File]::OpenRead($item.FullName)
+            try {
+                $outputStream = [IO.File]::Open($copyPath, [IO.FileMode]::CreateNew)
+                try { $inputStream.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+            } finally { $inputStream.Dispose() }
+            $acl = Get-Acl -LiteralPath $copyPath
+            $acl.AddAccessRule($rule)
+            Set-Acl -LiteralPath $copyPath -AclObject $acl
+            Remove-Item -LiteralPath $item.FullName -Force
+            [IO.File]::Move($copyPath, $item.FullName)
+        }
+    }
+}
+
 # Provision git for this host from the pinned pm/lock.json artifact, into
 # the same store slot (<store>\git-<version>-<target>\) pm uses. Returns the
 # git.exe path, or $null when no pinned artifact exists for this target.
@@ -583,9 +614,10 @@ function Get-PinnedGit {
         # before extraction, while this new directory is still empty.
         $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
         try {
+            $user = $identity.User
             $acl = Get-Acl -LiteralPath $extractDir
             $rule = [Security.AccessControl.FileSystemAccessRule]::new(
-                $identity.User, "FullControl", "ContainerInherit,ObjectInherit", "None", "Allow")
+                $user, "FullControl", "ContainerInherit,ObjectInherit", "None", "Allow")
             $acl.AddAccessRule($rule)
             Set-Acl -LiteralPath $extractDir -AclObject $acl
         } finally {
@@ -608,6 +640,7 @@ function Get-PinnedGit {
             Fail "pinned git self-extractor exited $($sfx.ExitCode) (it reports nothing under -y; usual causes: disk full, path-length limit, antivirus lock)" git_extract_failed
         }
         if (-not (Test-Path (Join-Path $extractDir "cmd\git.exe"))) { Fail "git.exe not found in the downloaded archive" git_extract_failed }
+        Copy-StagedGitExecutables $extractDir $user
         if (Test-Path $entry) { Remove-Item -Recurse -Force $entry }
         # Prerequisites run first, so on a fresh host the store root does not
         # exist yet; Move-Item never creates the destination's parent.
