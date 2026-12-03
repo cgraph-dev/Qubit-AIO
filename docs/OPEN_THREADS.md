@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Windows nested checkout crash recovery (2026-12-03).** The missing-constants case and both bootstrap recovery paths pass with real Git on Linux. Check the next native Windows crash and interrupted-pull jobs for a runnable, clean checkout. Prior dirty-file and desktop handoff failures also require native read-back. [Windows crash job](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47036423451/job/144013645148) · [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Windows interrupted-update follow-up (2026-12-03).** The normal install, update and following turn passed on hosted Windows. The interrupted-pull case still reports an unexpected dirty checkout. The installer now pins line endings before clone writes files. Recheck native interrupted-update outcomes and distinguish crash recovery from the two desktop handoff cases. [Windows run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47036423451) · [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Nested updater cleanup follow-up (2026-12-03).** Line-ending-only changes now clear from the owning Git checkout, including frontend paths outside the runtime directory. Continue the hosted managed Git and cleanup results. The cause of the prior Windows dirty-file reports still needs native evidence. [Windows run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47036423451) · [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
