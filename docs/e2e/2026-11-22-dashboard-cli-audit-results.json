@@ -6254,5 +6254,35 @@
       "row": "Cross-platform and release",
       "status": "in progress"
     }
+  },
+  "windows_acceptance_profile_depth_2026_12_03": {
+    "prior_hosted_run": 47004503678,
+    "shard": "general-2",
+    "confirmed_failure": "DLL load failed while importing _psutil_windows: The filename or extension is too long.",
+    "affected_cases": [
+      "test_first_agent_launch_runs_the_turn",
+      "test_turn_after_update",
+      "test_update_moves_checkout_to_next"
+    ],
+    "change_commit": "295d843b2489394c0c4a153413c2681b8cd33837",
+    "workflow_change": "Fixture profiles resolve directly beneath the Windows Users directory. Fixture work trees and locks use a dedicated directory beneath the runner temporary directory.",
+    "local_verification": {
+      "actionlint": "passed",
+      "workflow_policy_tests_passed": 22,
+      "powershell_shards_replayed": 5,
+      "test_files_selected_once": 13
+    },
+    "latest_runtime_path_fix_run": {
+      "run": 47015232907,
+      "status_at_check": "All five shards started dependency installation."
+    },
+    "remaining": "A hosted Windows run must verify the shorter paths. No product claim about arbitrarily deep Windows install paths.",
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30,
+      "row": "Cross-platform and release",
+      "status": "in progress"
+    }
   }
 }
