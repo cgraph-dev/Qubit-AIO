@@ -6615,5 +6615,46 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "macos_and_linux_native_artifact_install_2026_12_03": {
+    "revision": "950ed4ca6d832cb4258bdec7cc77ca45783f8093",
+    "platforms": {
+      "macos": {
+        "run": 47054770962,
+        "wheel": "qubit_voicebridge-0.0.15-py3-none-any.whl",
+        "wheel_sha256": "0ff84a55266ae176f2256dcdaed1570e628cb034cb916992140eada4db2cc7e9",
+        "checks_passed": 11,
+        "artifact_verdict": "PASS",
+        "isolated_health": "DEGRADED"
+      },
+      "linux": {
+        "run": 47054768614,
+        "wheel": "qubit_voicebridge-0.0.15-py3-none-any.whl",
+        "wheel_sha256": "6e61613964997cf4f9d4b347265f1742151605f02000329219ea686699466ae3",
+        "checks_passed": 11,
+        "artifact_verdict": "PASS",
+        "isolated_health": "DEGRADED"
+      }
+    },
+    "focused_local": {
+      "passed": 35,
+      "skipped": 1
+    },
+    "windows_read_back": {
+      "current_run": 47054219989,
+      "state_at_check": "Four shards in progress, historical fixture setup failed.",
+      "previous_gateway_shard": {
+        "job": 144049984711,
+        "passed": 6,
+        "failed": 5,
+        "skipped": 1
+      },
+      "previous_gateway_shard_scope": "Predates the checkout lock correction and the runner gateway setting."
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
