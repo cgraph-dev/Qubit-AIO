@@ -8987,5 +8987,41 @@
       "default_destination": "Real-Git parser round-trip passed; restored recorded path, original HEAD, staged changes and raw file bytes beneath Git attribute rules."
     },
     "row_status": "open"
+  },
+  "profile_delegation_routing_2026_12_03": {
+    "date": "2026-12-03",
+    "fix_commit": "49e81edde",
+    "checklist_rows": [
+      13,
+      15
+    ],
+    "compat_endpoint": "GET /agent/api/delegation/routing",
+    "focused_tests_passed": 13,
+    "listener": {
+      "unauthenticated": 401,
+      "unknown_profile": 404,
+      "verified_profiles": [
+        "default",
+        "research",
+        "writing"
+      ],
+      "synthetic_key_redacted": true,
+      "config_files_unchanged": true
+    },
+    "inventory": {
+      "reference_pin": "088f657ecf77674c7b8e2ededf4e3576d82e042c",
+      "compat_routes": {
+        "ported": 253,
+        "gated": 35,
+        "missing": 19
+      },
+      "cli": {
+        "ported": 376,
+        "gated": 9,
+        "missing": 1,
+        "missing_entry": "hermes webapp"
+      },
+      "scope": "Registration comparison. Native dashboard tests independently exercised delegation writes against fixture config files. The compatibility fix and real listener read-back cover GET. Voice verification is pending."
+    }
   }
 }
