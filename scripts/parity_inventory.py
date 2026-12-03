@@ -854,8 +854,8 @@ def build() -> Dict[str, Any]:
         "schema": SCHEMA,
         "generated_from": {
             "reference": (f"hermes-agent {version} @ {sha} @ "
-                          f"{_home_relative(REF_AGENT)} (read-only); "
-                          f"live dashboard {REF_DASHBOARD}"),
+                          f"{_home_relative(REF_AGENT)} (read-only)"),
+            "behavioral_reference_url": REF_DASHBOARD,
             "reference_route_sources": route_files,
             "reference_cli": "`hermes --help` + per-command `--help` (recursive)",
             "qubit_sources": [
@@ -868,11 +868,9 @@ def build() -> Dict[str, Any]:
                 "`qubit --help` (native top-level families)",
                 "frontend/qubit-web/src/App.tsx + pages/",
             ],
-            "generated_inputs": [
-                str(page_cov.relative_to(REPO_ROOT)),
-            ],
+            "generated_inputs": ([str(page_cov.relative_to(REPO_ROOT))]
+                                 if page_cov.is_file() else []),
             "evidence_commands": [
-                f"curl -s -o /dev/null -w '%{{http_code}}' {REF_DASHBOARD}  # 200",
                 "rg '@\\w+\\.(get|post|put|delete|patch|websocket|route)\\(' "
                 f"{_home_relative(REF_AGENT)}/hermes_cli/web_routers/*.py "
                 f"{_home_relative(REF_AGENT)}/hermes_cli/web_server.py",
