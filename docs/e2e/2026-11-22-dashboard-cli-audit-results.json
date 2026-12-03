@@ -8675,5 +8675,121 @@
       "targeted_rerun": 47084632834
     },
     "checkout_lock_run": 47079476586
+  },
+  "windows_checkout_custody_and_regenerated_parity_2026_12_03": {
+    "date": "2026-12-03",
+    "checkout_custody": {
+      "run_id": 47079476586,
+      "job_id": 144159310556,
+      "source_sha": "e458a69c3",
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "cases": [
+        "test_second_home_update_is_refused_while_the_checkout_is_held",
+        "test_killed_owner_takes_its_update_tree_down",
+        "test_free_lock_lets_the_next_update_land",
+        "test_restarted_gateway_outlives_the_update"
+      ],
+      "adjacent_local_update_checks": {
+        "passed": 54,
+        "skipped": 9,
+        "xfail": 7,
+        "xpass": 23
+      }
+    },
+    "inventory": {
+      "source_sha": "4a0376847",
+      "reference_sha": "088f657ecf77674c7b8e2ededf4e3576d82e042c",
+      "counts": {
+        "by_side": {
+          "qubit": {
+            "gated": 51,
+            "missing": 0,
+            "ported": 562,
+            "total": 613
+          },
+          "reference": {
+            "gated": 52,
+            "missing": 25,
+            "ported": 745,
+            "total": 822
+          }
+        },
+        "by_surface": {
+          "cli": {
+            "gated": 9,
+            "missing": 2,
+            "ported": 375,
+            "total": 386
+          },
+          "control": {
+            "gated": 51,
+            "missing": 1,
+            "ported": 599,
+            "total": 651
+          },
+          "route": {
+            "gated": 35,
+            "missing": 21,
+            "ported": 251,
+            "total": 307
+          },
+          "tool": {
+            "gated": 8,
+            "missing": 1,
+            "ported": 82,
+            "total": 91
+          }
+        },
+        "gated": 103,
+        "missing": 25,
+        "ported": 1307,
+        "total": 1435
+      },
+      "limits": "Source and parser inventory. Compatibility route registry only. No live reference-listener status is implied. The generated page-coverage input was absent.",
+      "metadata_tests": {
+        "passed": 20,
+        "deselected": 2
+      }
+    },
+    "code_axis": {
+      "source_sha": "1962450e0",
+      "upstream_python_files": 10526,
+      "absent_paths": 0,
+      "short_port_symbols": 12,
+      "short_port_files": [
+        {
+          "path": "tests/ci/test_windows_update_crash_oracles.py",
+          "missing": 5,
+          "baseline_defs": 27
+        },
+        {
+          "path": "tests/e2e/core/windows_update/test_crash_cells.py",
+          "missing": 5,
+          "baseline_defs": 57
+        },
+        {
+          "path": "tests/agent/test_lock_fallback_base_semantics.py",
+          "missing": 1,
+          "baseline_defs": 6
+        },
+        {
+          "path": "tests/agent/test_memory_stalled_background_call.py",
+          "missing": 1,
+          "baseline_defs": 17
+        }
+      ],
+      "limits": "Python paths and symbols only. All four short ports are under tests."
+    },
+    "native_session_snapshot": {
+      "focused": 5,
+      "scope": "Native gateway authenticated/unauthenticated snapshot, absence, and profile-scoped revision behavior. The compatibility inventory still shows this route missing."
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
