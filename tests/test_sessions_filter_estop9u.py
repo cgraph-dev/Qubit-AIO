@@ -95,6 +95,34 @@ def test_list_rejects_unknown_filter_value(tmp_path, monkeypatch, field, code):
     assert field in result["detail"]
 
 
+def test_mutation_snapshot_reads_counters_from_the_selected_home(tmp_path, monkeypatch):
+    from voicebridge import qubit_compat as HC
+    from qubit_state import SessionDB
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    home = tmp_path / "home" / ".hermes"
+    for profile, revision, generation in (("primary", 7, 3), ("other", 2, 1)):
+        profile_home = home / "profiles" / profile
+        profile_home.mkdir(parents=True)
+        with SessionDB(profile_home / "state.db") as db:
+            db.create_session("same-id", "dashboard")
+            db._execute_write(lambda conn: conn.execute(
+                "UPDATE sessions SET runtime_revision=?, runtime_generation=? WHERE id=?",
+                (revision, generation, "same-id")))
+        status, result = HC.dispatch(cfg, "GET", "/api/sessions/same-id/mutation-snapshot",
+                                     query={"profile": profile})
+        assert status == 200 and result == {
+            "session_id": "same-id", "exists": True,
+            "runtime_revision": revision, "runtime_generation": generation,
+        }
+
+    status, result = HC.dispatch(cfg, "GET", "/api/sessions/same-id/mutation-snapshot")
+    assert status == 200 and result == {
+        "session_id": "same-id", "exists": False,
+        "runtime_revision": 0, "runtime_generation": None,
+    }
+
+
 def test_session_mutations_refuse_while_estop_latched(tmp_path, monkeypatch):
     from voicebridge import chat_transport as CT
     from voicebridge import qubit_compat as HC
