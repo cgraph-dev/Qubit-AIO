@@ -66,8 +66,24 @@ grep -n '_QUBIT_HOME_DIR = \\|_LEGACY_HOME_DIR = ' qubit_runtime/qubit_constants
 # 55: _LEGACY_HOME_DIR = ".hermes"
 ```
 
-Importing an existing setup (memories, skills, persona) is handled by the optional bundled skill
-rather than by a core command:
+The product CLI can inspect a legacy home, preview a backed-up import, and roll it back.
+Supply the source explicitly when rehearsing an import against a disposable copy.
+
+```bash
+qubit product legacy-inspect --home /path/to/legacy-home --json
+qubit product legacy-migrate --home /path/to/legacy-home --safe --json
+qubit product legacy-migrate --home /path/to/legacy-home --safe --apply --json
+qubit product legacy-rollback --backup-dir /path/from/import-report
+qubit product legacy-rollback --backup-dir /path/from/import-report --apply
+```
+
+`--safe` imports history and supported user-state stores while skipping the reference
+provider/model profile and MCP registry. A disposable Linux run used the actual
+historical runtime's SQLite schema and preserved the original message order. The
+second import skipped the same sessions. Rollback restored the original destination.
+[Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
+The optional bundled skill guides the separate workspace and persona import:
 
 ```bash
 ls qubit_runtime/optional-skills/migration/qubit-migration/SKILL.md
