@@ -6692,5 +6692,23 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "windows_desktop_orphan_marker_fix_2026_12_03": {
+    "previous_native_crash_job": 144082715779,
+    "change": "Use the shared creation-time-aware marker claim and release protocol, and pass the Desktop handoff PID to the update so it records its own delegate identity under the marker lock.",
+    "local_replay": [
+      "PowerShell self-test wrote a creation time and preserved the supplied correlation ID.",
+      "A real Python updater lock kept the marker live after the PowerShell parent was killed and cleared the marker on release."
+    ],
+    "focused": {
+      "passed": 98,
+      "skipped": 20
+    },
+    "native_confirmation": "Pending with the former expected-failure allowance removed.",
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
