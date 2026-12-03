@@ -572,13 +572,25 @@ function Get-PinnedGit {
     $gitExe = Join-Path $entry "cmd\git.exe"
     if (Test-Path $gitExe) { return $gitExe }
     Log "installing git $($script:GitPinVersion) ($target)"
-    $tmpDir = Join-Path ([IO.Path]::GetTempPath()) "hermes-git-bootstrap-$PID"
+    $tmpDir = Join-Path ([IO.Path]::GetTempPath()) "qubit-git-bootstrap-$([Guid]::NewGuid().ToString('N'))"
     try {
         New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
         $sfxPath = Join-Path $tmpDir "portable-git.7z.exe"
         Invoke-VerifiedDownload -Url $pin.Url -MirrorUrl $pin.MirrorUrl -Sha256 $pin.Sha256 -OutFile $sfxPath
         $extractDir = Join-Path $tmpDir "unpacked"
-        New-Item -ItemType Directory -Force -Path $extractDir | Out-Null
+        New-Item -ItemType Directory -Path $extractDir | Out-Null
+        # The post-install creates hard-linked aliases. Set inheritance
+        # before extraction, while this new directory is still empty.
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        try {
+            $acl = Get-Acl -LiteralPath $extractDir
+            $rule = [Security.AccessControl.FileSystemAccessRule]::new(
+                $identity.User, "FullControl", "ContainerInherit,ObjectInherit", "None", "Allow")
+            $acl.AddAccessRule($rule)
+            Set-Acl -LiteralPath $extractDir -AclObject $acl
+        } finally {
+            $identity.Dispose()
+        }
         # PortableGit's self-extracting 7z carries its own extractor: stock
         # Windows 10 tar.exe has no bzip2 ("unable to run program bzip2 -d").
         Unblock-File -Path $sfxPath -ErrorAction SilentlyContinue
