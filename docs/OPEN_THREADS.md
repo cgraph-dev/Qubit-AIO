@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**macOS hosted read-back (2026-12-03).** Re-run the opt-in core installer and LaunchAgent job on macOS 15 ARM64. The earlier attempt was cancelled by the runner service. The local checks use dry runs and fixture services, so they do not establish a native install or any voice support. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Windows Desktop handoff and TUI marker read-back (2026-12-03).** Check the native handoff and orphan cases after the PowerShell resolver repair. Check the TUI ownership marker alongside the Office filename fix and Git recovery cases. The earlier runner reported a dirty marker without recording its bytes. The local recreation demonstrates one mechanism and the new attribute covers that mechanism. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Windows checkout filename read-back (2026-12-03).** Retest the dirty-checkout cases after the Office timeline filename collision fix. If the TUI product marker still appears dirty, inspect its tracked bytes and installer writes independently. The native desktop handoff cases remain open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
