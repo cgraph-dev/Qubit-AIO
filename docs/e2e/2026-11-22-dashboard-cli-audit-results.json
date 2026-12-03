@@ -6526,5 +6526,42 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "macos_dry_run_and_gateway_custody_2026_12_03": {
+    "macos": {
+      "hosted_run": 47046872280,
+      "job": 144049261174,
+      "hosted_install_dry_run": {
+        "passed": 12,
+        "failed": 3,
+        "skipped": 2
+      },
+      "fixture_fix": "076a4d4d3",
+      "local_clean_python_3_12": {
+        "installer_checks_passed": 17,
+        "runtime_release_path_checks_passed": 8,
+        "workflow_policy_checks_passed": 22
+      }
+    },
+    "windows": {
+      "previous_run": 47036423451,
+      "previous_general_1_job": 144013645064,
+      "hosted_report": {
+        "passed": 6,
+        "failed": 5,
+        "skipped": 1
+      },
+      "custody_fix": "bb4fa91cf",
+      "local_python_passed": 108,
+      "local_python_skipped": 1,
+      "local_remote_marker_tests_passed": 5,
+      "shell_read_back": "Bash and PowerShell agreed on the Git checkout and ZIP lock paths.",
+      "scope_limit": "The older hosted failures need read-back on the corrected checkout. The local regressions verify shared custody and marker resolution."
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
