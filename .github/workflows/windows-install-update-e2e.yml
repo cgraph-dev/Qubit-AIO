@@ -58,6 +58,8 @@ jobs:
           HERMES_E2E_ARTIFACTS: ${{ runner.temp }}/qubit-e2e-artifacts
           HERMES_E2E_WINDOWS_INSTALL: "1"
           QUBIT_E2E_WINDOWS_INSTALL: "1"
+          # The hosted runner's Windows job outlives gateways started by these tests.
+          HERMES_WINDOWS_GATEWAY_ALLOW_BREAKAWAY_FALLBACK: "1"
         run: |
           # Match a normal Windows profile depth. A profile beneath pytest's
           # temporary tree can exceed the DLL loader's path limit after install.
