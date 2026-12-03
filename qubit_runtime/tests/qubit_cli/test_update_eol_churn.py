@@ -128,6 +128,24 @@ def test_churn_is_cleared_and_the_pin_is_persisted(tmp_path: Path) -> None:
     assert _autocrlf(repo) == "false"
 
 
+def test_nested_runtime_normalizes_checkout_paths(tmp_path: Path) -> None:
+    repo = _managed_repo(tmp_path, {
+        "frontend/panel.ts": b"export const value = 1;\n",
+        "qubit_runtime/fixture.py": b"value = 2\n",
+        "qubit_runtime/user_edit.py": b"value = 3\n",
+    })
+    edited = repo / "qubit_runtime/user_edit.py"
+    edited.write_bytes(b"value = 4\r\n")
+
+    _normalize_managed_eol(GIT_CMD, repo / "qubit_runtime")
+
+    assert _autocrlf(repo) == "false"
+    assert _dirty(repo) == {"qubit_runtime/user_edit.py"}
+    assert (repo / "frontend/panel.ts").read_bytes() == b"export const value = 1;\n"
+    assert (repo / "qubit_runtime/fixture.py").read_bytes() == b"value = 2\n"
+    assert edited.read_bytes() == b"value = 4\r\n"
+
+
 def test_real_edits_survive_even_when_line_endings_also_flipped(tmp_path: Path) -> None:
     repo = _managed_repo(tmp_path, {"churn.py": b"y = 2\n", "both.py": b"z = 3\n"})
     # A genuine edit that ALSO got renormalized must not be discarded.
