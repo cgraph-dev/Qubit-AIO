@@ -122,7 +122,7 @@ public static bool Selecting() {
     return GetConsoleSelectionInfo(out info) && (info.Flags & 1u) != 0; // CONSOLE_SELECTION_IN_PROGRESS
 }
 '@ -ErrorAction Stop
-    $script:ConsoleInput = $true
+    $script:ConsoleInput = $env:OS -eq 'Windows_NT'
 } catch { $script:ConsoleInput = $false }
 # Render UTF-8 glyphs (checkmarks, arrows) correctly in our own console echo
 # too; the legacy conhost default OEM codepage shows them as mojibake.
@@ -672,21 +672,6 @@ function Write-Result([bool]$Ok, [int]$Code, [string]$Message, [bool]$ManualActi
     } catch {}
 }
 
-function Remove-MarkerIfOwned {
-    if ($NoMarkerCleanup) { return }
-    try {
-        if (Test-Path -LiteralPath $MarkerPath) {
-            $firstLine = (Get-Content -LiteralPath $MarkerPath -TotalCount 1 -ErrorAction SilentlyContinue)
-            if ("$firstLine".Trim() -eq "$PID") {
-                Remove-Item -LiteralPath $MarkerPath -Force -ErrorAction SilentlyContinue
-                Write-HandoffLog "removed update marker (owned)"
-            } else {
-                Write-HandoffLog "leaving update marker: owned by pid '$firstLine', not us ($PID)"
-            }
-        }
-    } catch {}
-}
-
 function Start-DesktopRelaunch {
     # Returns $true only when a launch VERIFIABLY happened (WMI accepted and
     # the pid exists, or the fallback spawn returned a live process). The
@@ -1167,7 +1152,11 @@ function Invoke-QubitStep([string]$Exe, [string[]]$QubitArgs, [string]$Tag) {
     $savedPythonIoEncoding = $env:PYTHONIOENCODING
     $savedPythonUtf8 = $env:PYTHONUTF8
     $savedPythonUnbuffered = $env:PYTHONUNBUFFERED
+    $savedHandoffPid = $env:HERMES_UPDATE_HANDOFF_PID
     try {
+        # The updater adopts this claim and publishes its own process identity
+        # under the marker lock before it starts changing the checkout.
+        if ($Tag -eq 'update') { $env:HERMES_UPDATE_HANDOFF_PID = [string]$PID }
         $env:PYTHONIOENCODING = "utf-8"
         $env:PYTHONUTF8 = "1"
         $env:PYTHONUNBUFFERED = "1"
@@ -1176,6 +1165,7 @@ function Invoke-QubitStep([string]$Exe, [string[]]$QubitArgs, [string]$Tag) {
         if ($null -eq $savedPythonIoEncoding) { Remove-Item Env:PYTHONIOENCODING -ErrorAction SilentlyContinue } else { $env:PYTHONIOENCODING = $savedPythonIoEncoding }
         if ($null -eq $savedPythonUtf8) { Remove-Item Env:PYTHONUTF8 -ErrorAction SilentlyContinue } else { $env:PYTHONUTF8 = $savedPythonUtf8 }
         if ($null -eq $savedPythonUnbuffered) { Remove-Item Env:PYTHONUNBUFFERED -ErrorAction SilentlyContinue } else { $env:PYTHONUNBUFFERED = $savedPythonUnbuffered }
+        if ($null -eq $savedHandoffPid) { Remove-Item Env:HERMES_UPDATE_HANDOFF_PID -ErrorAction SilentlyContinue } else { $env:HERMES_UPDATE_HANDOFF_PID = $savedHandoffPid }
     }
     $proc = $started.Process
     $stdoutReader = $started.StandardOutput
@@ -1564,30 +1554,14 @@ exit 3
     exit 0
 }
 
+New-Item -ItemType Directory -Path $LogDir -Force -ErrorAction SilentlyContinue | Out-Null
+. (Join-Path $PSScriptRoot 'marker.ps1')
+$script:MarkerClaim = Invoke-MarkerClaim
+if ($script:MarkerClaim -notin @('claimed', 'adopted')) { exit 2 }
+
 $savedConsoleInputMode = if ($script:ConsoleInput) { [QubitHandoff.ConsoleInput]::DisableQuickEdit() } else { $null }
 try {
-    New-Item -ItemType Directory -Path $LogDir -Force -ErrorAction SilentlyContinue | Out-Null
     Remove-Item -LiteralPath $ResultPath -Force -ErrorAction SilentlyContinue
-
-    # -- 0. Claim the update marker with OUR pid ---------------------------
-    # Before any UI/log write: on a POSIX pwsh the console helpers cannot run,
-    # and a log call aborting early must not leave the hand-off unclaimed.
-    try {
-        $epoch = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-        $startedAt = 0L
-        $hasStartedAt = [int64]::TryParse($env:HERMES_UPDATE_STARTED_AT, [ref]$startedAt)
-        if (-not $hasStartedAt -or $startedAt -gt $epoch -or ($epoch - $startedAt) -gt 1200) {
-            $startedAt = $epoch
-        }
-        $script:StartedAt = $startedAt
-        # WriteAllText for byte-exact LF framing: Set-Content emits CRLF and
-        # the marker contract (Rust/TS/Python readers) is "<pid>\n<ts>\n".
-        # The run line is additive metadata read by newer Desktops.
-        [System.IO.File]::WriteAllText($MarkerPath, "$PID`n$startedAt`nrun:$($script:ResultRunId)`n")
-        Write-HandoffLog "claimed update marker (pid $PID)"
-    } catch {
-        Write-HandoffLog "WARNING: could not write update marker: $($_.Exception.Message)"
-    }
 
     if ($SelfTestMarker) {
         $finalCode = 0
@@ -1828,7 +1802,7 @@ try {
     } else {
         if ($finalCode -eq 0 -and $manualAction) { $finalMsg = $manualMsg }
         Write-Result ($finalCode -eq 0) $finalCode $finalMsg ($finalCode -eq 0 -and $manualAction)
-        Remove-MarkerIfOwned
+        Invoke-MarkerRelease
         if ($finalCode -ne 0) {
             Show-ErrorFinale $finalMsg
             Close-ProgressWindow
