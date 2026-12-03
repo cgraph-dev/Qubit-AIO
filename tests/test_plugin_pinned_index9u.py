@@ -433,3 +433,37 @@ def test_retired_plugin_metadata_does_not_report_an_active_install(tmp_path, mon
         PC.install_from_index(cfg, name, ref=pin, confirmed=True)
     assert attempted == [pin]
     assert name in json.loads(metadata.read_text())
+
+
+def test_pinned_install_and_catalog_use_the_requested_profile(tmp_path, monkeypatch):
+    from voicebridge import plugin_catalog as PC, qubit_compat as HC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    PC._prepare_runtime(cfg)
+    from qubit_constants import get_qubit_home
+
+    root = tmp_path / "qhome"
+    work = root / "profiles" / "work"
+    work.mkdir(parents=True)
+    (work / "config.yaml").write_text("{}\n", encoding="utf-8")
+    endpoint = "/api/dashboard/agent-plugins/install"
+    command = {"catalog_name": "agent-log", "confirm": True}
+    calls = []
+
+    def install(_cfg, name, **kwargs):
+        calls.append((get_qubit_home(), name, kwargs["confirmed"]))
+        return {"ok": True, "plugin_name": name}
+
+    monkeypatch.setattr(PC, "install_from_index", install)
+    monkeypatch.setattr(PC, "local_catalog", lambda *_args, **_kwargs: {"home": str(get_qubit_home())})
+    assert HC.dispatch(cfg, "POST", endpoint, {"profile": "missing"}, command)[0] == 404
+    assert HC.dispatch(cfg, "POST", endpoint, {"profile": "work"},
+                       {**command, "profile": "default"})[0] == 400
+    assert HC.dispatch(cfg, "POST", endpoint, {"profile": "work"},
+                       {**command, "confirmation_id": "unscoped"})[0] == 409
+    assert not calls
+    assert HC.dispatch(cfg, "POST", endpoint, {"profile": "work"}, command)[0] == 200
+    assert HC.dispatch(cfg, "POST", endpoint, {}, {**command, "profile": "work"})[0] == 200
+    assert calls == [(work, "agent-log", True)] * 2
+    assert _catalog(cfg, {"profile": "work"}) == (200, {"home": str(work)})
+    assert _catalog(cfg) == (200, {"home": str(root)})
