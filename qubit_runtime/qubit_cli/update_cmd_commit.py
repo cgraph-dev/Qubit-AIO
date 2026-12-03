@@ -270,7 +270,8 @@ def publish_recovery_closure(git_cmd, root: Path, pre: str) -> Path:
     if recovery_closure_verified(dest, pre):
         return dest
     git_cmd = [*([git_cmd] if isinstance(git_cmd, str) else git_cmd), "--no-replace-objects"]
-    listed = run_git(git_cmd, ["ls-tree", "-z", "--full-tree", pre, "--", *RECOVERY_CLOSURE], cwd=str(root),
+    nested = tuple(f"qubit_runtime/{rel}" for rel in RECOVERY_CLOSURE)
+    listed = run_git(git_cmd, ["ls-tree", "-z", "--full-tree", pre, "--", *RECOVERY_CLOSURE, *nested], cwd=str(root),
                      capture_output=True, stdin=subprocess.DEVNULL, timeout=120)
     ids = {}
     for entry in (listed.stdout or b"").split(b"\0") if listed.returncode == 0 else ():
@@ -278,11 +279,13 @@ def publish_recovery_closure(git_cmd, root: Path, pre: str) -> Path:
         if meta.split()[1:2] == ["blob"]:
             ids[rel] = meta.split()[2]
     blobs = {RECOVERY_CLOSURE_INIT: b""}
-    shown = read_target_files(git_cmd, root, pre, RECOVERY_CLOSURE)  # one spawn, not a cat-file per file
-    for rel in RECOVERY_CLOSURE:
-        if rel not in ids or shown[rel] is None or blob_id(shown[rel], pre) != ids[rel]:
-            raise OSError(f"{rel} is not in {pre[:10]}")
-        blobs[rel] = shown[rel]
+    sources = RECOVERY_CLOSURE if all(rel in ids for rel in RECOVERY_CLOSURE) else nested
+    shown = read_target_files(git_cmd, root, pre, sources)  # one spawn, not a cat-file per file
+    for rel, source in zip(RECOVERY_CLOSURE, sources):
+        data = shown[source]
+        if source not in ids or data is None or blob_id(data, pre) != ids[source]:
+            raise OSError(f"{source} is not in {pre[:10]}")
+        blobs[rel] = data
     manifest = "".join(f"{blob_id(data, pre)} {rel}\n" for rel, data in blobs.items()).encode("utf-8")
     staging = dest.with_name(f".{pre}.{os.getpid()}.staging")
     shutil.rmtree(staging, ignore_errors=True)

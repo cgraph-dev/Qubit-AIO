@@ -403,8 +403,13 @@ _CLOSURE_REPAIR = """\
 def _qubit_closure_repair():
     import contextlib, hashlib, io, shutil, subprocess
     from pathlib import Path
-    root = Path(__ROOT__)
+    runtime = Path(__ROOT__)
+    root = runtime
     git = root / '.git'
+    if runtime.name == 'qubit_runtime' and not git.exists() and (runtime.parent / '.git').exists():
+        root = runtime.parent
+        git = root / '.git'
+    prefix = '' if root == runtime else 'qubit_runtime/'
     try:
         if git.is_file():
             text = git.read_text(encoding='utf-8-sig').strip()
@@ -448,15 +453,16 @@ def _qubit_closure_repair():
         staging = closure.with_name('.%s.%d.launch' % (pre, os.getpid()))
         try:
             ids = {}
-            for entry in git_out('ls-tree', '-z', '--full-tree', pre, '--', *__CLOSURE__).split(b'\\0'):
+            for entry in git_out('ls-tree', '-z', '--full-tree', pre, '--', *(prefix + rel for rel in __CLOSURE__)).split(b'\\0'):
                 meta, _, rel = entry.decode('utf-8', 'replace').partition('\\t')
                 if meta.split()[1:2] == ['blob']:
                     ids[rel] = meta.split()[2]
             blobs = {__INIT__: b''}
             for rel in __CLOSURE__:
-                blobs[rel] = git_out('cat-file', 'blob', ids[rel])
-                if blob_id(blobs[rel]) != ids[rel]:  # an object that inflates to bytes pre never had
-                    raise OSError('%s does not hash to %s' % (rel, ids[rel]))
+                oid = ids[prefix + rel]
+                blobs[rel] = git_out('cat-file', 'blob', oid)
+                if blob_id(blobs[rel]) != oid:  # an object that inflates to bytes pre never had
+                    raise OSError('%s does not hash to %s' % (rel, oid))
             blobs[__MANIFEST__] = ''.join('%s %s\\n' % (blob_id(data), rel) for rel, data in blobs.items()).encode('utf-8')
             for rel, data in blobs.items():
                 (staging / rel).parent.mkdir(parents=True, exist_ok=True)
