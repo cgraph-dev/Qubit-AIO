@@ -8294,5 +8294,34 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "pinned_historical_runtime_state_import_and_rollback_2026_12_03": {
+    "date": "2026-12-03",
+    "historical_source_sha": "d04056d609bb53530843a6c630493243b2ebdc24",
+    "qubit_fix_sha": "e0ddd7240b6c60ca74c4785989273940b66e3bd4",
+    "environment": "Linux. Historical source checked out by exact commit and its actual SessionDB created a disposable SQLite database. Qubit ran separate CLI subprocesses with isolated HOME and QUBIT_HOME.",
+    "commands": [
+      "python -m voicebridge product legacy-inspect",
+      "python -m voicebridge product legacy-migrate --safe",
+      "python -m voicebridge product legacy-migrate --safe --apply",
+      "python -m voicebridge product legacy-rollback --apply"
+    ],
+    "source": {
+      "sessions": 2,
+      "messages": 3,
+      "byte_exact_after": true
+    },
+    "destination": {
+      "pre_existing_sessions": 1,
+      "imported_sessions": 2,
+      "imported_messages": 3,
+      "repeat_skipped_sessions": 2,
+      "repeat_imported_messages": 0,
+      "pre_existing_sessions_after_rollback": 1
+    },
+    "independent_readback": "Separate read-only SQLite checks matched roles and message order in the source, imported destination and backup. The original destination session was the sole session after rollback. SQLite integrity checks passed.",
+    "rollback_fix": "Require an actual destination database backup before removing any SQLite sidecars. Do not query the closed store after replacing the database. The repeated journey emitted no stale file-generation warning.",
+    "focused_tests_passed": 6,
+    "remaining": "The Linux data import does not exercise a direct Windows binary upgrade over a running historical gateway."
   }
 }
