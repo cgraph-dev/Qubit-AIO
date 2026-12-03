@@ -23,7 +23,10 @@ def windows(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("git_on_path", ["none", "installer-staged"])
-def test_pm_git_is_acquired_and_recorded_when_windows_has_no_git_of_its_own(windows, monkeypatch, git_on_path):
+@pytest.mark.parametrize("project_dir", ["checkout", "checkout/qubit_runtime"])
+def test_pm_git_is_acquired_and_recorded_when_windows_has_no_git_of_its_own(
+    windows, monkeypatch, git_on_path, project_dir,
+):
     root, staged_git = windows
     calls = []
     store_path = r"C:\store\git-2.53.0+3-win32-x64\cmd;C:\store\git-2.53.0+3-win32-x64\usr\bin;C:\Windows\System32"
@@ -36,7 +39,9 @@ def test_pm_git_is_acquired_and_recorded_when_windows_has_no_git_of_its_own(wind
     monkeypatch.setattr(compat.shutil, "which", lambda name, *a, **k: found)
     monkeypatch.setattr(pm, "ensure", ensure)
 
-    compat.expose_pm_git(root / "checkout")
+    project_root = root / project_dir
+    project_root.mkdir(exist_ok=True)
+    compat.expose_pm_git(project_root)
 
     assert calls == [("git", {"explicit": True})]
     assert os.environ["PATH"] == store_path
