@@ -6764,5 +6764,54 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "disposable_route_inventory_and_windows_gateway_fixture_2026_12_03": {
+    "reference_route_commit": "088f657ecf77674c7b8e2ededf4e3576d82e042c",
+    "reference_source_classification": {
+      "ported": 251,
+      "gated": 35,
+      "missing": 21
+    },
+    "disposable_http": {
+      "passed": 18,
+      "mutations": 0,
+      "route_ids": [
+        "GET /api/config",
+        "GET /api/config/defaults",
+        "GET /api/config/schema",
+        "GET /api/cron/jobs",
+        "GET /api/health",
+        "GET /api/ops/hooks",
+        "GET /api/pairing",
+        "GET /api/profiles",
+        "GET /api/profiles/active",
+        "GET /api/sessions",
+        "GET /api/sessions/empty/count",
+        "GET /api/sessions/search",
+        "GET /api/sessions/stats",
+        "GET /api/sessions/{session_id}",
+        "GET /api/sessions/{session_id}/latest-descendant",
+        "GET /api/sessions/{session_id}/messages",
+        "GET /api/ui-preferences",
+        "GET /api/webhooks"
+      ]
+    },
+    "focused": {
+      "route_audit_passed": 13,
+      "operations_achievements_workspace_goal_and_office_passed": 65
+    },
+    "windows": {
+      "previous_job": 144082715826,
+      "passed": 6,
+      "failed": 5,
+      "skipped": 1,
+      "fixture_change": "Place the installed runtime rather than the enclosing checkout on the driver import path. Check module origin and that a seeded obligation includes the installed HEAD.",
+      "scope": "Native read-back pending."
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
