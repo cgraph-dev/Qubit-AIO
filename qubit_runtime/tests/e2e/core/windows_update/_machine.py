@@ -81,6 +81,13 @@ def _git_root() -> Path:
 # and the git history resolve to different roots.
 INSTALL_ROOT = Path(__file__).resolve().parents[4]
 GIT_ROOT = _git_root()
+
+
+def runtime_git_path(path: str) -> str:
+    """Return a runtime path relative to the enclosing Git checkout."""
+    return (INSTALL_ROOT.relative_to(GIT_ROOT) / path).as_posix()
+
+
 OPT_IN_ENV = "HERMES_E2E_WINDOWS_INSTALL"
 INSTALL_TIMEOUT = 1500.0
 UPDATE_TIMEOUT = 1200.0

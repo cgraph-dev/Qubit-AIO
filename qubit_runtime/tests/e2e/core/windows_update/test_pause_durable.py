@@ -26,6 +26,7 @@ from tests.e2e.core.windows_update._machine import (
     fail_with,
     harness_git,
     new_machine,
+    runtime_git_path,
 )
 from tests.fakes.fake_llm_provider import FakeLLMServer
 
@@ -34,7 +35,7 @@ pytestmark = [pytest.mark.platforms("windows"), pytest.mark.integration,
 
 _PAUSED = "Paused gateway profile"
 _RECORD_STEM = ".hermes-update-paused-gateways"  # <stem>.<checkout key>.json, plus <record>.<pid>.<nonce>.claim
-_EARLY, _HELD = "AGENTS.md", "website/package.json"  # checkout order: the early file is written first
+_EARLY, _HELD = "AGENTS.md", runtime_git_path("website/package.json")  # checkout order
 _PULL_MARKER = "hermes-update-pull"  # hermes_cli._early_recovery.INTERRUPTED_PULL_MARKER, in the git dir
 _RESTORED = "Checkout restored"  # the updater's own in-place restore of git's half-written files
 
