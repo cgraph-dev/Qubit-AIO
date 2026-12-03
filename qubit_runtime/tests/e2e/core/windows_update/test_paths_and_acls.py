@@ -163,8 +163,8 @@ def _managed_tools(qubit_home: Path) -> list[Path]:
     return sorted(set(found))
 
 
-def _tool_access(qubit_home: Path) -> dict[Path, str]:
-    verdicts = standard_user_access(_managed_tools(qubit_home))
+def _access_details(paths: list[Path]) -> dict[Path, str]:
+    verdicts = standard_user_access(paths)
     for path, error in verdicts.items():
         if not error:
             continue
@@ -174,6 +174,10 @@ def _tool_access(qubit_home: Path) -> dict[Path, str]:
         except OSError as exc:
             verdicts[path] = f"{error} (file metadata unavailable: {exc})"
     return verdicts
+
+
+def _tool_access(qubit_home: Path) -> dict[Path, str]:
+    return _access_details(_managed_tools(qubit_home))
 
 
 @pytest.fixture(scope="module")
@@ -194,6 +198,8 @@ def journey(tmp_path_factory):
                 j.step("tool_access", lambda: _tool_access(machine.qubit_home))
                 native_git = next(machine.qubit_home.glob("tools/git-*/mingw64/bin/git.exe"), None)
                 if native_git is not None:
+                    j.step("git_library_access", lambda: _access_details(
+                        sorted(native_git.parent.glob("*.dll"))))
                     j.step("standard_git", lambda: machine._run_logged(
                         [str(native_git), "--version"], "standard-git-version",
                         timeout=60, as_user=True))
@@ -237,6 +243,9 @@ def test_managed_tools_stay_executable_for_standard_user(journey: Journey) -> No
     assert not broken, fail_with(
         m, f"managed tools are not executable by a non-elevated process after update: {'; '.join(broken)}")
     if "standard_git" in journey.results:
+        libraries = journey["git_library_access"]
+        blocked = [f"{path.name}: {reason}" for path, reason in libraries.items() if reason]
         native_git = journey["standard_git"]
         assert native_git.returncode == 0 and "git version " in native_git.stdout, fail_with(
-            m, "the native Git executable could not run as the standard user", native_git)
+            m, f"the native Git executable could not run as the standard user "
+               f"({len(blocked)} of {len(libraries)} colocated DLLs denied: {blocked[:8]})", native_git)
