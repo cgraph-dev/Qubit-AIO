@@ -144,6 +144,29 @@ def test_default_launcher_leaves_qubit_home_unpinned(tmp_path: Path):
     assert _launcher_home(launcher, home) == "<unset>"
 
 
+def test_managed_launcher_uses_product_cli_after_native_console_replacement(tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    repo = _launcher_repo(tmp_path)
+    bin_dir = repo / ".venv/bin"
+    assert _run_launcher_only(repo, home).returncode == 0
+    for name in ("python", "voicebridge"):
+        entry = bin_dir / name
+        entry.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n', encoding="utf-8")
+        entry.chmod(0o755)
+
+    result = subprocess.run(
+        [str(home / ".local/bin/qubit"), "product", "legacy-inspect"],
+        text=True,
+        capture_output=True,
+        env=_env(home),
+        timeout=30,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ["-P", "-m", "voicebridge", "product", "legacy-inspect"]
+
+
 # ---------------------------------------------------------------------------
 # macOS / BSD sed compatibility
 # ---------------------------------------------------------------------------
