@@ -243,7 +243,7 @@ def _misc_assistant_media_get(cfg: Any,
                        "in-browser."),
             "qubit_counterpart": ("CLI `qubit files read` + Qubit Chat "
                                   "attachment vision"),
-            "authority": "voicebridge.qubit_compat._NO_MEDIA (policy refusal)"}
+            "authority": "voicebridge.qubit_compat_routes._NO_MEDIA (policy refusal)"}
 
 
 def _misc_chat_tool_titles(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:

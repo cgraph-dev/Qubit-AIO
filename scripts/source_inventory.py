@@ -592,7 +592,7 @@ def _normalise_route(route: str) -> str:
 
 
 def _live_route_patterns(repo: Path) -> tuple[set[str], set[str]]:
-    """``(served, gated)`` route sets from ``voicebridge/qubit_compat.py``.
+    """``(served, gated)`` route sets from the compatibility registry and dispatcher.
 
     Both are ``"METHOD <path>"`` with the regex normalised to the concrete shape
     an inventory id uses. A **gated** route is one registered with the
@@ -601,11 +601,14 @@ def _live_route_patterns(repo: Path) -> tuple[set[str], set[str]]:
     supervision stays with the operator, and so on). That is a different claim
     from "missing", and the ledger has a status for it.
     """
-    src_path = repo / "voicebridge" / "qubit_compat.py"
-    try:
-        src = src_path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return set(), set()
+    sources = []
+    for name in ("qubit_compat_routes.py", "qubit_compat.py"):
+        try:
+            sources.append((repo / "voicebridge" / name).read_text(
+                encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+    src = "\n".join(sources)
 
     def _shape(pattern: str) -> str:
         pattern = re.sub(r"\(\?P<([A-Za-z_][A-Za-z0-9_]*)>[^)]*\)", r"{\1}", pattern)
@@ -647,7 +650,7 @@ def _live_route_surface(repo: Path) -> set[str]:
     """``{"GET /api/status", ...}`` from the real route registry.
 
     Same rationale as :func:`_live_cli_surface`: the ledger's ``api:*`` rows are
-    gone, but ``voicebridge/qubit_compat.py`` registers every route with a
+    gone, but the compatibility registry declares every route with a
     literal ``_r("METHOD", r"pattern", "handler")`` call, which is a stronger
     proof of existence than a ledger row ever was.
     """
@@ -807,7 +810,7 @@ def _live_surface_disposition(repo: Path, item: dict,
                     "backend": "voicebridge.qubit_compat:GATED",
                     "proving_test": "tests/test_backend_routes_integration8u.py",
                     "reason": (f"{method} {route} is registered as a deliberate typed "
-                               "refusal in voicebridge/qubit_compat.py (GATED table / "
+                               "refusal in the compatibility registry (GATED table / "
                                "__gate__ handler): the route answers with a policy "
                                "error by design, so the capability is accounted for "
                                "and refused, not missing."),
@@ -820,7 +823,7 @@ def _live_surface_disposition(repo: Path, item: dict,
                 "proving_test": "tests/test_backend_routes_integration8u.py",
                 "match_strategy": "literal",
                 "reason": (f"{method} {route} is registered by a literal "
-                           "`_r(...)` call in voicebridge/qubit_compat.py."),
+                           "`_r(...)` call in the compatibility registry."),
                 "needs": "none",
             }
         # Same route, different placeholder NAME. The compat layer registers
@@ -841,7 +844,7 @@ def _live_surface_disposition(repo: Path, item: dict,
                 "matched_route": candidates[0],
                 "reason": (f"{method} {route} is served by a `_r(...)` route with "
                            "the same path shape and a differently-named path "
-                           "parameter in voicebridge/qubit_compat.py."),
+                           "parameter in the compatibility registry."),
                 "needs": "none",
             }
         return None

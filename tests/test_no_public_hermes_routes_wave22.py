@@ -88,11 +88,11 @@ def test_served_route_table_has_no_legacy_branded_path():
 
 
 def test_compat_source_no_longer_registers_the_legacy_alias():
-    source = (REPO_ROOT / "voicebridge" / "qubit_compat.py").read_text(
-        encoding="utf-8")
-    for literal in ('"/api/hermes/update', "r\"/api/hermes/update",
-                    "r'/api/hermes/update", "'/api/hermes/update"):
-        assert literal not in source, f"legacy alias literal still present: {literal}"
+    for filename in ("qubit_compat.py", "qubit_compat_routes.py"):
+        source = (REPO_ROOT / "voicebridge" / filename).read_text(encoding="utf-8")
+        for literal in ('"/api/hermes/update', "r\"/api/hermes/update",
+                        "r'/api/hermes/update", "'/api/hermes/update"):
+            assert literal not in source, f"legacy alias literal in {filename}: {literal}"
 
 
 # --------------------------------------------------------------------------
