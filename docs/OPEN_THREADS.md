@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Clean dashboard release follow-up (2026-12-03).** The disposable dashboard write checks cover MCP, Cron, Webhooks, hooks, Profiles and custom endpoints. Continue route and integration acceptance beyond those fixtures. The Sessions browser measurement covers startup transfer cost after the Office change. Sustained disk growth and the remaining native Windows assertions still need evidence. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Dashboard audit and Windows pause follow-up (2026-12-03).** The pinned reference source inventory is available in a disposable checkout. Continue route actions with fixtures and independent state read-back. Recheck the gateway shard with its nested runtime driver and the strict orphan marker result. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Release load and historical fixture follow-up (2026-12-03).** The long-history HTTP run covers ordered pagination, concurrent reads and writes, and local latency and memory measurements. Browser rendering and sustained disk growth remain open. The upstream Windows fixture needs an actual migration journey from its original install layout to Qubit. The present historical shard assumes the fixture is part of the Qubit checkout. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
