@@ -730,16 +730,17 @@ def _normalize_managed_eol(git_cmd, repo_root, *, checkout_move=None):
         # Files with a *content* change ignoring CRLF. ``--name-only --ignore-cr-at-eol`` still LISTS
         # CR-only files; ``--numstat`` honors the filter (no record for them). Records are
         # "<added>\\t<deleted>\\t<path>"; rename detection is off, so exactly one path.
-        real_dirty = _probe_run("-c", "core.quotepath=false", "diff", "--numstat", "--ignore-cr-at-eol")
+        real_dirty = _probe_run("diff", "-z", "--no-renames", "--numstat", "--ignore-cr-at-eol")
         if all_dirty.returncode != 0 or real_dirty.returncode != 0:
             return None
         return {p for p in all_dirty.stdout.split("\0") if p} - {
             parts[2]
-            for parts in (line.split("\t", 2) for line in real_dirty.stdout.splitlines() if line.strip())
+            for parts in (record.split("\t", 2) for record in real_dirty.stdout.split("\0") if record)
             if len(parts) == 3 and parts[2]
         }
 
     with suppress(Exception):
+        repo_root = checkout_root(repo_root)
         if _git_run(git_cmd, ["config", "--get", "core.autocrlf"], repo_root).stdout.strip().lower() != "true":
             return
         eol_only = _eol_only()
