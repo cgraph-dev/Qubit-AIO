@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Product launcher survives a shared venv (2026-12-03).** The installer launcher now uses the product module when its package is installed, even when the native runtime has replaced the venv's qubit console script. A disposable launcher reproduced the module's migration preview and still dispatched qubit agent to the native runtime. Twenty-three installer checks passed. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Dashboard entry and Achievements controls (2026-12-03).** Eleven routes opened at both 390 and 1440 pixels. Each kept the query, focused Skip to content on the first Tab and fit the viewport. The Gateway alias landed on System's gateway section. In a disposable profile, Rescan incremented the independent scan counter, Cancel sent no reset, and Confirm sent one successful reset. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Historical state import and rollback (2026-12-03).** The pinned historical runtime wrote two synthetic sessions and three messages. The isolated Qubit CLI imported all three in order, and a second import skipped both sessions. Rollback restored the original destination transcript and the source retained its original hash. Rollback now requires a database snapshot and avoids the stale-handle error after restoring it. Six focused tests passed. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
