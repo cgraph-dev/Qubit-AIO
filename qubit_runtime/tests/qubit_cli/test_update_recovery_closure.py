@@ -58,17 +58,19 @@ _HOLDER = ("import sys, time\nfrom pathlib import Path\nsys.path.insert(0, sys.a
            "assert lock.acquire()\nprint('HELD', flush=True)\ntime.sleep(120)\n")
 
 
-def _killed_mid_write(tmp_path: Path, rel: str, committed: dict[str, str] | None = None):
+def _killed_mid_write(tmp_path: Path, rel: str, committed: dict[str, str] | None = None, *, nested=False):
     """A checkout whose update git was SIGKILLed after unlinking ``rel``, before writing it."""
     root, home = tmp_path / "checkout", tmp_path / "home"
+    runtime = root / "qubit_runtime" if nested else root
+    damaged = runtime / rel
     home.mkdir()
     for f in BOOT:
         if (SOURCE / f).is_file():
-            (root / f).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(SOURCE / f, root / f)
+            (runtime / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(SOURCE / f, runtime / f)
     for f, text in (committed or {}).items():
-        (root / f).write_text(text, encoding="utf-8")
-    (root / "qubit_cli/main.py").write_text("def main():\n    print('APP_REACHED')\n    return 0\n", encoding="utf-8")
+        (runtime / f).write_text(text, encoding="utf-8")
+    (runtime / "qubit_cli/main.py").write_text("def main():\n    print('APP_REACHED')\n    return 0\n", encoding="utf-8")
     env = {"HOME": str(home), "QUBIT_HOME": str(home / ".hermes"), "PATH": os.environ.get("PATH", ""),
            "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
     git_exe = shutil.which("git") or "git"
@@ -77,13 +79,14 @@ def _killed_mid_write(tmp_path: Path, rel: str, committed: dict[str, str] | None
         return subprocess.check_output([git_exe, "-C", str(root), *args], env=env, text=True, encoding="utf-8").strip()
 
     git("init", "-q", "-b", "main")
+    (root / ".git/info/exclude").write_text("__pycache__/\n", encoding="utf-8")
     git("config", "user.name", "t")
     git("config", "user.email", "t@example.invalid")
     git("add", "-A")
     git("commit", "-qm", "before")
     pre = git("rev-parse", "HEAD")
-    original = (root / rel).read_bytes()
-    (root / rel).write_bytes(original + b"\nNEXT_VERSION = True\n")
+    original = damaged.read_bytes()
+    damaged.write_bytes(original + b"\nNEXT_VERSION = True\n")
     git("commit", "-qam", "after")
     target = git("rev-parse", "HEAD")
     git("reset", "-q", "--hard", pre)
@@ -99,7 +102,7 @@ def _killed_mid_write(tmp_path: Path, rel: str, committed: dict[str, str] | None
     gate = tmp_path / "filter-ready"
     (tmp_path / "hold.py").write_text(f"from pathlib import Path\nimport time\nPath({str(gate)!r}).touch()\n"
                                       "time.sleep(120)\n", encoding="utf-8")
-    (root / ".git/info/attributes").write_text(f"{rel} filter=hold\n", encoding="utf-8")
+    (root / ".git/info/attributes").write_text(f"{damaged.relative_to(root).as_posix()} filter=hold\n", encoding="utf-8")
     git("config", "filter.hold.smudge", shlex.join([sys.executable, str(tmp_path / "hold.py")]))
     git("config", "filter.hold.clean", "cat")
     git("config", "filter.hold.required", "true")
@@ -114,15 +117,35 @@ def _killed_mid_write(tmp_path: Path, rel: str, committed: dict[str, str] | None
         with contextlib.suppress(ProcessLookupError):
             os.killpg(merge.pid, signal.SIGKILL)  # windows-footgun: ok — POSIX-only test (platforms marker)
         merge.wait()
-    assert not (root / rel).exists()
+    assert not damaged.exists()
     git("config", "--unset", "filter.hold.smudge")
     (root / ".git/info/attributes").unlink()
 
     (tmp_path / "bin").mkdir()
     launcher = _launchers._mint_shell_launcher("hermes", tmp_path / "bin", Path(sys.executable),
-                                               _launchers._launcher_script("hermes", root, None))
+                                               _launchers._launcher_script("hermes", runtime, None))
     assert launcher is not None
     return root, env, original, launcher
+
+
+@pytest.mark.platforms("posix")
+@pytest.mark.parametrize(("rel", "published"), [
+    ("qubit_constants.py", True),
+    ("qubit_bootstrap.py", True),
+    ("qubit_bootstrap.py", False),
+])
+def test_nested_checkout_repairs_an_interrupted_update(tmp_path, rel, published):
+    root, env, original, launcher = _killed_mid_write(tmp_path, rel, nested=True)
+    closure = root / ".git/hermes-update-recovery"
+    assert closure.is_dir()
+    if not published:
+        shutil.rmtree(closure)
+    launch = subprocess.run([str(launcher)], cwd=tmp_path, env=env, capture_output=True, text=True, encoding="utf-8",
+                            errors="replace", timeout=60)
+    assert launch.returncode == 0 and "APP_REACHED" in launch.stdout, launch.stderr
+    assert (root / "qubit_runtime" / rel).read_bytes() == original
+    assert not (root / ".git/hermes-update-pull").exists()
+    assert subprocess.check_output(["git", "-C", str(root), "status", "--porcelain"], env=env) == b""
 
 
 @pytest.mark.platforms("posix")
