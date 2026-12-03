@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Windows venv holder native read-back (2026-12-03).** Verify the three Git and holder checks on the strict focused run. Continue the separate managed Git permissions job and historical Windows transition. The previous five gateway recovery failures are resolved in the hosted rerun. [Holder run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47075034050) · [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Historical state transition (2026-12-03).** The exact historical runtime database passed the safe Linux import, repeat and rollback journey. The separate historical Windows job still needs the old running gateway and its installer and update path, including a non-elevated read-back. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Pinned reference coverage (2026-12-03).** A disposable server from the exact reference pin supports side-by-side authenticated HTTP checks. Continue with route and action behavior and account for the reference's surface policy. The Graft index is refreshed and its installed file-size ceiling still excludes the large compatibility module. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
