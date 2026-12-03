@@ -106,7 +106,7 @@ if [ -d "$NODE_MODULES" ]; then
   (
     cd frontend/qubit-web
     npx vitest run --config vitest.office-app.config.ts \
-      ../qubit-app/plugins/qubit-office/game/app/timeline.test.ts \
+      ../qubit-app/plugins/qubit-office/game/app/timeline-core.test.ts \
       ../qubit-app/plugins/qubit-office/game/app/Timeline.test.ts \
       ../qubit-app/plugins/qubit-office/game/app/Timeline.shell.test.ts \
       ../qubit-app/plugins/qubit-office/game/app/OfficeAppShell.test.ts \
