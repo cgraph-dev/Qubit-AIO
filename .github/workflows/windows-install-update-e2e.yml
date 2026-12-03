@@ -56,6 +56,10 @@ jobs:
           HERMES_E2E_WINDOWS_INSTALL: "1"
           QUBIT_E2E_WINDOWS_INSTALL: "1"
         run: |
+          # Match a normal Windows profile depth. A profile beneath pytest's
+          # temporary tree can exceed the DLL loader's path limit after install.
+          $env:HERMES_E2E_MACHINE_ROOT = Join-Path $env:RUNNER_TEMP "wm"
+          $env:HERMES_E2E_PROFILES_ROOT = Join-Path $env:SystemDrive "Users"
           $suiteRoot = "tests/e2e/core/windows_update"
           $crash = "test_crash_cells.py"
           $historical = "test_upgrade_over_old_gateway.py"
