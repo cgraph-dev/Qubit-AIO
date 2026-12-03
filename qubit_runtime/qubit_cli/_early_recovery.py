@@ -957,23 +957,28 @@ def restore_interrupted_pull(project_root: Path | None = None, *, after_failure:
     conflicted path or, on git < 2.38, to a path both sides of a custom-branch merge changed.
     """
     try:
-        root = _project_root() if project_root is None else project_root
+        runtime = Path(_project_root() if project_root is None else project_root)
+        root = runtime
+        if (runtime.name == "qubit_runtime" and not (runtime / ".git").exists()
+                and (runtime.parent / ".git").exists()):
+            root = runtime.parent
         marker = interrupted_pull_marker(root)
-        if not marker.is_file() and not (Path(root) / ZIP_SWAP_JOURNAL).is_file():
+        zip_journal = runtime / ZIP_SWAP_JOURNAL
+        if not marker.is_file() and not zip_journal.is_file():
             return False  # fast path: nothing to repair, no lock taken
-        if _pytest_owns_live_checkout(root):
+        if _pytest_owns_live_checkout(runtime):
             return False
         # A live `qubit update` (or its build/completion/git, after its updater died) owns the
         # checkout: its own transaction settles the tree, and repairing under it races its git.
         busy_note = "⚠ Not repairing the checkout now: {}. Launch again once it finishes."
-        if (Path(root) / ZIP_SWAP_JOURNAL).is_file():
-            with _checkout_custody(Path(root)) as busy:
+        if zip_journal.is_file():
+            with _checkout_custody(runtime) as busy:
                 if busy:
                     print(busy_note.format(busy), file=sys.stderr)
                     return False
                 from qubit_cli._early_recovery_zip import restore_interrupted_zip_swap
 
-                if restore_interrupted_zip_swap(root):
+                if restore_interrupted_zip_swap(runtime):
                     return True
         if not marker.is_file():
             return False
@@ -990,7 +995,7 @@ def restore_interrupted_pull(project_root: Path | None = None, *, after_failure:
                 return True  # another launch finished while this one started: rerun from its tree
             # The claim orders launches; the checkout lock keeps out an update tree. Claim first, so a
             # launch that waited out another's repair reruns from its tree without contending.
-            with _checkout_custody(Path(root)) as busy:
+            with _checkout_custody(root) as busy:
                 if busy:
                     print(busy_note.format(busy), file=sys.stderr)
                     return False
