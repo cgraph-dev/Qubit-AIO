@@ -35,3 +35,6 @@ docker/entrypoint.sh text eol=lf
 *.html  text eol=lf
 *.svg   text eol=lf
 *.ps1   text eol=crlf
+
+# The frontend builder writes and checks this ownership marker byte-for-byte.
+ui-tui/dist/.hermes-product text eol=lf
