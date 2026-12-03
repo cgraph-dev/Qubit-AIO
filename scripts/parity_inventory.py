@@ -522,6 +522,7 @@ def build_routes(qc) -> List[Dict[str, Any]]:
             "method": method,
             "classification": classification,
             "qubit_counterpart": counterpart,
+            **({"qubit_route_path": canonical} if canonical and route else {}),
             "voice_intent": _route_voice(path),
             "voice_intent_verified": False,
             "evidence": {"reference": ref["evidence"], "qubit": qev},

@@ -31,6 +31,7 @@ Run::
 
     python scripts/route_e2e_audit.py                 # reads only (safe default)
     python scripts/route_e2e_audit.py --read-only     # reads only, no mutations
+    python scripts/route_e2e_audit.py --inventory /tmp/parity_inventory.json
     python scripts/route_e2e_audit.py --allow-live-mutations   # include mutations
     python scripts/route_e2e_audit.py --check         # determinism check
 
@@ -320,10 +321,10 @@ def audit_reads(base: str, token: str, inventory: Dict[str, Any],
         if route.get("method") != "GET":
             continue
         route_id = str(route["id"])
-        template = route_id.partition(" ")[2]
+        template = route.get("qubit_route_path") or route_id.partition(" ")[2]
         path_live, state_used = _apply_live_ids(template, ids)
         path = resolve_path(path_live)
-        query = resolve_query(route_id)
+        query = resolve_query(f"GET {template}")
         if "{session_id}" in route_id and "messages/around" in route_id:
             query = dict(query)
             if "row_id" in ids:
@@ -627,10 +628,11 @@ def _service_staleness() -> Dict[str, Any]:
 # Build
 # ---------------------------------------------------------------------------
 def run_audit(base: str = DEFAULT_BASE, read_only: bool = True,
-              timeout: float = 20.0) -> Dict[str, Any]:
+              timeout: float = 20.0, *, inventory_path: Path | None = None) -> Dict[str, Any]:
     base = validate_target(base)
+    source = INVENTORY if inventory_path is None else inventory_path
+    inventory = json.loads(source.read_text(encoding="utf-8"))
     token = scrape_token(base)
-    inventory = json.loads(INVENTORY.read_text(encoding="utf-8"))
     reads = audit_reads(base, token, inventory, timeout)
     mutations = [] if read_only else audit_mutations(base, token, timeout)
     doc: Dict[str, Any] = {
@@ -643,15 +645,15 @@ def run_audit(base: str = DEFAULT_BASE, read_only: bool = True,
             "forbidden": sorted(FORBIDDEN_HOSTS | {"~/.hermes"}),
         },
         "token_source": "/chat window.__QUBIT_SESSION_TOKEN__",
-        "source_inventory": "docs/generated/parity_inventory.json",
+        "source_inventory": str(source.relative_to(REPO) if source.is_relative_to(REPO) else source),
         "read_only": read_only,
         "counts": {},
         "read_routes": reads,
         "mutations": mutations,
         "staleness": _service_staleness(),
         "limitations": [
-            "scope is the 214 PORTED route rows (101 GET + 113 non-GET); the "
-            "CLI/control/tool surfaces of parity_inventory.json are not HTTP "
+            "scope is the PORTED route rows in the selected inventory; the "
+            "CLI/control/tool inventory surfaces are not HTTP "
             "routes and are not exercised here",
             "live HTTP only: the running service is the subject; a stale "
             "process (see staleness) may differ from the current checkout",
@@ -708,6 +710,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--base", default=DEFAULT_BASE)
     ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--inventory", type=Path,
+                    help="load a generated parity inventory from this path")
     ap.add_argument("--read-only", action="store_true")
     ap.add_argument("--allow-live-mutations", action="store_true",
                     help="exercise the mutating route subset (OFF by default; "
@@ -721,7 +725,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     if read_only and not args.read_only:
         print("mutations skipped (pass --allow-live-mutations to exercise them)",
               file=sys.stderr)
-    doc = run_audit(args.base, read_only=read_only, timeout=args.timeout)
+    source = args.inventory or INVENTORY
+    if not source.is_file():
+        ap.error(f"parity inventory missing at {source}. Generate one with "
+                 "scripts/parity_inventory.py --out PATH and pass --inventory PATH.")
+    doc = run_audit(args.base, read_only=read_only, timeout=args.timeout, inventory_path=source)
     out = Path(args.out)
     if args.check:
         if not out.is_file():

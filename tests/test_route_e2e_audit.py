@@ -181,18 +181,45 @@ def test_run_audit_defaults_to_read_only():
     assert inspect.signature(R.run_audit).parameters["read_only"].default is True
 
 
+def test_read_audit_probes_the_declared_canonical_counterpart(monkeypatch):
+    seen = []
+
+    def request(base, token, method, path, **kwargs):
+        seen.append((method, path))
+        return 200, {"ok": True}
+
+    monkeypatch.setattr(R, "_live_ids", lambda *args: {})
+    monkeypatch.setattr(R, "_request", request)
+    original = "GET /api/hermes/update/check"
+    canonical = "/api/qubit/update/check"
+    rows = R.audit_reads("http://127.0.0.1:8890", "fixture", {
+        "rows": [{
+            "id": original, "surface": "route", "method": "GET",
+            "classification": "PORTED", "qubit_route_path": canonical,
+        }],
+    }, 1.0)
+    assert seen == [("GET", canonical)]
+    assert rows[0]["id"] == original
+    assert rows[0]["live_path"] == "/agent" + canonical
+
+
 def test_main_requires_allow_live_mutations(monkeypatch, tmp_path):
     seen = {}
 
-    def fake_run(base, read_only=True, timeout=20.0):
+    def fake_run(base, read_only=True, timeout=20.0, *, inventory_path=None):
         seen["read_only"] = read_only
+        seen["inventory_path"] = inventory_path
         return {"counts": {}, "staleness": {}, "stable_digest": "deadbeef"}
 
     monkeypatch.setattr(R, "run_audit", fake_run)
     out = tmp_path / "route-e2e.json"
+    inventory = tmp_path / "inventory.json"
+    inventory.write_text('{"rows":[]}', encoding="utf-8")
+    args = ["--out", str(out), "--inventory", str(inventory)]
 
-    assert R.main(["--out", str(out)]) == 0
+    assert R.main(args) == 0
     assert seen["read_only"] is True, "mutations must be OFF by default"
+    assert seen["inventory_path"] == inventory
 
-    assert R.main(["--out", str(out), "--allow-live-mutations"]) == 0
+    assert R.main([*args, "--allow-live-mutations"]) == 0
     assert seen["read_only"] is False, "the explicit flag must enable mutations"
