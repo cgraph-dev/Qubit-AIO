@@ -6197,5 +6197,62 @@
       "row": "Cross-platform and release",
       "status": "in progress"
     }
+  },
+  "windows_runtime_paths_and_packaged_gateway_dependency_2026_12_03": {
+    "windows": {
+      "hosted_run": 47004503678,
+      "reports": {
+        "crash": {
+          "failure": 6
+        },
+        "general-0": {
+          "failure": 5,
+          "pass": 11
+        },
+        "general-1": {
+          "pass": 5,
+          "failure": 6,
+          "skipped": 1
+        },
+        "general-2": {
+          "pass": 1,
+          "failure": 5,
+          "error": 3
+        },
+        "historical": {
+          "error": 11
+        }
+      },
+      "confirmed_blockers": [
+        "Crash target used runtime-relative names as Git-root names. The hosted Git cat-file command could not find qubit_constants.py.",
+        "The durable pause fixture tried to read website/package.json at checkout root.",
+        "The historical gateway commit is absent. Other suites still report update, launch and gateway recovery failures."
+      ],
+      "path_fix_commit": "bae48731e9efacfeba27168bc14e5d6d6b69140f",
+      "local_oracle_tests_passed": 40,
+      "windows_cases_collected": 54,
+      "git_replay": "A real fixture commit changed the three expected nested runtime blobs. The standalone runtime layout resolved its names without a prefix."
+    },
+    "linux_wheel": {
+      "base_commit": "1db3db1948e3d8e736b492fa439a83117ad446e1",
+      "package_fix_commit": "8b3111ecd53b7513d0ada3d4c717a8788df31d03",
+      "sha256": "f1ef2deaed58dcb5cb629338c1a2c3fa56e72396a7ce3bc59d94686352015c10",
+      "contents_scope": "Baseline checkout plus the exact dependency patch and a local dashboard build.",
+      "dependency_resolution": "Clean Python 3.14.9 install from the wheel alone selected aiohttp==3.14.4. uv pip check passed for 101 packages.",
+      "browser_companion_http": 200,
+      "unauthenticated_http": 401,
+      "wrong_key_http": 401,
+      "routes_registered": 8,
+      "tools_reported": 27,
+      "models_http": 200,
+      "model_entries": 1
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30,
+      "row": "Cross-platform and release",
+      "status": "in progress"
+    }
   }
 }
