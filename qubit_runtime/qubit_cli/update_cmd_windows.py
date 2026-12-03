@@ -141,6 +141,20 @@ def _psutil():
     return psutil
 
 
+def _holder_venv_prefixes(project_root: Path) -> tuple[str, ...]:
+    """Interpreter paths belonging to this install's managed and legacy venvs."""
+    from pm.environments import committed_venv
+    from qubit_constants import project_venv_dir
+
+    legacy = project_venv_dir(project_root) or project_root / "venv"
+    managed = _try_call(lambda: committed_venv(project_root),
+                        "Could not resolve the managed venv for holder detection: %s")
+    legacy_prefix = _lower_dir_prefix(legacy)
+    if managed is None:
+        return (legacy_prefix,)
+    return (_lower_dir_prefix(managed), legacy_prefix)
+
+
 def _parent_is_live(proc) -> bool:
     """True when *proc* has a running parent that is not a recycled PID (a "parent" created after its child)."""
     parent = proc.parent()
@@ -160,9 +174,7 @@ def _detect_venv_python_processes(*, exclude_pids: set[int] | None = None) -> li
     psutil = _psutil()
     if not _m()._is_windows() or psutil is None:
         return []
-    from qubit_constants import project_venv_dir
-    venv_dir = project_venv_dir(_m().PROJECT_ROOT) or _m().PROJECT_ROOT / "venv"
-    venv_prefix = _lower_dir_prefix(venv_dir)
+    venv_prefixes = _holder_venv_prefixes(_m().PROJECT_ROOT)
     root_prefix = _lower_dir_prefix(_m().PROJECT_ROOT)
     skip = set(exclude_pids or set()) | _self_and_non_gateway_ancestor_pids(psutil)
     matches: list[tuple[int, str, str]] = []
@@ -183,7 +195,7 @@ def _detect_venv_python_processes(*, exclude_pids: set[int] | None = None) -> li
         except (OSError, ValueError):
             exe_norm = str(exe).lower()
         # Primary match: exe lives under this venv (desktop backend / gateway case).
-        in_venv = exe_norm.startswith(venv_prefix)
+        in_venv = exe_norm.startswith(venv_prefixes)
         name = str(info.get("name") or Path(exe).name)
         name_low = name.lower()
         if not (in_venv or name_low.startswith(("python", "pypy")) or name_low in {"uv.exe", "uvx.exe", "hermes.exe"}):
@@ -192,7 +204,7 @@ def _detect_venv_python_processes(*, exclude_pids: set[int] | None = None) -> li
         cmdline_low = cmdline_raw.lower()
         # Fallback: uv/base-interpreter trampolines have an exe OUTSIDE the venv yet hold
         # its .pyd files — match cmdline (venv path, or `-m qubit_cli.main` + root/cwd).
-        if in_venv or venv_prefix in cmdline_low or (
+        if in_venv or any(prefix in cmdline_low for prefix in venv_prefixes) or (
             "qubit_cli.main" in cmdline_low and (root_prefix in cmdline_low or _cwd_prefix(proc).startswith(root_prefix))
         ):
             matches.append((int(pid), name, cmdline_raw))
@@ -302,9 +314,7 @@ def _venv_launcher_ancestors(pids: list[int]) -> list[int]:
     psutil = _psutil()
     if not _m()._is_windows() or not pids or psutil is None:
         return []
-    from qubit_constants import project_venv_dir
-    venv_dir = project_venv_dir(_m().PROJECT_ROOT) or _m().PROJECT_ROOT / "venv"
-    venv_prefix = _lower_dir_prefix(venv_dir)
+    venv_prefixes = _holder_venv_prefixes(_m().PROJECT_ROOT)
     skip = _self_and_non_gateway_ancestor_pids(psutil) | set(pids)
     found: list[int] = []
     for pid in pids:
@@ -313,7 +323,7 @@ def _venv_launcher_ancestors(pids: list[int]) -> list[int]:
             if parent is None:
                 continue
             ppid = int(parent.pid)
-            if ppid not in skip and ppid not in found and (parent.exe() or "").lower().startswith(venv_prefix):
+            if ppid not in skip and ppid not in found and (parent.exe() or "").lower().startswith(venv_prefixes):
                 found.append(ppid)
     return found
 
