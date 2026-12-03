@@ -78,10 +78,11 @@ export function buildIdentityFromInfo(info = null) {
     commit: commitText(info.commit),
     shortCommit: text(info.shortCommit).toLowerCase(),
     builtAt: text(info.builtAt),
+    contentSha256: text(info.contentSha256).toLowerCase(),
     dirty: Boolean(info.dirty),
   };
   if (!identity.shortCommit && identity.commit) identity.shortCommit = identity.commit.slice(0, 7);
-  if (!identity.version && !identity.commit && !identity.shortCommit && !identity.builtAt) return null;
+  if (!identity.version && !identity.commit && !identity.shortCommit && !identity.builtAt && !identity.contentSha256) return null;
   return identity;
 }
 
@@ -95,6 +96,7 @@ export function buildIdentityChanged(previous = null, next = null) {
     || previous.commit !== next.commit
     || previous.shortCommit !== next.shortCommit
     || previous.builtAt !== next.builtAt
+    || previous.contentSha256 !== next.contentSha256
     || Boolean(previous.dirty) !== Boolean(next.dirty);
 }
 

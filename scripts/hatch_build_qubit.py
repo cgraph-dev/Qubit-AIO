@@ -17,9 +17,9 @@ This hook:
    runtime directory mappings (e.g. ``qubit_runtime/ui-tui``) do not recurse
    into ``node_modules`` or bundler/editor scratch trees.
 
-It is a no-op on a clean clone (no dev trees present) and keeps every
-runtime-served file. It touches no static ``pyproject.toml`` mapping, so the
-packaging contract tests that read the mapping table are unaffected.
+The wheel also stages deterministic extension build metadata when the
+extension has no existing stamp. The hook keeps runtime-served files and
+leaves the static ``pyproject.toml`` mappings intact.
 
 A public release candidate exported by ``scripts/export_public_tree.py``
 intentionally omits some internal docs/provenance sources that the full wheel
@@ -29,8 +29,11 @@ source still raises.  See ``scripts/public_export_packaging.py``.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 
@@ -52,6 +55,8 @@ _PRUNED_PREFIXES = (
     "qubit-shared/dist",
     "qubit-shared/coverage",
 )
+_EXTENSION_DIR = Path("qubit-app/plugins/qubit-browser-ext/extension")
+_EXTENSION_BUILD_INFO = _EXTENSION_DIR / "build-info.json"
 
 
 def _is_pruned(rel) -> bool:
@@ -109,6 +114,9 @@ class CustomBuildHook(BuildHookInterface):
             # per-file because it has no static directory mapping to prune.
             frontend = root / "frontend"
             if frontend.is_dir():
+                extension_digest = hashlib.sha256()
+                extension_manifest = frontend / _EXTENSION_DIR / "manifest.json"
+                stamp_extension = extension_manifest.is_file() and not (frontend / _EXTENSION_BUILD_INFO).is_file()
                 for path in sorted(frontend.rglob("*")):
                     if not path.is_file():
                         continue
@@ -118,9 +126,26 @@ class CustomBuildHook(BuildHookInterface):
                     force[f"frontend/{rel.as_posix()}"] = \
                         f"voicebridge/_data/frontend/{rel.as_posix()}"
                     added += 1
+                    if stamp_extension and rel.is_relative_to(_EXTENSION_DIR):
+                        extension_digest.update(rel.relative_to(_EXTENSION_DIR).as_posix().encode() + b"\0")
+                        with path.open("rb") as source:
+                            extension_digest.update(hashlib.file_digest(source, "sha256").digest())
+                if stamp_extension:
+                    self._extension_stamp_dir = TemporaryDirectory(prefix="qubit-extension-build-")
+                    stamp = Path(self._extension_stamp_dir.name) / "build-info.json"
+                    extension_version = json.loads(extension_manifest.read_text(encoding="utf-8"))["version"]
+                    stamp.write_text(json.dumps({
+                        "version": extension_version,
+                        "contentSha256": extension_digest.hexdigest(),
+                    }, sort_keys=True) + "\n", encoding="utf-8")
+                    force[str(stamp)] = f"voicebridge/_data/frontend/{_EXTENSION_BUILD_INFO.as_posix()}"
 
         if added:
             self.app.display_info(
                 f"[qubit] force-include staged {added} file(s); "
                 f"pruned any-depth {sorted(_PRUNED_ANY_DEPTH)} and prefixes "
                 f"{list(_PRUNED_PREFIXES)}")
+
+    def finalize(self, version, build_data, artifact_path):
+        if stamp_dir := getattr(self, "_extension_stamp_dir", None):
+            stamp_dir.cleanup()
