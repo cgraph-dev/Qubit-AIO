@@ -8516,5 +8516,43 @@
     ],
     "linux_and_macos_installer_contract_tests_passed": 23,
     "local_manual_launcher": "Retained the existing operator PATH symlink. The tested launcher is the product installer output."
+  },
+  "windows_gateway_recovery_and_venv_holder_fix_2026_12_03": {
+    "date": "2026-12-03",
+    "native_gateway_recovery_rerun": {
+      "source_sha": "3df12d226987f3c6b7e10c73b9f9a05904e425b2",
+      "run_id": 47066155934,
+      "job_id": 144113571653,
+      "passed": 11,
+      "failed": 0,
+      "skipped": 1,
+      "passed_cases": [
+        "test_a_standard_user_client_gets_the_named_refusal_from_an_elevated_gateway",
+        "test_update_fetches_into_the_installers_partial_clone",
+        "test_list_venv_holders_empty_once_they_exit",
+        "test_a_claim_in_transfer_is_restarted_exactly_once",
+        "test_an_update_killed_after_publishing_restarts_the_set_once",
+        "test_a_draining_gateway_keeps_its_restart_debt_until_it_exits",
+        "test_each_runtime_is_retired_only_on_its_own_readiness",
+        "test_a_gateway_the_update_never_asked_is_left_serving_and_a_user_stop_is_final",
+        "test_a_gateway_the_update_asked_is_restarted_once_after_it_exits",
+        "test_neighbour_update_leaves_this_installs_gateway_running",
+        "test_neighbour_update_stops_no_foreign_gateway"
+      ],
+      "skipped_case": "test_list_venv_holders_reports_live_holders"
+    },
+    "venv_holder_fix": {
+      "fix_sha": "d10285071",
+      "cause": "The read-only flag delegated to the deliberately retired compatibility stub, which always returned an empty process list.",
+      "fix": "Call the active Windows detector directly and make the installed E2E assertion strict.",
+      "focused_unit_tests_passed": 3,
+      "process_rehearsal": "On Linux with the Windows scanner branch enabled, the public read-only preflight returned its own disposable venv process with exit 3 and returned an empty list with exit 0 after the process exited.",
+      "targeted_native_run_id": 47075034050
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
