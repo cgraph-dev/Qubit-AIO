@@ -15971,15 +15971,19 @@ def plugins_catalog(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     """
     from . import plugin_catalog as PC
     try:
-        out = PC.local_catalog(
-            cfg,
-            query=str(q.get("q", "") or ""),
-            source=str(q.get("source", "") or ""),
-            installed_only=_truthy(q.get("installed", "")),
-            enabled_only=_truthy(q.get("enabled", "")),
-            loadable_only=not _truthy(q.get("all", "")))
+        _vendored_runtime(cfg)
+        from qubit_cli.web_server_profiles import _config_profile_scope
+
+        with _config_profile_scope(q.get("profile")):
+            out = PC.local_catalog(
+                cfg,
+                query=str(q.get("q", "") or ""),
+                source=str(q.get("source", "") or ""),
+                installed_only=_truthy(q.get("installed", "")),
+                enabled_only=_truthy(q.get("enabled", "")),
+                loadable_only=not _truthy(q.get("all", "")))
     except Exception as exc:
-        return _fail(exc)
+        return _settings_profile_error(exc)
     return 200, out
 
 
@@ -16359,9 +16363,27 @@ def h_agent_plugin_install(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     if catalog_name and manifest is None and not identifier:
         from . import plugin_catalog as PC
         try:
-            out = PC.install_from_index(
-                cfg, catalog_name, ref=ref, confirmed=confirm,
-                confirmation_id=confirmation_id, enable=enable, requested_by="dashboard:user")
+            _vendored_runtime(cfg)
+            from qubit_cli.web_server_profiles import _config_profile_scope
+
+            query_profile = (q.get("profile") or "").strip()
+            body_profile = b.get("profile", "")
+            if not isinstance(body_profile, str):
+                return 400, {"ok": False, "code": "SETTINGS_PROFILE_INVALID",
+                             "detail": "The profile must be a name."}
+            body_profile = body_profile.strip()
+            if body_profile and query_profile and body_profile != query_profile:
+                return 400, {"ok": False, "code": "PROFILE_MISMATCH",
+                             "detail": "The body and query specify different profiles."}
+            profile = body_profile or query_profile
+            if profile and confirmation_id:
+                # Legacy plugin approval IDs bind the capability, not a profile.
+                return 409, {"ok": False, "code": PR.CONFIRM_CODE,
+                             "detail": "Confirm the install directly for the requested profile."}
+            with _config_profile_scope(profile or None):
+                out = PC.install_from_index(
+                    cfg, catalog_name, ref=ref, confirmed=confirm,
+                    confirmation_id=confirmation_id, enable=enable, requested_by="dashboard:user")
         except PR.PluginRuntimeError as exc:
             http = 403 if exc.code in (PR.ESTOP_CODE, PR.REFUSED_CODE,
                                        PC.INDEX_REF_MISMATCH_CODE) \
@@ -16374,6 +16396,8 @@ def h_agent_plugin_install(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                           "detail": _redact(exc.detail)[:300],
                           "qubit_counterpart": "CLI `qubit agent plugins install "
                                                "<operator-verified-dir>`"}
+        except Exception as exc:
+            return _settings_profile_error(exc)
         _audit("plugin_index_install", "dashboard:user",
                {"catalog_name": catalog_name[:120],
                 "plugin_name": str(out.get("plugin_name", ""))[:120],
