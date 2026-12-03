@@ -8855,5 +8855,26 @@
       "local_checks_passed": 54,
       "local_skips": 1
     }
+  },
+  "strict_windows_crash_with_checkout_lock_2026_12_03": {
+    "date": "2026-12-03",
+    "run": 47086859445,
+    "job": 144185156508,
+    "source_sha": "d22dcbfdd8c119a5edd992e170c803958c04da9d",
+    "passed": 6,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "required_cells": {
+      "install": "ok",
+      "installed": "ok",
+      "mid_fetch": "ok",
+      "tree_moved": "ok",
+      "desktop_handoff": "ok",
+      "orphaned_update": "ok",
+      "mid_git": "ok",
+      "mid_git_bootstrap": "ok"
+    },
+    "scope": "Native Windows with the source checkout lock enabled. Pins the live marker to the surviving updater PID and requires the expected checkout, receipt, follow-up turn and successful follow-up update."
   }
 }
