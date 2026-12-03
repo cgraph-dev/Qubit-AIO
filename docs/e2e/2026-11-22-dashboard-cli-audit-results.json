@@ -6726,5 +6726,43 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "long_history_http_load_and_historical_windows_pin_2026_12_03": {
+    "revision": "ceed5a0dc14af6582ffc359a9da80179c473d2a1",
+    "platform": "Local Linux with Python 3.14 and isolated Qubit homes",
+    "history": {
+      "surface": "Authenticated dashboard session messages route served by the real local HTTP listener",
+      "checks": [
+        "Unauthenticated access refused.",
+        "Every requested page matched its expected messages and count.",
+        "Separate native SQLite connection confirmed stored message counts."
+      ],
+      "measurement": {
+        "seed_messages": 25000,
+        "seed_seconds": 4.68,
+        "parallel_writes": 1000,
+        "requested_page_size": 300,
+        "http_concurrency": 8,
+        "timed_http_reads": 80,
+        "cold_tail_ms": 489.04,
+        "median_ms": 267.0,
+        "p95_ms": 398.73,
+        "max_ms": 412.01,
+        "process_peak_rss_kib": 299544,
+        "sqlite_files_bytes_seeded": 30859264,
+        "sqlite_files_bytes_after": 37133864
+      },
+      "scope": "One source-checkout run. Timings cover HTTP and JSON decode. Peak RSS covers seeding and serving. File byte totals include SQLite sidecars; they are not a steady-state disk estimate. The checked-out SPA bundle was stale and this did not measure browser rendering."
+    },
+    "historical_pin": {
+      "commit": "d04056d609bb53530843a6c630493243b2ebdc24",
+      "source": "https://github.com/NousResearch/hermes-agent",
+      "evidence": "Recovered the exact Git object in a disposable repository. It contains hermes_cli and scripts/install.ps1 and lacks qubit_cli and qubit_runtime. The object is absent from the Qubit checkout. No historical Windows update ran."
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
