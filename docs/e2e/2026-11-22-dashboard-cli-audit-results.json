@@ -6368,5 +6368,23 @@
       "row": "Cross-platform and release",
       "status": "in progress"
     }
+  },
+  "updater_nested_checkout_line_endings_2026_12_03": {
+    "fix_commit": "5a72672e72a686245c8d4204400c2f135f99b660",
+    "environment": "Disposable Git checkout with the same nested runtime layout. Git itself wrote CRLF in the test worktree.",
+    "reproduced_before": "Invoking cleanup from qubit_runtime left core.autocrlf enabled and line-ending churn outstanding.",
+    "verified_after": "The updater resolved the checkout root, restored line-ending-only changes in both frontend and runtime files, preserved a genuine mixed edit byte for byte, and pinned core.autocrlf=false.",
+    "parse_change": "Git reports both path lists with NUL separators. The content-difference scan disables rename detection so each record identifies one path.",
+    "focused_tests_passed": 16,
+    "hosted_managed_git_run": 47036423451,
+    "hosted_at_check": "The historical shard failed at setup. The other four were still running.",
+    "scope_limit": "This test proves the nested cleanup defect independently. It does not identify the cause of the two unrelated dirty files reported by the prior Windows jobs.",
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30,
+      "row": "Cross-platform and release",
+      "status": "in progress"
+    }
   }
 }
