@@ -988,15 +988,17 @@ def h_sessions_list(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                if s.strip()]
     exclude = [s.strip() for s in str(q.get("exclude_sources", "") or "")
                .split(",") if s.strip()]
-    order = str(q.get("order", "") or "").strip().lower()
+    order = str(q.get("order", "recent")).strip().lower()
+    if order not in ("created", "recent"):
+        return 400, {"ok": False, "code": "SESSION_ORDER_INVALID",
+                     "detail": "order must be one of: created, recent"}
     # Archived rows are excluded by default, matching the reference sessions
     # route (``web_routers/sessions.py:176`` ``archived: str = "exclude"``).
-    # ``archived=include`` recovers them and ``archived=only`` shows them alone;
-    # an unknown value falls back to the safe default (exclude), never listing
-    # archived rows as if they were live.
-    archived = str(q.get("archived", "exclude") or "exclude").strip().lower()
+    # ``archived=include`` recovers them and ``archived=only`` shows them alone.
+    archived = str(q.get("archived", "exclude")).strip().lower()
     if archived not in ("exclude", "only", "include"):
-        archived = "exclude"
+        return 400, {"ok": False, "code": "SESSION_ARCHIVE_FILTER_INVALID",
+                     "detail": "archived must be one of: exclude, only, include"}
     # Both ``include`` and ``only`` need the archived rows fetched before the
     # post-filter narrows them; ``exclude`` (the default) never fetches them.
     include_archived = archived in ("include", "only")
