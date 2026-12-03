@@ -9207,5 +9207,32 @@
       "memory_provider": "openviking"
     },
     "remaining": "Personal-vault activation and direct note deletion through the dashboard are outside the verified fixture. Prior OpenViking evidence covers the configured JSON extraction mode."
+  },
+  "same_pin_catalog_activation_2026_12_03": {
+    "date": "2026-12-03",
+    "fix_commit": "a6ec7682e",
+    "checklist_row": 22,
+    "baseline": "Same-pin reinstall with enable=true returned success and unchanged=true while the authenticated note endpoint remained 404.",
+    "scope": "Official catalog pin in a disposable managed Qubit runtime and vault. Update/rollback checks used local Git fixtures.",
+    "results": {
+      "confirmation_required": 409,
+      "note_before": 404,
+      "note_after": 200,
+      "plugin_file_identity_preserved": true,
+      "install_metadata_revision_preserved": true,
+      "second_enable_idempotent": true,
+      "install_only_does_not_disable": true,
+      "catalog_tests_passed": 19,
+      "catalog_tests_skipped": 1,
+      "catalog_skip_reason": "Vendored plugin_index.json is absent from the source checkout",
+      "update_rollback_tests_passed": 11
+    },
+    "local_deployment": {
+      "voicebridge_restarted": true,
+      "gateway_pid": 2888,
+      "chat_http": 200,
+      "health_http": 200
+    },
+    "row_status": "open"
   }
 }
