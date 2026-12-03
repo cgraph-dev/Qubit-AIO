@@ -6318,5 +6318,55 @@
       "row": "Cross-platform and release",
       "status": "in progress"
     }
+  },
+  "windows_short_profile_managed_git_and_extension_sdist_2026_12_03": {
+    "windows": {
+      "short_profile_run": 47015612660,
+      "reports": {
+        "crash": {
+          "failure": 6
+        },
+        "general-0": {
+          "failure": 4,
+          "pass": 12
+        },
+        "general-1": {
+          "pass": 5,
+          "failure": 6,
+          "skipped": 1
+        },
+        "general-2": {
+          "pass": 7,
+          "failure": 2
+        },
+        "historical": {
+          "error": 11
+        }
+      },
+      "fresh_install_and_first_turn": "Passed on hosted Windows. The turn after the failed update attempt also passed and the checkout retained its previous commit.",
+      "remaining_update_failure": "After the gateway acknowledged pause, Windows returned WinError 2 before the updater fetched source.",
+      "managed_git_defect": "The dependency helper treated the nested runtime as the checkout root and skipped managed Git when .git was one level above it.",
+      "fix_commit": "975b13ddb93dcfa02db8cd5eb1da3eadfe9c82fe",
+      "focused_tests": {
+        "passed": 37,
+        "skipped": 2
+      },
+      "native_update_retest": "Pending. Historical gateway source and separate recovery cases remain open."
+    },
+    "source_distribution": {
+      "rebuilt_from_sdist": true,
+      "extension_files_identical": 471,
+      "extension_stamp": {
+        "contentSha256": "e1bfa44dd6cf2823a62306310ebfb15ffaa68ba39784c6da2ea6d6434038bba3",
+        "version": "0.4.0"
+      }
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30,
+      "row": "Cross-platform and release",
+      "status": "in progress"
+    }
   }
 }
