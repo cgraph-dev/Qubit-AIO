@@ -8502,5 +8502,19 @@
       "ok": true
     },
     "remaining": "Additional interactions, backend operations, and role-specific effects stay open. The browser test covered the reset response and dispatch count."
+  },
+  "managed_product_launcher_collision_2026_12_03": {
+    "date": "2026-12-03",
+    "fix_sha": "c99699fc1",
+    "baseline": "The local manual symlink points at a native console script in the shared environment. Its qubit product legacy-inspect invocation exited 2 with an unknown command. The installed VoiceBridge package and its compatibility script were present in that same environment.",
+    "scope": "Generated a launcher in a disposable home with scripts/install.sh --launcher-only, exercising the real shared Python 3.14 environment and disposable historical and target databases.",
+    "verified": [
+      "qubit --version reported the product version",
+      "qubit product legacy-migrate --safe --json returned the same preview as python -m voicebridge",
+      "qubit agent --version reached the native runtime",
+      "the historical source SQLite hash was unchanged"
+    ],
+    "linux_and_macos_installer_contract_tests_passed": 23,
+    "local_manual_launcher": "Retained the existing operator PATH symlink. The tested launcher is the product installer output."
   }
 }
