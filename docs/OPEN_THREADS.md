@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Targeted native crash and tool access checks (2026-12-03).** Use the dedicated Windows crash dispatch to verify all six assertions on the current revision. The standard-user Git diagnostics need the general-0 shard. Full-matrix evidence and the historical fixture remain open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Windows strict orphan marker read-back (2026-12-03).** Check the native crash job for all six assertions, including marker liveness while the child runs and cleanup after it exits. Check the standard-user Git diagnostics separately. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Windows orphan marker and tool access (2026-12-03).** The Desktop handoff child needs to keep the update marker live after its parent dies. Retest the native standard-user ACL case with the before-and-after evidence. The historical Windows fixture still requires its pinned revision. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
