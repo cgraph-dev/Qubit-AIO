@@ -616,7 +616,7 @@ def _orphan(machine, srv, label: str) -> dict:
                 else:
                     who = "?" if text.startswith("<unreadable") else _marker_live(text)
             if who and who != "?":
-                holders.add(who.split()[0])
+                holders.add(who)
             elif (not who and dead_while_running is None and exit_code.wait(0) is None
                   and not (text is None and _orphan_transaction_finished(
                       machine, receipts_before, child.pid, target, done_before))):
@@ -640,6 +640,7 @@ def _orphan(machine, srv, label: str) -> dict:
         turn = one_shot_turn(machine, srv, f"{label}-next-launch")
         follow_up = machine.qubit("update", "--yes", label=f"{label}-follow-up-update", timeout=UPDATE_TIMEOUT)
     return {"label": label, "pre": pre, "target": target, "seen": f"update child {child.pid}",
+            "orphan_pid": child.pid,
             "marker_at_kill": marker_at_kill, "orphan_finished": orphan_finished, "orphan_rc": rc,
             "orphan_reported_done": orphan_reported_done, "orphan_receipt": orphan_receipt,
             "dead_while_running": dead_while_running, "holders": sorted(holders),
@@ -863,8 +864,11 @@ def test_desktop_handoff_script_killed_alone_keeps_the_marker_live_until_its_upd
            f"marker left={r['marker_final']}): {failure_line(follow)}", follow)
     _assert_tree_is(m, "orphaned_update", "after the next update", r["tree_final"],
                     {"target": r["target"]}, r["target"], follow)
-    # Require the delegate to have held the claim after the wrapper's death.
-    assert "delegate" in r["holders"], fail_with(m, "orphaned_update: no live delegate observed")
+    # The surviving child may keep its delegate slot or inherit the owner slot.
+    orphan_pid = r["orphan_pid"]
+    assert {f"delegate {orphan_pid}", f"owner {orphan_pid}"}.intersection(r["holders"]), fail_with(
+        m, f"orphaned_update: child {orphan_pid} never owned the live marker after the handoff died "
+           f"(observed holders: {r['holders']}; at kill: {r['marker_at_kill']!r})")
     # A missing marker is accepted only after correlated transaction completion.
     gaps = []
     if r["dead_while_running"] is not None:
