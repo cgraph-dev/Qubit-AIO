@@ -9116,5 +9116,54 @@
       "unauthenticated_delegation_put_http": 401
     },
     "scope": "Native registrations checked from the loaded ASGI application. Focused fixture evidence is limited to tested calls. OAuth, consent, live speech streaming, remote exposure and installed cross-platform behavior were outside this run."
+  },
+  "graft_compatibility_dispatcher_2026_12_03": {
+    "date": "2026-12-03",
+    "commits": [
+      "213c7d1e8",
+      "bacb5cc59"
+    ],
+    "checklist_row": 23,
+    "graft": {
+      "version": "0.30.1",
+      "file_size_limit_bytes": 1000000,
+      "dispatcher_size_before_bytes": 1097864,
+      "dispatcher_size_after_bytes": 988467,
+      "route_registry_size_bytes": 109492,
+      "parsed_files": 19547,
+      "cards": 19521,
+      "cli_skeleton_lookup": [
+        "voicebridge/qubit_compat.py:13029",
+        "voicebridge/qubit_compat_routes.py:17"
+      ],
+      "mcp_lookup": [
+        "voicebridge/qubit_compat.py:13029",
+        "voicebridge/qubit_compat_routes.py:278"
+      ]
+    },
+    "registration_readback": {
+      "identity": "Byte-identical JSON from the before and after dispatcher, including ordered routes, gate records, family mappings, handler keys and static inventory classifications.",
+      "sha256": "58476560e997ee7102bdd437424b0c10168eb3fffe4b979170bd0ca6a463cc9f",
+      "routes": 679,
+      "handler_keys": 560,
+      "gate_table_rows": 82,
+      "family_mappings": 186,
+      "static_served_patterns": 583,
+      "static_gated_patterns": 84
+    },
+    "verification": {
+      "focused_tests_passed": 80,
+      "disposable_http": "Three authenticated delegation writes passed, persisted only to the fixture profile, and kept the synthetic key masked.",
+      "reachability": "Regenerated ownership and reachability reports. The audit passed after removing an unused environment-reference helper already present on main."
+    },
+    "local_deployment": {
+      "voicebridge_restarted": true,
+      "gateway_pid_before": 2888,
+      "gateway_pid_after": 2888,
+      "chat_http": 200,
+      "health_http": 200,
+      "unauthenticated_api_http": 401
+    },
+    "row_status": "open"
   }
 }
