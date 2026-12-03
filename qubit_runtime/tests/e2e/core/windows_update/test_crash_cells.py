@@ -738,6 +738,8 @@ def journey(tmp_path_factory):
                         boot_hold.point, boot_hold, runtime_files=("qubit_bootstrap.py", *RUNTIME_FILES))),
                 ))
             _record_cells_ran(j)
+            if not j.ok("installed"):
+                raise j.results["installed"]
             yield j
         finally:
             machine.teardown()
