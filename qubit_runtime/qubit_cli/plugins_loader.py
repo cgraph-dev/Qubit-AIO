@@ -568,13 +568,16 @@ class PluginLoaderMixin:
         self._track_tool_override_policy(manifest, module_name)
         ctx = PluginContext(manifest, self)
         in_host = self._runs_in_plugin_host(manifest)
+        manifest_only = (
+            self._is_manifest_only_language_pack(manifest) or self._is_dashboard_only(manifest)
+        )
 
         def _import_and_register() -> bool:
             """Import + register() — the part a plugin controls, so the part the deadline covers."""
             # Declared language packs register before any plugin code runs, inside the same ledger slice
             # so a failing register() unwinds them too.
             self._register_declared_locales(manifest, ctx)
-            if in_host and not self._is_manifest_only_language_pack(manifest):
+            if in_host and not manifest_only:
                 self._plugin_host().load(manifest, ctx, module_name=module_name,
                                          entrypoint=manifest.source not in {"user", "project"})
                 return True
@@ -582,8 +585,8 @@ class PluginLoaderMixin:
             # See #78050.
             module = self._predeclared_modules.pop(plugin_key, None)
             if module is None and manifest.source in {"user", "project", "bundled"}:
-                if self._is_manifest_only_language_pack(manifest):
-                    return True  # pure pack: locales/ is the whole plugin, no register() to run
+                if manifest_only:
+                    return True  # Dashboard payloads and locales need no agent register().
                 module = self._load_directory_module(manifest, module_name=module_name)
             elif module is None:
                 module = self._load_entrypoint_module(manifest)
@@ -638,6 +641,16 @@ class PluginLoaderMixin:
         manifest-only desktop plugin, it loads from its declared files alone."""
         return bool(manifest.provides_locales and manifest.path
                     and not (Path(manifest.path) / "__init__.py").is_file())
+
+    @staticmethod
+    def _is_dashboard_only(manifest: PluginManifest) -> bool:
+        """Recognize a standalone dashboard package with no agent registrations."""
+        if (manifest.source not in {"user", "project", "bundled"}
+                or manifest.kind != "standalone" or not manifest.path
+                or manifest.provides_tools or manifest.provides_hooks):
+            return False
+        root = Path(manifest.path)
+        return (root / "dashboard" / "manifest.json").is_file() and not (root / "__init__.py").exists()
 
     def _register_declared_locales(self, manifest: PluginManifest, ctx) -> None:
         """``provides_locales`` -> ``ctx.register_locale_dir(<plugin>/locales)``; a declared id with no file
