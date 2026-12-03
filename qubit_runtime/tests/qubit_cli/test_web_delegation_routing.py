@@ -113,6 +113,54 @@ def test_compat_routing_uses_the_same_profile_and_preserves_not_found(homes):
     assert status == 404 and "missing" in missing["detail"]
 
 
+def test_compat_writes_require_confirmation_and_use_the_selected_profile(homes, monkeypatch):
+    from voicebridge.config import Config
+    from voicebridge import qubit_compat
+
+    root, work = homes
+    config_path = root / "voice.yaml"
+    config_path.write_text("{}\n", encoding="utf-8")
+    config = Config.load(config_path)
+    query = {"profile": "work"}
+    endpoint = "/api/delegation/backend"
+    change = {"backend": "profile_routes"}
+    before = (work / "config.yaml").read_bytes()
+    root_before = (root / "config.yaml").read_bytes()
+    status, rejected = qubit_compat.dispatch(config, "PUT", endpoint, query, change)
+    assert status == 409 and rejected["code"] == "CONFIRM_REQUIRED"
+    status, rejected = qubit_compat.dispatch(
+        config, "PUT", endpoint, query, {**change, "profile": "default", "confirm": True})
+    assert status == 400 and rejected["code"] == "PROFILE_MISMATCH"
+    assert (work / "config.yaml").read_bytes() == before
+
+    status, reply = qubit_compat.dispatch(config, "PUT", endpoint, query, {**change, "confirm": True})
+    assert (status, reply) == (200, {"ok": True, **change})
+
+    status, routing = qubit_compat.dispatch(config, "GET", "/api/delegation/routing", query)
+    assert status == 200 and routing["configured"] == "profile_routes"
+    shown = routing["model_map"]["options"][0]
+    status, reply = qubit_compat.dispatch(
+        config, "PUT", "/api/delegation/backends/model_map", query,
+        {"options": [{**shown, "name": "renamed", "original_name": "fast"}],
+         "default": "renamed", "confirm": True})
+    assert status == 200 and SECRET not in str(reply)
+    saved = _delegation(work)["backends"]["model_map"]
+    assert saved["default"] == "renamed"
+    assert [(option["name"], option["api_key"]) for option in saved["options"]] == [("renamed", SECRET)]
+
+    status, reply = qubit_compat.dispatch(
+        config, "PUT", "/api/delegation/backends/profile_routes", {},
+        {"profile": "work", "profiles": [{"name": "default"}], "default": "default", "confirm": True})
+    assert status == 200 and reply["profile_routes"] == _delegation(work)["backends"]["profile_routes"]
+    assert (root / "config.yaml").read_bytes() == root_before
+
+    monkeypatch.setattr(qubit_compat, "_estop", lambda _cfg: True)
+    status, rejected = qubit_compat.dispatch(
+        config, "PUT", endpoint, query, {"backend": "default", "confirm": True})
+    assert status == 403 and rejected["code"] == "EMERGENCY_STOP"
+    assert _delegation(work)["backend"] == "profile_routes"
+
+
 def test_a_backend_can_only_be_chosen_where_its_plugin_is_registered(client, homes):
     root, work = homes
     resp = client.put("/api/delegation/backend?profile=work", json={"backend": "profile_routes"})
