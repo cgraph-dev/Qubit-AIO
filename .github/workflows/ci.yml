@@ -140,7 +140,7 @@ jobs:
     # PRs do not wait on macOS runner provisioning. Enable it for every push by
     # removing the `if:` once a macOS runner is available to the repository.
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -152,7 +152,8 @@ jobs:
       - name: Install test dependencies
         # `uv` is what the installer uses to create the venv; the dry-run tests
         # only need the binary on PATH, so no real install is performed here.
-        run: python -m pip install --disable-pip-version-check pytest uv
+        # The product and gateway imports also need the YAML readers.
+        run: python -m pip install --disable-pip-version-check pytest uv PyYAML==6.0.3 ruamel.yaml==0.18.16
       - name: Compile the installer and launchd surface
         run: >
           python -m compileall -q
