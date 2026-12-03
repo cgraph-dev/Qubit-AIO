@@ -6656,5 +6656,20 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "windows_general_0_checkout_diagnostics_2026_12_03": {
+    "run": 47044503046,
+    "job": 144049983506,
+    "passed": 13,
+    "failed": 3,
+    "changes": [
+      "Ignore both installer-generated receipts at the umbrella root.",
+      "Pass Git and the checkout path to the fetch diagnosis for update and update --check."
+    ],
+    "focused_tests_passed": 55,
+    "remaining": [
+      "Native verification of both fixes.",
+      "A standard-user token was denied access to the staged Git executable."
+    ]
   }
 }
