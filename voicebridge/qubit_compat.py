@@ -12674,6 +12674,8 @@ _r("GET", r"/api/config/schema", "h_config_schema")
 _r("GET", r"/api/config/defaults", "h_config_defaults")
 _r("GET", r"/api/config/effective", "h_config_effective")
 _r("GET", r"/api/delegation/routing", "h_delegation_routing")
+_r("PUT", r"/api/delegation/(?P<block>backend)", "h_delegation_write")
+_r("PUT", r"/api/delegation/backends/(?P<block>model_map|profile_routes)", "h_delegation_write")
 # Profile-local UI preferences (Hermes reference shape, Qubit profile scope).
 _r("GET", r"/api/ui-preferences", "h_ui_preferences")
 _r("PUT", r"/api/ui-preferences", "h_ui_preferences_write")
@@ -14299,6 +14301,53 @@ def h_delegation_routing(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     try:
         profile = (q.get("profile") or "").strip() or None
         return 200, asyncio.run(get_delegation_routing(profile))
+    except HTTPException as exc:
+        return exc.status_code, {"detail": _redact(str(exc.detail))}
+    except Exception as exc:
+        return _fail(exc)
+
+
+def h_delegation_write(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                       p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """Apply an explicitly confirmed delegation change through the native writer."""
+    import asyncio
+
+    try:
+        _vendored_runtime(cfg)
+        from fastapi import HTTPException
+        from pydantic import ValidationError
+        from qubit_cli.web_routers import delegation
+        from qubit_cli.web_routers._common import destructive_profile
+    except Exception as exc:
+        return _fail(exc)
+
+    model, write = {
+        "backend": (delegation.DelegationBackendSelect, delegation.select_delegation_backend),
+        "model_map": (delegation.DelegationModelMapUpdate, delegation.save_model_routes),
+        "profile_routes": (delegation.DelegationProfileRoutesUpdate, delegation.save_profile_routes),
+    }[p["block"]]
+    try:
+        update = model.model_validate(b)
+    except ValidationError:
+        return 422, {"ok": False, "code": "INVALID_DELEGATION_UPDATE",
+                     "detail": "Invalid delegation update body."}
+
+    body_profile = (update.profile or "").strip()
+    query_profile = (q.get("profile") or "").strip()
+    if body_profile and query_profile and body_profile != query_profile:
+        return 400, {"ok": False, "code": "PROFILE_MISMATCH",
+                     "detail": "The body and query specify different profiles."}
+    try:
+        profile = destructive_profile(body_profile or query_profile or None, "Delegation settings")
+        # Explicit confirmation keeps route credentials out of the replay journal.
+        if b.get("confirm") is not True:
+            return 409, {"ok": False, "code": "CONFIRM_REQUIRED",
+                         "detail": "Resend the same update with a JSON confirm value of true."}
+        guard = _compat_confirm(cfg, "delegation.write", "Save delegation settings.", body={"confirm": True})
+        if guard is not None:
+            return guard
+        update.profile = profile
+        return 200, asyncio.run(write(update, profile))
     except HTTPException as exc:
         return exc.status_code, {"detail": _redact(str(exc.detail))}
     except Exception as exc:
@@ -21660,6 +21709,7 @@ def h_credentials_pool_remove(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
 
 _EXTRA_HANDLERS: Dict[str, Handler] = {
     "h_delegation_routing": h_delegation_routing,
+    "h_delegation_write": h_delegation_write,
     "h_openapi": h_openapi,
     "h_gateway_rpc": h_gateway_rpc,
     "h_gateway_rpc_methods": h_gateway_rpc_methods,
