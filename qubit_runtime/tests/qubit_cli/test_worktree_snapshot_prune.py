@@ -6,6 +6,7 @@ only after a restorable archive exists (I1/I4); live, kanban and young trees are
 visits the repos the ACTIVE profile registered (I7); a non-interactive exit never prompts (I5).
 """
 
+import argparse
 import hashlib
 import os
 import shutil
@@ -87,7 +88,8 @@ def test_removed_dirty_tree_restores_byte_for_byte_and_archiving_never_touches_t
     """I1 + I4: HEAD, staged, unstaged (CRLF) and untracked bytes survive delete -> restore,
     even under eol rules from info/attributes and core.attributesFile (which ``--attr-source``
     does not replace); the archive step leaves the real index and every working file untouched."""
-    from qubit_cli.worktree_archive import restore_archive, snapshot_worktree
+    from qubit_cli.subcommands.worktree import build_worktree_parser
+    from qubit_cli.worktree_archive import snapshot_worktree
 
     (repo / ".git" / "info").mkdir(exist_ok=True)
     (repo / ".git" / "info" / "attributes").write_text("*.md text eol=crlf\n", encoding="utf-8")
@@ -117,8 +119,11 @@ def test_removed_dirty_tree_restores_byte_for_byte_and_archiving_never_touches_t
 
     _git(["worktree", "remove", "--force", str(wt)], repo)
     _git(["branch", "-D", "wt/lane-roundtrip"], repo)
-    restored = restore_archive(str(repo), "lane-roundtrip")
-    assert restored["path"] == str(wt) and restored["branch"] == "wt/lane-roundtrip"
+    parser = argparse.ArgumentParser()
+    build_worktree_parser(parser.add_subparsers(required=True))
+    args = parser.parse_args(["worktree", "restore", "lane-roundtrip", "--repo", str(repo)])
+    assert args.func(args) == 0
+    assert _git(["branch", "--show-current"], wt) == "wt/lane-roundtrip"
     assert _digest(wt) == {k: v for k, v in files_before.items() if k != "big.dat"}
     assert _git(["rev-parse", "HEAD"], wt) == head
     assert _git(["diff", "--cached"], wt) == staged
