@@ -602,7 +602,7 @@ function Initialize-Checkout {
     $parent = Split-Path -Parent $Target
     if ($parent) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
     Write-Step "Cloning $RepoUrl ($ref) into $Target"
-    & $git clone --filter=tree:0 --branch $ref $RepoUrl $Target
+    & $git clone --config core.longpaths=true --config core.autocrlf=false --filter=tree:0 --branch $ref $RepoUrl $Target
     if ($LASTEXITCODE -ne 0) {
         Fail-Typed 1 'QUBIT_INSTALL_GIT_CLONE_FAILED' "git clone failed; no checkout was published"
     }
