@@ -361,7 +361,12 @@ function Get-CheckoutLockPath {
     # else <root>/.hermes-update.lock.
     $root = Get-Variable -Name InstallRoot -ValueOnly -ErrorAction SilentlyContinue
     if (-not $root) { return $null }
+    $plain = Join-Path $root '.hermes-update.lock'
     $dot = Join-Path $root '.git'
+    if ((Split-Path -Leaf $root) -ceq 'qubit_runtime' -and -not (Test-Path -LiteralPath $dot)) {
+        $root = Split-Path -Parent $root
+        $dot = Join-Path $root '.git'
+    }
     $gitDir = $null
     if ([System.IO.Directory]::Exists($dot)) {
         $gitDir = $dot
@@ -372,7 +377,7 @@ function Get-CheckoutLockPath {
             if (-not [System.IO.Path]::IsPathRooted($gitDir)) { $gitDir = Join-Path $root $gitDir }
         }
     }
-    if (-not $gitDir) { return (Join-Path $root '.hermes-update.lock') }
+    if (-not $gitDir) { return $plain }
     $commonFile = Join-Path $gitDir 'commondir'
     if ([System.IO.File]::Exists($commonFile)) {
         $common = (([System.IO.File]::ReadAllText($commonFile)).TrimStart([char]0xFEFF) -split "`n")[0].Trim()

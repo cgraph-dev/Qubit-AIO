@@ -520,6 +520,10 @@ marker_release_locked() { # A7 rule 5 / corpus "release"
 # ── the checkout lock (hermes_cli/update_lock.py::checkout_lock_path) ────────
 checkout_lock_path() {
   local root="$INSTALL_ROOT" dot="$INSTALL_ROOT/.git" gitdir line common
+  if [ "${root##*/}" = qubit_runtime ] && [ ! -e "$dot" ] && [ -e "$root/../.git" ]; then
+    root="${root%/*}"
+    dot="$root/.git"
+  fi
   if [ -d "$dot" ]; then
     gitdir="$dot"
   elif [ -f "$dot" ]; then

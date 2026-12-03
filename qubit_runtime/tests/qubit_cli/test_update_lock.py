@@ -602,12 +602,16 @@ def test_git_checkout_lock_lives_in_the_common_git_dir_and_never_dirties_the_tre
     common = Path(os.path.normpath(install / ".git"))
     assert checkout_lock_path(install) == common / "hermes-update.lock"
     assert checkout_lock_path(linked) == common / "hermes-update.lock"
+    for checkout in (install, linked):
+        (checkout / "qubit_runtime").mkdir()
+        assert checkout_lock_path(checkout / "qubit_runtime") == common / "hermes-update.lock"
 
     lock = UpdateLock(path=tmp_path / "marker", install_root=install)
     assert lock.acquire() is True
     try:
         assert git("status", "--porcelain", "--untracked-files=all") == ""
         assert update_in_progress(linked), "a linked worktree shares the repository's lock"
+        assert update_in_progress(linked / "qubit_runtime"), "the runtime shares its checkout's lock"
     finally:
         lock.release()
 

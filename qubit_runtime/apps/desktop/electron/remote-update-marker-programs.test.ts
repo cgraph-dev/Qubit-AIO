@@ -169,23 +169,24 @@ test.skipIf(process.platform === 'win32')(
 )
 
 test.skipIf(process.platform === 'win32')(
-  'the remote gate probes the checkout of the hermes executable it is given (linked worktree)',
+  'the remote gate finds the checkout lock for a launcher nested in a linked worktree',
   async () => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'hermes-remote-gate-'))
     const home = path.join(root, 'home')
     const marker = path.join(home, '.hermes-update-in-progress')
     const checkout = path.join(root, 'src', 'hermes-agent')
+    const runtime = path.join(checkout, 'qubit_runtime')
     const common = path.join(root, 'repo.git')
 
     try {
       mkdirSync(home, { recursive: true })
-      mkdirSync(path.join(checkout, 'venv', 'bin'), { recursive: true })
+      mkdirSync(path.join(runtime, 'venv', 'bin'), { recursive: true })
       mkdirSync(path.join(common, 'worktrees', 'co'), { recursive: true })
       writeFileSync(path.join(checkout, '.git'), `gitdir: ${path.join(common, 'worktrees', 'co')}\n`)
       writeFileSync(path.join(common, 'worktrees', 'co', 'commondir'), '../..\n')
-      writeFileSync(path.join(checkout, 'venv', 'bin', 'hermes'), '')
+      writeFileSync(path.join(runtime, 'venv', 'bin', 'hermes'), '')
       mkdirSync(path.join(root, 'bin'))
-      symlinkSync(path.join(checkout, 'venv', 'bin', 'hermes'), path.join(root, 'bin', 'hermes'))
+      symlinkSync(path.join(runtime, 'venv', 'bin', 'hermes'), path.join(root, 'bin', 'hermes'))
       deadMarker(marker)
 
       await withCheckoutLockHeld(path.join(common, 'hermes-update.lock'), async () => {
