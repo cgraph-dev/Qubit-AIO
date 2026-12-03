@@ -154,7 +154,7 @@ def gateway_journey(tmp_path_factory):
                 out["relaunched"] = int(machine.wait_gateway_running(not_pid=old_pid).get("pid") or 0)
                 time.sleep(max(0.0, SURVIVAL_SECONDS - (time.monotonic() - exited)))
                 out["alive_after"] = _alive(out["relaunched"])
-                out["status"] = machine.hermes("gateway", "status", label="status-after-30s")
+                out["status"] = machine.qubit("gateway", "status", label="status-after-30s")
                 machine.kill_owned()
             yield out
         finally:

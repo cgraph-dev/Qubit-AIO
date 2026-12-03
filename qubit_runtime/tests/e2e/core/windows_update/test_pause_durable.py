@@ -123,7 +123,7 @@ def journey(tmp_path_factory):
                 out["a_paused"], out["a_tail"] = _update_killed_after_pause(machine)
                 out["a_old_stopped"] = not _alive(old)
                 out["a_record"] = _record_held(machine)
-                out["a_launch"] = machine.hermes("gateway", "status", label="next-launch")
+                out["a_launch"] = machine.qubit("gateway", "status", label="next-launch")
                 out["a_after"] = _running_gateway(machine, old, 120)
                 machine.kill_owned()
 
@@ -131,7 +131,7 @@ def journey(tmp_path_factory):
                 machine.spawn_gateway()
                 old = int(machine.wait_gateway_running().get("pid") or 0)
                 out["c_pre"] = machine.installed_head()
-                out["c_update"] = machine.hermes("update", "--yes", label="update-ok", timeout=900)
+                out["c_update"] = machine.qubit("update", "--yes", label="update-ok", timeout=900)
                 out["c_head"] = machine.installed_head()
                 after = _running_gateway(machine, old, 120)
                 time.sleep(30)
@@ -145,7 +145,7 @@ def journey(tmp_path_factory):
                 old = int(machine.wait_gateway_running().get("pid") or 0)
                 out["b_pre"] = _mint_two_file_change(machine)
                 with (machine.install_dir / _HELD).open("rb"):  # no FILE_SHARE_DELETE: git cannot replace it
-                    out["b_update"] = machine.hermes("update", "--yes", label="update-torn", timeout=900)
+                    out["b_update"] = machine.qubit("update", "--yes", label="update-torn", timeout=900)
                 out["b_head"] = machine.installed_head()
                 out["b_status"] = harness_git("-C", str(machine.install_dir), "status", "--porcelain",
                                               "--untracked-files=no")
