@@ -1519,25 +1519,20 @@ def apply(cfg: Any = None, *, confirm: bool = False,
 def rollback(cfg: Any = None, *, backup_dir: Path,
              confirm: bool = False) -> Dict[str, Any]:
     """Restore the destination chat store from a migration backup."""
+    from .qubit_session_store import close_cached_db, qubit_state_db_path
+
     bdir = Path(backup_dir)
     dest_dir = bdir / "destination"
-    if not dest_dir.is_dir():
+    dest_path = qubit_state_db_path(cfg)
+    if not (dest_dir / dest_path.name).is_file():
         return {"schema": JOURNAL_SCHEMA, "state": "MISSING",
-                "detail": f"no destination backup under {bdir}"}
-    candidates = sorted(dest_dir.glob("*"))
-    if not candidates:
-        return {"schema": JOURNAL_SCHEMA, "state": "MISSING",
-                "detail": f"empty destination backup under {dest_dir}"}
+                "detail": f"no backup of {dest_path.name} under {dest_dir}"}
     if not confirm:
         return {"schema": JOURNAL_SCHEMA, "state": "DRY_RUN",
-                "detail": f"would restore {candidates[0].name}",
+                "detail": f"would restore {dest_path.name}",
                 "backup_dir": str(bdir)}
-    st = _dest_store(cfg)
-    dest_path = Path(getattr(st, "_path", ""))
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     # Close the cached writer before swapping files under it.
-    from .qubit_session_store import close_cached_db
-
     close_cached_db(dest_path)
     for suffix in ("-wal", "-shm"):
         sidecar = Path(str(dest_path) + suffix)
@@ -1547,10 +1542,9 @@ def rollback(cfg: Any = None, *, backup_dir: Path,
             pass
     # The DB snapshot is exactly the destination DB (and any sidecars) — never
     # an ``asset__`` backup.
-    db_files = [f for f in candidates
-                if not f.name.startswith("asset__")
-                and (f.name == dest_path.name
-                     or f.name.startswith(dest_path.name + "-"))]
+    db_files = [dest_dir / name for name in
+                (dest_path.name, dest_path.name + "-wal", dest_path.name + "-shm")
+                if (dest_dir / name).is_file()]
     for f in db_files:
         target = dest_path.parent / f.name
         tmp = target.with_name(target.name + ".restore-tmp")
@@ -1581,10 +1575,6 @@ def rollback(cfg: Any = None, *, backup_dir: Path,
                 removed += 1
             except (FileNotFoundError, IsADirectoryError, OSError):
                 pass
-    try:
-        st.reload()
-    except Exception:
-        pass
     log_event("migration.hermes.rollback", backup_dir=str(bdir))
     return {"schema": JOURNAL_SCHEMA, "state": "OK",
             "restored": dest_path.name, "destination": str(dest_path),
