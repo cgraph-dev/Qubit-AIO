@@ -90,8 +90,8 @@ def test_clone_failure_reason_carries_gits_own_error(tmp_path, installer):
     assert "no-such-repo.git" in output.split("no checkout published: fatal:", 1)[1].splitlines()[0]
 @pytest.mark.live_system_guard_bypass
 @pytest.mark.skipif(POWERSHELL is None, reason="needs PowerShell")
-def test_ps1_checkout_keeps_long_paths_enabled(tmp_path):
-    """Windows checkouts sit past MAX_PATH under a long profile root: git must be told to allow it."""
+def test_ps1_checkout_keeps_long_paths_enabled(tmp_path, monkeypatch):
+    """Keep long paths enabled and preserve committed line endings on a new install."""
     origin = tmp_path / "origin.git"
     source = tmp_path / "source"
     install = tmp_path / "install"
@@ -100,15 +100,21 @@ def test_ps1_checkout_keeps_long_paths_enabled(tmp_path):
         return subprocess.run(["git", "-C", str(cwd), *args], check=False,
                               capture_output=True, text=True, encoding="utf-8", errors="replace")
     source.mkdir()
+    (source / "source.txt").write_bytes(b"fixture\n")
     for args in (("init", "-b", "main"), ("config", "user.email", "fixture@example.invalid"),
-                 ("config", "user.name", "Fixture"), ("commit", "--allow-empty", "-m", "fixture"),
-                 ("push", origin.as_posix(), "main")):
+                 ("config", "user.name", "Fixture"), ("-c", "core.autocrlf=false", "add", "source.txt"),
+                 ("commit", "-m", "fixture"), ("push", origin.as_posix(), "main")):
         assert git(source, *args).returncode == 0
     git(origin, "config", "uploadpack.allowFilter", "true")
+    global_config = tmp_path / "gitconfig"
+    global_config.write_text("[core]\n\tautocrlf = true\n", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(global_config))
 
     fresh = _run_repository_stage("ps1", tmp_path, install, origin.as_uri())
     assert fresh.returncode == 0, fresh.stdout + fresh.stderr
     assert git(install, "config", "--local", "--get", "core.longpaths").stdout.strip() == "true"
+    assert git(install, "config", "--local", "--get", "core.autocrlf").stdout.strip() == "false"
+    assert (install / "source.txt").read_bytes() == b"fixture\n"
 
     git(install, "config", "--local", "--unset", "core.longpaths")  # a checkout from an older installer
     rerun = _run_repository_stage("ps1", tmp_path, install, origin.as_uri())
