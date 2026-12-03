@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -58,3 +59,33 @@ def test_list_venv_holders_empty_list_exits_zero_without_updating(monkeypatch, c
 
     assert cli_main.cmd_update(_args()) is None
     assert json.loads(capsys.readouterr().out) == []
+
+
+def test_scanner_finds_managed_generation_and_ignores_neighbor(tmp_path, monkeypatch):
+    from pm import environments
+
+    project = tmp_path / "source"
+    install = tmp_path / "owned"
+    managed = install / "environments" / "generation" / "venv"
+    managed.mkdir(parents=True)
+    (managed / "pyvenv.cfg").touch()
+    monkeypatch.setattr(cli_main, "PROJECT_ROOT", project)
+    monkeypatch.setattr(cli_main, "_is_windows", lambda: True)
+    monkeypatch.setattr(environments, "install_state_dir", lambda _: install)
+    receipt = environments.runtime_facts_path(project)
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    receipt.write_text(json.dumps({"packages": {"venv": {"environment": str(managed)}}}))
+
+    python = tmp_path / "tools" / "python.exe"
+    def process(pid, venv):
+        return SimpleNamespace(
+            info={"pid": pid, "exe": str(python), "name": python.name},
+            cmdline=lambda: [str(venv / "Scripts" / "python.exe"), "-c", "fixture"],
+        )
+
+    process_table = [process(101, managed), process(102, tmp_path / "other" / "venv")]
+    monkeypatch.setattr(update_cmd_windows, "_psutil",
+                        lambda: SimpleNamespace(process_iter=lambda _: process_table))
+    monkeypatch.setattr(update_cmd_windows, "_self_and_non_gateway_ancestor_pids", lambda _: set())
+
+    assert [pid for pid, _, _ in update_cmd_windows._detect_venv_python_processes()] == [101]
