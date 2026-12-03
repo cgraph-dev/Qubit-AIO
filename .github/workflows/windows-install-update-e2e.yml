@@ -10,7 +10,9 @@ on:
   push:
     paths:
       - ".github/workflows/windows-install-update-e2e.yml"
+      - "qubit_runtime/.gitattributes"
       - "qubit_runtime/scripts/install.ps1"
+      - "qubit_runtime/scripts/desktop-update/**"
       - "qubit_runtime/tests/e2e/core/windows_update/**"
       - "qubit_runtime/qubit_cli/**"
 permissions:
