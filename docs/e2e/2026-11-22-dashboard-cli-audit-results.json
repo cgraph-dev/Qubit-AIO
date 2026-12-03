@@ -6710,5 +6710,21 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "windows_targeted_acceptance_dispatch_2026_12_03": {
+    "previous_run": 47054219989,
+    "fresh_install_update_job": 144082716035,
+    "fresh_install_update_passed": 9,
+    "change": "Manual dispatch can select a single Windows shard and queues it separately from the full run. Pushes and default dispatches retain all five shards.",
+    "focused": {
+      "passed": 139,
+      "expected_failures": 2,
+      "actionlint": "passed"
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }

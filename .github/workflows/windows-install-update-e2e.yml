@@ -2,6 +2,17 @@ name: windows-install-update-e2e
 on:
   workflow_dispatch:
     inputs:
+      suite:
+        description: "Windows test shard to run"
+        type: choice
+        default: all
+        options:
+          - all
+          - crash
+          - historical
+          - general-0
+          - general-1
+          - general-2
       strict_acceptance:
         description: "Acceptance owner list (1, upd-txn, ...); empty leaves known gaps excused"
         required: false
@@ -19,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.workflow }}-${{ github.ref }}
+  group: windows-${{ github.workflow }}-${{ github.ref }}${{ inputs.suite != '' && inputs.suite != 'all' && format('-{0}', inputs.suite) || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -30,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [crash, historical, general-0, general-1, general-2]
+        suite: ${{ fromJSON(inputs.suite != '' && inputs.suite != 'all' && format('["{0}"]', inputs.suite) || '["crash","historical","general-0","general-1","general-2"]') }}
     defaults:
       run:
         shell: pwsh
