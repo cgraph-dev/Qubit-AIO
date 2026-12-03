@@ -38,7 +38,8 @@ if __name__ == '__main__':
 
 
 @pytest.mark.parametrize("nested", [False, True])
-def test_handoff_resolves_the_published_qubit_runtime(tmp_path: Path, nested: bool) -> None:
+@pytest.mark.parametrize("legacy_json", [False, True])
+def test_handoff_resolves_the_published_qubit_runtime(tmp_path: Path, nested: bool, legacy_json: bool) -> None:
     powershell = shutil.which("powershell" if os.name == "nt" else "pwsh")
     if not powershell:
         pytest.skip("PowerShell is required")
@@ -52,8 +53,15 @@ def test_handoff_resolves_the_published_qubit_runtime(tmp_path: Path, nested: bo
         bin_path = runtime / ".qubit/bin"
         (bin_path / "qubit.exe").symlink_to(bin_path / "qubit")
     helper = ROOT / "scripts/desktop-update/runtime.ps1"
+    # Windows PowerShell emits the parsed JSON array as one pipeline item.
+    parser = (
+        "function ConvertFrom-Json { param([Parameter(ValueFromPipeline)][string]$InputObject) "
+        "process { $parsed = Microsoft.PowerShell.Utility\\ConvertFrom-Json -InputObject $InputObject; "
+        "Write-Output -NoEnumerate $parsed } }; "
+        if legacy_json else ""
+    )
     script = (
-        "& { $ErrorActionPreference = 'Stop'; . $env:HANDOFF_HELPER; "
+        "& { $ErrorActionPreference = 'Stop'; . $env:HANDOFF_HELPER; " + parser +
         "$command = @(Get-QubitRuntimeCommand -InstallRoot $env:HANDOFF_INSTALL "
         "-Module 'qubit_cli.desktop_update_verify'); ConvertTo-Json -InputObject $command -Compress }"
     )

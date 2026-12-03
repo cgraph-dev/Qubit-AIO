@@ -13,7 +13,8 @@ function Read-QubitLauncherCommand {
 
     $json = & $Launcher --print-runtime-command --module $Module
     if ($LASTEXITCODE) { throw "Installation launcher failed (exit $LASTEXITCODE): $Launcher" }
-    $command = @(($json -join "`n") | ConvertFrom-Json)
+    $parsed = ConvertFrom-Json -InputObject ($json -join "`n")
+    $command = @($parsed)
     if ($command.Count -lt 2 -or @($command | Where-Object { $_ -isnot [string] -or -not $_ }).Count) {
         throw "Installation launcher returned invalid command: $Launcher"
     }
