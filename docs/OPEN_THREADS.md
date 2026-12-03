@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Historical state transition (2026-12-03).** The exact historical runtime database passed the safe Linux import, repeat and rollback journey. The separate historical Windows job still needs the old running gateway and its installer and update path, including a non-elevated read-back. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Pinned reference coverage (2026-12-03).** A disposable server from the exact reference pin supports side-by-side authenticated HTTP checks. Continue with route and action behavior and account for the reference's surface policy. The Graft index is refreshed and its installed file-size ceiling still excludes the large compatibility module. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Native gateway and managed Git access (2026-12-03).** The strict crash shard passed all six checks. The older general-0 shard repeated three failures. Read the updated general-0 ACL diagnostic and the updated general-1 gateway recovery result on their own revisions. The historical Windows migration and whole release gate remain open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
