@@ -561,12 +561,11 @@ function Get-Uv {
     return $uvExe
 }
 
-# Convert Git aliases into private files while the verified extraction is still
-# outside the live store. A vendor hard link can carry the extractor's ACL even
-# when its path is below a directory with the right inheritance.
-function Copy-StagedGitExecutables([string]$root, [Security.Principal.SecurityIdentifier]$user) {
-    $rule = [Security.AccessControl.FileSystemAccessRule]::new($user, "FullControl", "Allow")
+# Keep the loader's executables and libraries accessible to the installer user.
+# Apply their ACL to private copies in verified staging, before publication.
+function Copy-StagedGitBinaries([string]$root, [Security.Principal.SecurityIdentifier]$user) {
     $directories = [Collections.Generic.Stack[string]]::new()
+    $binaries = [Collections.Generic.List[IO.FileInfo]]::new()
     $directories.Push($root)
     while ($directories.Count -gt 0) {
         $directory = $directories.Pop()
@@ -574,21 +573,25 @@ function Copy-StagedGitExecutables([string]$root, [Security.Principal.SecurityId
             if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
             if ($item.PSIsContainer) {
                 $directories.Push($item.FullName)
-                continue
+            } elseif ($item.Extension -in @('.exe', '.dll')) {
+                $binaries.Add($item)
             }
-            if ($item.Name -ne 'git.exe') { continue }
-            $copyPath = Join-Path $directory ".qubit-git-$([Guid]::NewGuid().ToString('N')).tmp"
-            $inputStream = [IO.File]::OpenRead($item.FullName)
-            try {
-                $outputStream = [IO.File]::Open($copyPath, [IO.FileMode]::CreateNew)
-                try { $inputStream.CopyTo($outputStream) } finally { $outputStream.Dispose() }
-            } finally { $inputStream.Dispose() }
-            $acl = Get-Acl -LiteralPath $copyPath
-            $acl.AddAccessRule($rule)
-            Set-Acl -LiteralPath $copyPath -AclObject $acl
-            Remove-Item -LiteralPath $item.FullName -Force
-            [IO.File]::Move($copyPath, $item.FullName)
         }
+    }
+
+    $rule = [Security.AccessControl.FileSystemAccessRule]::new($user, "FullControl", "Allow")
+    foreach ($item in $binaries) {
+        $copyPath = Join-Path $item.DirectoryName ".qubit-git-$([Guid]::NewGuid().ToString('N')).tmp"
+        $inputStream = [IO.File]::OpenRead($item.FullName)
+        try {
+            $outputStream = [IO.File]::Open($copyPath, [IO.FileMode]::CreateNew)
+            try { $inputStream.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+        } finally { $inputStream.Dispose() }
+        $acl = Get-Acl -LiteralPath $copyPath
+        $acl.AddAccessRule($rule)
+        Set-Acl -LiteralPath $copyPath -AclObject $acl
+        Remove-Item -LiteralPath $item.FullName -Force
+        [IO.File]::Move($copyPath, $item.FullName)
     }
 }
 
@@ -640,7 +643,7 @@ function Get-PinnedGit {
             Fail "pinned git self-extractor exited $($sfx.ExitCode) (it reports nothing under -y; usual causes: disk full, path-length limit, antivirus lock)" git_extract_failed
         }
         if (-not (Test-Path (Join-Path $extractDir "cmd\git.exe"))) { Fail "git.exe not found in the downloaded archive" git_extract_failed }
-        Copy-StagedGitExecutables $extractDir $user
+        Copy-StagedGitBinaries $extractDir $user
         if (Test-Path $entry) { Remove-Item -Recurse -Force $entry }
         # Prerequisites run first, so on a fresh host the store root does not
         # exist yet; Move-Item never creates the destination's parent.

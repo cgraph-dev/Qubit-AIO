@@ -795,7 +795,7 @@ class Git(BinaryPackage):
             )
         linked_binaries = [
             path for path, is_dir in iter_tree_without_reparse_points(staged, [])
-            if not is_dir and path.name.lower() == "git.exe" and path.lstat().st_nlink > 1
+            if not is_dir and path.suffix.lower() in {".exe", ".dll"} and path.lstat().st_nlink > 1
         ]
         for binary in linked_binaries:
             # A fresh file can receive the user's ACL without changing the
