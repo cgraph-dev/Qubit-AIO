@@ -113,8 +113,11 @@ def _git_common_dir(root: Path) -> Path | None:
     ``.git`` is the dir itself, or a ``gitdir: <path>`` file (linked worktree, submodule) whose
     target may name the shared dir in ``commondir``. ``None`` when ``root`` is no checkout.
     """
-    dot = root / ".git"
     try:
+        dot = root / ".git"
+        if root.name == "qubit_runtime" and not dot.exists():
+            root = root.parent
+            dot = root / ".git"
         if dot.is_dir():
             gitdir = dot
         elif dot.is_file():
