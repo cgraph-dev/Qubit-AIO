@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Native release follow-up (2026-12-03).** The focused Windows Git execution, strict crash, checkout custody, and holder checks passed. Release coverage still requires the direct historical Windows upgrade over a running gateway, the exact-head combined matrix, and the remaining cross-platform delivery checks. The verified Git staging journey began with a fresh install. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Native Git private copies and marker PID (2026-12-03).** Read back the executable access and filtered-token process result on the private-copy stage. Read back the exact marker PID in the strict crash shard after the checkout lock change. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Windows bootstrap Git permissions (2026-12-03).** Recheck the standard-user Git assertion on the updated bootstrap. Checkout lock contention is still running. All assertions in the focused strict crash and holder shards passed. [Git permissions rerun](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47084632834) · [Checkout lock run](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47079476586)
