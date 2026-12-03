@@ -6563,5 +6563,57 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "native_macos_and_windows_crash_readback_2026_12_03": {
+    "macos": {
+      "run": 47047672006,
+      "job": 144051979111,
+      "image": "macos-15-arm64",
+      "installer_contract": {
+        "passed": 15,
+        "skipped": 2
+      },
+      "runtime_release_paths": {
+        "passed": 8
+      },
+      "checkout_clean": true
+    },
+    "windows": {
+      "run": 47044503046,
+      "general_2_job": 144049983717,
+      "general_2_passed": 9,
+      "crash_job": 144049983058,
+      "crash": {
+        "passed": 2,
+        "failed": 4
+      },
+      "passing_crash_cells": [
+        "mid_fetch",
+        "tree_moved"
+      ],
+      "restored_checkout_then_gateway_refused": [
+        "mid_git",
+        "mid_git_bootstrap"
+      ],
+      "gateway_reason": "windows_breakaway_unavailable",
+      "handoff_reason": "Installation launcher returned invalid command",
+      "historical_job": 144049983650,
+      "historical_setup_errors": 11,
+      "missing_historical_commit": "d04056d609bb53530843a6c630493243b2ebdc24",
+      "follow_up_commits": [
+        "ede11b6bd",
+        "988a2d314"
+      ],
+      "focused_local": {
+        "passed": 64,
+        "skipped": 15
+      },
+      "native_confirmation": "Pending for Desktop JSON and runner gateway corrections."
+    },
+    "checklist": {
+      "completed_rows": 21,
+      "open_rows": 9,
+      "total_rows": 30
+    }
   }
 }
