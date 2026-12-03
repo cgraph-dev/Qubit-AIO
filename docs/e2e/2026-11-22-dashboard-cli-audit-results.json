@@ -9234,5 +9234,25 @@
       "health_http": 200
     },
     "row_status": "open"
+  },
+  "pinned_plugin_profile_isolation_2026_12_03": {
+    "date": "2026-12-03",
+    "fix_commit": "82edbbc5e",
+    "checklist_row": 22,
+    "scope": "Compatibility HTTP API with a real pinned plugin and disposable default and named homes.",
+    "pin": "11239984e82caa6dbf02106ce315e3019368b5fc",
+    "results": {
+      "selected_profile": "work",
+      "installed_and_enabled": true,
+      "default_and_sibling_absent": true,
+      "independent_cli": true,
+      "unknown_profile": 404,
+      "confirmation_required": 409,
+      "conflicting_profile_rejected": true,
+      "unscoped_approval_id_rejected_for_named_install": true,
+      "catalog_tests_passed": 20,
+      "catalog_tests_skipped": 1
+    },
+    "remaining": "Profile selection in dashboard controls and the rest of the plugin and skill audit remain open."
   }
 }
