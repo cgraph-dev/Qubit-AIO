@@ -492,7 +492,7 @@ ROUTE_EVIDENCE: Dict[Tuple[str, str], Dict[str, str]] = {
         note="Live cancel removing the pairing record."),
     ("GET", "/api/credentials/pool"): dict(
         status="GATED", code="SECRET_NEVER_SERVED",
-        backend="voicebridge/qubit_compat.py:_NO_SECRET",
+        backend="voicebridge/qubit_compat_routes.py:_NO_SECRET",
         note=("The vendored credential-pool payload carries token_preview "
               "fragments, so Qubit gates the read and every mutation; "
               "operators manage credentials via `qubit auth`.")),
@@ -673,7 +673,7 @@ ROUTE_EVIDENCE: Dict[Tuple[str, str], Dict[str, str]] = {
     # bridge / no Xvnc host on this listener), never a fabricated stream.
     ("WEBSOCKET", "/api/display/ws"): dict(
         status="GATED", code="WS_DESKTOP_CLIENT_ONLY",
-        backend="voicebridge/qubit_compat.py:_NO_DISPLAY_WS",
+        backend="voicebridge/qubit_compat_routes.py:_NO_DISPLAY_WS",
         needs="hardware",
         test=("tests/test_route_gaps_wave22.py::"
               "test_display_ws_upgrade_is_a_typed_desktop_only_gate"),
