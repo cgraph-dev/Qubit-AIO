@@ -1,6 +1,6 @@
 name: install-e2e
 
-# Adapted from upstream Hermes install-e2e (Linux). The checkout only builds
+# Adapted from upstream Hermes install-e2e. The checkout only builds
 # the release artifact; the gate installs that wheel into a throwaway venv and
 # HOME, then probes the installed package with no checkout on sys.path. A
 # package that secretly needs the source tree fails here.
@@ -34,18 +34,26 @@ on:
       - "frontend/**"
       - ".github/workflows/install-e2e.yml"
   workflow_dispatch:
+    inputs:
+      platform:
+        description: "Platform for the isolated wheel install"
+        type: choice
+        default: linux
+        options:
+          - linux
+          - macos
 
 permissions:
   contents: read
 
 concurrency:
-  group: install-e2e-${{ github.workflow }}-${{ github.ref }}
+  group: install-e2e-${{ github.workflow }}-${{ github.ref }}${{ inputs.platform == 'macos' && '-macos' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  artifact-install-linux:
-    name: Artifact install E2E (Linux)
-    runs-on: ubuntu-latest
+  artifact-install:
+    name: Artifact install E2E (${{ inputs.platform == 'macos' && 'macOS' || 'Linux' }})
+    runs-on: ${{ inputs.platform == 'macos' && 'macos-15' || 'ubuntu-latest' }}
     timeout-minutes: 60
     steps:
       - name: Checkout
@@ -104,7 +112,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: artifact-install-e2e
+          name: artifact-install-e2e${{ inputs.platform == 'macos' && '-macos' || '' }}
           path: |
             dist/artifact-install-e2e.json
             dist/artifact-install-e2e.log
