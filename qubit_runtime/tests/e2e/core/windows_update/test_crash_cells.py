@@ -43,8 +43,9 @@ before the next cell starts, noted in the evidence: ``_run_cells``):
 * ``orphaned_update``: ONLY the hand-off script killed, once its ``hermes update`` child
   holds its place under the script's claim (that child keeps running: the shape of an
   ended PowerShell). The update must
-  finish, ``.hermes-update-in-progress`` must read LIVE for as long as it runs (contract
-  C1: the owner or its line-4 delegate is alive) and be gone once it exits.
+  finish, and ``.hermes-update-in-progress`` must read LIVE through the update
+  transaction (contract C1: the owner or its line-4 delegate is alive).
+  The marker must be gone once the process exits.
 
 Kill points are observed states, never timings: a git child of the update in the
 process tree (by its argv), the held filter plus ``index.lock``, HEAD read straight from
@@ -480,15 +481,30 @@ def _receipts(machine) -> set[Path]:
     return set((machine.hermes_home / "logs" / "update_receipts").glob("update_*.json"))
 
 
-def _new_receipt_outcome(machine, before: set[Path]) -> str | None:
-    """The outcome of the newest update receipt not in ``before`` (qubit_cli/update_receipt.py)."""
+def _new_update_receipt(machine, before: set[Path]) -> dict:
+    """The newest archived updater receipt written since ``before``."""
     new = _receipts(machine) - before
     if not new:
-        return None
+        return {}
     try:
-        return json.loads(max(new, key=lambda p: p.stat().st_mtime).read_text(encoding="utf-8-sig")).get("outcome")
+        return json.loads(max(new, key=lambda p: p.stat().st_mtime).read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
-        return None
+        return {}
+
+
+def _orphan_transaction_finished(machine, before: set[Path], pid: int, target: str,
+                                 done_before: int) -> bool:
+    # The command releases the marker in its outer finally, after finalizing
+    # the transaction. Stdio cleanup and interpreter exit can still be active.
+    receipt = _new_update_receipt(machine, before)
+    return (
+        receipt.get("pid") == pid
+        and receipt.get("outcome") == "success"
+        and bool(receipt.get("finished_at"))
+        and receipt.get("post_update", {}).get("sha") == target
+        and _head_ref(machine) == target
+        and _update_banners(machine, UPDATE_DONE) > done_before
+    )
 
 
 def _orphan_completed(r: dict) -> bool:
@@ -601,7 +617,9 @@ def _orphan(machine, srv, label: str) -> dict:
                     who = "?" if text.startswith("<unreadable") else _marker_live(text)
             if who and who != "?":
                 holders.add(who.split()[0])
-            elif not who and dead_while_running is None and exit_code.wait(0) is None:
+            elif (not who and dead_while_running is None and exit_code.wait(0) is None
+                  and not (text is None and _orphan_transaction_finished(
+                      machine, receipts_before, child.pid, target, done_before))):
                 dead_while_running = (round(time.monotonic() - killed_at, 1),
                                       "<absent>" if text is None else repr(text))
         if rc is None:
@@ -612,9 +630,8 @@ def _orphan(machine, srv, label: str) -> dict:
             machine.kill_owned()
         tree_after_orphan = _tree(machine, label)
         orphan_reported_done = _update_banners(machine, UPDATE_DONE) > done_before
-        orphan_receipt = _new_receipt_outcome(machine, receipts_before)
-        # The custodian that took the dead script's claim over (Start-MarkerCustodian) releases
-        # it on its next 1 s poll after the update ends; only a marker outliving that is a gap.
+        orphan_receipt = _new_update_receipt(machine, receipts_before).get("outcome")
+        # Give the marker cleanup time to settle on the shared runner.
         release_by = time.monotonic() + ORPHAN_RELEASE_GRACE
         while orphan_finished and _read_marker(machine) is not None and time.monotonic() < release_by:
             time.sleep(0.25)
@@ -846,7 +863,9 @@ def test_desktop_handoff_script_killed_alone_keeps_the_marker_live_until_its_upd
            f"marker left={r['marker_final']}): {failure_line(follow)}", follow)
     _assert_tree_is(m, "orphaned_update", "after the next update", r["tree_final"],
                     {"target": r["target"]}, r["target"], follow)
-    # The marker must stay live for the orphaned update and clear after it exits.
+    # Require the delegate to have held the claim after the wrapper's death.
+    assert "delegate" in r["holders"], fail_with(m, "orphaned_update: no live delegate observed")
+    # A missing marker is accepted only after correlated transaction completion.
     gaps = []
     if r["dead_while_running"] is not None:
         gaps.append(f"{MARKER} read DEAD {r['dead_while_running'][0]}s after the script died while its "
