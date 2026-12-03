@@ -10,6 +10,7 @@ on:
           - all
           - crash
           - historical
+          - git-holders
           - general-0
           - general-1
           - general-2
@@ -83,6 +84,8 @@ jobs:
             $files = @("$suiteRoot/$crash")
           } elseif ($env:QUBIT_WINDOWS_SUITE -eq "historical") {
             $files = @("$suiteRoot/$historical")
+          } elseif ($env:QUBIT_WINDOWS_SUITE -eq "git-holders") {
+            $files = @("$suiteRoot/test_git_and_holders.py")
           } elseif ($env:QUBIT_WINDOWS_SUITE -match "^general-([0-2])$") {
             $shard = [int]$Matches[1]
             $general = @(Get-ChildItem -LiteralPath $suiteRoot -Filter "test_*.py" -File |
