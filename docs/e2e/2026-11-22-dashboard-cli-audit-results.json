@@ -8818,5 +8818,42 @@
       "fix_sha": "d22dcbfdd",
       "run": 47086859445
     }
+  },
+  "windows_git_loader_and_checkout_matrix_readback_2026_12_03": {
+    "date": "2026-12-03",
+    "checkout_lock_matrix": {
+      "run": 47079473457,
+      "gateway_and_holders": {
+        "job": 144163278442,
+        "passed": 12,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "fresh_install_and_update": {
+        "job": 144163278514,
+        "passed": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    },
+    "private_binary_rerun": {
+      "run": 47088092174,
+      "source": "383ce40b5",
+      "passed": 2,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "read_execute_access_probe": "All managed executables passed the access check after update.",
+      "execution_probe": "The native Git process exited 0xc0000022 before printing its version."
+    },
+    "private_library_stage": {
+      "fix": "6fe08747d",
+      "native_rerun": 47091171539,
+      "scope": "The verified stage now covers PortableGit DLLs. The filtered-token test reports denied colocated DLLs if executing Git still fails.",
+      "local_checks_passed": 54,
+      "local_skips": 1
+    }
   }
 }
