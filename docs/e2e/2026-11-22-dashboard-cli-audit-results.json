@@ -8636,5 +8636,44 @@
       "open_rows": 9,
       "total_rows": 30
     }
+  },
+  "windows_crash_and_holder_green_bootstrap_git_acl_followup_2026_12_03": {
+    "date": "2026-12-03",
+    "strict_crash": {
+      "run": 47077687543,
+      "source": "a286da355",
+      "passed": 6,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "managed_holders": {
+      "run": 47078336276,
+      "source": "dd4ba9397",
+      "passed": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "portable_git_initial_rerun": {
+      "run": 47079482516,
+      "source": "e458a69c3",
+      "passed": 2,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0
+    },
+    "portable_git_bootstrap_fix": {
+      "source": "1446389e0",
+      "cause": "The installer initially extracts Git into its temporary directory, then moves that tree to the same store slot Python PM uses. The store skips unpacking an already installed entry, so the PM staging fix alone did not reach the failing path.",
+      "change": "Give the exact current user an inheritable ACE on the empty bootstrap extraction root before starting the pinned extractor. Create a unique root and keep link-unsafe ACL repair forbidden.",
+      "focused": {
+        "passed": 45,
+        "skipped": 1,
+        "powershell_parse": "passed"
+      },
+      "targeted_rerun": 47084632834
+    },
+    "checkout_lock_run": 47079476586
   }
 }
