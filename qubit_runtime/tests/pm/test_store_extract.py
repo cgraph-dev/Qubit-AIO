@@ -107,7 +107,7 @@ def test_git_unpack_names_the_extractor_exit_code(tmp_path, monkeypatch):
         Git().unpack(_portable_git(tmp_path), tmp_path / "scratch" / "tree", "win32-x64")
 
 
-def test_git_unpack_copies_both_linked_executables_before_acl_repair(tmp_path, monkeypatch):
+def test_git_unpack_copies_hard_linked_binaries_before_acl_repair(tmp_path, monkeypatch):
     import os
     import subprocess
     import pm.packages
@@ -116,6 +116,7 @@ def test_git_unpack_copies_both_linked_executables_before_acl_repair(tmp_path, m
 
     staged = tmp_path / "stage" / "git"
     first, second = staged / "bin/git.exe", staged / "cmd/git.exe"
+    library, alias = staged / "bin/fixture.dll", staged / "cmd/fixture.dll"
     original = b"fixture Git bytes"
     grants = []
 
@@ -124,6 +125,8 @@ def test_git_unpack_copies_both_linked_executables_before_acl_repair(tmp_path, m
         second.parent.mkdir()
         first.write_bytes(original)
         os.link(first, second)
+        library.write_bytes(b"fixture DLL bytes")
+        os.link(library, alias)
         return subprocess.CompletedProcess(argv, 0)
 
     def grant(path):
@@ -137,9 +140,12 @@ def test_git_unpack_copies_both_linked_executables_before_acl_repair(tmp_path, m
     Git().unpack(_portable_git(tmp_path), staged, "win32-x64")
 
     assert grants[0] == staged
+    assert len(grants) == 5
     assert {path.parent for path in grants[1:]} == {first.parent, second.parent}
     assert first.read_bytes() == second.read_bytes() == original
     assert first.stat().st_ino != second.stat().st_ino
+    assert library.read_bytes() == alias.read_bytes() == b"fixture DLL bytes"
+    assert library.stat().st_ino != alias.stat().st_ino
 
 
 def test_git_unpack_timeout_is_a_package_error(tmp_path, monkeypatch):
