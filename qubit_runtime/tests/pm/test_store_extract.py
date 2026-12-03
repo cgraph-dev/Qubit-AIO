@@ -107,6 +107,41 @@ def test_git_unpack_names_the_extractor_exit_code(tmp_path, monkeypatch):
         Git().unpack(_portable_git(tmp_path), tmp_path / "scratch" / "tree", "win32-x64")
 
 
+def test_git_unpack_copies_both_linked_executables_before_acl_repair(tmp_path, monkeypatch):
+    import os
+    import subprocess
+    import pm.packages
+    import qubit_dir_acl
+    from pm.packages import Git
+
+    staged = tmp_path / "stage" / "git"
+    first, second = staged / "bin/git.exe", staged / "cmd/git.exe"
+    original = b"fixture Git bytes"
+    grants = []
+
+    def extract(argv, **kwargs):
+        first.parent.mkdir()
+        second.parent.mkdir()
+        first.write_bytes(original)
+        os.link(first, second)
+        return subprocess.CompletedProcess(argv, 0)
+
+    def grant(path):
+        assert path.stat().st_nlink == 1 or path.is_dir()
+        grants.append(path)
+
+    monkeypatch.setattr(pm.packages, "_HOST_IS_WINDOWS", True)
+    monkeypatch.setattr(subprocess, "run", extract)
+    monkeypatch.setattr(qubit_dir_acl, "grant_user_access", grant)
+
+    Git().unpack(_portable_git(tmp_path), staged, "win32-x64")
+
+    assert grants[0] == staged
+    assert {path.parent for path in grants[1:]} == {first.parent, second.parent}
+    assert first.read_bytes() == second.read_bytes() == original
+    assert first.stat().st_ino != second.stat().st_ino
+
+
 def test_git_unpack_timeout_is_a_package_error(tmp_path, monkeypatch):
     import subprocess
     import pm.packages
