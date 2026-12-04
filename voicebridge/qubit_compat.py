@@ -16863,7 +16863,9 @@ def _scoped_config_record(home: Path) -> Dict[str, Any]:
     return _fill_config_defaults({k: v for k, v in record.items() if not k.startswith("_")})
 
 
-def _save_scoped_config(home: Path, values: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+def _save_scoped_config(home: Path, values: Dict[str, Any],
+                        revision: Optional[str] = None) -> Tuple[int, Dict[str, Any]]:
+    from . import config_approval
     from qubit_cli.config import is_managed, save_config, _deep_merge, require_readable_config_before_write
     from qubit_cli.config_backend import config_write_lock
     from qubit_cli.web_server import _CONFIG_MUTATION_LOCK
@@ -16876,6 +16878,8 @@ def _save_scoped_config(home: Path, values: Dict[str, Any]) -> Tuple[int, Dict[s
         if key not in _NATIVE_MODEL_FORM_FIELDS:
             _set_dotted(patch, key, value)
     with _settings_config_scope(home), _CONFIG_MUTATION_LOCK, config_write_lock(home / "config.yaml"):
+        if revision is not None and revision != config_approval.field_revision(home / "config.yaml", values, {}):
+            return config_approval.conflict()
         raw = require_readable_config_before_write()
         edits_presets = _prepare_moa_preset_edit(raw, values)
         merged = _deep_merge(raw, patch)
@@ -16890,7 +16894,7 @@ def _save_scoped_config(home: Path, values: Dict[str, Any]) -> Tuple[int, Dict[s
 
 
 def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
-                p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+                p: Dict[str, str], *, approved_revision: Optional[str] = None) -> Tuple[int, Dict[str, Any]]:
     """PUT /api/config -> real confirm-gated Qubit settings override write.
 
     Accepts both the served client shape (``{"config": {<nested tree>}}``) and
@@ -17136,8 +17140,32 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                      "settings value type mismatch: " +
                      ", ".join(sorted(mistyped)[:5]),
                      "GET /api/config/schema")
+    from . import config_approval
+    from .qubit_runtime import runtime_home_for_cfg
+
     profile = str(q.get("profile") or "").strip()
     staged = {"config": values, "profile": profile} if profile else values
+    runtime_path = (home or runtime_home_for_cfg(cfg)) / "config.yaml"
+    revision = approved_revision
+    cid = str(b.get("confirmation_id") or q.get("confirmation_id") or "").strip()
+    existing = False
+    if cid:
+        from .dashboard_ops import _journal
+
+        pending = _journal(cfg).get(cid)
+        if (pending is not None and pending.state == "in_progress"
+                and pending.capability == "qubit.config.write"):
+            recorded = (pending.meta or {}).get("payload") or {}
+            existing = recorded == staged or (
+                recorded.get("config") == values and recorded.get("profile") == profile
+            )
+            if existing:
+                revision = recorded.get("field_revision")
+    if not existing and (cid or not (_truthy(b.get("confirm")) or _truthy(q.get("confirm")))):
+        overrides = {} if home is not None else _load_json_store(_config_overrides_read_path(cfg))
+        revision = config_approval.field_revision(runtime_path, values, overrides)
+    if revision is not None:
+        staged = {"config": values, "profile": profile, "field_revision": revision}
     guard = _compat_confirm(
         cfg, "config.write", "Confirm the settings change.",
         q, b, payload=staged, match_payload=True)
@@ -17145,21 +17173,22 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         return guard
     if home is not None:
         try:
-            return _save_scoped_config(home, values)
+            return _save_scoped_config(home, values, revision)
         except Exception as exc:
             return _settings_profile_error(exc)
     from qubit_cli.config_backend import config_write_lock
     from qubit_cli.web_server import _CONFIG_MUTATION_LOCK
-    from .qubit_runtime import runtime_home_for_cfg
 
     path = _config_overrides_path(cfg)
     try:
-        with _CONFIG_MUTATION_LOCK, config_write_lock(runtime_home_for_cfg(cfg) / "config.yaml"):
+        with _CONFIG_MUTATION_LOCK, config_write_lock(runtime_path):
+            previous = _load_json_store(_config_overrides_read_path(cfg))
+            if revision is not None and revision != config_approval.field_revision(runtime_path, values, previous):
+                return config_approval.conflict()
             applied_to_home = _persist_overrides_to_home(values, cfg)
             if "model" in values and not applied_to_home:
                 return 500, {"ok": False, "code": "CONFIG_WRITE_FAILED",
                              "detail": "Could not persist the model selection."}
-            previous = _load_json_store(_config_overrides_read_path(cfg))
             merged = dict(previous)
             merged.update(values)
             _save_json_store(path, merged)

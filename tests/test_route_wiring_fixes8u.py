@@ -361,9 +361,9 @@ def test_named_config_save_waits_for_the_profile_writer_lock(tmp_path, monkeypat
     save_started = Event()
     original_save = qubit_compat._save_scoped_config
 
-    def observe_save(home, values):
+    def observe_save(home, values, revision=None):
         save_started.set()
-        return original_save(home, values)
+        return original_save(home, values, revision)
 
     monkeypatch.setattr(qubit_compat, "_save_scoped_config", observe_save)
     path = "/agent/api/config?profile=work"
