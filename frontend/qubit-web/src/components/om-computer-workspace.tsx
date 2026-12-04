@@ -493,6 +493,7 @@ function ComputerFiles() {
   const [openPath, setOpenPath] = useState<string | null>(null);
   const [openContent, setOpenContent] = useState<string>("");
   const [opening, setOpening] = useState(false);
+  const fileRequest = useRef<AbortController | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -509,18 +510,28 @@ function ComputerFiles() {
     load();
   }, [load]);
 
+  useEffect(() => () => fileRequest.current?.abort(), []);
+
   function read(path: string) {
+    fileRequest.current?.abort();
+    const request = new AbortController();
+    fileRequest.current = request;
     setOpening(true);
     setOpenPath(path);
     setOpenContent("");
     setNotice("");
-    getWorkspaceFile(path)
+    getWorkspaceFile(path, request.signal)
       .then((res) => {
+        if (request.signal.aborted) return;
         setOpenContent(res.content);
         if (res.truncated) setNotice("Truncated by the backend read limit.");
       })
-      .catch((e) => setOpenContent(refusalOrError(e, "File open failed.")))
-      .finally(() => setOpening(false));
+      .catch((e) => {
+        if (!request.signal.aborted) setOpenContent(refusalOrError(e, "File open failed."));
+      })
+      .finally(() => {
+        if (!request.signal.aborted) setOpening(false);
+      });
   }
 
   /* ---- computer workspace file mutations (confined canvas host) --------- */
@@ -633,7 +644,12 @@ function ComputerFiles() {
             <OmButton
               small
               icon={ArrowLeft}
-              onClick={() => setOpenPath(null)}
+              onClick={() => {
+                fileRequest.current?.abort();
+                setOpenPath(null);
+                setOpening(false);
+                setNotice("");
+              }}
             >
               Back to files
             </OmButton>

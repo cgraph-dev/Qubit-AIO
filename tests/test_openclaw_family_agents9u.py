@@ -112,7 +112,7 @@ def test_manifest_dispositions_match_family():
 
 # --------------------------------------------------------------- runtime proof
 def test_workspace_list_and_get_read_the_canonical_files(tmp_path, monkeypatch):
-    cfg, _root = _workspace(tmp_path, monkeypatch)
+    cfg, root = _workspace(tmp_path, monkeypatch)
     reg = _registry()
 
     listing = reg.handle(cfg, "agents.workspace.list",
@@ -126,6 +126,14 @@ def test_workspace_list_and_get_read_the_canonical_files(tmp_path, monkeypatch):
                       {"agentId": "qubit-worker", "path": "notes.md"})
     assert read["state"] == "OK", read
     assert "hello qubit" in read["file"]["content"], read
+    assert read["file"]["truncated"] is False
+
+    from voicebridge.files import MAX_READ_CHARS
+
+    (root / "long.txt").write_text("a" * (MAX_READ_CHARS + 1), encoding="utf-8")
+    large = reg.handle(cfg, "agents.workspace.get", {"path": "long.txt"})
+    assert large["file"]["truncated"] is True
+    assert 0 < len(large["file"]["content"]) <= MAX_READ_CHARS
 
 
 def test_files_list_and_get_delegate_to_the_same_authority(tmp_path, monkeypatch):

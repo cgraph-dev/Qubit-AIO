@@ -107,6 +107,7 @@ def _agt_workspace_get(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
             "file": {"path": path,
                      "size": int(out.get("size", 0) or 0),
                      "encoding": "utf8",
+                     "truncated": out.get("clipped") is True,
                      "content": out.get("text", "")},
             "authority": "voicebridge.files.read_file"}
 

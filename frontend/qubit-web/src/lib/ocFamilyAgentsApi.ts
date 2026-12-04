@@ -73,10 +73,12 @@ export function listWorkspaceFiles(): Promise<WorkspaceListResponse> {
 }
 
 /** Open one workspace file for reading (agents.workspace.get). */
-export function getWorkspaceFile(path: string): Promise<WorkspaceFileResponse> {
-  return fetchJSON<WorkspaceFileResponse>(
+export async function getWorkspaceFile(path: string, signal?: AbortSignal): Promise<WorkspaceFileResponse> {
+  const response = await fetchJSON<WorkspaceFileResponse | { file: WorkspaceFileResponse }>(
     `/api/qubit/agent-workspace/get?path=${encodeURIComponent(path)}`,
+    { signal },
   );
+  return "file" in response ? response.file : response;
 }
 
 /** Read one agent run's status (agent.wait). */
