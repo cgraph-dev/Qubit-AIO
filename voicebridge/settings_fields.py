@@ -110,6 +110,12 @@ def normalize_profile_fields(values: dict[str, Any]) -> str | None:
         return "Model guidance expects auto, on, off, or a list of model names."
     if not valid_vault_token_env_names(values):
         return "Enter an environment variable name for the vault token, or leave it blank."
+    permission_key = "computer_use.permission_mode"
+    if permission_key in values:
+        mode = values[permission_key]
+        if not isinstance(mode, str) or mode.strip().lower() not in ("", "standard", "bounded"):
+            return "Computer use permission mode must be standard or bounded."
+        values[permission_key] = mode.strip().lower() or "standard"
     if _DISCORD_GUILD_FIELD in values:
         guild = values[_DISCORD_GUILD_FIELD]
         if guild is None:
