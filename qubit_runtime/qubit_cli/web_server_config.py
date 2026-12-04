@@ -124,6 +124,14 @@ _SCHEMA_OVERRIDES: Dict[str, Dict[str, Any]] = {
         "Protocol for Anthropic models routed through Qubit", "chat", "native", "auto"),
     "plugins.isolation": _select(
         "Where third-party Python plugins run", "in_process", "host"),
+    "discord.dm_role_auth_guild": {
+        "description": "Discord server ID for DM role authorization. Leave blank to use user-based DM authorization.",
+    },
+    "discord.server_actions": {
+        "type": "action_allowlist",
+        "description": "Limit Discord server actions by name. An empty restricted list disables all server actions.",
+    },
+    "tts.neutts.device": _select("Compute device for local NeuTTS", "cpu", "cuda", "mps"),
     "secrets.bitwarden.access_token_env": {
         "description": "Environment variable name for the Bitwarden Secrets Manager token. The saved name is masked. Blank uses BWS_ACCESS_TOKEN.",
     },
@@ -712,6 +720,10 @@ def _normalize_config_for_web(config: dict[str, Any]) -> dict[str, Any]:
         from qubit_cli.moa_config import coerce_privacy_filter
 
         config["moa"] = {**moa, "privacy_filter": coerce_privacy_filter(moa["privacy_filter"])}
+    discord = config.get("discord")
+    if isinstance(discord, dict) and type(discord.get("dm_role_auth_guild")) is int:
+        # A numeric guild ID can exceed the browser's safe integer range.
+        config["discord"] = {**discord, "dm_role_auth_guild": str(discord["dm_role_auth_guild"])}
     return config
 
 
