@@ -9383,5 +9383,38 @@
       "asset_bytes_match_build": true
     },
     "row_status": "open"
+  },
+  "markdown_skill_editor_profile_approval_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "ae29bb32e",
+    "checklist_row": 22,
+    "baseline": "The create API hashed Markdown before choosing a profile from mutable dashboard state, and create and edit supplied the profile in the body while the compatibility handler scoped by query only.",
+    "frontend_tests_passed": 68,
+    "backend_tests_passed": 7,
+    "browser": {
+      "engine": "Chromium",
+      "declined_then_confirmed": true,
+      "only_selected_file_changed": true
+    },
+    "http_and_cli": {
+      "auth": 401,
+      "profile_conflict": 400,
+      "cancel_prevents_replay": true,
+      "cross_profile_replay_rejected": true,
+      "repeat_replay_rejected": true,
+      "scoped_create_edit_delete": true,
+      "independent_cli": true,
+      "sibling_and_default_unchanged": true,
+      "named_delete_shared_fallback_blocked": true
+    },
+    "deployment": {
+      "local_source_head": "2859f6f53615ca3d21d54873188c1d74abb2c198",
+      "skills_http": 200,
+      "health_http": 200,
+      "gateway_pid": 2888,
+      "served_asset": "SkillsPage-C0JVDLHY.js",
+      "asset_bytes_match_build": true
+    },
+    "row_status": "open"
   }
 }
