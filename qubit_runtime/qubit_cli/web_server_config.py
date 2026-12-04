@@ -220,6 +220,15 @@ _SCHEMA_OVERRIDES: Dict[str, Dict[str, Any]] = {
     "display.resume_display": _select("How resumed sessions display history", "minimal", "full", "off"),
     "display.busy_input_mode": _select("Input behavior while agent is running", "interrupt", "queue", "steer"),
     "approvals.mode": _select("Dangerous command approval mode", "manual", "smart", "off"),
+    "approvals.smart_policy": {
+        "type": "text",
+        "description": "Additional instructions for smart approval reviews.",
+    },
+    "security.approval.transport": {
+        "description": "Where human approval prompts appear. Use builtin or the name of an installed approval transport.",
+    },
+    "security.approval.transport_fallback": _select(
+        "What happens if the selected approval transport is unavailable", "deny", "builtin"),
     "context.engine": _select("Context management engine", "compressor"),
     "human_delay.mode": _select("Simulated typing delay mode", "off", "typing", "fixed"),
     "logging.level": _select("Log level for agent.log", "DEBUG", "INFO", "WARNING", "ERROR"),

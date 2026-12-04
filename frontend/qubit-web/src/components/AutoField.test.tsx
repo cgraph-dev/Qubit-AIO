@@ -1,14 +1,44 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import "../pages/sakuga-test-dom";
-import { clickSakuga, waitForSakuga } from "@qubit/shared/sakuga";
+import { clickSakuga, sakugaValue, typeIntoSakuga, waitForSakuga } from "@qubit/shared/sakuga";
 import { AutoField } from "./AutoField";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("AutoField nested scalar persistence", () => {
+  it("keeps a typed comma while still emitting lists of trimmed values", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    let emitted: unknown;
+    function ListFixture() {
+      const [value, setValue] = useState<unknown>(["first.md"]);
+      return <>
+        <AutoField schemaKey="fixture.files" schema={{ type: "list" }}
+          value={value} onChange={(next) => { emitted = next; setValue(next); }} />
+        <button onClick={() => setValue(["new.md"])}>Load new list</button>
+      </>;
+    }
+    try {
+      await act(async () => root.render(<ListFixture />));
+      const field = host.querySelector("sakuga-input");
+      await waitForSakuga(field);
+      await act(async () => typeIntoSakuga(field, "first.md, "));
+      expect(sakugaValue(field)).toBe("first.md, ");
+      expect(emitted).toEqual(["first.md"]);
+      await act(async () => typeIntoSakuga(field, `${sakugaValue(field)}second.md`));
+      expect(emitted).toEqual(["first.md", "second.md"]);
+      await act(async () => host.querySelector("button")!.click());
+      expect(sakugaValue(field)).toBe("new.md");
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
+  });
+
   it("keeps an empty select option distinct from a literal zero", async () => {
     const host = document.createElement("div");
     document.body.append(host);
