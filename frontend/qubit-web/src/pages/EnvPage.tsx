@@ -569,6 +569,7 @@ function ProfileKeys({ profile }: { profile: string }) {
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<string | null>(null);
   const mutationInFlight = useRef(false);
+  const pendingClearRevision = useRef("");
   const [showAdvanced, setShowAdvanced] = useState(true); // Show all providers by default
   const { toast, showToast } = useToast();
   const { t } = useI18n();
@@ -578,7 +579,7 @@ function ProfileKeys({ profile }: { profile: string }) {
   useEffect(() => {
     let live = true;
     setLoadError(null);
-    api.getEnvVars(profile).then((next) => { if (live) setVars(next); })
+    api.getEnvVars(profile, true).then((next) => { if (live) setVars(next); })
       .catch(() => { if (live) setLoadError("Failed to load keys."); });
     return () => { live = false; };
   }, [loadAttempt, profile]);
@@ -618,8 +619,8 @@ function ProfileKeys({ profile }: { profile: string }) {
     mutationInFlight.current = true;
     setSaving(key);
     try {
-      await api.setEnvVar(key, value, profile);
-      const saved = (await api.getEnvVars(profile).catch(() => undefined))?.[key];
+      await api.setEnvVar(key, value, profile, vars?.[key]?.revision ?? "");
+      const saved = (await api.getEnvVars(profile, true).catch(() => undefined))?.[key];
       if (saved) {
         setVars((prev) => ({ ...prev, [key]: saved }));
       }
@@ -651,9 +652,14 @@ function ProfileKeys({ profile }: { profile: string }) {
         mutationInFlight.current = true;
         setSaving(key);
         try {
-          await api.deleteEnvVar(key, profile);
-          const next = await api.getEnvVars(profile).catch(() => undefined);
-          if (next) setVars(next);
+          await api.deleteEnvVar(key, profile, pendingClearRevision.current);
+          const next = await api.getEnvVars(profile, true).catch(() => undefined);
+          if (next) setVars((prev) => {
+            const updated = { ...prev };
+            if (next[key]) updated[key] = next[key];
+            else delete updated[key];
+            return updated;
+          });
           else setLoadAttempt((attempt) => attempt + 1);
           setEdits((prev) => {
             const n = { ...prev };
@@ -676,6 +682,11 @@ function ProfileKeys({ profile }: { profile: string }) {
       [profile, showToast, t.common.removed, t.common.failedToRemove],
     ),
   });
+
+  const requestClear = (key: string) => {
+    pendingClearRevision.current = vars?.[key]?.revision ?? "";
+    keyClear.requestDelete(key);
+  };
 
   const cancelEdit = (key: string) => {
     setEdits((prev) => {
@@ -901,7 +912,7 @@ function ProfileKeys({ profile }: { profile: string }) {
               setEdits={setEdits}
               saving={saving}
               onSave={handleSave}
-              onClear={keyClear.requestDelete}
+              onClear={requestClear}
               onCancelEdit={cancelEdit}
               clearDialogOpen={keyClear.isOpen}
             />
@@ -918,7 +929,7 @@ function ProfileKeys({ profile }: { profile: string }) {
             setEdits={setEdits}
             saving={saving}
             onSave={handleSave}
-            onClear={keyClear.requestDelete}
+            onClear={requestClear}
             onCancelEdit={cancelEdit}
             clearDialogOpen={keyClear.isOpen}
           />
@@ -930,7 +941,7 @@ function ProfileKeys({ profile }: { profile: string }) {
         setEdits={setEdits}
         saving={saving}
         onSave={handleSave}
-        onClear={keyClear.requestDelete}
+        onClear={requestClear}
         onCancelEdit={cancelEdit}
         onAddKey={handleAddKey}
         clearDialogOpen={keyClear.isOpen}
