@@ -1430,6 +1430,8 @@ export const api = {
     ),
   getConfig: (profile = getManagementProfile()) =>
     fetchJSON<Record<string, unknown>>(appendProfileParam("/api/config", profile)),
+  getConfigDraft: (profile: string) =>
+    fetchJSON<ConfigDraft>(appendProfileParam("/api/config?draft=1", profile)),
   getBrowserDetected: (profile = getManagementProfile()) =>
     fetchJSON<{
       browsers: Array<{
@@ -1595,6 +1597,7 @@ export const api = {
     profile = getManagementProfile(),
     confirm = false,
     onConfirm?: (detail: string) => boolean | Promise<boolean>,
+    fieldVersions?: Record<string, string>,
   ) => {
     // ``terminal.*`` is read-only by contract: the server refuses a PUT carrying
     // it with READ_ONLY_SECTION ("switch the /chat model from /chat or the Models
@@ -1615,7 +1618,7 @@ export const api = {
         fetchJSON<{ ok: boolean; applied_to_home?: boolean }>(appendProfileParam("/api/config", profile), {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(confirm ? { config: writable, confirm: true } : { config: writable }),
+          body: JSON.stringify({ config: writable, confirm: confirm || undefined, field_versions: fieldVersions }),
         }),
       onConfirm,
       true,
@@ -3375,6 +3378,12 @@ export interface MessagingPlatformsResponse {
   env_path: string;
   gateway_start_command: string;
   platforms: MessagingPlatform[];
+}
+
+export interface ConfigDraft {
+  config: Record<string, unknown>;
+  field_versions: Record<string, string>;
+  missing_version: string;
 }
 
 export interface ConfigEffectiveResponse {
