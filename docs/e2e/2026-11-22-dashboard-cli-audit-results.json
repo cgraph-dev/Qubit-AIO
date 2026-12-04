@@ -10078,5 +10078,40 @@
       "asset_bytes_match_build": true
     },
     "row_status": "open"
+  },
+  "keys_stale_credential_conflicts_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "ae4cd3e6d49ac273be0989461b87a775a349837c",
+    "checklist_row": 15,
+    "baseline": "The Keys page submitted confirmed writes for the selected name and profile without checking whether the persisted credential had changed since the page read it.",
+    "scope": "Authenticated loopback dashboard with disposable named work and sibling profiles. A separate process rotated the selected work credential through the native key store.",
+    "http_and_disk": {
+      "stale_update_and_clear_refused": true,
+      "fresh_clear_removed_both_stores": true,
+      "cross_profile_version_refused": true,
+      "secret_masked": true,
+      "legacy_inventory_unchanged": true,
+      "writer": "separate store process"
+    },
+    "chromium": {
+      "clear_dialog_refused_stale_key": true,
+      "rotated_value_preserved": true
+    },
+    "frontend_tests_passed": 71,
+    "backend": {
+      "passed": 44,
+      "skipped": 1
+    },
+    "production_typecheck_and_build_passed": true,
+    "deployment": {
+      "local_source_head": "e2c0149e8b04184fe209d8f43046997558b2bc68",
+      "keys_http": 200,
+      "health_http": 200,
+      "gateway_pid": 2888,
+      "served_asset": "EnvPage-B1UoPNim.js",
+      "asset_bytes_match_build": true
+    },
+    "limits": "Versions are opaque and local to the dashboard process. After a restart a persisted-key edit from an older page must refresh first. Legacy API callers may omit the condition. Live vault-account testing and broader field coverage remain open.",
+    "row_status": "open"
   }
 }
