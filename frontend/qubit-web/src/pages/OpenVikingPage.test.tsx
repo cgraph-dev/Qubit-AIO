@@ -143,4 +143,39 @@ describe("OpenVikingPage", () => {
     expect(container.querySelector('[data-testid="viking-tree-unavailable"]')).not.toBeNull();
     expect(container.textContent).not.toContain("SERVER_UNCONFIGURED");
   });
+
+  it("keeps the active preview and related context when earlier requests finish later", async () => {
+    let finishFirst!: (result: unknown) => void;
+    let finishRelated!: (result: unknown) => void;
+    vikingMocks.getVikingFile.mockImplementationOnce(() => new Promise((resolve) => {
+      finishFirst = resolve;
+    })).mockResolvedValueOnce({
+      file: { content: "Current preview", vikingUri: "viking://bot/profile.md" },
+    });
+    vikingMocks.findVikingRelated.mockImplementationOnce(() => new Promise((resolve) => {
+      finishRelated = resolve;
+    }));
+
+    await renderPage();
+    await waitFor(() => container.textContent?.includes("favorite editor") ?? false);
+    const first = container.querySelector<HTMLElement>('[aria-label="Preview favorite editor"]');
+    const second = container.querySelector<HTMLElement>('[aria-label="Preview VikingBot"]');
+    const related = Array.from(container.querySelectorAll<HTMLElement>("button, sakuga-button"))
+      .find((button) => button.textContent?.trim() === "Find related");
+    expect(first && second && related).toBeTruthy();
+
+    await act(async () => first?.click());
+    await act(async () => related?.click());
+    await act(async () => second?.click());
+    expect(container.querySelector('[data-testid="viking-viewer-body"]')?.textContent).toContain("Current preview");
+
+    await act(async () => {
+      finishFirst({ file: { content: "Earlier preview", vikingUri: "viking://memories/m1.md" } });
+      finishRelated({ hits: [{ title: "Earlier related item", path: "memories/old.md" }] });
+    });
+    expect(container.querySelector('[data-testid="viking-selected-path"]')?.textContent).toBe("bot/profile.md");
+    expect(container.querySelector('[data-testid="viking-uri"]')?.textContent).toBe("viking://bot/profile.md");
+    expect(container.querySelector('[data-testid="viking-viewer-body"]')?.textContent).toContain("Current preview");
+    expect(container.textContent).not.toContain("Earlier related item");
+  });
 });
