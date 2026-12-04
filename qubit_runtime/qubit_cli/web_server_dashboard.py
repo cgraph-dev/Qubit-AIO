@@ -863,6 +863,7 @@ def _merged_plugins_hub(force_refresh: bool = False) -> Dict[str, Any]:
 
         rows.append({
             "name": name,
+            "key": key,
             "version": version or "",
             "description": description or "",
             "source": source,
