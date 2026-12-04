@@ -468,10 +468,8 @@ class FamilyRoute(NamedTuple):
     detail: str = ""
 
 
-# Qubit launcher global flags that do not exist in the upstream parser.
-# ``--dry-run`` is deliberately NOT stripped: the fork's own mutating commands
-# (claw migrate, worktree prune) use it, and dropping it could turn a preview
-# into a real apply.
+# Qubit launcher globals. Pair forwards are read-only and can drop --dry-run.
+# Family forwards preserve it for commands such as claw migrate and worktree prune.
 _QUBIT_GLOBALS = frozenset({"--config", "--no-hotkey", "--dry-run", "--mute"})
 _FAMILY_GLOBALS = frozenset({"--config", "--no-hotkey", "--mute", "--confirm"})
 
@@ -675,15 +673,20 @@ def route_family(argv: list, cfg=None, *, profile_argv=()) -> Optional[FamilyRou
     tail = raw[1:]
     options = _command_options(tail)
     args = _strip_launcher_globals(tail, _FAMILY_GLOBALS)
-    # Upstream help is a read-only surface and is always preserved.
-    if any(tok in ("-h", "--help") for tok in options):
+    help_requested = any(tok in ("-h", "--help") for tok in options)
+    if family == "worktree":
+        bridge_args = _strip_launcher_globals(args, frozenset({"--dry-run"}))
+        if (_family_subcommand(bridge_args) in ("add", "remove", "switch")
+                and (help_requested or "--confirm" in options or "--dry-run" in options)):
+            return None
+    if help_requested:
         return FamilyRoute("forward", [fork_family, *args])
     if family == "pause":
         # The fork's ESTOP is a second emergency-stop authority; Qubit owns one.
         # With --confirm this defers to Qubit's native `qubit pause` handler
         # (the shared PowerControl latch); a bare `qubit pause` stays a typed
         # refusal so the fork sentinel is never engaged.
-        if "--confirm" in options:
+        if "--confirm" in options or "--dry-run" in options:
             return None
         return FamilyRoute(
             "refused", [], code="ESTOP_QUBIT_OWNED",
@@ -691,12 +694,6 @@ def route_family(argv: list, cfg=None, *, profile_argv=()) -> Optional[FamilyRou
                     "fork sentinel; use `qubit pause --confirm` (or "
                     "`qubit power emergency-stop --confirm`)"))
     sub = _family_subcommand(args)
-    if family == "worktree" and sub in ("add", "remove", "switch") \
-            and "--confirm" in options:
-        # Qubit-native, confirmation-gated git worktree lifecycle; the pinned
-        # fork only owns list/prune. Unconfirmed calls still hit the typed
-        # refusal below, so no unconfirmed write ever runs.
-        return None
     label = f"qubit {family} {sub}".strip()
     if ANY in readonly or sub in readonly:
         return FamilyRoute("forward", [fork_family, *args])
