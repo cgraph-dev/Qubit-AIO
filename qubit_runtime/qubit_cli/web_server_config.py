@@ -84,6 +84,16 @@ _SCHEMA_OVERRIDES: Dict[str, Dict[str, Any]] = {
     "compression.tail_mode": _select("How much recent conversation to retain when compressing", "lean", "legacy"),
     "compression.codex_app_server_auto": _select(
         "Who triggers Codex app-server compaction", "native", "qubit", "off"),
+    "attachments.storage": _select(
+        "Where to stage new desktop and TUI file attachments", "qubit-home", "workspace"),
+    "lsp.wait_mode": _select(
+        "Wait for diagnostics on the edited document or the whole workspace", "document", "full"),
+    "local_runtime.backend": _select(
+        "Compute backend for the managed local model server. Available backends depend on the host.",
+        "auto", "cuda", "vulkan", "metal", "hip", "cpu"),
+    "moa.privacy_filter": _select(
+        "Redact advisor output in the display and traces, or also in the aggregator input",
+        "", "display", "full"),
     "tools.tool_search.enabled": _select("When tool search is available", "auto", "on", "off"),
     "tools.tool_search.listing": _select("When tool search lists deferred tools", "auto", "on", "off"),
     "auxiliary.compression.no_progress_timeout": {
@@ -649,6 +659,11 @@ def _normalize_config_for_web(config: dict[str, Any]) -> dict[str, Any]:
         config["model_context_length"] = ctx_len if isinstance(ctx_len, int) else 0
     else:
         config["model_context_length"] = 0
+    moa = config.get("moa")
+    if isinstance(moa, dict) and "privacy_filter" in moa:
+        from qubit_cli.moa_config import coerce_privacy_filter
+
+        config["moa"] = {**moa, "privacy_filter": coerce_privacy_filter(moa["privacy_filter"])}
     return config
 
 
