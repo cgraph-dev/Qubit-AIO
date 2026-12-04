@@ -14564,7 +14564,27 @@ def cron_delete(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return _ok(ok=True)
 
 
-@_artifact_profiled
+def _skill_editor_profiled(handler: Handler) -> Handler:
+    """Make the staged Markdown write use one explicit profile target."""
+    scoped = _artifact_profiled(handler)
+
+    @wraps(handler)
+    def apply(cfg, q, b, p):
+        body_profile = b.get("profile", "")
+        if not isinstance(body_profile, str):
+            return 400, {"ok": False, "code": "SETTINGS_PROFILE_INVALID",
+                         "detail": "The profile must be a name."}
+        query_profile = (q.get("profile") or "").strip()
+        body_profile = body_profile.strip()
+        if query_profile and body_profile and query_profile != body_profile:
+            return 400, {"ok": False, "code": "PROFILE_MISMATCH",
+                         "detail": "The body and query specify different profiles."}
+        return scoped(cfg, {**q, "profile": query_profile or body_profile}, b, p)
+
+    return apply
+
+
+@_skill_editor_profiled
 def skill_create(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                  p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """POST /api/skills -> create a skill through the real skill-manager path.
@@ -14610,7 +14630,7 @@ def skill_create(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                qubit_counterpart="CLI `qubit skills show` (same on-disk skill)")
 
 
-@_artifact_profiled
+@_skill_editor_profiled
 def skill_update(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                  p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """PUT /api/skills/content -> replace a skill's SKILL.md (full rewrite).
@@ -14650,7 +14670,7 @@ def skill_update(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                qubit_counterpart="CLI `qubit skills show` (same on-disk skill)")
 
 
-@_artifact_profiled
+@_skill_editor_profiled
 def skill_delete(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                  p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """DELETE /api/skills -> delete an on-disk skill (confirm-gated).
@@ -14675,13 +14695,18 @@ def skill_delete(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     if guard is not None:
         return guard
     try:
-        if skill_catalog.find_skill_path(cfg, name) is not None:
+        if skill_catalog.resolve_skill(cfg, name) is not None:
             out = skill_catalog.delete_skill_file(
                 cfg, name, requested_by="dashboard:user")
             return _ok(ok=True, success=True, skill_id=name,
                        message=str(out.get("message", "")),
                        qubit_counterpart="CLI `qubit skills` (same on-disk skill)")
+        from . import qubit_runtime
         from .permissions import permissions_store
+
+        if qubit_runtime.artifact_profile_home() is not None:
+            return 404, {"ok": False, "code": "NOT_FOUND",
+                         "detail": f"no on-disk skill {name!r} in the selected profile"}
 
         store = permissions_store(cfg)
         rec = store.skill(name)
