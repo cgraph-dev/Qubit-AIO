@@ -564,7 +564,8 @@ export async function fetchJSON<T>(
     // ConfirmRequiredError carrying the settle path so callers can complete it.
     if (res.status === 409) {
       const conflict = parseMutationEnvelope(text);
-      if (conflict?.code === "SKILL_EDIT_CONFLICT" && typeof conflict.detail === "string") {
+      if ((conflict?.code === "SKILL_EDIT_CONFLICT" || conflict?.code === "ENV_EDIT_CONFLICT")
+        && typeof conflict.detail === "string") {
         throw new Error(conflict.detail);
       }
       const envelope = parseConfirmEnvelope(text);
@@ -1629,22 +1630,22 @@ export const api = {
   // (SECRET_NEVER_SERVED): the reference endpoint serves full plaintext secrets,
   // so no wrapper is offered. The structured ConfigPage form (`PUT /api/config`)
   // is the supported editor; secret values go through the Keys reference store.
-  getEnvVars: (profile?: string) =>
-    fetchJSON<Record<string, EnvVarInfo>>(appendProfileParam("/api/env", profile)),
-  setEnvVar: (key: string, value: string, profile?: string) =>
+  getEnvVars: (profile?: string, includeRevisions = false) =>
+    fetchJSON<Record<string, EnvVarInfo>>(appendProfileParam(includeRevisions ? "/api/env?revisions=1" : "/api/env", profile)),
+  setEnvVar: (key: string, value: string, profile?: string, expectedRevision?: string) =>
     fetchJSON<{ ok: boolean }>(appendProfileParam("/api/env", profile), {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       // B-08: env writes are confirm-gated. A pasted raw secret is written to
       // the canonical runtime `.env` (secrets only, never echoed); a
       // `env:`/`vault:`/`file:` reference is stored in the reference registry.
-      body: JSON.stringify({ key, value, confirm: true }),
+      body: JSON.stringify({ key, value, confirm: true, expected_revision: expectedRevision }),
     }),
-  deleteEnvVar: (key: string, profile?: string) =>
+  deleteEnvVar: (key: string, profile?: string, expectedRevision?: string) =>
     fetchJSON<{ ok: boolean }>(appendProfileParam("/api/env", profile), {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key, confirm: true }),
+      body: JSON.stringify({ key, confirm: true, expected_revision: expectedRevision }),
     }),
   revealEnvVar: (key: string) =>
     fetchJSON<{ key: string; value: string }>("/api/env/reveal", {
@@ -4244,6 +4245,7 @@ export async function streamChatTurn(
 }
 
 export interface EnvVarInfo {
+  revision?: string;
   is_set: boolean;
   redacted_value: string | null;
   description: string;

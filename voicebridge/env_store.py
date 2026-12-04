@@ -19,9 +19,12 @@ so :mod:`voicebridge.auth_status` can read it without an import cycle.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import re
+import secrets
+from collections.abc import Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -40,6 +43,11 @@ REF_KINDS: Tuple[str, ...] = ("env", "vault", "ref", "file")
 RESOLVABLE_REF_KINDS: Tuple[str, ...] = ("env", "file")
 MAX_REF_CHARS = 512
 _ENV_VAR_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_REVISION_KEY = secrets.token_bytes(32)
+
+
+class KeyChangedError(Exception):
+    """The persisted credential changed since this Keys page read it."""
 
 
 _SCOPED_HOME: ContextVar[Path | None] = ContextVar("keys_home", default=None)
@@ -124,12 +132,14 @@ def runtime_env_names(cfg: Any) -> set:
     """
     return set(_file_values(cfg))
 
-def _file_values(cfg: Any) -> Dict[str, str | None]:
+def _file_values(cfg: Any, *, for_update: bool = False) -> Dict[str, str | None]:
     from dotenv import dotenv_values
 
     try:
         return dict(dotenv_values(_runtime_env_path(cfg), interpolate=False))
     except OSError:
+        if for_update:
+            raise
         return {}
 
 
@@ -371,6 +381,46 @@ def _runtime_env_path(cfg: Any) -> Path:
         return home / ".env"
     from . import config as _config
     return Path(_config.canonical_runtime_env_path())
+
+
+def key_revisions(cfg: Any, names: Iterable[str], refs: Dict[str, str],
+                  *, for_update: bool = False) -> Dict[str, str]:
+    """Fingerprint persisted references and values without exposing either."""
+    canonical_name = _native_config()._env_line_canonical_name
+    assignments: Dict[str, Dict[str, str | None]] = {}
+    for name, value in _file_values(cfg, for_update=for_update).items():
+        assignments.setdefault(canonical_name(name), {})[name] = value
+    scope = str(store_path(cfg).resolve())
+    revisions = {}
+    for name in names:
+        ref = refs.get(name)
+        values = assignments.get(canonical_name(name))
+        if ref is None and not values:
+            revisions[name] = ""
+        else:
+            record = json.dumps([scope, name, ref, values], sort_keys=True).encode()
+            revisions[name] = hmac.new(_REVISION_KEY, record, "sha256").hexdigest()
+    return revisions
+
+
+@contextmanager
+def key_update(cfg: Any, name: str, expected: str | None):
+    """Check one key and hold both native writer locks until the mutation ends."""
+    if expected is None:
+        yield
+        return
+    native = _native_config()
+    runtime = _runtime_env_path(cfg)
+    registry = store_path(cfg)
+    # Native writers can reenter their own locks. Take the registry lock
+    # first on every conditional request, including clears of both stores.
+    with native._env_write_lock(registry), native._env_write_lock(runtime):
+        refs = load(cfg, for_update=True)
+        actual = key_revisions(cfg, [name], refs, for_update=True)[name]
+        if (not isinstance(expected, str) or not expected.isascii()
+                or not hmac.compare_digest(expected, actual)):
+            raise KeyChangedError("This key changed since the page loaded. Reload Keys and try again.")
+        yield
 
 
 def write_secret(cfg: Any, name: str, value: str) -> Dict[str, Any]:
