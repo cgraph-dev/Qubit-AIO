@@ -303,6 +303,7 @@ export function createAgentControlDrawer(
       try {
         await updateAgent(selected.agent_id, changes, {
           base: props.base, fetchImpl: props.fetchImpl,
+          expectedRevision: draft.revision,
           query: { tenant_id: load.kind === "ready" ? load.tenantId : undefined },
         });
         // Re-read the record and its audit trail so the panel shows the store's
@@ -315,8 +316,13 @@ export function createAgentControlDrawer(
         officeFx("success");
         setNotice("Changes saved and recorded in the audit trail.");
       } catch (exc) {
+        const error = errText(exc);
+        if (error.code === "AGENT_EDIT_CONFLICT") {
+          // Keep the draft visible, but let Reset draft pick up the newer record.
+          try { await refresh(); } catch { /* The original conflict remains actionable. */ }
+        }
         officeFx("error");
-        setActionError(errText(exc));
+        setActionError(error);
       } finally {
         setBusy(null);
       }

@@ -195809,7 +195809,10 @@ html body .ui-root .ui-deliv-card:active {
 	var updateAgent = (agentId, changes, opts = {}) => businessFetch(`/agents/${encodeURIComponent(agentId)}/update`, {
 		...opts,
 		method: "POST",
-		body: { changes }
+		body: {
+			changes,
+			expected_revision: opts.expectedRevision
+		}
 	});
 	var pauseAgent = (agentId, opts = {}) => businessFetch(`/agents/${encodeURIComponent(agentId)}/pause`, {
 		...opts,
@@ -198085,6 +198088,7 @@ html body .ui-root .ui-deliv-card:active {
 	}
 	function draftFromAgent(agent) {
 		return {
+			revision: agent.revision,
 			provider: agent.provider ?? "",
 			model: agent.model ?? "",
 			reasoning_effort: agent.reasoning_effort ?? "medium",
@@ -198463,6 +198467,7 @@ html body .ui-root .ui-deliv-card:active {
 					await updateAgent(selected.agent_id, changes, {
 						base: props.base,
 						fetchImpl: props.fetchImpl,
+						expectedRevision: draft.revision,
 						query: { tenant_id: load.kind === "ready" ? load.tenantId : void 0 }
 					});
 					await refresh();
@@ -198473,8 +198478,12 @@ html body .ui-root .ui-deliv-card:active {
 					officeFx("success");
 					setNotice("Changes saved and recorded in the audit trail.");
 				} catch (exc) {
+					const error = errText$1(exc);
+					if (error.code === "AGENT_EDIT_CONFLICT") try {
+						await refresh();
+					} catch {}
 					officeFx("error");
-					setActionError(errText$1(exc));
+					setActionError(error);
 				} finally {
 					setBusy(null);
 				}

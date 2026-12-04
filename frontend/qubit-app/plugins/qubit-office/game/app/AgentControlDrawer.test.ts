@@ -479,6 +479,7 @@ describe("agent controls are editable through the real update endpoint", () => {
     expect(post).toBeTruthy();
     expect(post?.body.owner).toBe(true);
     const changes = post?.body.changes;
+    expect(post?.body.expected_revision).toBe(1);
     expect(changes.model).toBe("model-z");
     expect(changes.reasoning_effort).toBe("low");
     expect(changes.max_tokens).toBe(2048);

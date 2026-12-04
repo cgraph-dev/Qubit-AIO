@@ -46,6 +46,7 @@ from .errors import (
     AGENT_PROVIDER_NOT_READY_CODE,
     AGENT_RATE_LIMITED_CODE,
     AGENT_REVOKED_CODE,
+    AGENT_EDIT_CONFLICT_CODE,
     AGENT_TOKEN_LIMIT_CODE,
     AGENT_TOOL_DENIED_CODE,
     AGENT_TOOL_UNKNOWN_CODE,
@@ -1679,22 +1680,32 @@ class AgentControlService:
         changes: Mapping[str, Any],
         idempotency_key: str,
         actor: str = "system",
+        expected_revision: Optional[int] = None,
     ) -> Agent:
         key = _text(idempotency_key, "idempotency key", max_len=300)
+        if expected_revision is not None and (type(expected_revision) is not int or expected_revision < 1):
+            raise BusinessError(BAD_INPUT_CODE, "expected_revision must be a positive integer")
         with self.store.transaction() as conn:
             row = self._require_agent(conn, tenant_id, agent_id)
             current = Agent.from_row(row)
-            fields = self._propose_update(current, changes)
-            request_hash = fingerprint(
-                {
-                    "action": "agent.update",
-                    "agent_id": agent_id,
-                    "fields": self._fields_payload(fields),
-                }
-            )
+            intent: dict[str, Any] = {"action": "agent.update", "agent_id": agent_id}
+            if expected_revision is None:
+                fields = self._propose_update(current, changes)
+                intent["fields"] = self._fields_payload(fields)
+            else:
+                fields = None
+                intent.update(changes=dict(changes), expected_revision=expected_revision)
+            request_hash = fingerprint(intent)
             replay = self._replay_operation(conn, tenant_id, key, request_hash)
             if replay is not None:
                 return Agent.from_dict(replay["agent"])
+            if fields is None:
+                if current.revision != expected_revision:
+                    raise BusinessError(
+                        AGENT_EDIT_CONFLICT_CODE,
+                        "This agent changed while you were editing. Reload the latest settings before saving again.",
+                    )
+                fields = self._propose_update(current, changes)
             _require_security_principal(
                 conn, tenant_id, fields["security_principal_id"]
             )
