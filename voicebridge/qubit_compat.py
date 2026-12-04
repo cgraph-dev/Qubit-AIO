@@ -20198,6 +20198,13 @@ def h_plugin_obsidian_note_get(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return got
 
 
+def h_plugin_obsidian_note_trash(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                 p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    from .obsidian_notes import trash_note
+
+    return trash_note(cfg, q, b)
+
+
 #: Legacy-brand tokens that must never be presented as a *current* Qubit API
 #: path in the served OpenAPI document. A compat alias carrying one of these
 #: still resolves on the wire, but is omitted from the /docs reference so no
@@ -20576,6 +20583,7 @@ _EXTRA_HANDLERS: Dict[str, Handler] = {
     "h_plugin_kanban_unlink": h_plugin_kanban_unlink,
     "h_plugin_obsidian_note_put": h_plugin_obsidian_note_put,
     "h_plugin_obsidian_note_get": h_plugin_obsidian_note_get,
+    "h_plugin_obsidian_note_trash": h_plugin_obsidian_note_trash,
     "h_plugin_obsidian_refresh": h_plugin_obsidian_refresh,
     "cron_pause": lambda cfg, q, b, p: _cron_mutate("pause", cfg, q, b, p),
     "cron_resume": lambda cfg, q, b, p: _cron_mutate("resume", cfg, q, b, p),
