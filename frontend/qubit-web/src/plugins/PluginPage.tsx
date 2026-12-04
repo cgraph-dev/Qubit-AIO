@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import {
   getPluginComponent,
@@ -8,10 +8,14 @@ import {
 import { useI18n } from "@/i18n";
 import { cn } from "@/lib/utils";
 import type { Translations } from "@/i18n/types";
+import { Button } from "@/sakuga/ui";
+import { ObsidianTrashDialog } from "./ObsidianTrashDialog";
 
 /** Renders a plugin tab once its bundle has called `register()`. */
 export function PluginPage({ name }: { name: string }) {
   const { t } = useI18n();
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [obsidianRevision, setObsidianRevision] = useState(0);
   // Subscribe in render (via useSyncExternalStore) so we never miss
   // `register()` if the script loads before a useEffect would run.
   const Component = useSyncExternalStore(
@@ -26,6 +30,18 @@ export function PluginPage({ name }: { name: string }) {
   );
 
   if (Component) {
+    if (name === "obsidian-memory") {
+      return (
+        <>
+          <div className="flex justify-end p-3">
+            <Button variant="outline" onClick={() => setTrashOpen(true)}>Move note to trash</Button>
+          </div>
+          <Component key={obsidianRevision} />
+          <ObsidianTrashDialog open={trashOpen} onClose={() => setTrashOpen(false)}
+            onMoved={() => setObsidianRevision((revision) => revision + 1)} />
+        </>
+      );
+    }
     return <Component />;
   }
 

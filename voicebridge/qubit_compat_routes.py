@@ -772,6 +772,7 @@ _r("PUT", r"/api/plugins/obsidian-memory/notes/(?P<name>.+)",
 _r("GET", r"/api/plugins/obsidian-memory/notes/(?P<name>.+)",
    "h_plugin_obsidian_note_get")
 _r("POST", r"/api/plugins/obsidian-memory/refresh", "h_plugin_obsidian_refresh")
+_r("POST", r"/api/plugins/obsidian-memory/trash", "h_plugin_obsidian_note_trash")
 # Discovery for the vendored plugin fleet. The existing
 # /api/dashboard/plugins response stays fixed to the Qubit overlay set; this
 # additive view reports the vendored manifests without changing that contract.
