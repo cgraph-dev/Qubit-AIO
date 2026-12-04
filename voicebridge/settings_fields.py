@@ -4,6 +4,24 @@ import math
 from typing import Any
 
 
+_VAULT_TOKEN_ENV_FIELDS = {
+    "secrets.bitwarden.access_token_env",
+    "secrets.onepassword.service_account_token_env",
+    "vault.onepassword.service_account_token_env",
+}
+
+
+def valid_vault_token_env_names(values: dict[str, Any]) -> bool:
+    fields = _VAULT_TOKEN_ENV_FIELDS.intersection(values)
+    if not fields:
+        return True
+    from agent.secret_sources.base import is_valid_env_name
+
+    return all(isinstance(value, str) and (
+        not value or value == value.strip() and is_valid_env_name(value)
+    ) for value in (values[key] for key in fields))
+
+
 def editable_schema(schema: Any) -> Any:
     from .qubit_compat import _is_secret_config_key
 
