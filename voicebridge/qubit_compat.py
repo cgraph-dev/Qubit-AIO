@@ -1545,7 +1545,7 @@ def _is_secret_config_key(key: str) -> bool:
         return False
     leaf = str(key).rsplit(".", 1)[-1].lower()
     return leaf in {
-        "password", "passwd", "secret", "token", "api_key", "apikey",
+        "password", "password_hash", "passwd", "secret", "token", "api_key", "apikey",
         "access_key", "private_key", "client_secret", "auth_token",
         "refresh_token", "bearer_token",
     } or leaf.endswith(("_password", "_secret", "_token", "_key"))
@@ -16961,6 +16961,10 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                          "Cron parallel jobs must be a non-negative whole number or blank.",
                          "GET /api/config/schema")
         values["cron.max_parallel_jobs"] = limit
+    from . import settings_fields
+    if not settings_fields.normalize_compression_timeout(values):
+        return _gate("BAD_CONFIG_VALUE", "Compression progress timeout must be a positive number or blank.",
+                     "GET /api/config/schema")
     if "local_runtime.detect_ports" in values:
         from . import qubit_runtime
 
@@ -17105,7 +17109,7 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     mistyped = []
     invalid_effort = []
     for key, value in values.items():
-        if key in ("cron.max_parallel_jobs", "agent.max_turns"):
+        if key in ("cron.max_parallel_jobs", "agent.max_turns", "auxiliary.compression.no_progress_timeout"):
             continue  # Already validated, including the unset value.
         if (key.startswith("auxiliary.") and key.endswith(".reasoning_effort")
                 and isinstance(value, str) and value.strip()):

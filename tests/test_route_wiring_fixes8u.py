@@ -78,6 +78,36 @@ def _json_body(raw):
 
 
 # ------------------------------------------------------------------ defect 1
+def test_editable_config_schema_matches_supported_controls(tmp_path, monkeypatch):
+    root = tmp_path / "runtime"
+    home = root / "profiles" / "work"
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("{}\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    route = "/agent/api/config"
+    try:
+        code, raw = _req(port, "GET", route + "/schema?profile=work")
+        full = _json_body(raw)["fields"]
+        assert code == 200 and "terminal.backend" in full and "dashboard.basic_auth.password_hash" in full
+        code, raw = _req(port, "GET", route + "/schema?profile=work&editable=1")
+        editable = _json_body(raw)["fields"]
+        assert code == 200 and "terminal.backend" not in editable
+        assert "dashboard.basic_auth.password_hash" not in editable
+        assert editable["agent.coding_context"]["options"] == ["auto", "focus", "on", "off"]
+        timeout = editable["auxiliary.compression.no_progress_timeout"]
+        assert timeout["type"] == "number" and timeout["nullable"] is True
+        key = "auxiliary.compression.no_progress_timeout"
+        def save(value):
+            return _req(port, "PUT", route + "?profile=work", {"config": {key: value}, "confirm": True})
+        assert save(90)[0] == 200
+        code, raw = save(0)
+        assert code == 403 and _json_body(raw)["code"] == "BAD_CONFIG_VALUE"
+        assert save(None)[0] == 200
+    finally:
+        ui.stop()
+
+
 def test_config_draft_blocks_a_stale_field_before_staging(tmp_path, monkeypatch):
     root = tmp_path / "runtime"
     home = root / "profiles" / "work"
