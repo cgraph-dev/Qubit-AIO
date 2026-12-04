@@ -355,6 +355,10 @@ def test_ops_run_and_confirm_share_one_canonical_path(tmp_path, monkeypatch):
 
     # Malformed bodies are typed consistently on both surfaces.
     assert HC.ops_run_request(cfg, {})["code"] == "MALFORMED"
+    assert HC.ops_run_request(cfg, [])["code"] == "MALFORMED"
+    for argument in (["fixture"], {"profile": "fixture"}):
+        code, out = HC.h_ops_run(cfg, {}, {"id": "kanban_list", "args": {"profile": argument}}, {})
+        assert code == 400 and out["code"] == "MALFORMED", (code, out)
     assert HC.ops_confirm_request(cfg, {})["code"] == "MALFORMED"
     code, out = HC.h_ops_run(cfg, {}, {}, {})
     assert code == 400 and out["code"] == "MALFORMED", (code, out)

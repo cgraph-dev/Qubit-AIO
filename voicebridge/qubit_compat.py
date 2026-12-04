@@ -7950,6 +7950,8 @@ def ops_run_request(cfg: Any, body: Dict[str, Any]) -> Dict[str, Any]:
     envelope to its own wire shape (audit ``finding.same_path_dup_8``).
     """
     from . import dashboard_ops as OPS
+    if not isinstance(body, dict):
+        return {"state": "failed", "code": "MALFORMED", "detail": "body must be an object"}
     op_id = str(body.get("id", "") or "").strip()
     if not op_id:
         return {"state": "failed", "code": "MALFORMED",
@@ -7960,6 +7962,8 @@ def ops_run_request(cfg: Any, body: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(raw_args, dict):
         return {"state": "failed", "code": "MALFORMED",
                 "detail": "args must be an object"}
+    if any(isinstance(value, (dict, list)) for value in raw_args.values()):
+        return {"state": "failed", "code": "MALFORMED", "detail": "operation arguments must be scalar values"}
     args = {k: v for k, v in raw_args.items()
             if isinstance(v, (str, int, float, bool))}
     out = OPS.run_op(cfg, op_id, args, actor="dashboard:user",

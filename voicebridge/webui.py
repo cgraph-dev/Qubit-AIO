@@ -5520,6 +5520,9 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 # are implemented once (audit finding.same_path_dup_8).
                 if path == "/api/ops/run":
                     out = HC.ops_run_request(cfg, body)
+                    if out.get("code") == "MALFORMED":
+                        self._json(out, 400)
+                        return
                 elif path == "/api/ops/confirm":
                     out = HC.ops_confirm_request(cfg, body)
                 elif path == "/api/approvals/respond":
