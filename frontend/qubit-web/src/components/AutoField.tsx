@@ -28,6 +28,13 @@ function formatScalar(value: unknown): string {
   return JSON.stringify(value);
 }
 
+const MODEL_GATE_OPTIONS = [
+  { value: "auto", label: "Automatic" },
+  { value: "on", label: "All models" },
+  { value: "off", label: "Off" },
+  { value: "models", label: "Specific models" },
+];
+
 function NestedValueEditor({
   fieldKey,
   value,
@@ -115,6 +122,33 @@ export function AutoField({
   // an accessible name (the Label previously had no htmlFor and controls had
   // no id / aria-label — screen readers announced bare "edit"/"switch").
   const fieldId = `cfg-${schemaKey.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+
+  if (schema.type === "model_gate") {
+    const raw = formatScalar(value);
+    const custom = Array.isArray(value) || raw.startsWith("models:");
+    const aliases = raw.toLowerCase();
+    const mode = custom ? "models"
+      : ["true", "always", "yes", "on"].includes(aliases) ? "on"
+      : ["false", "never", "no", "off"].includes(aliases) ? "off"
+      : "auto";
+    return (
+      <div className="grid gap-1.5">
+        <Label htmlFor={fieldId} className="text-sm">{label}</Label>
+        <FieldHint schema={schema} schemaKey={schemaKey} />
+        <Select id={fieldId} label={label} value={mode} options={MODEL_GATE_OPTIONS}
+          onChange={(next) => onChange(next === "models" ? "models:" : next)} />
+        {custom && (
+          <Input
+            label={`${label} model names`}
+            value={Array.isArray(value) ? value.filter((name) => typeof name === "string").join(", ") : raw.slice(7)}
+            onChange={(next) => onChange(`models:${next}`)}
+            placeholder="Comma-separated model names or fragments"
+            className="qsk-field"
+          />
+        )}
+      </div>
+    );
+  }
 
   if (isRecord(value) || (Array.isArray(value) && value.some((item) => isRecord(item)))) {
     return (
