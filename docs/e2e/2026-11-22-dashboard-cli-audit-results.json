@@ -10840,5 +10840,39 @@
       "gateway_pid_unchanged": true
     },
     "checklist": "23 of 30 complete. Broader profile, workspace, agent and Operations coverage in item 19 remains open."
+  },
+  "agent_and_computer_workspace_previews_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "12391b75eb67a7d09cebcf271e694db0f933c8fb",
+    "checklist_row": 19,
+    "baseline": "Both workspace views expected a flat file response although the live handler returned a nested file record. A late response could replace the currently selected file's contents.",
+    "scope": "Real authenticated Agent Workspace, Computer Files, and Agents pages in Chromium. The fixture used registered project files and delayed the first response after its canonical read. Computer Files ran at 390 CSS pixels.",
+    "agent_workspace_chromium": {
+      "workspace_recent_preview_preserved": true,
+      "workspace_first_request_aborted": true,
+      "truncated_notice_visible": true,
+      "agents_roster_refreshed": true
+    },
+    "computer_workspace_chromium": {
+      "computer_back_aborts_preview": true,
+      "computer_next_preview_preserved": true,
+      "width": 390,
+      "horizontal_overflow": false
+    },
+    "delayed_native_reads_completed": 2,
+    "focused_frontend_tests_passed": 82,
+    "focused_backend_tests_passed": 2,
+    "deployment": {
+      "local_source_head": "ef873ece7312c7e93167d72f0488b40fb00f926c",
+      "health_http": 200,
+      "gateway_pid": 2659,
+      "served_asset": "AgentWorkspacePage-CaeK7vPV.js",
+      "asset_bytes_match_build": true,
+      "agent_workspace_http": 200,
+      "computer_http": 200,
+      "computer_asset": "ComputerWorkspacePage-D2TWONgX.js",
+      "computer_asset_bytes_match": true
+    },
+    "checklist": "23 of 30 complete. The workspace preview and roster refresh have browser evidence. Agent management and broader profile ownership checks remain open."
   }
 }
