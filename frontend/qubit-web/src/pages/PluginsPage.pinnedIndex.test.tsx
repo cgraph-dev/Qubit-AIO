@@ -12,6 +12,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { brandText } from "@/lib/catalog-brand";
+import { ProfileContext } from "@/contexts/profile-context";
 import "./sakuga-test-dom";
 import { typeIntoSakuga } from "@qubit/shared/sakuga";
 
@@ -111,7 +112,7 @@ async function waitFor(cond: () => boolean, timeoutMs = 5000) {
   }
 }
 
-async function renderPage() {
+async function renderPage(initialProfile = "") {
   const [{ default: PluginsPage }, { I18nProvider }] = await Promise.all([
     import("./PluginsPage"),
     import("@/i18n"),
@@ -119,14 +120,22 @@ async function renderPage() {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  const ui: ReactNode = (
-    <I18nProvider>
-      <MemoryRouter initialEntries={["/plugins"]}>
-        <PluginsPage />
-      </MemoryRouter>
-    </I18nProvider>
-  );
-  await act(async () => root.render(ui));
+  const renderProfile = (profile: string) => {
+    const ui: ReactNode = (
+      <I18nProvider>
+        <MemoryRouter initialEntries={["/plugins"]}>
+          <ProfileContext.Provider
+            value={{ profile, currentProfile: "default", profiles: ["default", "work", "sibling"], setProfile: () => {} }}
+          >
+            <PluginsPage />
+          </ProfileContext.Provider>
+        </MemoryRouter>
+      </I18nProvider>
+    );
+    return act(async () => root.render(ui));
+  };
+  await renderProfile(initialProfile);
+  return renderProfile;
 }
 
 beforeEach(() => {
@@ -298,12 +307,34 @@ describe("PluginsPage curated pinned index", () => {
     expect(apiMocks.installAgentPluginFromIndex).toHaveBeenCalledWith(
       "hermes-media-studio",
       PINNED_REF,
+      "",
     );
     // The real install resolves: success toast names the entry; the catalog
     // reloads instead of showing a refusal.
     await waitFor(
       () => document.body.textContent?.includes("Media Studio installed") === true,
     );
+  });
+
+  it("keeps a pending install in its original profile and refreshes the selected index", async () => {
+    let finishInstall!: (value: { ok: boolean }) => void;
+    apiMocks.installAgentPluginFromIndex.mockReturnValue(new Promise((resolve) => {
+      finishInstall = resolve;
+    }));
+    const renderProfile = await renderPage("work");
+    const section = () => container.querySelector('[data-testid="plugin-pinned-index-section"]');
+    await waitFor(() => section()?.textContent?.includes("Media Studio") === true);
+    expect(apiMocks.getPluginCatalog).toHaveBeenCalledWith({ profile: "work" });
+    await act(async () => section()?.querySelector<HTMLElement>("button, sakuga-button")?.click());
+    expect(apiMocks.installAgentPluginFromIndex).toHaveBeenCalledWith("hermes-media-studio", PINNED_REF, "work");
+    await renderProfile("sibling");
+    await waitFor(() => section()?.textContent?.includes("sibling") === true);
+    await waitFor(() => apiMocks.getPluginCatalog.mock.calls.some(([params]) => params.profile === undefined));
+    apiMocks.getPluginCatalog.mockClear();
+    await act(async () => finishInstall({ ok: true }));
+    await waitFor(() => document.body.textContent?.includes("Media Studio installed in work") === true);
+    expect(apiMocks.getPluginCatalog.mock.calls).toEqual([[{ profile: "sibling" }]]);
+    expect(section()?.textContent).toContain("sibling");
   });
 
   it("surfaces a typed install failure in the error toast, not success", async () => {
