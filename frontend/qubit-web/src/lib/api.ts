@@ -1974,6 +1974,7 @@ export const api = {
     content: string,
     profile = getManagementProfile() || "current",
     confirm?: (detail: string) => boolean | Promise<boolean>,
+    expectedRevision?: string,
   ) =>
     runMutationWithConfirm(
       () =>
@@ -1984,6 +1985,7 @@ export const api = {
             name,
             content,
             profile: profile || "current",
+            expected_revision: expectedRevision,
           }),
         }),
       confirm,
@@ -4667,6 +4669,7 @@ export interface SkillContent {
   name: string;
   content: string;
   path: string;
+  revision?: string;
 }
 
 export interface SkillWriteResult {

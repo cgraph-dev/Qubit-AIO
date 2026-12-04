@@ -1000,10 +1000,10 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
                 return HC.h_skills_toggle(
                     cfg, query, {"confirm": True, "name": sid, "enabled": staged.get("enabled")}, {})
             if action == "skills_update":
-                return HC.skill_update(
-                    cfg, query, {"confirm": True, "skill_id": sid,
-                              "content": str(staged.get("content", ""))},
-                    {"id": sid})
+                body = {"confirm": True, "skill_id": sid, "content": str(staged.get("content", ""))}
+                if "expected_revision" in staged:
+                    body["expected_revision"] = staged["expected_revision"]
+                return HC.skill_update(cfg, query, body, {"id": sid})
             return HC.skill_delete(
                 cfg, query, {"confirm": True, "skill_id": sid, "name": sid}, {})
         return _run
