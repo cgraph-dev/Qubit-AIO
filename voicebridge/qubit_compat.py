@@ -17148,6 +17148,15 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     runtime_path = (home or runtime_home_for_cfg(cfg)) / "config.yaml"
     revision = approved_revision
     cid = str(b.get("confirmation_id") or q.get("confirmation_id") or "").strip()
+    versions = b.get("field_versions")
+    draft_revision = None
+    if "field_versions" in b and not cid:
+        if not isinstance(versions, dict):
+            return 400, {"ok": False, "code": "MALFORMED", "detail": "Invalid settings draft version."}
+        layers = config_approval.draft_layers(cfg, home)
+        if config_approval.changed_draft_fields(layers, values, versions):
+            return config_approval.conflict()
+        draft_revision = config_approval.revision(layers, values)
     existing = False
     if cid:
         from .dashboard_ops import _journal
@@ -17161,9 +17170,10 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
             )
             if existing:
                 revision = recorded.get("field_revision")
-    if not existing and (cid or not (_truthy(b.get("confirm")) or _truthy(q.get("confirm")))):
-        overrides = {} if home is not None else _load_json_store(_config_overrides_read_path(cfg))
-        revision = config_approval.field_revision(runtime_path, values, overrides)
+    if not existing and revision is None:
+        revision = draft_revision
+        if revision is None and (cid or not (_truthy(b.get("confirm")) or _truthy(q.get("confirm")))):
+            revision = config_approval.revision(config_approval.draft_layers(cfg, home), values)
     if revision is not None:
         staged = {"config": values, "profile": profile, "field_revision": revision}
     guard = _compat_confirm(

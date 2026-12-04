@@ -78,6 +78,41 @@ def _json_body(raw):
 
 
 # ------------------------------------------------------------------ defect 1
+def test_config_draft_blocks_a_stale_field_before_staging(tmp_path, monkeypatch):
+    root = tmp_path / "runtime"
+    home = root / "profiles" / "work"
+    home.mkdir(parents=True)
+    path = home / "config.yaml"
+    path.write_text("agent:\n  max_turns: 30\nbrowser:\n  headed: false\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    route = "/agent/api/config?profile=work"
+    try:
+        code, raw = _req(port, "GET", route + "&draft=1")
+        draft = _json_body(raw)
+        assert code == 200 and draft["config"]["agent"]["max_turns"] == 30
+        assert "webui.token" not in draft["field_versions"]
+        path.write_text("agent:\n  max_turns: 52\nbrowser:\n  headed: false\n")
+        code, raw = _req(port, "PUT", route, {
+            "config": {"agent": {"max_turns": 41}},
+            "field_versions": {"agent.max_turns": draft["field_versions"]["agent.max_turns"]},
+        })
+        assert code == 409 and _json_body(raw)["code"] == "CONFIG_EDIT_CONFLICT"
+        assert not _json_body(raw).get("confirmation_id")
+        patch = {
+            "config": {"browser": {"headed": True}},
+            "field_versions": {"browser.headed": draft["field_versions"]["browser.headed"]},
+        }
+        code, raw = _req(port, "PUT", route, patch)
+        assert code == 409 and _json_body(raw)["code"] == "CONFIRM_REQUIRED"
+        code, raw = _req(port, "PUT", route, {**patch, "confirmation_id": _json_body(raw)["confirmation_id"]})
+        assert code == 200 and _json_body(raw)["ok"]
+        record = _json_body(_req(port, "GET", route)[1])
+        assert record["agent"]["max_turns"] == 52 and record["browser"]["headed"] is True
+    finally:
+        ui.stop()
+
+
 def test_all_agent_writes_reach_compat_not_bare_404(tmp_path, monkeypatch):
     ui, port = _live(tmp_path, monkeypatch)
     try:

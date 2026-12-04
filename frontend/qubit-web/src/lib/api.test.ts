@@ -669,6 +669,23 @@ describe("api.createSkill", () => {
 });
 
 describe("api.saveConfig / api.powerAction / api.getPowerStatus", () => {
+  it("loads a draft and preserves its field version through approval", async () => {
+    const config = { browser: { headed: false } };
+    const versions = { "browser.headed": "a".repeat(64) };
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({ config, field_versions: versions, missing_version: "b".repeat(64) }, 200))
+      .mockResolvedValueOnce(jsonResponse(confirmEnvelope("settings-draft"), 409))
+      .mockResolvedValueOnce(jsonResponse({ ok: true }, 200));
+    vi.stubGlobal("fetch", fetchMock);
+    const draft = await api.getConfigDraft("work");
+    expect(draft.config).toEqual(config);
+    expect(fetchMock.mock.calls[0][0]).toBe("/agent/api/config?draft=1&profile=work");
+    await api.saveConfig({ browser: { headed: true } }, "work", false, () => true, draft.field_versions);
+    for (const [, init] of fetchMock.mock.calls.slice(1)) {
+      expect(JSON.parse(String(init?.body)).field_versions).toEqual(versions);
+    }
+  });
+
   it("saveConfig stages then confirms when the backend requires it", async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

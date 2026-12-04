@@ -34,7 +34,7 @@ import {
   FolderTree,
   RefreshCw,
 } from "lucide-react";
-import { api, ConfirmRequiredError } from "@/lib/api";
+import { api, ConfirmRequiredError, type ConfigDraft } from "@/lib/api";
 import { ProfileContext } from "@/contexts/profile-context";
 import { getNestedValue, setNestedValue } from "@/lib/nested";
 import { useToast } from "@nous-research/ui/hooks/use-toast";
@@ -146,6 +146,19 @@ function configChanges(
   return changes;
 }
 
+function changedFieldVersions(changes: Record<string, unknown>, draft: ConfigDraft) {
+  const versions: Record<string, string> = Object.create(null);
+  function collect(record: Record<string, unknown>, prefix: string) {
+    for (const [name, value] of Object.entries(record)) {
+      const path = prefix + name;
+      if (isSettingsRecord(value)) collect(value, `${path}.`);
+      else versions[path] = draft.field_versions[path] ?? draft.missing_version;
+    }
+  }
+  collect(changes, "");
+  return versions;
+}
+
 export default function ConfigPage() {
   const { profile } = useContext(ProfileContext);
   return <ProfileSettings key={profile} profile={profile || "current"} />;
@@ -163,6 +176,7 @@ function ProfileSettings({ profile }: { profile: string }) {
   );
   const [saving, setSaving] = useState(false);
   const savedConfig = useRef<Record<string, unknown>>({});
+  const savedDraft = useRef<ConfigDraft | null>(null);
   const mounted = useRef(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [configPath, setConfigPath] = useState<string | null>(null);
@@ -237,14 +251,15 @@ function ProfileSettings({ profile }: { profile: string }) {
   useEffect(() => {
     let live = true;
     setLoadError(null);
-    Promise.all([api.getConfig(profile), api.getSchema(profile), api.getDefaults(profile)])
-      .then(([nextConfig, resp, nextDefaults]) => {
+    Promise.all([api.getConfigDraft(profile), api.getSchema(profile), api.getDefaults(profile)])
+      .then(([draft, resp, nextDefaults]) => {
         if (!live) return;
         // The Plugins page owns memory-provider selection.
         const fields = { ...resp.fields } as Record<string, Record<string, unknown>>;
         delete fields["memory.provider"];
-        savedConfig.current = nextConfig;
-        setConfig(nextConfig);
+        savedDraft.current = draft;
+        savedConfig.current = draft.config;
+        setConfig(draft.config);
         setSchema(fields);
         setCategoryOrder(resp.category_order ?? []);
         setDefaults(nextDefaults);
@@ -357,12 +372,14 @@ function ProfileSettings({ profile }: { profile: string }) {
     });
 
   const commitConfig = async (next: Record<string, unknown>) => {
+    const baseline = savedDraft.current;
+    if (!baseline) throw new Error("Load settings before saving.");
     let declined = false;
     try {
       const result = await api.saveConfig(next, profile, false, async (detail) => {
         declined = !(await confirmAction("save", detail));
         return !declined;
-      });
+      }, changedFieldVersions(next, baseline));
       if (result?.applied_to_home === false) {
         throw new Error("Settings were saved for this dashboard. The runtime configuration write failed.");
       }
@@ -406,7 +423,9 @@ function ProfileSettings({ profile }: { profile: string }) {
       if (!(await commitConfig(changes))) return;
       setRestartNeeded(true);
       try {
-        const persisted = await api.getConfig(profile);
+        const draft = await api.getConfigDraft(profile);
+        const persisted = draft.config;
+        savedDraft.current = draft;
         savedConfig.current = persisted;
         setConfig((current) => current ? configChanges(current, config, persisted) : persisted);
         showToast(t.config.configSaved, "success");
@@ -422,7 +441,9 @@ function ProfileSettings({ profile }: { profile: string }) {
       }
       if (code === "CONFIG_NO_FIELDS") {
         try {
-          const persisted = await api.getConfig(profile);
+          const draft = await api.getConfigDraft(profile);
+          const persisted = draft.config;
+          savedDraft.current = draft;
           savedConfig.current = persisted;
           setConfig((current) => current ? configChanges(current, config, persisted) : persisted);
         } catch {
@@ -514,7 +535,9 @@ function ProfileSettings({ profile }: { profile: string }) {
         // unknown keys, so an optimistic setConfig(imported) can disagree
         // with the next refresh.
         try {
-          const persisted = await api.getConfig(profile);
+          const draft = await api.getConfigDraft(profile);
+          const persisted = draft.config;
+          savedDraft.current = draft;
           savedConfig.current = persisted;
           setConfig(persisted);
           showToast(t.config.configImported, "success");
