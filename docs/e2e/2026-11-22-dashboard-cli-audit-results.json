@@ -10487,5 +10487,73 @@
       "asset_bytes_match_build": true
     },
     "checklist": "23 of 30 complete. Item 15 remains open for remaining editable fields and live external-vault evidence."
+  },
+  "config_model_guidance_and_profile_controls_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "10bb80386e6be11a166ecb8d8b44c7c42d43911e",
+    "checklist_row": 15,
+    "baseline": "The Config writer inferred all three agent guidance settings were strings and refused their supported Boolean and model-list values.",
+    "scope": "Authenticated dashboard saves with field versions and exact approvals in disposable default and named profiles. Independent native CLI read-back and runtime policy functions. No provider turns, plugin execution, desktop actions, or telemetry publication.",
+    "fields_verified_in_both_profiles": [
+      "agent.execution_guidance",
+      "agent.intent_ack_continuation",
+      "agent.tool_use_enforcement",
+      "computer_use.no_overlay",
+      "plugins.isolation",
+      "security.redact_secrets",
+      "telemetry.shared_metrics.enabled",
+      "telemetry.shared_metrics.send",
+      "toolsets"
+    ],
+    "verification": {
+      "verified": [
+        "agent.execution_guidance",
+        "agent.intent_ack_continuation",
+        "agent.tool_use_enforcement",
+        "computer_use.no_overlay",
+        "plugins.isolation",
+        "security.redact_secrets",
+        "telemetry.shared_metrics.enabled",
+        "telemetry.shared_metrics.send",
+        "toolsets"
+      ],
+      "profile_pairs": {
+        "default": 9,
+        "work": 9
+      },
+      "sibling_unchanged": true,
+      "full_schema": 915,
+      "editable_schema": 854,
+      "agent_filters_match_only_configured_models": true,
+      "bad_guidance_inputs_refused": true,
+      "plugin_host_policy_resolved": true,
+      "overlay_preference_resolved": true,
+      "only_selected_toolset_resolved": true,
+      "local_redaction_exercised": true,
+      "telemetry_disabled_in_fixture": true
+    },
+    "coverage": {
+      "full_schema": 915,
+      "editable_schema": 854,
+      "verified_editable_fields": 815,
+      "remaining_editable_fields": 39
+    },
+    "chromium": {
+      "typed_list_saved": true,
+      "exact_approval_dialog": true,
+      "saved_list_reloaded": true
+    },
+    "backend_tests_passed": 57,
+    "native_agent_tests_passed": 7,
+    "frontend_tests_passed": 97,
+    "deployment": {
+      "local_source_head": "0acc583787a6d4fa168431dda5fc5c8919e14e92",
+      "config_http": 200,
+      "health_http": 200,
+      "gateway_pid": 2888,
+      "served_asset": "ConfigPage-DsSHsYR-.js",
+      "asset_bytes_match_build": true
+    },
+    "checklist": "23 of 30 complete. Item 15 remains open for remaining editable fields and live external-vault evidence."
   }
 }
