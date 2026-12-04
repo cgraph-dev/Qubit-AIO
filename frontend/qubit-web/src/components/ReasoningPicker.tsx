@@ -9,9 +9,7 @@
  *
  * Storage: the effort persists to config.yaml at `agent.reasoning_effort`
  * (the same key the TUI's `/reasoning <level>` command and the desktop radio
- * write). We read the whole config and write it back — the established
- * single-key pattern on the dashboard (see ConfigPage) — so the value lands in
- * the config the agent boots a fresh chat from. As with the model picker, the
+ * write). The picker submits only the reasoning field. As with the model picker, the
  * running chat session adopts the change on the next `/new` or page reload;
  * we surface that hint rather than forcing a reload here.
  *
@@ -77,20 +75,8 @@ export function ReasoningPicker({
       const prev = effort;
       setEffort(next); // optimistic
       setSaving(true);
-      // Read-modify-write the whole config — the dashboard's single-key save
-      // pattern — so we never clobber sibling keys. `saveConfig` PUTs the full
-      // object the agent boots from.
       void api
-        .getConfig(profile)
-        .then((cfg) => {
-          const base = (cfg ?? {}) as Record<string, unknown>;
-          const agent =
-            base.agent && typeof base.agent === "object"
-              ? { ...(base.agent as Record<string, unknown>) }
-              : {};
-          agent.reasoning_effort = next;
-          return api.saveConfig({ ...base, agent }, profile);
-        })
+        .saveConfig({ agent: { reasoning_effort: next } }, profile || "current")
         .then(() => {
           onChanged?.(next);
         })

@@ -895,7 +895,7 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
                 body["config"] = payload["config"]
             elif payload:
                 body["config"] = dict(payload)
-            return HC.config_save(cfg, query, body, {})
+            return HC.config_save(cfg, query, body, {}, approved_revision=payload.get("field_revision"))
         return _run
     if action in ("sessions.prune", "sessions.bulk_delete", "sessions.delete_empty", "sessions.delete"):
         def _run(cfg: Any, payload: Dict[str, Any]) -> Any:
