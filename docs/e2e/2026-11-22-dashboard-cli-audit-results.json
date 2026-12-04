@@ -10555,5 +10555,77 @@
       "asset_bytes_match_build": true
     },
     "checklist": "23 of 30 complete. Item 15 remains open for remaining editable fields and live external-vault evidence."
+  },
+  "config_approval_policy_and_list_entry_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "b43aa1f57b312ec69b114059df4510d96c17b469",
+    "checklist_row": 15,
+    "baseline": "Chromium collapsed typed comma-separated protected file patterns into one value. Smart approval policy was shown in a single-line input.",
+    "scope": "Authenticated dashboard saves with field versions and exact approvals in disposable default and named profiles. Independent CLI reads, approval policy resolution, and a synthetic unavailable approval transport. No commands were executed through the tested approvals and no live channel provider was contacted.",
+    "fields_verified_in_both_profiles": [
+      "approvals.cron_mode",
+      "approvals.destructive_slash_confirm",
+      "approvals.mcp_reload_confirm",
+      "approvals.single_query_mode",
+      "approvals.smart_policy",
+      "approvals.unattended_mode",
+      "security.acked_advisories",
+      "security.allow_data_training_tiers_noninteractive",
+      "security.approval.transport",
+      "security.approval.transport_fallback",
+      "security.protected_instruction_files"
+    ],
+    "verification": {
+      "verified": [
+        "approvals.cron_mode",
+        "approvals.destructive_slash_confirm",
+        "approvals.mcp_reload_confirm",
+        "approvals.single_query_mode",
+        "approvals.smart_policy",
+        "approvals.unattended_mode",
+        "security.acked_advisories",
+        "security.allow_data_training_tiers_noninteractive",
+        "security.approval.transport",
+        "security.approval.transport_fallback",
+        "security.protected_instruction_files"
+      ],
+      "profile_pairs": {
+        "default": 11,
+        "work": 11
+      },
+      "sibling_unchanged": true,
+      "full_schema": 915,
+      "editable_schema": 854,
+      "unattended_approval_modes_resolved_to_deny": true,
+      "missing_approval_transport_failed_closed": true,
+      "protected_instruction_edits_require_approval": true,
+      "multiline_smart_policy_resolved": true,
+      "mcp_reload_confirmation_resolved": true,
+      "advisory_acknowledgement_cleared": true
+    },
+    "coverage": {
+      "full_schema": 915,
+      "editable_schema": 854,
+      "verified_editable_fields": 826,
+      "remaining_editable_fields": 28
+    },
+    "chromium": {
+      "typed_patterns_saved": true,
+      "exact_approval_dialog": true,
+      "saved_list_reloaded": true,
+      "multiline_policy_saved": true,
+      "saved_patterns_reached_native_guard": true
+    },
+    "frontend_tests_passed": 98,
+    "native_approval_and_protection_tests_passed": 47,
+    "deployment": {
+      "local_source_head": "2138f5bcd8913792e40491a29e50a4ca866fed60",
+      "config_http": 200,
+      "health_http": 200,
+      "gateway_pid": 2888,
+      "served_asset": "ConfigPage-B_62yGIL.js",
+      "asset_bytes_match_build": true
+    },
+    "checklist": "23 of 30 complete. Item 15 remains open for remaining editable fields and live external-vault evidence."
   }
 }
