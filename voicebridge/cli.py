@@ -3345,7 +3345,7 @@ def build_parser() -> argparse.ArgumentParser:
     exp_snap.add_argument("--out", type=Path, default=None)
 
     export = add("export-state", help="encrypt + export portable state (memory/lessons/reports/config/model)")
-    fi = add("files", help="Scoped project-folder inspection (read-only; project roots only)")
+    fi = add("files", help="Inspect and manage files inside approved project folders")
     fi_sub = fi.add_subparsers(dest="files_command")
     fi_list = fi_sub.add_parser("list", parents=[common],
                                 help="list a project folder (read-only)")
@@ -3376,6 +3376,16 @@ def build_parser() -> argparse.ArgumentParser:
                              help="absolute file path inside a project folder")
     fi_rollback.add_argument("--backup", default="")
     fi_rollback.add_argument("--confirm", action="store_true")
+    fi_delete = fi_sub.add_parser(
+        "delete", parents=[common], help="archive a file or folder from an approved project")
+    fi_delete.add_argument("target", help="path inside an approved project folder")
+    fi_delete.add_argument("--recursive", action="store_true", help="allow a nonempty folder")
+    fi_delete.add_argument("--confirm", action="store_true")
+    fi_restore = fi_sub.add_parser(
+        "restore", parents=[common], help="restore a file or folder from a Qubit delete archive")
+    fi_restore.add_argument("archive", help="archived_to path from the delete receipt")
+    fi_restore.add_argument("--target", default="", help="restore to another path inside an approved project")
+    fi_restore.add_argument("--confirm", action="store_true")
     gi = add("git", help="Scoped read-only git inspection (status/log/diff/show; no writes, no network)")
     gi_sub = gi.add_subparsers(dest="git_command")
     gi_status = gi_sub.add_parser("status", parents=[common],
@@ -11310,12 +11320,7 @@ def _cmd_device(cfg, args) -> int:
 
 
 def _cmd_files(cfg, args) -> int:
-    """qubit files list|read|inspect — scoped project-folder inspection.
-
-    Read-only. Every path must resolve inside a project-registered
-    folder; escapes, specials, oversized/binary files, and secrets are
-    refused or redacted with typed codes.
-    """
+    """Inspect, patch, archive, or restore files under the registered project scope."""
     import json as _json
     from . import files as FI
     from . import file_patch as FP
@@ -11341,6 +11346,18 @@ def _cmd_files(cfg, args) -> int:
                 cfg, args.target, backup=getattr(args, "backup", "") or None,
                 requested_by="cli:user",
                 confirmed=bool(getattr(args, "confirm", False)))
+        elif cmd in ("delete", "restore"):
+            try:
+                # Serialize delete receipts and restores with dashboard file mutations.
+                with FP.file_approval_lock(cfg):
+                    if cmd == "delete":
+                        out = FP.delete_path(cfg, args.target, requested_by="cli:user",
+                                             confirmed=args.confirm, recursive=args.recursive)
+                    else:
+                        out = FP.restore_deleted(cfg, args.archive, target_path=args.target,
+                                                  requested_by="cli:user", confirmed=args.confirm)
+            except TimeoutError:
+                raise FP.FilePatchError(FP.IO_CODE, "file operations are busy; retry shortly") from None
         elif cmd == "inspect":
             out = FI.inspect(cfg, getattr(args, "path", "") or "")
         else:
@@ -11354,8 +11371,10 @@ def _cmd_files(cfg, args) -> int:
                                       if isinstance(exc, FI.FilesError)
                                       else FP.redact_spec(exc.detail))[:300],
                            "owner": "qubit-policy",
-                           "rollback": "nothing written on refusal; a prior "
-                                       "patch is reversible with files rollback"},
+                           "rollback": ("use the delete receipt with files restore"
+                                        if cmd in ("delete", "restore") else
+                                        "nothing written on refusal; a prior "
+                                        "patch is reversible with files rollback")},
                           indent=2))
         return 2
 
