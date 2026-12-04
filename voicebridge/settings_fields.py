@@ -9,11 +9,14 @@ _VAULT_TOKEN_ENV_FIELDS = {
     "secrets.onepassword.service_account_token_env",
     "vault.onepassword.service_account_token_env",
 }
-MODEL_GATE_FIELDS = {
+_MODEL_GATE_FIELDS = {
     "agent.execution_guidance",
     "agent.intent_ack_continuation",
     "agent.tool_use_enforcement",
 }
+_DISCORD_GUILD_FIELD = "discord.dm_role_auth_guild"
+_DISCORD_ACTIONS_FIELD = "discord.server_actions"
+TYPED_SETTING_FIELDS = _MODEL_GATE_FIELDS | {_DISCORD_GUILD_FIELD, _DISCORD_ACTIONS_FIELD}
 _MODEL_GATE_MODES = {"auto", "true", "always", "yes", "on", "false", "never", "no", "off"}
 
 
@@ -35,7 +38,7 @@ def editable_schema(schema: Any) -> Any:
         return schema
     fields = {
         key: value for key, value in schema["fields"].items()
-        if key not in {"terminal", "memory.provider", "gateway.multiplex_profiles"}
+        if key not in {"terminal", "memory.provider", "gateway.multiplex_profiles", "discord.allow_any_attachment"}
         and not key.startswith("terminal.")
         and not _is_secret_config_key(key)
     }
@@ -83,8 +86,8 @@ def normalize_gateway_service_choice(values: dict[str, Any]) -> bool:
     return choice in (None, "install", "decline")
 
 
-def normalize_model_gates(values: dict[str, Any]) -> bool:
-    for key in MODEL_GATE_FIELDS.intersection(values):
+def _normalize_model_gates(values: dict[str, Any]) -> bool:
+    for key in _MODEL_GATE_FIELDS.intersection(values):
         value = values[key]
         if isinstance(value, str):
             value = value.strip()
@@ -100,3 +103,30 @@ def normalize_model_gates(values: dict[str, Any]) -> bool:
             return False
         values[key] = value
     return True
+
+
+def normalize_profile_fields(values: dict[str, Any]) -> str | None:
+    if not _normalize_model_gates(values):
+        return "Model guidance expects auto, on, off, or a list of model names."
+    if not valid_vault_token_env_names(values):
+        return "Enter an environment variable name for the vault token, or leave it blank."
+    if _DISCORD_GUILD_FIELD in values:
+        guild = values[_DISCORD_GUILD_FIELD]
+        if guild is None:
+            guild = ""
+        elif type(guild) is int:
+            guild = str(guild)
+        if not isinstance(guild, str):
+            return "The Discord DM role guild must be a decimal ID or blank."
+        guild = guild.strip()
+        if guild and not (guild.isascii() and guild.isdigit()):
+            return "The Discord DM role guild must be a decimal ID or blank."
+        values[_DISCORD_GUILD_FIELD] = guild.lstrip("0")
+    if _DISCORD_ACTIONS_FIELD in values:
+        actions = values[_DISCORD_ACTIONS_FIELD]
+        if actions is None:
+            values[_DISCORD_ACTIONS_FIELD] = ""
+        elif not (isinstance(actions, str) or isinstance(actions, list)
+                  and all(isinstance(action, str) and action.strip() for action in actions)):
+            return "Discord server actions must be a comma-separated string or a list of action names."
+    return None
