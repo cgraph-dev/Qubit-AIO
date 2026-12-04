@@ -7729,12 +7729,14 @@ def h_env(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     try:
         home = settings_profile_home(cfg, q)
         with env_store.profile_scope(home):
-            return _env_inventory(cfg, include_listener_providers=home is None)
+            return _env_inventory(cfg, include_listener_providers=home is None,
+                                  include_revisions=q.get("revisions") == "1")
     except Exception as exc:
         return _settings_profile_error(exc)
 
 
-def _env_inventory(cfg: Any, *, include_listener_providers: bool) -> Tuple[int, Dict[str, Any]]:
+def _env_inventory(cfg: Any, *, include_listener_providers: bool,
+                   include_revisions: bool = False) -> Tuple[int, Dict[str, Any]]:
     from . import dashboard_ops as OPS
 
     res = {}
@@ -7820,6 +7822,9 @@ def _env_inventory(cfg: Any, *, include_listener_providers: bool) -> Tuple[int, 
                 "category": "custom", "is_password": True, "tools": [],
                 "advanced": False, "channel_managed": False, "custom": True,
             }
+    if include_revisions:
+        for key, revision in env_store.key_revisions(cfg, env, refs).items():
+            env[key]["revision"] = revision
     return 200, env
 
 
@@ -17269,7 +17274,7 @@ def env_write(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     from . import env_store
 
     bad = _unsupported_fields(
-        b, frozenset({"key", "name", "value", "ref", "confirm", "delete"}))
+        b, frozenset({"key", "name", "value", "ref", "confirm", "delete", "expected_revision"}))
     if bad[0] != 200:
         return bad
     deleting = _truthy(b.get("delete")) or _truthy(q.get("delete"))
@@ -17291,8 +17296,10 @@ def env_write(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         return _settings_profile_error(exc)
     if deleting:
         try:
-            with env_store.profile_scope(home):
+            with env_store.profile_scope(home), env_store.key_update(cfg, name, b.get("expected_revision")):
                 res = env_store.remove_ref(cfg, name)
+        except env_store.KeyChangedError as exc:
+            return _env_conflict(exc)
         except Exception as exc:
             return _fail(exc)
         return _ok(ok=True, name=name, removed=res["removed"],
@@ -17313,8 +17320,10 @@ def env_write(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         # value is stored, never echoed or logged; ``is_set`` flips on the
         # next read. Confirm-gated + audited by the guard above.
         try:
-            with env_store.profile_scope(home):
+            with env_store.profile_scope(home), env_store.key_update(cfg, name, b.get("expected_revision")):
                 env_store.write_secret(cfg, name, value)
+        except env_store.KeyChangedError as exc:
+            return _env_conflict(exc)
         except ValueError as exc:
             return 400, {"ok": False, "code": "ENV_VALUE_INVALID",
                          "detail": _redact(str(exc))[:300]}
@@ -17323,8 +17332,10 @@ def env_write(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         return _ok(ok=True, name=name, state="SET",
                    qubit_counterpart="CLI `qubit auth status` (names only)")
     try:
-        with env_store.profile_scope(home):
+        with env_store.profile_scope(home), env_store.key_update(cfg, name, b.get("expected_revision")):
             res = env_store.set_ref(cfg, name, value)
+    except env_store.KeyChangedError as exc:
+        return _env_conflict(exc)
     except ValueError as exc:
         return _gate("SECRET_WRITE_REFUSED", _redact(str(exc))[:300],
                      "CLI `qubit auth login` (manual-handoff enrollment)")
@@ -17332,6 +17343,10 @@ def env_write(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         return _fail(exc)
     return _ok(ok=True, name=name, value=value, count=res["count"],
                qubit_counterpart="CLI `qubit auth status` (names only)")
+
+
+def _env_conflict(exc: Exception) -> Tuple[int, Dict[str, Any]]:
+    return 409, {"ok": False, "code": "ENV_EDIT_CONFLICT", "detail": str(exc)}
 
 
 def env_delete(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -17344,7 +17359,7 @@ def env_delete(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     the authority; ``key`` (or ``name``) names the reference. E-stop-gated.
     """
     bad = _unsupported_fields(
-        b, frozenset({"key", "name", "confirm"}))
+        b, frozenset({"key", "name", "confirm", "expected_revision"}))
     if bad[0] != 200:
         return bad
     guard = _env_confirmation(cfg, q, b)
@@ -17363,9 +17378,11 @@ def env_delete(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                      "qubit_counterpart": "CLI `qubit auth unset <NAME>`"}
     try:
         home = settings_profile_home(cfg, q)
-        with env_store.profile_scope(home):
+        with env_store.profile_scope(home), env_store.key_update(cfg, name, b.get("expected_revision")):
             secret = env_store.remove_secret(cfg, name)
             res = env_store.remove_ref(cfg, name)
+    except env_store.KeyChangedError as exc:
+        return _env_conflict(exc)
     except ValueError as exc:
         return 400, {"ok": False, "code": "ENV_WRITE_REFUSED",
                      "detail": _redact(str(exc))[:300]}

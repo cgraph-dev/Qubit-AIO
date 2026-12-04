@@ -258,6 +258,42 @@ def test_env_store_runtime_env_names_returns_names_only(tmp_path, monkeypatch):
     assert ES.is_present(cfg, "NOT_A_REAL_KEY") is False
 
 
+def test_stale_keys_revision_preserves_newer_reference_and_value(ui, tmp_path):
+    server, cfg = ui
+    from voicebridge import env_store as ES
+
+    home = tmp_path / "home" / "qh" / "profiles" / "work"
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("{}\n")
+    key = "AUDIT_TEST_CREDENTIAL"
+    with ES.profile_scope(home):
+        ES.set_ref(cfg, key, "env:TEST_ORIGINAL")
+        ES.write_secret(cfg, key, "fixture-secret-before")
+    route = "/agent/api/env?profile=work"
+    status, opened = _request(server, "GET", route + "&revisions=1")
+    assert status == 200 and len(opened[key]["revision"]) == 64
+    assert "fixture-secret-before" not in json.dumps(opened)
+    with ES.profile_scope(home):
+        ES.set_ref(cfg, key, "env:TEST_REPLACEMENT")
+        ES.write_secret(cfg, key, "fixture-secret-after")
+    stale = {"key": key, "confirm": True, "expected_revision": opened[key]["revision"]}
+    for method, body in (("PUT", {**stale, "value": "env:TEST_STALE"}), ("DELETE", stale)):
+        status, reply = _request(server, method, route, body)
+        assert status == 409 and reply["code"] == "ENV_EDIT_CONFLICT"
+    with ES.profile_scope(home):
+        assert ES.load(cfg)[key] == "env:TEST_REPLACEMENT"
+    assert "fixture-secret-after" in (home / ".env").read_text()
+
+    status, fresh = _request(server, "GET", route + "&revisions=1")
+    assert status == 200 and fresh[key]["revision"] != stale["expected_revision"]
+    assert "fixture-secret-after" not in json.dumps(fresh)
+    status, reply = _request(server, "DELETE", route, {**stale, "expected_revision": fresh[key]["revision"]})
+    assert status == 200 and reply["removed"]
+    with ES.profile_scope(home):
+        assert key not in ES.load(cfg)
+    assert key not in (home / ".env").read_text()
+
+
 def test_env_get_reports_is_set_from_runtime_env_without_leaking(ui):
     server, cfg = ui
     from voicebridge import config as C

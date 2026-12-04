@@ -139,7 +139,7 @@ describe("EnvPage tab family (drift A22)", () => {
     await act(async () => switcher.click());
     await waitFor(() => Boolean(container.textContent?.includes("WORK_ONLY")));
     expect(container.textContent).not.toContain("DEFAULT_ONLY");
-    expect(apiMocks.getEnvVars.mock.calls).toEqual([["current"], ["work"]]);
+    expect(apiMocks.getEnvVars.mock.calls).toEqual([["current", true], ["work", true]]);
   });
 
   it("shows the real is_set state and never a value", async () => {
