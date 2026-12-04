@@ -17104,12 +17104,8 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                      "to apply",
                      "GET /api/config + PUT the changed keys")
     values = remaining
-    if not settings_fields.normalize_model_gates(values):
-        return _gate("BAD_CONFIG_VALUE", "Model guidance expects auto, on, off, or a list of model names.",
-                     "GET /api/config/schema")
-    if not settings_fields.valid_vault_token_env_names(values):
-        return _gate("BAD_CONFIG_VALUE", "Enter an environment variable name for the vault token, or leave it blank.",
-                     "GET /api/config/schema")
+    if error := settings_fields.normalize_profile_fields(values):
+        return _gate("BAD_CONFIG_VALUE", error, "GET /api/config/schema")
     for key, value in values.items():
         if key.startswith(_OTLP_RESOURCE_PREFIX):
             from agent.monitoring.otlp_exporter import _safe_resource_attributes
@@ -17121,7 +17117,7 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     mistyped = []
     invalid_effort = []
     for key, value in values.items():
-        if key in settings_fields.MODEL_GATE_FIELDS:
+        if key in settings_fields.TYPED_SETTING_FIELDS:
             continue
         if key in ("cron.max_parallel_jobs", "agent.max_turns", "auxiliary.compression.no_progress_timeout",
                    "wake_word.input_device", "gateway.service_install_choice"):

@@ -212,6 +212,32 @@ def test_config_agent_model_guidance_accepts_all_supported_types(tmp_path, monke
         ui.stop()
 
 
+def test_config_discord_ids_and_action_allowlist_round_trip(tmp_path, monkeypatch):
+    root = tmp_path / "runtime"
+    home = root / "profiles" / "work"
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("discord:\n  dm_role_auth_guild: 112233445566778899\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    route = "/agent/api/config?profile=work"
+    try:
+        code, raw = _req(port, "GET", route)
+        assert code == 200 and _json_body(raw)["discord"]["dm_role_auth_guild"] == "112233445566778899"
+        for key, value, expected in (("dm_role_auth_guild", "112233445566778901", "112233445566778901"),
+                                     ("server_actions", ["list_guilds"], ["list_guilds"]),
+                                     ("server_actions", [], []), ("server_actions", None, ""),
+                                     ("dm_role_auth_guild", None, "")):
+            path = "discord." + key
+            code, raw = _req(port, "PUT", route, {"config": {path: value}, "confirm": True})
+            assert code == 200 and _json_body(raw)["config"][path] == expected
+            code, raw = _req(port, "GET", route)
+            assert code == 200 and _json_body(raw)["discord"][key] == expected
+        code, raw = _req(port, "PUT", route, {"config": {"discord.dm_role_auth_guild": True}})
+        assert code == 403 and _json_body(raw)["code"] == "BAD_CONFIG_VALUE"
+    finally:
+        ui.stop()
+
+
 def test_wake_input_device_can_change_between_supported_types(tmp_path, monkeypatch):
     root = tmp_path / "runtime"
     home = root / "profiles" / "work"

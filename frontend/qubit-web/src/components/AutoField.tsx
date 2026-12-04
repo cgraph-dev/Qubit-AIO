@@ -152,6 +152,26 @@ export function AutoField({
   // no id / aria-label — screen readers announced bare "edit"/"switch").
   const fieldId = `cfg-${schemaKey.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
 
+  if (schema.type === "action_allowlist") {
+    const restricted = value !== undefined && value !== null && value !== "";
+    return (
+      <div className="grid gap-1.5">
+        <Label htmlFor={fieldId} className="text-sm">{label}</Label>
+        <FieldHint schema={schema} schemaKey={schemaKey} />
+        <Select id={fieldId} label={label} value={restricted ? "restricted" : "default"}
+          options={[
+            { value: "default", label: "Default actions" },
+            { value: "restricted", label: "Only listed actions" },
+          ]}
+          onChange={(next) => onChange(next === "restricted" ? [] : "")} />
+        {restricted && (
+          <ListFieldInput id={`${fieldId}-actions`} label={`${label} allowed names`} value={value}
+            onChange={onChange} />
+        )}
+      </div>
+    );
+  }
+
   if (schema.type === "model_gate") {
     const raw = formatScalar(value);
     const custom = Array.isArray(value) || raw.startsWith("models:");
