@@ -9,6 +9,31 @@ import { AutoField } from "./AutoField";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("AutoField nested scalar persistence", () => {
+  it("keeps an empty select option distinct from a literal zero", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const changes: unknown[] = [];
+    try {
+      await act(async () => root.render(
+        <AutoField schemaKey="fixture.choice"
+          schema={{ type: "select", options: ["", "0", "decline"] }} value="decline"
+          onChange={(value) => changes.push(value)} />,
+      ));
+      const trigger = host.querySelector<HTMLButtonElement>('[role="combobox"]')!;
+      for (const index of [1, 2]) {
+        await act(async () => trigger.click());
+        const radio = host.querySelector("sakuga-radio");
+        await waitForSakuga(radio);
+        await act(async () => clickSakuga(radio, `label:nth-of-type(${index}) input`));
+      }
+      expect(changes).toEqual(["", "0"]);
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
+  });
+
   it("clears a nullable timeout to null while other number fields still clear to zero", async () => {
     const host = document.createElement("div");
     document.body.append(host);

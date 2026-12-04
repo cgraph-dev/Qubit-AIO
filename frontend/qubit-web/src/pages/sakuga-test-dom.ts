@@ -71,12 +71,12 @@ const COMPONENTS: Record<string, (el: HTMLElement) => void> = {
     group.setAttribute("role", "radiogroup");
     el.shadowRoot!.append(group);
     const name = `radio-${Math.random().toString(36).slice(2)}`;
-    for (const option of Array.from(el.querySelectorAll("option"))) {
+    for (const [index, option] of Array.from(el.querySelectorAll("option")).entries()) {
       const label = document.createElement("label");
       const input = document.createElement("input");
       input.type = "radio";
       input.name = name;
-      input.value = option.getAttribute("value") ?? "";
+      input.value = option.value || String(index);
       input.disabled = option.hasAttribute("disabled");
       label.append(input, option.textContent ?? input.value);
       group.append(label);
