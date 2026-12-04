@@ -10405,5 +10405,87 @@
       "frontend_reused": true
     },
     "checklist": "23 of 30 complete. Item 15 remains open for remaining editable fields and live external-vault evidence."
+  },
+  "config_gateway_service_preference_and_scheduler_settings_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commits": [
+      "48383fbdf08ae6c336d02ac3c73923eea855070b",
+      "a7d65069aad8e9c0af11b429bc1115dedfa29692"
+    ],
+    "checklist_row": 15,
+    "baseline": "The Config writer saved a cleared gateway service preference as a literal empty string, which skipped the next setup prompt. During Chromium replay the shared select converted the blank option to a numeric index. The old multiplex switch still appeared as an editable toggle.",
+    "scope": "Authenticated dashboard saves with field versions and exact approvals in disposable default and named profiles. Independent CLI read-back and runtime policy resolution. Chronos fallback was exercised without provisioning a remote job or sending an inference request. Gateway setup used a simulated supervisor.",
+    "fields_verified_in_both_profiles": [
+      "bot_desktop.auto_start",
+      "computer_use.capture_after_mode",
+      "cron.chronos.callback_url",
+      "cron.chronos.nas_jwks_url",
+      "cron.chronos.portal_url",
+      "cron.model_provider",
+      "cron.provider",
+      "desktop.macos_signing_identity",
+      "gateway.auto_multiplex_migration",
+      "gateway.service_install_choice",
+      "monitoring.install_id",
+      "nous.anthropic_wire"
+    ],
+    "verification": {
+      "verified": [
+        "bot_desktop.auto_start",
+        "computer_use.capture_after_mode",
+        "cron.chronos.callback_url",
+        "cron.chronos.nas_jwks_url",
+        "cron.chronos.portal_url",
+        "cron.model_provider",
+        "cron.provider",
+        "desktop.macos_signing_identity",
+        "gateway.auto_multiplex_migration",
+        "gateway.service_install_choice",
+        "monitoring.install_id",
+        "nous.anthropic_wire"
+      ],
+      "profile_pairs": {
+        "default": 12,
+        "work": 12
+      },
+      "sibling_unchanged": true,
+      "full_schema": 915,
+      "editable_schema": 854,
+      "multiplex_topology_hidden_from_editable_schema": true,
+      "blank_service_preference_restores_interactive_prompt": true,
+      "automatic_gateway_migration_policy_read_back": true,
+      "scheduler_and_model_providers_remain_distinct": true,
+      "chronos_without_identity_falls_back_to_builtin": true,
+      "capture_mode_and_provider_wire_resolve_from_profile": true
+    },
+    "coverage": {
+      "full_schema": 915,
+      "editable_schema": 854,
+      "verified_editable_fields": 806,
+      "remaining_editable_fields": 48
+    },
+    "schema_coverage_change": "The full compatibility schema still contains the legacy multiplex key. Removing the topology toggle from the editable schema reduced its count by one.",
+    "chromium": {
+      "keyboard_clear_saved": true,
+      "exact_approval_dialog": true,
+      "retired_toggle_absent": true,
+      "touch_select_390px": true,
+      "reduced_motion": true,
+      "cancel_confirmation": true,
+      "horizontal_overflow": false,
+      "cancel_kept_persisted_value": true
+    },
+    "backend_tests_passed": 56,
+    "native_gateway_tests_passed": 23,
+    "frontend_tests_passed": 97,
+    "deployment": {
+      "local_source_head": "6e03c72ff962ab83843fe86f890c8f9c913a5290",
+      "config_http": 200,
+      "health_http": 200,
+      "gateway_pid": 2888,
+      "served_asset": "ConfigPage-Dhy0lLgA.js",
+      "asset_bytes_match_build": true
+    },
+    "checklist": "23 of 30 complete. Item 15 remains open for remaining editable fields and live external-vault evidence."
   }
 }
