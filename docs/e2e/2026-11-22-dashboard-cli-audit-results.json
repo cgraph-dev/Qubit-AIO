@@ -9791,5 +9791,226 @@
         "status": "open"
       }
     ]
+  },
+  "expanded_cli_preview_signals_and_inventory_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "6791187a901c1834683d6f87e94f4cbf53607a0d",
+    "checklist_row": 24,
+    "baseline": {
+      "files_preview_removed_file": true,
+      "worktree_preview_created_checkout": true
+    },
+    "scope": "Both the public qubit launcher and python -m voicebridge ran in a disposable Linux project and state home. Runtime-specific help requests used the documented agent namespace.",
+    "help_inventory": {
+      "previous_static_entries": 1415,
+      "rendered_bridge_parser_paths": 894,
+      "rendered_runtime_parser_paths": 533,
+      "sampled_per_launcher": 197,
+      "launcher_counts": {
+        "qubit": 197,
+        "module": 197
+      },
+      "failures": []
+    },
+    "public_behavior": {
+      "entrypoints": {
+        "qubit": {
+          "preview_cases": 14,
+          "worktree_help": true,
+          "worktree_read_aliases": 3,
+          "missing_patch_file": "FILE_PATCH_IO"
+        },
+        "module": {
+          "preview_cases": 14,
+          "worktree_help": true,
+          "worktree_read_aliases": 3,
+          "missing_patch_file": "FILE_PATCH_IO"
+        }
+      },
+      "edited_project_and_stop_latch_unchanged_in_previews": true,
+      "lock_timeout_seconds": 10.23,
+      "sigterm_while_waiting": -15,
+      "confirmed_retry_archived_and_restored": true
+    },
+    "focused_backend_tests_passed": 130,
+    "supporting_evidence": [
+      "current_cli_profile_routing_and_mcp_effects",
+      "current_cli_literal_arguments_and_trailing_profiles",
+      "worktree_restore_cli_2026_12_03",
+      "obsidian_cli_agent_vault_roundtrip_2026_12_04"
+    ],
+    "row_status": "complete",
+    "completion_scope": "Sampled continuation audit. The original CLI help sample and additional nested cases passed through both launchers. Behavioral coverage joins the earlier named-profile and MCP effects, Git archive recovery, file operation read-back, and this pass's dry-run, invalid input, timeout, signal, and retry cases."
+  },
+  "continuation_prompt_row_reconciliation_cli_2026_12_04": {
+    "source": "Numbered by top-level checkbox order in qubit-vscode-continuation-prompt.md. Completion uses the demonstrated scope of the continuation audit.",
+    "previous_reconciliation": "continuation_prompt_row_reconciliation_2026_12_04",
+    "completed_rows": 23,
+    "open_rows": 7,
+    "total_rows": 30,
+    "open_row_numbers": [
+      13,
+      15,
+      18,
+      19,
+      22,
+      25,
+      30
+    ],
+    "newly_completed": [
+      24
+    ],
+    "rows": [
+      {
+        "number": 1,
+        "title": "Linux packaged wheel",
+        "status": "complete"
+      },
+      {
+        "number": 2,
+        "title": "Installed chat and streaming",
+        "status": "complete"
+      },
+      {
+        "number": 3,
+        "title": "Restart, populated-state upgrade, rollback and backup",
+        "status": "complete"
+      },
+      {
+        "number": 4,
+        "title": "Authorization and data handling",
+        "status": "complete"
+      },
+      {
+        "number": 5,
+        "title": "Gateway readiness and process recovery",
+        "status": "complete"
+      },
+      {
+        "number": 6,
+        "title": "Structured artifact and CI evidence",
+        "status": "complete"
+      },
+      {
+        "number": 7,
+        "title": "Deployed Chat and Workbench lifecycle",
+        "status": "complete"
+      },
+      {
+        "number": 8,
+        "title": "Named gateway ownership and emergency stop",
+        "status": "complete"
+      },
+      {
+        "number": 9,
+        "title": "Named chat images, per-turn settings and retry",
+        "status": "complete"
+      },
+      {
+        "number": 10,
+        "title": "Session history and maintenance",
+        "status": "complete"
+      },
+      {
+        "number": 11,
+        "title": "Provider-aware model picker",
+        "status": "complete"
+      },
+      {
+        "number": 12,
+        "title": "Terminal model handoff and fallback",
+        "status": "complete"
+      },
+      {
+        "number": 13,
+        "title": "Dashboard route and action audit",
+        "status": "open"
+      },
+      {
+        "number": 14,
+        "title": "Seven dashboard defect rechecks",
+        "status": "complete"
+      },
+      {
+        "number": 15,
+        "title": "Config, Keys and Approvals",
+        "status": "open"
+      },
+      {
+        "number": 16,
+        "title": "Logs, Files, Reports and Analytics",
+        "status": "complete"
+      },
+      {
+        "number": 17,
+        "title": "Cron and scheduler lifecycle",
+        "status": "complete"
+      },
+      {
+        "number": 18,
+        "title": "System, Gateway, Channels, Webhooks, Pairing and Devices",
+        "status": "open"
+      },
+      {
+        "number": 19,
+        "title": "Profiles, workspace, boards, agents, operations and achievements",
+        "status": "open"
+      },
+      {
+        "number": 20,
+        "title": "MCP and toolsets",
+        "status": "complete"
+      },
+      {
+        "number": 21,
+        "title": "Named-profile MCP policy and schema behavior",
+        "status": "complete"
+      },
+      {
+        "number": 22,
+        "title": "Plugins and Markdown skills",
+        "status": "open"
+      },
+      {
+        "number": 23,
+        "title": "OpenViking, Obsidian and Graft",
+        "status": "complete"
+      },
+      {
+        "number": 24,
+        "title": "Expanded CLI behavior",
+        "status": "complete"
+      },
+      {
+        "number": 25,
+        "title": "Hermes compatibility",
+        "status": "open"
+      },
+      {
+        "number": 26,
+        "title": "OpenClaw compatibility",
+        "status": "complete"
+      },
+      {
+        "number": 27,
+        "title": "OpenJarvis compatibility",
+        "status": "complete"
+      },
+      {
+        "number": 28,
+        "title": "PicoClaw compatibility",
+        "status": "complete"
+      },
+      {
+        "number": 29,
+        "title": "Portable Agent Plugins",
+        "status": "complete"
+      },
+      {
+        "number": 30,
+        "title": "Cross-platform and release engineering",
+        "status": "open"
+      }
+    ]
   }
 }
