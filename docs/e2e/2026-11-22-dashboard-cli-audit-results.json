@@ -9281,5 +9281,46 @@
       "asset_bytes_match_build": true
     },
     "row_status": "open"
+  },
+  "native_plugin_controls_profile_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "9b268c8b3",
+    "checklist_row": 22,
+    "scope": "Native plugin entries in the selected dashboard catalog. Machine-wide plugin stores and the separate hub retain their existing scope.",
+    "frontend_tests_passed": 79,
+    "backend": {
+      "passed": 22,
+      "skipped": 1,
+      "skip": "Vendored plugin_index.json absent from the source checkout."
+    },
+    "browser": {
+      "engine": "Chromium",
+      "plugin": "obsidian-memory",
+      "profile": "browser",
+      "enabled_disabled_enabled": true
+    },
+    "http_and_disk": {
+      "named_details_return_each_install_path": true,
+      "unknown_profile": 404,
+      "unconfirmed_toggle_and_remove": 409,
+      "disable_enable_and_remove": [
+        200,
+        200,
+        200
+      ],
+      "detail_after_remove": 404,
+      "sibling_config_byte_identical": true,
+      "sibling_install_present": true,
+      "default_install_absent": true
+    },
+    "deployment": {
+      "local_source_head": "2a8b269416dc80b7cf77bd6e56e0d5061e9146aa",
+      "plugins_http": 200,
+      "health_http": 200,
+      "gateway_pid": 2888,
+      "served_asset": "PluginsPage-C2qx6bGA.js",
+      "asset_bytes_match_build": true
+    },
+    "row_status": "open"
   }
 }
