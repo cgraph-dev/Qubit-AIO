@@ -10694,5 +10694,115 @@
       "asset_bytes_match_build": true
     },
     "checklist": "23 of 30 complete. Item 15 remains open for remaining editable fields and live external-vault evidence."
+  },
+  "config_protection_fields_and_persistence_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "0c25995e55334c3d4bd8e23f160d1da6e5b30c16",
+    "checklist_row": 15,
+    "baseline": "Unknown computer-use permission modes could reach the approval dialog and be saved even though the runtime accepted only the two documented modes.",
+    "scope": "Authenticated dashboard saves with field versions and exact approvals in disposable default and named profiles. Independent CLI reads, scoped runtime policy checks, and read-back after restarting the fixture listener. No desktop driver, provider, plugin host, browser controller, or background agent was started by the verification.",
+    "fields_verified_in_both_profiles": [
+      "browser.allow_private_urls",
+      "browser.allow_unsafe_evaluate",
+      "browser.auto_local_for_private_urls",
+      "browser.extension_control.developer_mode",
+      "browser.extension_control.enabled",
+      "browser.real_profile_pin",
+      "browser.use_real_profile",
+      "code_execution.mode",
+      "command_allowlist",
+      "computer_use.capability_manifest",
+      "computer_use.permission_mode",
+      "delegation.backend",
+      "delegation.subagent_auto_approve",
+      "gateway.allow_all_users",
+      "plugins.host.launcher",
+      "proxy.allow_env_fallback",
+      "proxy.credential_source",
+      "proxy.enabled",
+      "proxy.enforce_on_docker",
+      "security.allow_private_urls"
+    ],
+    "verification": {
+      "verified": [
+        "browser.allow_private_urls",
+        "browser.allow_unsafe_evaluate",
+        "browser.auto_local_for_private_urls",
+        "browser.use_real_profile",
+        "computer_use.capability_manifest",
+        "computer_use.permission_mode",
+        "gateway.allow_all_users",
+        "proxy.allow_env_fallback",
+        "proxy.credential_source",
+        "proxy.enabled",
+        "proxy.enforce_on_docker",
+        "security.allow_private_urls"
+      ],
+      "profile_pairs": {
+        "default": 12,
+        "work": 12
+      },
+      "sibling_unchanged": true,
+      "full_schema": 915,
+      "editable_schema": 853,
+      "bounded_manifest_constructor_requires_path": true,
+      "invalid_permission_mode_refused_before_approval": true,
+      "browser_and_url_protection_flags_resolved": true,
+      "unconfigured_proxy_preflight_refused": true,
+      "missing_proxy_credentials_preflight_refused": true
+    },
+    "additional_verification": {
+      "verified": [
+        "browser.extension_control.developer_mode",
+        "browser.extension_control.enabled",
+        "browser.real_profile_pin",
+        "code_execution.mode",
+        "command_allowlist",
+        "delegation.backend",
+        "delegation.subagent_auto_approve",
+        "plugins.host.launcher"
+      ],
+      "profile_pairs": {
+        "default": 8,
+        "work": 8
+      },
+      "sibling_unchanged": true,
+      "full_schema": 915,
+      "editable_schema": 853,
+      "extension_control_and_developer_mode_disabled": true,
+      "missing_browser_profile_pin_refused_without_fallback": true,
+      "strict_execution_resolved_without_running_code": true,
+      "allowlist_cleared": true,
+      "delegation_approval_resolved_to_deny": true,
+      "plugin_launcher_argv_parsed_without_launch": true
+    },
+    "fixture_restart": {
+      "fresh_listener_pid": true,
+      "settings_read_back_after_restart": {
+        "default": 20,
+        "work": 20
+      }
+    },
+    "coverage": {
+      "full_schema": 915,
+      "editable_schema": 853,
+      "verified_editable_fields": 853,
+      "remaining_editable_fields": 0
+    },
+    "chromium": {
+      "permission_choices": true,
+      "manifest_guidance": true
+    },
+    "backend_tests_passed": 59,
+    "deployment": {
+      "port": 8890,
+      "health_http": 200,
+      "config_http": 200,
+      "editable_schema_http": 200,
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true,
+      "frontend_reused": true
+    },
+    "checklist": "23 of 30 complete. All current editable Config fields have two-profile persistence evidence. Item 15 remains open for its live external-vault evidence and remaining live service behavior."
   }
 }
