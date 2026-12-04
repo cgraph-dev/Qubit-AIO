@@ -153,6 +153,45 @@ def test_cli_files_parity(tmp_path, monkeypatch):
     assert rc == 2 and body["code"] == "FILES_OUTSIDE_ROOT"
 
 
+def test_cli_files_delete_and_restore(tmp_path, monkeypatch, capsys):
+    from voicebridge import cli as CLI, file_patch as FP
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    if not FP.confinement_available()[0]:
+        pytest.skip("bubblewrap confinement unavailable")
+    folder = _project(cfg, tmp_path)
+    target = folder / "draft.md"
+    original = b"# Vault fixture\n"
+    target.write_bytes(original)
+    parser = CLI.build_parser()
+
+    def run(*args):
+        parsed = parser.parse_args(["files", *args])
+        code = CLI._cmd_files(cfg, parsed)
+        return code, json.loads(capsys.readouterr().out)
+
+    code, denied = run("delete", str(target))
+    assert code == 2 and denied["code"] == FP.CONFIRM_CODE
+    assert target.read_bytes() == original
+    code, receipt = run("delete", str(target), "--confirm")
+    assert code == 0 and receipt["code"] == "FILES_DELETED"
+    archive = Path(receipt["archived_to"])
+    assert not target.exists() and archive.read_bytes() == original
+
+    code, denied = run("restore", str(archive))
+    assert code == 2 and denied["code"] == FP.CONFIRM_CODE
+    assert archive.read_bytes() == original
+    target.write_bytes(b"Newer draft\n")
+    code, denied = run("restore", str(archive), "--confirm")
+    assert code == 2 and denied["code"] == FP.CONFLICT_CODE
+    assert target.read_bytes() == b"Newer draft\n"
+    target.unlink()
+
+    code, restored = run("restore", str(archive), "--confirm")
+    assert code == 0 and restored["code"] == "FILES_DELETE_RESTORED"
+    assert target.read_bytes() == original and not archive.exists()
+
+
 def test_voice_files_parity(tmp_path, monkeypatch):
     from voicebridge import voice_commands as VC
 
