@@ -771,6 +771,8 @@ _r("PUT", r"/api/plugins/obsidian-memory/notes/(?P<name>.+)",
 # (this handler only runs once ``known_route`` already rejected the path).
 _r("GET", r"/api/plugins/obsidian-memory/notes/(?P<name>.+)",
    "h_plugin_obsidian_note_get")
+_r("GET", r"/api/plugins/obsidian-memory/(?P<view>vaults|notes|graph|folders|tags)",
+   "h_plugin_obsidian_view")
 _r("POST", r"/api/plugins/obsidian-memory/refresh", "h_plugin_obsidian_refresh")
 _r("POST", r"/api/plugins/obsidian-memory/trash", "h_plugin_obsidian_note_trash")
 # Discovery for the vendored plugin fleet. The existing
