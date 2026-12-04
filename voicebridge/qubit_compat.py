@@ -15876,6 +15876,20 @@ def plugins_hub(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     from .permissions import permissions_store
     from . import plugin_runtime as PR
 
+    if profile := (q.get("profile") or "").strip():
+        try:
+            _vendored_runtime(cfg)
+            from qubit_cli.web_server_dashboard import _merged_plugins_hub
+            from qubit_cli.web_server_profiles import _config_profile_scope
+            from . import plugin_catalog as PC
+
+            with _config_profile_scope(profile):
+                base = _jsonable(_merged_plugins_hub())
+                catalog_index = PC.pinned_index_block(known_bad=PC._known_bad_map(cfg))
+        except Exception as exc:
+            return _settings_profile_error(exc)
+        return _ok(**base, catalog_index=catalog_index)
+
     hidden = _hidden_set(cfg)
     overlay_names = {m["name"] for m in _overlay_manifests()}
     hub_error = ""
@@ -15886,7 +15900,10 @@ def plugins_hub(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         # hub_error instead of the real fleet.
         _vendored_runtime(cfg)
         from qubit_cli.web_server_dashboard import _merged_plugins_hub
-        base = _jsonable(_merged_plugins_hub())
+        from qubit_cli.web_server_profiles import _config_profile_scope
+
+        with _config_profile_scope(None):
+            base = _jsonable(_merged_plugins_hub())
     except Exception as exc:
         base = {"plugins": [], "orphan_dashboard_plugins": [],
                 "providers": {}}
@@ -16149,6 +16166,7 @@ def _profile_plugin_change(cfg: Any, profile: str, name: str, action: str,
     try:
         _vendored_runtime(cfg)
         from qubit_cli.plugins_cmd import dashboard_remove_user_plugin, dashboard_set_agent_plugin_enabled
+        from qubit_cli.web_server_dashboard import _invalidate_plugins_hub_cache
         from qubit_cli.web_server_profiles import _config_profile_scope
 
         with _config_profile_scope(profile):
@@ -16162,6 +16180,7 @@ def _profile_plugin_change(cfg: Any, profile: str, name: str, action: str,
         return _settings_profile_error(exc)
     if not result.get("ok"):
         return _plugin_toggle_error(RuntimeError(result.get("error") or "plugin change failed"))
+    _invalidate_plugins_hub_cache()
     _audit(f"plugin_{action}", "dashboard:user", {"name": name, "profile": profile})
     return _ok(**result)
 
@@ -16421,6 +16440,9 @@ def h_agent_plugin_install(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                 out = PC.install_from_index(
                     cfg, catalog_name, ref=ref, confirmed=confirm,
                     confirmation_id=confirmation_id, enable=enable, requested_by="dashboard:user")
+            from qubit_cli.web_server_dashboard import _invalidate_plugins_hub_cache
+
+            _invalidate_plugins_hub_cache()
         except PR.PluginRuntimeError as exc:
             http = 403 if exc.code in (PR.ESTOP_CODE, PR.REFUSED_CODE,
                                        PC.INDEX_REF_MISMATCH_CODE) \

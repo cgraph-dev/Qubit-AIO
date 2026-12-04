@@ -343,6 +343,11 @@ export default function PluginsPage() {
     error: string;
   } | null>(null);
   const [indexRevision, setIndexRevision] = useState(0);
+  const [profileHub, setProfileHub] = useState<{
+    profile: string;
+    rows: HubAgentPluginRow[];
+    error: string;
+  } | null>(null);
   const [indexQuery, setIndexQuery] = useState("");
   const [indexBusy, setIndexBusy] = useState<string | null>(null);
 
@@ -376,6 +381,21 @@ export default function PluginsPage() {
   useEffect(() => {
     void loadHub().finally(() => setLoading(false));
   }, [loadHub]);
+
+  useEffect(() => {
+    if (!profile) return;
+    let active = true;
+    setProfileHub(null);
+    void api.getPluginsHub(profile).then(
+      (result) => {
+        if (active) setProfileHub({ profile, rows: result.plugins ?? [], error: "" });
+      },
+      (error) => {
+        if (active) setProfileHub({ profile, rows: [], error: refusalOrError(error, "Failed to load plugins") });
+      },
+    );
+    return () => { active = false; };
+  }, [profile, indexRevision]);
 
   const loadCatalog = useCallback(() => {
     setCatalogLoading(true);
@@ -629,13 +649,14 @@ export default function PluginsPage() {
         "success",
       );
       // The rescan is finished. Plugin details can refresh independently.
-      void loadHub();
+      if (profile) setIndexRevision((revision) => revision + 1);
+      else void loadHub();
     } catch (e) {
       showToast(e instanceof Error ? e.message : "Rescan failed", "error");
     } finally {
       setRescanBusy(false);
     }
-  }, [loadHub, showToast, t.pluginsPage.refreshDashboard]);
+  }, [loadHub, profile, showToast, t.pluginsPage.refreshDashboard]);
 
   useEffect(() => {
     setAfterTitle(
@@ -725,7 +746,8 @@ export default function PluginsPage() {
     setRowBusy(name);
     try {
       await fn();
-      await loadHub();
+      if (profile) setIndexRevision((revision) => revision + 1);
+      else await loadHub();
     } catch (e) {
       showToast(refusalOrError(e, e instanceof Error ? e.message : "Failed"), "error");
     } finally {
@@ -733,7 +755,8 @@ export default function PluginsPage() {
     }
   };
 
-  const rows = dedupeBy(hub?.plugins ?? [], hubRowKey);
+  const scopedHub = profileHub?.profile === profile ? profileHub : null;
+  const rows = dedupeBy((profile ? scopedHub?.rows : hub?.plugins) ?? [], hubRowKey);
   const providers = hub?.providers;
   const selectedMemoryName = memorySel === MEMORY_PROVIDER_BUILTIN ? "" : memorySel;
   const selectedMemoryInfo = selectedMemoryName
@@ -1266,10 +1289,12 @@ export default function PluginsPage() {
         <div className="flex flex-col gap-3">
 
           <h3 className="font-mondwest text-display text-xs tracking-[0.12em] text-text-secondary">
-            {t.pluginsPage.pluginListHeading}
+            {t.pluginsPage.pluginListHeading}{profile ? ` · ${profile}` : ""}
           </h3>
 
-          {loading ? (
+          {scopedHub?.error ? (
+            <p className="text-xs text-destructive">{scopedHub.error}</p>
+          ) : (profile ? !scopedHub : loading) ? (
 
             <div className="flex items-center gap-2 py-8 text-xs text-text-tertiary">
 
@@ -1285,11 +1310,11 @@ export default function PluginsPage() {
 
               {rows.map((row: HubAgentPluginRow) => (
 
-                <li key={hubRowKey(row)}>
+                <li key={`${profile}::${hubRowKey(row)}`}>
 
 
                   <PluginRowCard
-                    {...{ row, rowBusy, setRuntimeLoading, showToast, t }}
+                    {...{ row, profile, rowBusy, setRuntimeLoading, showToast, t }}
                   />
 
                 </li>
@@ -1347,6 +1372,7 @@ export default function PluginsPage() {
 interface PluginRowCardProps {
 
   row: HubAgentPluginRow;
+  profile: string;
   rowBusy: string | null;
   setRuntimeLoading: (
     name: string,
@@ -1360,6 +1386,7 @@ interface PluginRowCardProps {
 function PluginRowCard(props: PluginRowCardProps) {
   const {
     row,
+    profile,
     rowBusy,
     setRuntimeLoading,
     showToast,
@@ -1370,7 +1397,8 @@ function PluginRowCard(props: PluginRowCardProps) {
 
   const tabPath = dm?.tab && !dm.tab.hidden ? dm.tab.override ?? dm.tab.path : null;
 
-  const busy = rowBusy === row.name;
+  const pluginId = row.key ?? row.name;
+  const busy = rowBusy === pluginId;
   const [confirmRemove, setConfirmRemove] = useState(false);
 
   const badgeTone =
@@ -1413,8 +1441,8 @@ function PluginRowCard(props: PluginRowCardProps) {
                 disabled={busy}
                 variant="secondary"
                 onClick={() => {
-                  void setRuntimeLoading(row.name, async () => {
-                    await api.disableAgentPlugin(row.name);
+                  void setRuntimeLoading(pluginId, async () => {
+                    await api.disableAgentPlugin(pluginId, profile);
                     showToast(t.pluginsPage.disableRuntime, "success");
                   });
                 }}
@@ -1426,8 +1454,8 @@ function PluginRowCard(props: PluginRowCardProps) {
                 disabled={busy}
                 variant="secondary"
                 onClick={() => {
-                  void setRuntimeLoading(row.name, async () => {
-                    await api.enableAgentPlugin(row.name);
+                  void setRuntimeLoading(pluginId, async () => {
+                    await api.enableAgentPlugin(pluginId, profile);
                     showToast(t.pluginsPage.enableRuntime, "success");
                   });
                 }}
@@ -1456,8 +1484,8 @@ function PluginRowCard(props: PluginRowCardProps) {
                 disabled={busy}
                 variant="secondary"
                 onClick={() => {
-                  void setRuntimeLoading(row.name, async () => {
-                    await api.updateAgentPlugin(row.name);
+                  void setRuntimeLoading(pluginId, async () => {
+                    await api.updateAgentPlugin(pluginId, profile);
                     showToast(t.pluginsPage.updateGit, "success");
                   });
                 }}
@@ -1467,13 +1495,13 @@ function PluginRowCard(props: PluginRowCardProps) {
               </Button>
             ) : null}
 
-            {row.has_dashboard_manifest ? (
+            {!profile && row.has_dashboard_manifest ? (
               <Button
                 disabled={busy}
                 variant="secondary"
                 title={row.user_hidden ? t.pluginsPage.showInSidebar : t.pluginsPage.hideFromSidebar}
                 onClick={() => {
-                  void setRuntimeLoading(row.name, async () => {
+                  void setRuntimeLoading(pluginId, async () => {
                     await api.setPluginVisibility(row.name, !row.user_hidden);
                   });
                 }}
@@ -1538,8 +1566,8 @@ function PluginRowCard(props: PluginRowCardProps) {
         onCancel={() => setConfirmRemove(false)}
         onConfirm={() => {
           setConfirmRemove(false);
-          void setRuntimeLoading(row.name, async () => {
-            await api.removeAgentPlugin(row.name);
+          void setRuntimeLoading(pluginId, async () => {
+            await api.removeAgentPlugin(pluginId, profile);
             showToast(`${row.name} removed`, "success");
           });
         }}

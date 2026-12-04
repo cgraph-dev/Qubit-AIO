@@ -2272,7 +2272,8 @@ export const api = {
   rescanPlugins: () =>
     fetchJSON<{ ok: boolean; count: number }>("/api/dashboard/plugins/rescan"),
 
-  getPluginsHub: () => fetchJSON<PluginsHubResponse>("/api/dashboard/plugins/hub"),
+  getPluginsHub: (profile?: string) =>
+    fetchJSON<PluginsHubResponse>(appendProfileParam("/api/dashboard/plugins/hub", profile)),
 
   // Real local plugin catalog (loadable bundled/dashboard/overlay/user rows
   // with provenance). The upstream remote index is a typed refusal the backend
@@ -2350,9 +2351,9 @@ export const api = {
       },
     ),
 
-  updateAgentPlugin: (name: string) =>
+  updateAgentPlugin: (name: string, profile?: string) =>
     fetchJSON<AgentPluginUpdateResponse>(
-      `/api/dashboard/agent-plugins/${pluginPath(name)}/update`,
+      appendProfileParam(`/api/dashboard/agent-plugins/${pluginPath(name)}/update`, profile),
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -4982,6 +4983,7 @@ export interface PluginManifestResponse {
 
 export interface HubAgentPluginRow {
   name: string;
+  key?: string;
   version: string;
   description: string;
   source: string;
