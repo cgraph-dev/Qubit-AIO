@@ -605,10 +605,13 @@ describe("PluginsPage memory provider refusal", () => {
 });
 
 describe("PluginsPage plugin row controls", () => {
-  it("uses the selected hub profile and canonical key for plugin updates", async () => {
+  it.each([
+    { git: true, catalog: false, label: "Git pull" },
+    { git: false, catalog: true, label: "Update from catalog" },
+  ])("uses the selected hub profile and canonical key for $label", async ({ git, catalog, label }) => {
     const row = {
       name: "Named hub plugin", key: "category/profile-plugin", source: "user", version: "1",
-      runtime_status: "enabled", can_update_git: true, can_remove: true,
+      runtime_status: "enabled", can_update_git: git, can_update_catalog: catalog, can_remove: true,
       has_dashboard_manifest: true, user_hidden: false,
     };
     const empty = { plugins: [], orphan_dashboard_plugins: [], providers: {
@@ -621,7 +624,7 @@ describe("PluginsPage plugin row controls", () => {
     const selectProfile = await renderPage("work");
     await waitFor(() => container.textContent?.includes(row.name) === true);
     const update = [...container.querySelectorAll<HTMLElement>("button, sakuga-button")]
-      .find((control) => control.textContent?.trim() === "Git pull");
+      .find((control) => control.textContent?.trim() === label);
     expect(update).toBeTruthy();
     await act(async () => update?.click());
     expect(apiMocks.updateAgentPlugin).toHaveBeenCalledWith(row.key, "work");

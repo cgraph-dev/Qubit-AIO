@@ -1399,6 +1399,7 @@ function PluginRowCard(props: PluginRowCardProps) {
 
   const pluginId = row.key ?? row.name;
   const busy = rowBusy === pluginId;
+  const updateLabel = row.can_update_catalog ? "Update from catalog" : t.pluginsPage.updateGit;
   const [confirmRemove, setConfirmRemove] = useState(false);
 
   const badgeTone =
@@ -1478,7 +1479,7 @@ function PluginRowCard(props: PluginRowCardProps) {
               </Link>
             ) : null}
 
-            {row.can_update_git ? (
+            {row.can_update_git || row.can_update_catalog ? (
 
               <Button
                 disabled={busy}
@@ -1486,12 +1487,12 @@ function PluginRowCard(props: PluginRowCardProps) {
                 onClick={() => {
                   void setRuntimeLoading(pluginId, async () => {
                     await api.updateAgentPlugin(pluginId, profile);
-                    showToast(t.pluginsPage.updateGit, "success");
+                    showToast(updateLabel, "success");
                   });
                 }}
               >
                 {busy ? <Spinner /> : null}
-                {t.pluginsPage.updateGit}
+                {updateLabel}
               </Button>
             ) : null}
 

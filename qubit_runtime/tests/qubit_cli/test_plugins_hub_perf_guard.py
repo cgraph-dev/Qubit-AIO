@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -66,6 +67,40 @@ def test_plugins_hub_does_not_probe_cold_check_fns(monkeypatch):
     assert payload["plugins"][0]["auth_required"] is False
     assert payload["plugins"][0]["auth_command"] == ""
     assert threading.current_thread() not in calls["threads"]
+
+
+def test_hub_marks_git_and_catalog_updates_from_installer_records(tmp_path, monkeypatch):
+    root = tmp_path / "plugins"
+    names = ("manual", "managed", "pinned", "catalog")
+    for name in names:
+        path = root / name
+        path.mkdir(parents=True)
+        if name != "catalog":
+            (path / ".git").mkdir()
+    records = {
+        "managed": {"source": "https://example.test/managed.git", "pinned": False},
+        "pinned": {"source": "https://example.test/pinned.git", "pinned": True},
+        "catalog": {"source": "https://example.test/catalog.git", "pinned": True,
+                    "catalog": {"name": "catalog", "repo": "https://example.test/catalog.git"}},
+    }
+    (root / ".install-metadata.json").write_text(json.dumps(records), encoding="utf-8")
+    _patch_minimal_hub_dependencies(monkeypatch, check_fn=lambda: True, discover_all_plugins=lambda: [
+        (name, "1.0", "", "user", str(root / name), name) for name in names
+    ])
+    monkeypatch.setenv("QUBIT_HOME", str(tmp_path))
+    monkeypatch.setattr(_cfg_mod, "get_qubit_home", lambda: tmp_path)
+    monkeypatch.setattr(plugins_cmd, "_read_manifest", lambda _path: {})
+    monkeypatch.setattr(plugin_catalog, "resolved_removed_entries", lambda: [])
+    payload = _web_server_dashboard._merged_plugins_hub(force_refresh=True)
+    assert {
+        row["name"]: (row["can_remove"], row["can_update_git"], row["can_update_catalog"])
+        for row in payload["plugins"]
+    } == {
+        "manual": (True, False, False),
+        "managed": (True, True, False),
+        "pinned": (True, False, False),
+        "catalog": (True, False, True),
+    }
 
 
 def test_plugins_hub_cold_cache_schedules_background_probe(monkeypatch):
