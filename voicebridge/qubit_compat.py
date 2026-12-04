@@ -15992,9 +15992,13 @@ def plugin_catalog_detail(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     """GET /api/dashboard/plugins/catalog/<id> -> provenance + validation."""
     from . import plugin_catalog as PC
     try:
-        out = PC.plugin_detail(cfg, str(p.get("id", "") or ""))
+        _vendored_runtime(cfg)
+        from qubit_cli.web_server_profiles import _config_profile_scope
+
+        with _config_profile_scope(q.get("profile")):
+            out = PC.plugin_detail(cfg, str(p.get("id", "") or ""))
     except Exception as exc:
-        return _fail(exc)
+        return _settings_profile_error(exc)
     if not out.get("ok"):
         return 404, out
     return 200, out
@@ -16135,13 +16139,44 @@ def _agent_status(name: str, status: str, cfg: Any,
     return _ok(ok=True, name=name, runtime="permission-grant")
 
 
+def _profile_plugin_change(cfg: Any, profile: str, name: str, action: str,
+                           body: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+    """Apply a named-profile change through the native plugin registry."""
+    from . import plugin_runtime as PR
+
+    if PR.estop_engaged(cfg):
+        return 403, {"ok": False, **PR.refuse_estop(f"plugin {action}")}
+    try:
+        _vendored_runtime(cfg)
+        from qubit_cli.plugins_cmd import dashboard_remove_user_plugin, dashboard_set_agent_plugin_enabled
+        from qubit_cli.web_server_profiles import _config_profile_scope
+
+        with _config_profile_scope(profile):
+            if body.get("confirm") is not True:
+                return _need_confirm(f"plugin {action}")
+            if action == "remove":
+                result = dashboard_remove_user_plugin(name)
+            else:
+                result = dashboard_set_agent_plugin_enabled(name, enabled=action == "enable")
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    if not result.get("ok"):
+        return _plugin_toggle_error(RuntimeError(result.get("error") or "plugin change failed"))
+    _audit(f"plugin_{action}", "dashboard:user", {"name": name, "profile": profile})
+    return _ok(**result)
+
+
 def agent_enable(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                  p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    if profile := (q.get("profile") or "").strip():
+        return _profile_plugin_change(cfg, profile, p["id"], "enable", b)
     return _agent_status(str(p.get("id", "")), "active", cfg, b)
 
 
 def agent_disable(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                   p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    if profile := (q.get("profile") or "").strip():
+        return _profile_plugin_change(cfg, profile, p["id"], "disable", b)
     return _agent_status(str(p.get("id", "")), "disabled", cfg, b)
 
 
@@ -16201,6 +16236,8 @@ def agent_remove(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     if not name:
         return 400, {"ok": False, "code": "MALFORMED",
                      "detail": "plugin name required"}
+    if profile := (q.get("profile") or "").strip():
+        return _profile_plugin_change(cfg, profile, name, "remove", b)
     if not b.get("confirm"):
         return _need_confirm("plugin remove")
     from . import plugin_runtime as PR
