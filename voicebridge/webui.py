@@ -1694,11 +1694,17 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 return False
         return True
 
-    def _json(self, obj: Any, code: int = 200, *, settings: bool = False) -> None:
+    def _json(self, obj: Any, code: int = 200, *, settings: bool = False,
+              config_draft: Optional[Tuple[Dict[str, Any], ...]] = None) -> None:
         # G2: redact at the transport/JSON boundary so a served response can
         # never carry a secret, while the internal receipt stays intact.
         redact = _redact_settings_response if settings else _redact_served
-        self._send(code, json.dumps(redact(obj)).encode(),
+        payload = redact(obj)
+        if config_draft is not None and code == 200:
+            from .config_approval import draft_response
+
+            payload = draft_response(payload, config_draft)
+        self._send(code, json.dumps(payload).encode(),
                    "application/json")
 
     def _html(self, page: str, code: int = 200) -> None:
@@ -3737,9 +3743,14 @@ class WebUIHandler(BaseHTTPRequestHandler):
         # fork proxy even if the allow/route tables change underneath it.
         is_read = method in ("GET", "HEAD")
         settings_read = is_read and api_path.rstrip("/") in ("/api/config", "/api/config/defaults")
+        draft = None
         if is_read and api_path.rstrip("/") == "/api/config":
             try:
                 settings_home = HC.settings_profile_home(self.app.orch.cfg, query)
+                if query.get("draft") == "1":
+                    from . import config_approval
+
+                    draft = config_approval.draft_layers(self.app.orch.cfg, settings_home)
             except Exception as exc:
                 code, payload = HC._settings_profile_error(exc)
                 self._json(payload, code)
@@ -3748,14 +3759,14 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 # Named writes go to this profile's native config. Read it
                 # here too, including Qubit settings omitted by the proxy.
                 code, payload = HC.h_config(self.app.orch.cfg, query, {}, {})
-                self._json(payload, code, settings=True)
+                self._json(payload, code, settings=True, config_draft=draft)
                 return
         if is_read and self._qubit_backend_enabled() and not qubit_read_authority(api_path):
             try:
                 from . import qubit_asgi as HA
                 if not HA.gated_path(api_path) and \
                         HA.safe_to_proxy(method, api_path):
-                    cached = _proxied_read_cache_get(
+                    cached = None if draft is not None else _proxied_read_cache_get(
                         self.app.orch.cfg, method, api_path, query)
                     if cached is not None:
                         code, hdrs, rbody = cached
@@ -3807,8 +3818,10 @@ class WebUIHandler(BaseHTTPRequestHandler):
                                 # unredacted by the merge.
                                 redact = _redact_settings_response if settings_read else _redact_served
                                 parsed = redact(parsed)
-                                rbody = json.dumps(
-                                    _rebrand_proxied_json(parsed)).encode()
+                                parsed = _rebrand_proxied_json(parsed)
+                                if draft is not None and isinstance(parsed, dict):
+                                    parsed = config_approval.draft_response(parsed, draft)
+                                rbody = json.dumps(parsed).encode()
                             except (ValueError, UnicodeDecodeError):
                                 pass
                         self._send(code, rbody, ctype)
@@ -3860,7 +3873,7 @@ class WebUIHandler(BaseHTTPRequestHandler):
                         "detail": redact_obj(str(exc))[:200]}, 500)
             return
         out = correct_mcp_test_verdict(method, api_path, code, out)
-        self._json(out, code, settings=settings_read)
+        self._json(out, code, settings=settings_read, config_draft=draft)
 
     def _qubit_backend_enabled(self) -> bool:
         """Cutover flag: serve safe dashboard reads from the vendored Qubit
