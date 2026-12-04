@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, ExternalLink, RefreshCw, Trash2, Eye, EyeOff
 import type { Translations } from "@/i18n/types";
 import { Link } from "react-router";
 import { api } from "@/lib/api";
+import { useProfileScope } from "@/contexts/useProfileScope";
 import type {
   HubAgentPluginRow,
   MemoryProviderConfig,
@@ -306,6 +307,7 @@ function MemoryProviderSetupHint({
 }
 
 export default function PluginsPage() {
+  const { profile } = useProfileScope();
   const [hub, setHub] = useState<PluginsHubResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [installId, setInstallId] = useState("");
@@ -333,7 +335,9 @@ export default function PluginsPage() {
   const [catalogError, setCatalogError] = useState("");
   const [catalogBusy, setCatalogBusy] = useState<string | null>(null);
   const [reloadBusy, setReloadBusy] = useState(false);
-  const [pinnedIndex, setPinnedIndex] = useState<PluginPinnedIndex | null>(null);
+  const [defaultPinnedIndex, setDefaultPinnedIndex] = useState<PluginPinnedIndex | null>(null);
+  const [profileIndex, setProfileIndex] = useState<{ profile: string; index: PluginPinnedIndex | null } | null>(null);
+  const [indexRevision, setIndexRevision] = useState(0);
   const [indexQuery, setIndexQuery] = useState("");
   const [indexBusy, setIndexBusy] = useState<string | null>(null);
 
@@ -380,10 +384,11 @@ export default function PluginsPage() {
         setCatalog(
           dedupeBy(res.entries ?? [], (row) => `${row.id}::${row.path || row.source}`),
         );
-        setPinnedIndex(res.pinned_index ?? null);
+        setDefaultPinnedIndex(res.pinned_index ?? null);
       })
       .catch((e) => {
         setCatalog([]);
+        setDefaultPinnedIndex(null);
         setCatalogError(refusalOrError(e, e instanceof Error ? e.message : "Failed to load catalog"));
       })
       .finally(() => setCatalogLoading(false));
@@ -393,6 +398,25 @@ export default function PluginsPage() {
     const handle = window.setTimeout(() => void loadCatalog(), 200);
     return () => window.clearTimeout(handle);
   }, [loadCatalog]);
+
+  useEffect(() => {
+    if (!profile) return;
+    let active = true;
+    setProfileIndex(null);
+    void api.getPluginCatalog({ profile }).then(
+      (result) => {
+        if (active) setProfileIndex({ profile, index: result.pinned_index ?? null });
+      },
+      () => {
+        if (active) setProfileIndex({ profile, index: null });
+      },
+    );
+    return () => { active = false; };
+  }, [profile, indexRevision]);
+
+  const pinnedIndex = profile
+    ? (profileIndex?.profile === profile ? profileIndex.index : null)
+    : defaultPinnedIndex;
 
   const onCatalogToggle = async (row: PluginCatalogEntry, enable: boolean) => {
     setCatalogBusy(row.id);
@@ -445,14 +469,18 @@ export default function PluginsPage() {
       // pinned ref through the catalog pipeline (kill-list, exact-SHA clone,
       // pre-publish scan, admission-gated enable). Unreviewed entries carry
       // a warning in the response — surface it, never a bare success.
-      const result = await api.installAgentPluginFromIndex(entry.name, entry.pinned_ref);
+      const result = await api.installAgentPluginFromIndex(entry.name, entry.pinned_ref, profile);
+      const installedIn = profile ? ` installed in ${profile}` : " installed";
+      const message = (entry.label || entry.name) + installedIn;
       showToast(
-        result.warning
-          ? `${entry.label || entry.name} installed — ${result.warning}`
-          : `${entry.label || entry.name} installed`,
+        result.warning ? `${message} — ${result.warning}` : message,
         "success",
       );
-      await Promise.all([loadCatalog(), loadHub()]);
+      if (profile) {
+        setIndexRevision((revision) => revision + 1);
+      } else {
+        await Promise.all([loadCatalog(), loadHub()]);
+      }
     } catch (e) {
       showToast(
         refusalOrError(
@@ -1171,12 +1199,15 @@ export default function PluginsPage() {
               {pinnedIndex ? (
                 <span className="text-xs tracking-[0.06em] text-text-tertiary">
                   {pinnedIndex.count} {"plugins · pinned"} ·{" "}
+                  {profile ? <>{profile} · </> : null}
                   <span className="font-mono">{pinnedIndex.source}</span>
                 </span>
               ) : null}
             </div>
 
-            {!pinnedIndex ? (
+            {profile && profileIndex?.profile !== profile ? (
+              <p className="text-xs text-text-tertiary">{t.common.loading}</p>
+            ) : !pinnedIndex ? (
               <p className="text-xs text-text-tertiary">
                 {"Pinned index unavailable; the local catalog above is unaffected."}
               </p>

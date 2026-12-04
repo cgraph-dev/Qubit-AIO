@@ -2283,6 +2283,7 @@ export const api = {
     installed?: boolean;
     enabled?: boolean;
     all?: boolean;
+    profile?: string;
   }) => {
     const qs = new URLSearchParams();
     if (params?.q) qs.set("q", params.q);
@@ -2290,6 +2291,7 @@ export const api = {
     if (params?.installed) qs.set("installed", "1");
     if (params?.enabled) qs.set("enabled", "1");
     if (params?.all) qs.set("all", "1");
+    if (params?.profile) qs.set("profile", params.profile);
     const suffix = qs.toString() ? `?${qs.toString()}` : "";
     return fetchJSON<PluginCatalogResponse>(
       `/api/dashboard/plugins/catalog${suffix}`,
@@ -2320,10 +2322,9 @@ export const api = {
 
   // Curated, pinned index install. Sends the entry's curated `pinned_ref` so
   // the backend verifies the pin; a pinned/verified request still goes through
-  // the canonical e-stop -> confirmation -> audit path, and the remote source
-  // is never fetched (raw remote fetch stays refused).
-  installAgentPluginFromIndex: (catalogName: string, ref: string) =>
-    fetchJSON<AgentPluginInstallResponse>("/api/dashboard/agent-plugins/install", {
+  // the canonical e-stop -> confirmation -> audit path.
+  installAgentPluginFromIndex: (catalogName: string, ref: string, profile?: string) =>
+    fetchJSON<AgentPluginInstallResponse>(appendProfileParam("/api/dashboard/agent-plugins/install", profile), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ confirm: true, catalog_name: catalogName, ref }),
