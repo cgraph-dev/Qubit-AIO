@@ -9416,5 +9416,43 @@
       "asset_bytes_match_build": true
     },
     "row_status": "open"
+  },
+  "markdown_skill_editor_revision_conflict_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "a9492dc040601fc49ca20a8b3873f5fb42faa93b",
+    "conflict_message_commit": "7960a0f4e62cdc8dc36992325f65a3ecee099fa4",
+    "checklist_row": 22,
+    "baseline": "The dashboard supplied complete replacement Markdown with no revision from the editor load, so a stale draft could replace a newer save.",
+    "frontend_tests_passed": 69,
+    "backend_tests_passed": 8,
+    "production_typecheck_and_build_passed": true,
+    "http_and_cli": {
+      "scope": "Authenticated loopback dashboard with same-named Markdown in disposable default, work, and sibling profiles.",
+      "unauthenticated_read": 401,
+      "concurrent_confirmation_statuses": [
+        200,
+        409
+      ],
+      "banner_conflict": "SKILL_EDIT_CONFLICT",
+      "readback": "The successful draft matched a fresh GET, on-disk Markdown, and an independent CLI process.",
+      "other_profiles_unchanged": true
+    },
+    "browser": {
+      "engine": "Chromium",
+      "scope": "Production bundle attached to a disposable dashboard listener.",
+      "stale_draft_preserved": true,
+      "conflict_explained_inline": true,
+      "newer_markdown_preserved_on_disk": true
+    },
+    "compatibility": "The dashboard editor supplies and requires a revision. API clients that omit the optional precondition retain unconditional rewrite behavior.",
+    "deployment": {
+      "local_source_head": "2a1e839b8f137aaefe5c0b4881cbb2fcc6595729",
+      "skills_http": 200,
+      "health_http": 200,
+      "gateway_pid": 2888,
+      "served_asset": "SkillsPage-Dobj-STC.js",
+      "asset_bytes_match_build": true
+    },
+    "row_status": "open"
   }
 }
