@@ -90,6 +90,53 @@ def test_obsidian_concurrent_creation_preserves_first_note(tmp_path, monkeypatch
     assert target.read_text() == winner
 
 
+def test_obsidian_trash_settles_exact_vault_note_and_keeps_recoverable_bytes(tmp_path, monkeypatch):
+    from voicebridge import qubit_compat as compat
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    roots = {name: tmp_path / name for name in ("fixture", "sibling")}
+    notes = {}
+    for name, root in roots.items():
+        note = root / "notes" / "demo.md"
+        note.parent.mkdir(parents=True)
+        note.write_text(f"# {name}\n")
+        notes[name] = note
+    refreshed = []
+
+    def proxy(_cfg, method, path, query, _body):
+        if method == "GET" and path.endswith("/vaults"):
+            return 200, [{"name": name, "path": str(root)} for name, root in roots.items()]
+        assert method == "POST" and path.endswith("/refresh")
+        refreshed.append(query["vault"])
+        return 200, {"ok": True}
+
+    monkeypatch.setattr(compat, "_obsidian_proxy", proxy)
+    route = "/api/plugins/obsidian-memory/trash"
+    body = {"vault": "fixture", "path": "notes/demo.md"}
+    code, staged = compat.dispatch(cfg, "POST", route, {}, body)
+    assert code == 409 and staged["code"] == "CONFIRM_REQUIRED"
+    assert notes["fixture"].read_text() == "# fixture\n"
+    notes["fixture"].write_text("# updated\n")
+    settle = "/api/ops/confirm"
+    code, rejected = compat.dispatch(cfg, "POST", settle, {}, {"confirmation_id": staged["confirmation_id"]})
+    assert code == 400 and rejected["code"] == "OBSIDIAN_NOTE_CHANGED"
+    assert notes["fixture"].read_text() == "# updated\n"
+    assert not refreshed
+
+    _, staged = compat.dispatch(cfg, "POST", route, {}, body)
+    code, result = compat.dispatch(cfg, "POST", settle, {}, {"confirmation_id": staged["confirmation_id"]})
+    assert code == 200 and result["state"] == "executed"
+    receipt = result["receipt"]["results"][0]["result"]
+    moved = roots["fixture"] / receipt["trash_path"]
+    assert receipt["refreshed"] and refreshed == ["fixture"]
+    assert not notes["fixture"].exists() and moved.read_text() == "# updated\n"
+    assert moved.suffix == ".deleted"
+    assert notes["sibling"].read_text() == "# sibling\n"
+    assert compat.dispatch(cfg, "POST", settle, {}, {"confirmation_id": staged["confirmation_id"]})[0] == 400
+    moved.rename(notes["fixture"])
+    assert notes["fixture"].read_text() == "# updated\n"
+
+
 def test_openviking_typed_submission_is_not_durable_office_receipt(monkeypatch):
     # Exercise the real provider implementation with transport replaced; no network.
     import sys

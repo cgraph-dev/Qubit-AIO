@@ -1007,6 +1007,12 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
             return HC.skill_delete(
                 cfg, query, {"confirm": True, "skill_id": sid, "name": sid}, {})
         return _run
+    if action == "obsidian.note.trash":
+        def _run(cfg: Any, payload: Dict[str, Any]) -> Any:
+            from .obsidian_notes import trash_note
+
+            return trash_note(cfg, {}, {**payload, "confirm": True})
+        return _run
     if action in ("mcp_server_create", "mcp_server_delete",
                   "mcp_server_enabled", "mcp_server_auth"):
         # MCP registry mutations staged by ``_compat_confirm`` (the create
@@ -1225,7 +1231,7 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
                           "cancel it instead."}
     payload = dict(meta.get("payload") or meta.get("args") or {})
     if isinstance(supplied, dict) and not (
-            action.startswith(("cron.", "mcp_server_", "skills_", "sessions.", "webhook_", "kanban."))
+            action.startswith(("cron.", "mcp_server_", "skills_", "sessions.", "webhook_", "kanban.", "obsidian."))
             or action in {"config.write", "mcp.catalog_install", "messaging.platform_update", "agent_plugin_update",
                           "workspaces.reorder"}):
         payload.update(supplied)
