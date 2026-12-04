@@ -9356,5 +9356,32 @@
       "unknown_profile_hub_http": 404
     },
     "row_status": "open"
+  },
+  "plugin_update_controls_provenance_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "8fecee65d",
+    "checklist_row": 22,
+    "baseline": "The hub exposed Git pull on a manually cloned fixture that the updater refused because it had no installer-owned source record.",
+    "frontend_tests_passed": 81,
+    "backend": {
+      "hub_and_catalog_performance_passed": 10,
+      "repin_and_rollback_passed": 10
+    },
+    "browser_and_http": {
+      "manual_clone_git_action": false,
+      "manual_clone_remove": true,
+      "catalog_obsidian_action": true,
+      "catalog_obsidian_git_action": false
+    },
+    "scope": "The browser and authenticated API probe used disposable plugins. Catalog re-pinning and failure rollback were exercised with local Git fixtures.",
+    "deployment": {
+      "local_source_head": "bc5421ba7d0c394d88ef8df61dced251c5f078fe",
+      "plugins_http": 200,
+      "health_http": 200,
+      "gateway_pid": 2888,
+      "served_asset": "PluginsPage-13x9T4sQ.js",
+      "asset_bytes_match_build": true
+    },
+    "row_status": "open"
   }
 }
