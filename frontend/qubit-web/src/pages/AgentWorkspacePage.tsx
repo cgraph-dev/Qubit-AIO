@@ -17,7 +17,7 @@
  * `settings-group`/`settings-row` rows, and `settings-row__control` emitted
  * ONLY when a control exists.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { RefreshCw } from "lucide-react";
@@ -93,6 +93,7 @@ export default function AgentWorkspacePage() {
   const [openContent, setOpenContent] = useState<string | null>(null);
   const [openTruncated, setOpenTruncated] = useState(false);
   const [opening, setOpening] = useState(false);
+  const fileRequest = useRef<AbortController | null>(null);
   const [runId, setRunId] = useState("");
   const [runStatus, setRunStatus] = useState<AgentRunStatus | null>(null);
   const [runState, setRunState] = useState<"idle" | "loading" | "error">("idle");
@@ -119,22 +120,31 @@ export default function AgentWorkspacePage() {
     load();
   }, [load]);
 
+  useEffect(() => () => fileRequest.current?.abort(), []);
+
   const openFile = useCallback((path: string) => {
+    fileRequest.current?.abort();
+    const request = new AbortController();
+    fileRequest.current = request;
     setOpening(true);
     setOpenPath(path);
     setOpenContent(null);
     setOpenTruncated(false);
-    getWorkspaceFile(path)
+    getWorkspaceFile(path, request.signal)
       .then((res) => {
+        if (request.signal.aborted) return;
         setOpenContent(res.content);
         setOpenTruncated(res.truncated === true);
         emitFx("success");
       })
       .catch((err: unknown) => {
+        if (request.signal.aborted) return;
         setOpenContent(refusalOrError(err, "File open failed."));
         emitFx("error");
       })
-      .finally(() => setOpening(false));
+      .finally(() => {
+        if (!request.signal.aborted) setOpening(false);
+      });
   }, []);
 
   const checkRun = useCallback(() => {
