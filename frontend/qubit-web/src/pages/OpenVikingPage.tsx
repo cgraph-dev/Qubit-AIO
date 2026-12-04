@@ -17,7 +17,7 @@
  * (see ROUTE_TITLES), so this page renders no `h1`.
  */
 
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import {
   AlertTriangle,
@@ -114,6 +114,8 @@ export default function OpenVikingPage() {
     "idle" | "loading" | "error" | "unavailable"
   >("idle");
   const [relatedError, setRelatedError] = useState("");
+  const fileRequest = useRef<AbortController | null>(null);
+  const relatedRequest = useRef<AbortController | null>(null);
 
   function markMissing(row: string) {
     setMissingRows((prev) => (prev.includes(row) ? prev : [...prev, row]));
@@ -179,19 +181,33 @@ export default function OpenVikingPage() {
     };
   }, [connection, pageHeader]);
 
+  useEffect(() => () => {
+    fileRequest.current?.abort();
+    relatedRequest.current?.abort();
+  }, []);
+
   const openPath = useCallback(async (path: string) => {
+    fileRequest.current?.abort();
+    relatedRequest.current?.abort();
+    const request = new AbortController();
+    fileRequest.current = request;
     setSelectedPath(path);
+    setFileContent("");
+    setFileUri("");
     setFileError("");
     setFileLoading(true);
+    setRelated([]);
+    setRelatedError("");
+    setRelatedState("idle");
     try {
-      const payload = await getVikingFile(path);
+      const payload = await getVikingFile(path, request.signal);
+      if (request.signal.aborted) return;
       const file = normalizeVikingFile(payload);
       setFileContent(file?.content ?? "");
       setFileUri(file?.vikingUri ?? toVikingUri(path));
       if (!file) setFileError("empty file response");
     } catch (e) {
-      setFileContent("");
-      setFileUri(toVikingUri(path));
+      if (request.signal.aborted) return;
       if (isBridgeRowMissing(e)) {
         markMissing("file");
         setFileError("This file couldn't be loaded — try again.");
@@ -199,21 +215,26 @@ export default function OpenVikingPage() {
         setFileError(e instanceof Error ? e.message : "file load failed");
       }
     } finally {
-      setFileLoading(false);
+      if (!request.signal.aborted) setFileLoading(false);
     }
   }, []);
 
   const onFindRelated = useCallback(async () => {
     if (!selectedPath) return;
+    relatedRequest.current?.abort();
+    const request = new AbortController();
+    relatedRequest.current = request;
     setRelatedState("loading");
     setRelatedError("");
     try {
-      const payload = await findVikingRelated(selectedPath);
+      const payload = await findVikingRelated(selectedPath, request.signal);
+      if (request.signal.aborted) return;
       setRelated(
         normalizeSearchHits(payload).map((h) => ({ title: h.title || h.id, path: h.path })),
       );
       setRelatedState("idle");
     } catch (e) {
+      if (request.signal.aborted) return;
       if (isBridgeRowMissing(e)) {
         markMissing("related-find");
         setRelatedState("unavailable");
@@ -443,7 +464,7 @@ export default function OpenVikingPage() {
               control={
                 <Button
                   className="uppercase"
-                  disabled={!selectedPath || relatedState === "unavailable"}
+                  disabled={!selectedPath || relatedState === "loading" || relatedState === "unavailable"}
                   onClick={() => void onFindRelated()}
                 >
                   {relatedState === "loading" ? <Spinner /> : <Link2 className="h-4 w-4" aria-hidden />}
