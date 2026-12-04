@@ -415,7 +415,12 @@ function ProfileSettings({ profile }: { profile: string }) {
       }
       void emitFx("success");
     } catch (e) {
-      if (typedErrorCode(e) === "CONFIG_NO_FIELDS") {
+      const code = typedErrorCode(e);
+      if (code === "CONFIG_EDIT_CONFLICT") {
+        showToast("A setting changed during approval. Review the current values before saving your draft again.", "error");
+        return;
+      }
+      if (code === "CONFIG_NO_FIELDS") {
         try {
           const persisted = await api.getConfig(profile);
           savedConfig.current = persisted;
