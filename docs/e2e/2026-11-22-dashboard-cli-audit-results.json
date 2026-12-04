@@ -10627,5 +10627,72 @@
       "asset_bytes_match_build": true
     },
     "checklist": "23 of 30 complete. Item 15 remains open for remaining editable fields and live external-vault evidence."
+  },
+  "config_discord_identifiers_and_provider_fields_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "dc604b534f43db7d9245c8b5b42001ff6dbe8d27",
+    "checklist_row": 15,
+    "baseline": "The Config response serialized a legacy numeric Discord guild ID as a JSON number that Chromium could not represent exactly. The Config writer rejected the supported Discord action-list type.",
+    "scope": "Authenticated dashboard saves with field versions and exact approvals in disposable default and named profiles. Independent CLI reads, native routing policy resolution, and a mocked local TTS helper. No live Discord traffic, remote desktop launch, provider synthesis, or physical audio.",
+    "fields_verified_in_both_profiles": [
+      "bot_desktop.placement",
+      "dashboard.drain_auth.scope",
+      "discord.dm_role_auth_guild",
+      "discord.server_actions",
+      "gateway.trust_env",
+      "tts.neutts.device",
+      "tts.openai.consent_attestation"
+    ],
+    "verification": {
+      "verified": [
+        "bot_desktop.placement",
+        "dashboard.drain_auth.scope",
+        "discord.dm_role_auth_guild",
+        "discord.server_actions",
+        "gateway.trust_env",
+        "tts.neutts.device",
+        "tts.openai.consent_attestation"
+      ],
+      "profile_pairs": {
+        "default": 7,
+        "work": 7
+      },
+      "sibling_unchanged": true,
+      "full_schema": 915,
+      "editable_schema": 853,
+      "legacy_guild_id_digits_preserved": true,
+      "discord_empty_restriction_distinct_from_defaults": true,
+      "malformed_discord_settings_refused": true,
+      "guild_role_auth_clears_to_disabled": true,
+      "gateway_proxy_environment_opt_out": true,
+      "desktop_placement_resolved": true,
+      "neutts_device_and_consent_request_fields_resolved": true
+    },
+    "coverage": {
+      "full_schema": 915,
+      "editable_schema": 853,
+      "verified_editable_fields": 833,
+      "remaining_editable_fields": 20
+    },
+    "schema_coverage_change": "The deprecated attachment no-op remains in the full compatibility schema. Removing it from the editable schema reduced its count by one.",
+    "chromium": {
+      "large_guild_id_preserved": true,
+      "restricted_list_saved_and_reloaded": true,
+      "exact_approval_dialog": true,
+      "deprecated_field_absent": true
+    },
+    "backend_tests_passed": 58,
+    "focused_legacy_null_recheck_passed": true,
+    "native_discord_tests_passed": 46,
+    "frontend_tests_passed": 98,
+    "deployment": {
+      "local_source_head": "0b42f8ea647810547e40d37698553d2d74c90fe6",
+      "config_http": 200,
+      "health_http": 200,
+      "gateway_pid": 2888,
+      "served_asset": "ConfigPage-BCAwMPQJ.js",
+      "asset_bytes_match_build": true
+    },
+    "checklist": "23 of 30 complete. Item 15 remains open for remaining editable fields and live external-vault evidence."
   }
 }
