@@ -640,11 +640,15 @@ describe("api.createSkill", () => {
       .mockResolvedValueOnce(jsonResponse({ ok: true, state: "executed" }, 200));
     vi.stubGlobal("fetch", fetchMock);
 
+    const revision = "a".repeat(64);
     await api.updateSkillContent("demo", "New Markdown", "work", () => {
       setManagementProfile("sibling");
       return true;
-    });
+    }, revision);
     expect(fetchMock.mock.calls[1][0]).toBe("/agent/api/skills/content?profile=work&confirmation_id=edit-1");
+    for (const [, request] of fetchMock.mock.calls.slice(0, 2)) {
+      expect(JSON.parse(String(request?.body)).expected_revision).toBe(revision);
+    }
     await expect(api.updateSkillContent("demo", "Declined Markdown", "work", () => false))
       .rejects.toBeInstanceOf(ConfirmRequiredError);
     expect(fetchMock.mock.calls[3][0]).toBe("/agent/api/ops/cancel");

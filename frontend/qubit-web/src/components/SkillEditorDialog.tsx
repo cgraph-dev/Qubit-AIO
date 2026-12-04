@@ -81,6 +81,7 @@ function EditorBody({
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
   const [content, setContent] = useState(isEdit ? "" : CREATE_TEMPLATE);
+  const [revision, setRevision] = useState<string>();
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +91,11 @@ function EditorBody({
     let cancelled = false;
     api
       .getSkillContent(editName, profile || undefined)
-      .then((res) => !cancelled && setContent(res.content))
+      .then((res) => {
+        if (cancelled) return;
+        setContent(res.content);
+        setRevision(res.revision);
+      })
       .catch((e) => !cancelled && setError(String(e)))
       .finally(() => !cancelled && setLoading(false));
     return () => {
@@ -104,6 +109,10 @@ function EditorBody({
       setError("Skill name is required.");
       return;
     }
+    if (isEdit && !revision) {
+      setError("Reopen the skill to load its latest version before saving.");
+      return;
+    }
     if (!content.trim()) {
       setError("SKILL.md content is required.");
       return;
@@ -111,7 +120,7 @@ function EditorBody({
     setSaving(true);
     try {
       if (isEdit) {
-        await api.updateSkillContent(editName, content, profile || undefined);
+        await api.updateSkillContent(editName, content, profile || undefined, undefined, revision);
         onSaved(editName);
       } else {
         const trimmed = name.trim();
