@@ -22,7 +22,7 @@ export function ObsidianTrashDialog({ open, onClose, onMoved }: {
 }) {
   return (
     <Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
-      <DialogContent>
+      <DialogContent className="w-[calc(100%_-_1rem)] max-h-[calc(100dvh_-_1rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Move an Obsidian note to trash</DialogTitle>
           <DialogDescription>Choose a vault and a note. Qubit keeps a recoverable copy in the vault.</DialogDescription>
@@ -102,7 +102,7 @@ function TrashForm({ onMoved }: { onMoved: () => void }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4 overflow-x-hidden px-4 pb-4">
       <label className="block space-y-1">
         <span className="text-sm font-medium">Vault</span>
         <select className={selectClass} value={vault} disabled={loadingVaults || moving} onChange={(event) => {
