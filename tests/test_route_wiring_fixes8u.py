@@ -95,6 +95,10 @@ def test_editable_config_schema_matches_supported_controls(tmp_path, monkeypatch
         assert code == 200 and "terminal.backend" not in editable
         assert "dashboard.basic_auth.password_hash" not in editable
         assert editable["agent.coding_context"]["options"] == ["auto", "focus", "on", "off"]
+        assert editable["voice.submit_mode"]["options"] == ["direct", "draft"]
+        assert editable["voice.voice_chat_mode"]["options"] == ["chained", "gpt-live"]
+        assert editable["wake_word.capture"]["options"] == ["auto", "local", "client"]
+        assert editable["wake_word.surface"]["options"] == ["auto", "cli", "tui", "gui"]
         timeout = editable["auxiliary.compression.no_progress_timeout"]
         assert timeout["type"] == "number" and timeout["nullable"] is True
         key = "auxiliary.compression.no_progress_timeout"
@@ -104,6 +108,31 @@ def test_editable_config_schema_matches_supported_controls(tmp_path, monkeypatch
         code, raw = save(0)
         assert code == 403 and _json_body(raw)["code"] == "BAD_CONFIG_VALUE"
         assert save(None)[0] == 200
+    finally:
+        ui.stop()
+
+
+def test_wake_input_device_can_change_between_supported_types(tmp_path, monkeypatch):
+    root = tmp_path / "runtime"
+    home = root / "profiles" / "work"
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("wake_word:\n  input_device: 2\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    route = "/agent/api/config?profile=work"
+    try:
+        def save(value):
+            return _req(port, "PUT", route, {
+                "config": {"wake_word.input_device": value}, "confirm": True,
+            })
+
+        assert save("Fixture microphone")[0] == 200
+        assert save(3)[0] == 200
+        code, raw = save(True)
+        assert code == 403 and _json_body(raw)["code"] == "BAD_CONFIG_VALUE"
+        assert save("   ")[0] == 200
+        code, raw = _req(port, "GET", route)
+        assert code == 200 and _json_body(raw)["wake_word"]["input_device"] is None
     finally:
         ui.stop()
 
