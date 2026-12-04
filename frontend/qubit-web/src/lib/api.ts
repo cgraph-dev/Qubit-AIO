@@ -4993,6 +4993,7 @@ export interface HubAgentPluginRow {
   path: string;
   can_remove: boolean;
   can_update_git: boolean;
+  can_update_catalog?: boolean;
   auth_required: boolean;
   auth_command: string;
   user_hidden: boolean;
