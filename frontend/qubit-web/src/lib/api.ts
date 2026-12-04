@@ -1469,7 +1469,7 @@ export const api = {
     fetchJSON<Record<string, unknown>>(appendProfileParam("/api/config/defaults", profile)),
   getSchema: (profile?: string) =>
     fetchJSON<{ fields: Record<string, unknown>; category_order: string[] }>(
-      appendProfileParam("/api/config/schema", profile),
+      appendProfileParam("/api/config/schema?editable=1", profile),
     ),
   getModelInfo: (
     profile = getManagementProfile(),

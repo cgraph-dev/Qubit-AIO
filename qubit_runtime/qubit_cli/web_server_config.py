@@ -79,6 +79,17 @@ _SCHEMA_OVERRIDES: Dict[str, Dict[str, Any]] = {
         *_timezone_options(), searchable=True, clearable=True,
     ),
     "memory.provider": _select("Memory provider plugin", *_memory_provider_options()),
+    "agent.coding_context": _select("When to include coding workspace context", "auto", "focus", "on", "off"),
+    "agent.image_input_mode": _select("How to send images to the model", "auto", "native", "text"),
+    "compression.tail_mode": _select("How much recent conversation to retain when compressing", "lean", "legacy"),
+    "compression.codex_app_server_auto": _select(
+        "Who triggers Codex app-server compaction", "native", "qubit", "off"),
+    "tools.tool_search.enabled": _select("When tool search is available", "auto", "on", "off"),
+    "tools.tool_search.listing": _select("When tool search lists deferred tools", "auto", "on", "off"),
+    "auxiliary.compression.no_progress_timeout": {
+        "type": "number", "nullable": True,
+        "description": "Seconds without progress before retrying compression. Leave blank for the default.",
+    },
     "model": {
         "type": "string",
         "description": "Default model (e.g. anthropic/claude-sonnet-4.6)",
