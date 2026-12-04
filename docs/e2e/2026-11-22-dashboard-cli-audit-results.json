@@ -10170,5 +10170,74 @@
       "asset_bytes_match_build": true
     },
     "row_status": "open"
+  },
+  "config_voice_modes_and_wake_microphone_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "6e0f449ce8c2f9dce7314ed2710fe2bf9e3eb834",
+    "checklist_row": 15,
+    "baseline": "The Config writer rejected switching a saved numeric wake microphone index to a device name. Voice and wake modes appeared as free text.",
+    "scope": "Authenticated dashboard saves with field versions and exact approvals in disposable default and named profiles. Independent native CLI read-back and pure runtime resolver checks. No live microphones, wake engines, or voice providers were exercised.",
+    "fields_verified_in_both_profiles": [
+      "voice.gpt_live.model",
+      "voice.record_key",
+      "voice.submit_mode",
+      "voice.voice_chat_mode",
+      "wake_word.capture",
+      "wake_word.input_device",
+      "wake_word.openwakeword.model",
+      "wake_word.porcupine.keyword",
+      "wake_word.surface"
+    ],
+    "verification": {
+      "verified": [
+        "voice.gpt_live.model",
+        "voice.record_key",
+        "voice.submit_mode",
+        "voice.voice_chat_mode",
+        "wake_word.capture",
+        "wake_word.input_device",
+        "wake_word.openwakeword.model",
+        "wake_word.porcupine.keyword",
+        "wake_word.surface"
+      ],
+      "profile_pairs": {
+        "default": 9,
+        "work": 9
+      },
+      "sibling_unchanged": true,
+      "full_schema": 915,
+      "editable_schema": 855,
+      "runtime_resolvers": [
+        "voice_chat_mode",
+        "record_key",
+        "wake_capture",
+        "wake_surface",
+        "wake_input_device"
+      ],
+      "device_name_index_and_default": true,
+      "invalid_device_types_refused": true
+    },
+    "coverage": {
+      "full_schema": 915,
+      "editable_schema": 855,
+      "verified_editable_fields": 761,
+      "remaining_editable_fields": 94
+    },
+    "chromium": {
+      "draft": true,
+      "client": true,
+      "microphone": true
+    },
+    "backend_tests_passed": 53,
+    "deployment": {
+      "port": 8890,
+      "health_http": 200,
+      "config_http": 200,
+      "editable_schema_http": 200,
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true,
+      "frontend_reused": true
+    },
+    "checklist": "23 of 30 complete. Item 15 remains open for the remaining editable fields and external-vault evidence."
   }
 }
