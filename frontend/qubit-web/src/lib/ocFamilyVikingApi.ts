@@ -362,11 +362,11 @@ export function normalizeVikingSkills(payload: unknown): VikingSkillRow[] {
 
 // ── reads ────────────────────────────────────────────────────────────────
 
-function get(action: Extract<VikingFamilyAction, "status" | "context_tree" | "file_get" | "retrieval_search" | "related_find" | "bot_sessions" | "skills_list">, query?: Record<string, string>): Promise<unknown> {
+function get(action: Extract<VikingFamilyAction, "status" | "context_tree" | "file_get" | "retrieval_search" | "related_find" | "bot_sessions" | "skills_list">, query?: Record<string, string>, signal?: AbortSignal): Promise<unknown> {
   const route = routePath(action);
   if (!route) throw new Error(`unknown viking route ${action}`);
   const qs = query ? new URLSearchParams(query).toString() : "";
-  return fetchJSON<unknown>(qs ? `${route.path}?${qs}` : route.path);
+  return fetchJSON<unknown>(qs ? `${route.path}?${qs}` : route.path, signal ? { signal } : undefined);
 }
 
 /** Local engine status: always present once the bridge row lands. */
@@ -380,8 +380,8 @@ export async function getVikingContextTree(): Promise<unknown> {
 }
 
 /** One file for the Preview/Source viewer. */
-export async function getVikingFile(path: string): Promise<unknown> {
-  return get("file_get", { path });
+export async function getVikingFile(path: string, signal?: AbortSignal): Promise<unknown> {
+  return get("file_get", { path }, signal);
 }
 
 /** Retrieval find/search. */
@@ -392,8 +392,8 @@ export async function searchVikingRetrieval(query: string, limit?: number): Prom
 }
 
 /** Related-context lookup for the Quick start action. */
-export async function findVikingRelated(path: string): Promise<unknown> {
-  return get("related_find", { path });
+export async function findVikingRelated(path: string, signal?: AbortSignal): Promise<unknown> {
+  return get("related_find", { path }, signal);
 }
 
 /** Bot sessions for the Agent Hub page. */
