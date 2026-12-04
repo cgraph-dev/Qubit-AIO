@@ -10113,5 +10113,62 @@
     },
     "limits": "Versions are opaque and local to the dashboard process. After a restart a persisted-key edit from an older page must refresh first. Legacy API callers may omit the condition. Live vault-account testing and broader field coverage remain open.",
     "row_status": "open"
+  },
+  "config_editable_schema_and_compression_timeout_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "52213dbccf34f091b8da4ed7287a7ee7ab02deba",
+    "checklist_row": 15,
+    "baseline": "The Config form rendered controls for terminal and credential settings that the Config writer cannot persist, and compression's optional progress timeout was rendered as text.",
+    "scope": "Authenticated loopback dashboard with disposable default, work, and sibling profiles. Seven settings were individually approved and independently read back by native CLI processes in each tested profile.",
+    "fields_verified_in_both_profiles": [
+      "agent.coding_context",
+      "agent.image_input_mode",
+      "auxiliary.compression.no_progress_timeout",
+      "compression.codex_app_server_auto",
+      "compression.tail_mode",
+      "tools.tool_search.enabled",
+      "tools.tool_search.listing"
+    ],
+    "verification": {
+      "verified": [
+        "agent.coding_context",
+        "agent.image_input_mode",
+        "auxiliary.compression.no_progress_timeout",
+        "compression.codex_app_server_auto",
+        "compression.tail_mode",
+        "tools.tool_search.enabled",
+        "tools.tool_search.listing"
+      ],
+      "profile_pairs": {
+        "default": 7,
+        "work": 7
+      },
+      "sibling_unchanged": true,
+      "timeout_rejects_bad_values_and_clears_to_default": true,
+      "full_schema_kept": true
+    },
+    "coverage": {
+      "full_schema": 915,
+      "editable_schema": 855,
+      "verified_editable_fields": 752,
+      "remaining_editable_fields": 103
+    },
+    "chromium": {
+      "number_control": true,
+      "coding_choice_control": true,
+      "credential_field_absent": true
+    },
+    "frontend_tests_passed": 91,
+    "backend_tests_passed": 28,
+    "production_typecheck_and_build_passed": true,
+    "deployment": {
+      "local_source_head": "5d75aa841ca3243c23e1878e25e03134d9e91310",
+      "config_http": 200,
+      "health_http": 200,
+      "gateway_pid": 2888,
+      "served_asset": "ConfigPage-UDm6Csjl.js",
+      "asset_bytes_match_build": true
+    },
+    "row_status": "open"
   }
 }
