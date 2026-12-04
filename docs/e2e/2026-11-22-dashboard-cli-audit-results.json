@@ -10046,5 +10046,37 @@
     },
     "remaining": "Conflict protection starts when approval is staged. Edits made before a draft is submitted and the broader Config, Keys, and Approvals checklist remain open.",
     "row_status": "open"
+  },
+  "config_draft_field_conflicts_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "84b0bd5713dd14def3c63d05e9c9187308d9a3db",
+    "dashboard_message_commit": "e69b31a6223474bab085db2afa05bbd25bdc77ce",
+    "checklist_row": 15,
+    "baseline": "The staged approval compared the settings at submission. An older form could still submit an edit to a field already changed before approval was requested.",
+    "scope": "Authenticated loopback dashboard with disposable default, work, and sibling profiles. Separate native CLI processes wrote and read back config.",
+    "http_and_cli": {
+      "default_and_named_stale_drafts_conflicted_before_approval": true,
+      "unrelated_edit_preserved": true,
+      "siblings_unchanged": true,
+      "existing_get_shape_unchanged": true,
+      "key_revision_excluded": true
+    },
+    "chromium": {
+      "would_overwrite_before_approval": false,
+      "draft_preserved": true,
+      "cli_value_preserved": true
+    },
+    "frontend_tests_passed": 89,
+    "backend_tests_passed": 28,
+    "production_typecheck_and_build_passed": true,
+    "deployment": {
+      "local_source_head": "caa859213aaedec54193a8c5e58dd15ddc8bd328",
+      "config_http": 200,
+      "health_http": 200,
+      "gateway_pid": 2888,
+      "served_asset": "ConfigPage-DD0L6S1d.js",
+      "asset_bytes_match_build": true
+    },
+    "row_status": "open"
   }
 }
