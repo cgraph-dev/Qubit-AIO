@@ -103,6 +103,8 @@ def test_editable_config_schema_matches_supported_controls(tmp_path, monkeypatch
         assert editable["lsp.wait_mode"]["options"] == ["document", "full"]
         assert editable["local_runtime.backend"]["options"] == ["auto", "cuda", "vulkan", "metal", "hip", "cpu"]
         assert editable["moa.privacy_filter"]["options"] == ["", "display", "full"]
+        assert editable["gateway.service_install_choice"]["options"] == ["", "install", "decline"]
+        assert "gateway.multiplex_profiles" in full and "gateway.multiplex_profiles" not in editable
         timeout = editable["auxiliary.compression.no_progress_timeout"]
         assert timeout["type"] == "number" and timeout["nullable"] is True
         key = "auxiliary.compression.no_progress_timeout"
@@ -165,6 +167,26 @@ def test_config_vault_provider_credentials_require_variable_names(tmp_path, monk
                 stored = stored[segment]
             assert stored == "FIXTURE_BOOTSTRAP_VAR"
         assert bad_name not in config_path.read_text()
+    finally:
+        ui.stop()
+
+
+def test_config_gateway_service_choice_can_return_to_prompting(tmp_path, monkeypatch):
+    root = tmp_path / "runtime"
+    home = root / "profiles" / "work"
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("gateway:\n  service_install_choice: decline\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    route = "/agent/api/config?profile=work"
+    key = "gateway.service_install_choice"
+    try:
+        code, raw = _req(port, "PUT", route, {"config": {key: ""}, "confirm": True})
+        assert code == 200 and _json_body(raw)["config"][key] is None
+        code, raw = _req(port, "GET", route)
+        assert code == 200 and _json_body(raw)["gateway"]["service_install_choice"] is None
+        code, raw = _req(port, "PUT", route, {"config": {key: "later"}})
+        assert code == 403 and _json_body(raw)["code"] == "BAD_CONFIG_VALUE"
     finally:
         ui.stop()
 
