@@ -424,8 +424,7 @@ async function buildLocalSkillManifest(skill: {
     audit_events: ["skill.install"],
     compatibility: "",
     rollback: "remove the skill",
-    // Forward-compat: the compat handler currently drops this, but a
-    // locally-authored skill's payload belongs in the manifest.
+    // The local editor handler writes these instructions into SKILL.md.
     instructions: skill.content,
     category: skill.category?.trim() || "qubit",
   };
@@ -1949,47 +1948,46 @@ export const api = {
     fetchJSON<SkillContent>(
       `/api/skills/content?name=${encodeURIComponent(name)}${profile ? `&profile=${encodeURIComponent(profile)}` : ""}`,
     ),
-  // ``skill_create`` validates and installs a full ``SkillManifest`` (staged
-  // disabled, confirm-gated). The editor only collects name/content/category,
-  // so build an honest local manifest here — the payload the compat contract
-  // actually reads.
+  // The local editor sends a manifest-shaped payload and confirms the write.
   createSkill: async (
     skill: { name: string; content: string; category?: string },
-    profile?: string,
+    profile = getManagementProfile() || "current",
     confirm?: (detail: string) => boolean | Promise<boolean>,
   ) => {
     const manifest = await buildLocalSkillManifest(skill);
     return runMutationWithConfirm(
       () =>
-        fetchJSON<SkillWriteResult>("/api/skills", {
+        fetchJSON<SkillWriteResult>(appendProfileParam("/api/skills", profile || "current"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             manifest,
-            profile: profile || undefined,
+            profile: profile || "current",
           }),
         }),
       confirm,
+      true,
     );
   },
   updateSkillContent: (
     name: string,
     content: string,
-    profile?: string,
+    profile = getManagementProfile() || "current",
     confirm?: (detail: string) => boolean | Promise<boolean>,
   ) =>
     runMutationWithConfirm(
       () =>
-        fetchJSON<SkillWriteResult>("/api/skills/content", {
+        fetchJSON<SkillWriteResult>(appendProfileParam("/api/skills/content", profile || "current"), {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             name,
             content,
-            profile: profile || undefined,
+            profile: profile || "current",
           }),
         }),
       confirm,
+      true,
     ),
   getToolsets: (profile?: string) =>
     fetchJSON<ToolsetInfo[]>(`/api/tools/toolsets${profileQuery(profile)}`),
