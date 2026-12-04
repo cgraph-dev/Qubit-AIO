@@ -10874,5 +10874,38 @@
       "computer_asset_bytes_match": true
     },
     "checklist": "23 of 30 complete. The workspace preview and roster refresh have browser evidence. Agent management and broader profile ownership checks remain open."
+  },
+  "office_agent_edit_revision_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "80db2695c6a9e88b614816a099c7ac007d69bb57",
+    "checklist_row": 19,
+    "baseline": "The Office agent settings endpoint accepted a stale update and could overwrite a newer model setting.",
+    "scope": "A Chromium edit in the real Qubit Office against an isolated Personal tenant and database. A second authenticated HTTP client wrote between opening and saving the editor.",
+    "chromium": {
+      "agentId": "agt_01M9199W86PN75TQ8P8H96CP7V",
+      "staleHttp": 409,
+      "replayHttp": 200,
+      "freshHttp": 200,
+      "beforeRevision": 1,
+      "afterRevision": 3,
+      "addedAuditRows": 2,
+      "savedModel": "fresh-fixture-model",
+      "draftPreserved": true,
+      "resetLoadedCurrent": true,
+      "sqlite_readback_matches": true
+    },
+    "focused_backend_tests_passed": 53,
+    "focused_frontend_tests_passed": 46,
+    "deployment": {
+      "port": 8890,
+      "health_http": 200,
+      "office_page_http": 200,
+      "served_asset_bytes_match": true,
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true,
+      "local_source_head": "d0e3e94449495ca58a161146d9f33ba52f1b3613",
+      "dashboard_build_bytes_match": true
+    },
+    "checklist": "23 of 30 complete. Item 19 remains open for broader profile ownership and Office action coverage."
   }
 }
