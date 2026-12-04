@@ -34,7 +34,7 @@ def wants_service_install(*, interactive: bool, install: bool = False,
     if not interactive or not sys.stdin.isatty():
         return False
     choice = (config if config is not None else load_config()).get("gateway", {}).get("service_install_choice")
-    if choice is None:
+    if choice in (None, ""):
         if prompt_yes_no(SERVICE_INSTALL_QUESTION, False):
             return True
         record_service_choice("decline", config)

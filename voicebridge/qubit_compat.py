@@ -16968,6 +16968,9 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     if not settings_fields.normalize_wake_input_device(values):
         return _gate("BAD_CONFIG_VALUE", "Wake microphone must be a name, device index, or blank.",
                      "GET /api/config/schema")
+    if not settings_fields.normalize_gateway_service_choice(values):
+        return _gate("BAD_CONFIG_VALUE", "Gateway service preference must be install, decline, or blank.",
+                     "GET /api/config/schema")
     if "local_runtime.detect_ports" in values:
         from . import qubit_runtime
 
@@ -17116,7 +17119,7 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     invalid_effort = []
     for key, value in values.items():
         if key in ("cron.max_parallel_jobs", "agent.max_turns", "auxiliary.compression.no_progress_timeout",
-                   "wake_word.input_device"):
+                   "wake_word.input_device", "gateway.service_install_choice"):
             continue  # Already validated, including the unset value.
         if (key.startswith("auxiliary.") and key.endswith(".reasoning_effort")
                 and isinstance(value, str) and value.strip()):
