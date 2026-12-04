@@ -336,7 +336,12 @@ export default function PluginsPage() {
   const [catalogBusy, setCatalogBusy] = useState<string | null>(null);
   const [reloadBusy, setReloadBusy] = useState(false);
   const [defaultPinnedIndex, setDefaultPinnedIndex] = useState<PluginPinnedIndex | null>(null);
-  const [profileIndex, setProfileIndex] = useState<{ profile: string; index: PluginPinnedIndex | null } | null>(null);
+  const [profileCatalog, setProfileCatalog] = useState<{
+    profile: string;
+    index: PluginPinnedIndex | null;
+    rows: PluginCatalogEntry[];
+    error: string;
+  } | null>(null);
   const [indexRevision, setIndexRevision] = useState(0);
   const [indexQuery, setIndexQuery] = useState("");
   const [indexBusy, setIndexBusy] = useState<string | null>(null);
@@ -395,42 +400,53 @@ export default function PluginsPage() {
   }, [catalogQuery, catalogSource]);
 
   useEffect(() => {
+    if (profile) return;
     const handle = window.setTimeout(() => void loadCatalog(), 200);
     return () => window.clearTimeout(handle);
-  }, [loadCatalog]);
+  }, [loadCatalog, profile]);
 
   useEffect(() => {
     if (!profile) return;
     let active = true;
-    setProfileIndex(null);
-    void api.getPluginCatalog({ profile }).then(
+    setProfileCatalog(null);
+    const timer = window.setTimeout(() => void api.getPluginCatalog({
+      profile,
+      q: catalogQuery.trim() || undefined,
+      source: catalogSource || undefined,
+    }).then(
       (result) => {
-        if (active) setProfileIndex({ profile, index: result.pinned_index ?? null });
+        if (active) setProfileCatalog({ profile, index: result.pinned_index ?? null,
+          rows: dedupeBy(result.entries ?? [], (row) => `${row.id}::${row.path || row.source}`),
+          error: "" });
       },
-      () => {
-        if (active) setProfileIndex({ profile, index: null });
+      (error) => {
+        if (active) setProfileCatalog({ profile, index: null, rows: [],
+          error: refusalOrError(error, "Failed to load catalog") });
       },
-    );
-    return () => { active = false; };
-  }, [profile, indexRevision]);
+    ), 200);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [profile, indexRevision, catalogQuery, catalogSource]);
 
-  const pinnedIndex = profile
-    ? (profileIndex?.profile === profile ? profileIndex.index : null)
-    : defaultPinnedIndex;
+  const scopedCatalog = profileCatalog?.profile === profile ? profileCatalog : null;
+  const pinnedIndex = profile ? scopedCatalog?.index : defaultPinnedIndex;
+  const shownCatalog = profile ? scopedCatalog?.rows ?? [] : catalog;
+  const shownError = profile ? scopedCatalog?.error : catalogError;
+  const shownLoading = profile ? !scopedCatalog : catalogLoading;
 
   const onCatalogToggle = async (row: PluginCatalogEntry, enable: boolean) => {
     setCatalogBusy(row.id);
     try {
       if (enable) {
-        await api.enableAgentPlugin(row.id);
+        await api.enableAgentPlugin(row.id, profile);
       } else {
-        await api.disableAgentPlugin(row.id);
+        await api.disableAgentPlugin(row.id, profile);
       }
       showToast(
         `${row.label || row.id} ${enable ? t.pluginsPage.enableRuntime : t.pluginsPage.disableRuntime}`,
         "success",
       );
-      await Promise.all([loadCatalog(), loadHub()]);
+      if (profile) setIndexRevision((revision) => revision + 1);
+      else await Promise.all([loadCatalog(), loadHub()]);
     } catch (e) {
       showToast(refusalOrError(e, e instanceof Error ? e.message : "Failed"), "error");
     } finally {
@@ -440,9 +456,10 @@ export default function PluginsPage() {
 
   const onCatalogRemove = async (row: PluginCatalogEntry) => {
     try {
-      await api.removeAgentPlugin(row.id);
+      await api.removeAgentPlugin(row.id, profile);
       showToast(`${row.label || row.id} removed`, "success");
-      await Promise.all([loadCatalog(), loadHub()]);
+      if (profile) setIndexRevision((revision) => revision + 1);
+      else await Promise.all([loadCatalog(), loadHub()]);
     } catch (e) {
       showToast(refusalOrError(e, e instanceof Error ? e.message : "Remove failed"), "error");
     }
@@ -1108,17 +1125,17 @@ export default function PluginsPage() {
               <div className="min-w-0">
                 <CardTitle>{t.pluginsPage.catalogHeading ?? "Plugin catalog"}</CardTitle>
                 <p className="text-xs tracking-[0.08em] text-text-tertiary">
-                  {t.pluginsPage.catalogHint ??
-                    "Every plugin Qubit can actually load and manage, with real provenance."}
+                  {profile || (t.pluginsPage.catalogHint ??
+                    "Every plugin Qubit can actually load and manage, with real provenance.")}
                 </p>
               </div>
-              <Button
+              {!profile ? <Button
                 className="w-fit uppercase"
                 disabled={reloadBusy}
                 onClick={() => void onCatalogReload()}
               >
                 {t.pluginsPage.catalogReload ?? "Reload plugins"}
-              </Button>
+              </Button> : null}
             </div>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
@@ -1146,24 +1163,25 @@ export default function PluginsPage() {
               />
             </div>
 
-            {catalogError ? (
+            {shownError ? (
               <p className="border border-destructive/50 px-3 py-2 text-xs text-destructive">
-                {catalogError}
+                {shownError}
               </p>
-            ) : catalogLoading ? (
+            ) : shownLoading ? (
               <div className="flex flex-col items-start gap-1 py-6 text-xs text-text-tertiary">
                 <SakugaLoading label={t.common.loading} />
               </div>
-            ) : catalog.length === 0 ? (
+            ) : shownCatalog.length === 0 ? (
               <p className="text-xs text-text-tertiary">
                 {t.pluginsPage.catalogEmpty ?? "No catalog entries match your search."}
               </p>
             ) : (
               <ul className="flex flex-col gap-2">
-                {catalog.map((row) => (
-                  <li key={`${row.id}::${row.path || row.source}`}>
+                {shownCatalog.map((row) => (
+                  <li key={`${profile}::${row.id}::${row.path || row.source}`}>
                     <PluginCatalogCard
                       row={row}
+                      profile={profile}
                       busy={catalogBusy === row.id}
                       onToggle={onCatalogToggle}
                       onInstall={onCatalogInstall}
@@ -1205,7 +1223,7 @@ export default function PluginsPage() {
               ) : null}
             </div>
 
-            {profile && profileIndex?.profile !== profile ? (
+            {shownLoading && profile ? (
               <p className="text-xs text-text-tertiary">{t.common.loading}</p>
             ) : !pinnedIndex ? (
               <p className="text-xs text-text-tertiary">
@@ -1625,6 +1643,7 @@ function PinnedIndexRow({ entry, busy, onInstall, t }: PinnedIndexRowProps) {
 
 interface PluginCatalogCardProps {
   row: PluginCatalogEntry;
+  profile: string;
   busy: boolean;
   onToggle: (row: PluginCatalogEntry, enable: boolean) => Promise<void>;
   onInstall: (row: PluginCatalogEntry) => Promise<void>;
@@ -1635,11 +1654,12 @@ interface PluginCatalogCardProps {
 /** One real catalog row: provenance, provided capabilities, and its real
  *  enable/disable/install controls. Details (validation, dependency checks,
  *  configuration) load on demand from the detail route. */
-function PluginCatalogCard({ row, busy, onToggle, onInstall, onRemove, t }: PluginCatalogCardProps) {
+function PluginCatalogCard({ row, profile, busy, onToggle, onInstall, onRemove, t }: PluginCatalogCardProps) {
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<PluginCatalogDetail | null>(null);
   const [detailBusy, setDetailBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const canManage = !profile || row.provenance.loader === "qubit_cli.plugins_cmd._discover_all_plugins";
 
   const toggleDetails = () => {
     const next = !open;
@@ -1647,7 +1667,7 @@ function PluginCatalogCard({ row, busy, onToggle, onInstall, onRemove, t }: Plug
     if (next && !detail && !detailBusy) {
       setDetailBusy(true);
       api
-        .getPluginCatalogDetail(row.id)
+        .getPluginCatalogDetail(row.id, profile)
         .then((res) => setDetail(res.plugin))
         .catch(() => setDetail(null))
         .finally(() => setDetailBusy(false));
@@ -1683,23 +1703,24 @@ function PluginCatalogCard({ row, busy, onToggle, onInstall, onRemove, t }: Plug
           {row.has_dashboard_manifest ? <Badge tone="secondary">dashboard</Badge> : null}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {row.can_install ? (
+          {!profile && row.can_install ? (
             <Button disabled={busy} onClick={() => void onInstall(row)}>
               {busy ? <Spinner /> : null}
               {t.pluginsPage.catalogInstall ?? "Install"}
             </Button>
-          ) : row.can_disable ? (
+          ) : canManage && row.can_disable ? (
             <Button variant="secondary" disabled={busy} onClick={() => void onToggle(row, false)}>
               {t.pluginsPage.disableRuntime}
             </Button>
-          ) : row.can_enable ? (
+          ) : canManage && row.can_enable ? (
             <Button variant="secondary" disabled={busy} onClick={() => void onToggle(row, true)}>
               {t.pluginsPage.enableRuntime}
             </Button>
           ) : null}
-          {row.can_remove ? (
+          {canManage && row.can_remove ? (
             <Button
               variant="secondary"
+              aria-label={t.pluginsPage.removeConfirm}
               title={t.pluginsPage.removeConfirm}
               disabled={busy}
               onClick={() => setConfirmRemove(true)}

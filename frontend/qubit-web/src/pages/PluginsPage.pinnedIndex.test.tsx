@@ -20,6 +20,7 @@ const setAfterTitle = vi.hoisted(() => vi.fn());
 const apiMocks = vi.hoisted(() => ({
   getPluginsHub: vi.fn(),
   getPluginCatalog: vi.fn(),
+  getPluginCatalogDetail: vi.fn(),
   installAgentPluginFromIndex: vi.fn(),
   installAgentPlugin: vi.fn(),
   reloadPlugins: vi.fn(),
@@ -324,16 +325,16 @@ describe("PluginsPage curated pinned index", () => {
     const renderProfile = await renderPage("work");
     const section = () => container.querySelector('[data-testid="plugin-pinned-index-section"]');
     await waitFor(() => section()?.textContent?.includes("Media Studio") === true);
-    expect(apiMocks.getPluginCatalog).toHaveBeenCalledWith({ profile: "work" });
+    expect(apiMocks.getPluginCatalog).toHaveBeenCalledWith(expect.objectContaining({ profile: "work" }));
     await act(async () => section()?.querySelector<HTMLElement>("button, sakuga-button")?.click());
     expect(apiMocks.installAgentPluginFromIndex).toHaveBeenCalledWith("hermes-media-studio", PINNED_REF, "work");
     await renderProfile("sibling");
     await waitFor(() => section()?.textContent?.includes("sibling") === true);
-    await waitFor(() => apiMocks.getPluginCatalog.mock.calls.some(([params]) => params.profile === undefined));
     apiMocks.getPluginCatalog.mockClear();
     await act(async () => finishInstall({ ok: true }));
     await waitFor(() => document.body.textContent?.includes("Media Studio installed in work") === true);
-    expect(apiMocks.getPluginCatalog.mock.calls).toEqual([[{ profile: "sibling" }]]);
+    await waitFor(() => apiMocks.getPluginCatalog.mock.calls.length > 0);
+    expect(apiMocks.getPluginCatalog.mock.calls).toEqual([[expect.objectContaining({ profile: "sibling" })]]);
     expect(section()?.textContent).toContain("sibling");
   });
 
@@ -603,6 +604,33 @@ describe("PluginsPage memory provider refusal", () => {
 });
 
 describe("PluginsPage plugin row controls", () => {
+  it("uses the selected profile for local plugin details and activation", async () => {
+    apiMocks.getPluginCatalog.mockResolvedValue({
+      pinned_index: pinnedIndex,
+      entries: [{
+        id: "profile-plugin", name: "profile-plugin", source: "user", enabled: true,
+        runtime_status: "enabled", can_disable: true, can_remove: true,
+        provenance: { loader: "qubit_cli.plugins_cmd._discover_all_plugins" },
+        provides: { tools: [], hooks: [], skills: [] },
+      }],
+    });
+    apiMocks.getPluginCatalogDetail.mockImplementation(() => new Promise(() => {}));
+    apiMocks.disableAgentPlugin.mockResolvedValue({ ok: true });
+    await renderPage("work");
+    const section = container.querySelector('[data-testid="plugin-catalog-section"]');
+    await waitFor(() => section?.textContent?.includes("profile-plugin") === true);
+    const button = (label: string) => [...(section?.querySelectorAll<HTMLElement>("button, sakuga-button") ?? [])]
+      .find((control) => control.textContent?.trim() === label);
+    const details = button("Details");
+    const disable = button("Disable");
+    expect(details).toBeTruthy();
+    expect(disable).toBeTruthy();
+    await act(async () => details?.click());
+    await act(async () => disable?.click());
+    expect(apiMocks.getPluginCatalogDetail).toHaveBeenCalledWith("profile-plugin", "work");
+    expect(apiMocks.disableAgentPlugin).toHaveBeenCalledWith("profile-plugin", "work");
+  });
+
   it("gives the icon-only remove control an accessible name", async () => {
     apiMocks.getPluginsHub.mockResolvedValue({
       plugins: [

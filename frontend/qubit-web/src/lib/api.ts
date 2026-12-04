@@ -2298,9 +2298,9 @@ export const api = {
     );
   },
 
-  getPluginCatalogDetail: (id: string) =>
+  getPluginCatalogDetail: (id: string, profile?: string) =>
     fetchJSON<PluginCatalogDetailResponse>(
-      `/api/dashboard/plugins/catalog/${pluginPath(id)}`,
+      appendProfileParam(`/api/dashboard/plugins/catalog/${pluginPath(id)}`, profile),
     ),
 
   reloadPlugins: () =>
@@ -2330,9 +2330,9 @@ export const api = {
       body: JSON.stringify({ confirm: true, catalog_name: catalogName, ref }),
     }),
 
-  enableAgentPlugin: (name: string) =>
+  enableAgentPlugin: (name: string, profile?: string) =>
     fetchJSON<{ ok: boolean; name: string; unchanged?: boolean }>(
-      `/api/dashboard/agent-plugins/${pluginPath(name)}/enable`,
+      appendProfileParam(`/api/dashboard/agent-plugins/${pluginPath(name)}/enable`, profile),
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -2340,9 +2340,9 @@ export const api = {
       },
     ),
 
-  disableAgentPlugin: (name: string) =>
+  disableAgentPlugin: (name: string, profile?: string) =>
     fetchJSON<{ ok: boolean; name: string; unchanged?: boolean }>(
-      `/api/dashboard/agent-plugins/${pluginPath(name)}/disable`,
+      appendProfileParam(`/api/dashboard/agent-plugins/${pluginPath(name)}/disable`, profile),
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -2360,9 +2360,9 @@ export const api = {
       },
     ),
 
-  removeAgentPlugin: (name: string) =>
+  removeAgentPlugin: (name: string, profile?: string) =>
     fetchJSON<{ ok: boolean; name: string }>(
-      `/api/dashboard/agent-plugins/${pluginPath(name)}`,
+      appendProfileParam(`/api/dashboard/agent-plugins/${pluginPath(name)}`, profile),
       {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
