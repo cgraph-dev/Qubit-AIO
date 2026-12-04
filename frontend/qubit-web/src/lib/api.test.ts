@@ -610,7 +610,7 @@ describe("api.createSkill", () => {
     );
 
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("/agent/api/skills");
+    expect(url).toBe("/agent/api/skills?profile=current");
     const body = JSON.parse(String(init?.body)) as {
       manifest: Record<string, unknown>;
     };
@@ -619,6 +619,36 @@ describe("api.createSkill", () => {
     expect(body.manifest.capabilities).toEqual(["skill.local"]);
     expect(body.manifest.scopes).toEqual(["local"]);
     expect(body.manifest.content_hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("keeps the original profile while hashing skill content", async () => {
+    vi.stubGlobal("window", {});
+    const fetchMock = jsonFetchMock({ ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+    setManagementProfile("work");
+    const saving = api.createSkill({ name: "Release Helper", content: "# Release" });
+    setManagementProfile("sibling");
+    await saving;
+    expect(fetchMock.mock.calls[0][0]).toBe("/agent/api/skills?profile=work");
+  });
+
+  it("settles a skill edit in its original profile and cancels a declined edit", async () => {
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(confirmEnvelope("edit-1"), 409))
+      .mockResolvedValueOnce(jsonResponse({ ok: true }, 200))
+      .mockResolvedValueOnce(jsonResponse(confirmEnvelope("edit-2"), 409))
+      .mockResolvedValueOnce(jsonResponse({ ok: true, state: "executed" }, 200));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.updateSkillContent("demo", "New Markdown", "work", () => {
+      setManagementProfile("sibling");
+      return true;
+    });
+    expect(fetchMock.mock.calls[1][0]).toBe("/agent/api/skills/content?profile=work&confirmation_id=edit-1");
+    await expect(api.updateSkillContent("demo", "Declined Markdown", "work", () => false))
+      .rejects.toBeInstanceOf(ConfirmRequiredError);
+    expect(fetchMock.mock.calls[3][0]).toBe("/agent/api/ops/cancel");
+    expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toEqual({ confirmation_id: "edit-2" });
   });
 });
 
