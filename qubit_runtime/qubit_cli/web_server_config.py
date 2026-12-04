@@ -94,6 +94,22 @@ _SCHEMA_OVERRIDES: Dict[str, Dict[str, Any]] = {
     "moa.privacy_filter": _select(
         "Redact advisor output in the display and traces, or also in the aggregator input",
         "", "display", "full"),
+    "gateway.service_install_choice": _select(
+        "Remember a service preference for interactive setup. Blank asks during setup.",
+        "", "install", "decline"),
+    "gateway.auto_multiplex_migration": {
+        "description": "Let updates automatically migrate existing profile gateways to the shared gateway.",
+    },
+    "cron.provider": {
+        "description": "Scheduler plugin that triggers due jobs. Blank uses the built-in ticker.",
+    },
+    "cron.model_provider": {
+        "description": "Inference provider for jobs without a provider pin. Blank follows the main provider.",
+    },
+    "computer_use.capture_after_mode": _select(
+        "How to capture the desktop after an action", "som", "vision", "ax"),
+    "nous.anthropic_wire": _select(
+        "Protocol for Anthropic models routed through Qubit", "chat", "native", "auto"),
     "secrets.bitwarden.access_token_env": {
         "description": "Environment variable name for the Bitwarden Secrets Manager token. The saved name is masked. Blank uses BWS_ACCESS_TOKEN.",
     },
