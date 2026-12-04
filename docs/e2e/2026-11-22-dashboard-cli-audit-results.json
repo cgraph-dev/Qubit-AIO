@@ -9504,5 +9504,60 @@
       "indexed_files": 19547,
       "wiring_graph_in_sync": true
     }
+  },
+  "obsidian_dashboard_recoverable_trash_2026_12_04": {
+    "date": "2026-12-04",
+    "checklist_row": 23,
+    "commits": {
+      "vault_trash": "ca9682e63b7ad4ec63a2177ff97b7cf939d71457",
+      "post_activation_views": "6adad8d31ae9919ab3c467c74f737c0e8fcaffea",
+      "mobile_dialog": "b42e74ef295fb7291d487fc46dd11855d010c4e9"
+    },
+    "baseline": [
+      "The pinned plugin supported note editing and refresh. It had no note removal action.",
+      "A fresh plugin install could register the Obsidian tab while its vault list returned 404 within the same dashboard process."
+    ],
+    "scope": "Real pinned plugin fetched from its catalog into a disposable runtime. Both vaults were local fixtures with a same-named Markdown note.",
+    "http_and_cli": {
+      "pin": "11239984e82caa6dbf02106ce315e3019368b5fc",
+      "installed_and_enabled": true,
+      "unauthenticated": 401,
+      "stale_confirmation": "OBSIDIAN_NOTE_CHANGED",
+      "native_cli_enabled_exact_pin": true
+    },
+    "browser_and_disk": {
+      "archived_bytes": true,
+      "missing_from_active_plugin": true,
+      "sibling_unchanged": true,
+      "restored_and_refreshed": true,
+      "read_only_parent_refused": true,
+      "browser_desktop_decline_and_approve": true,
+      "browser_390px_no_dialog_overflow": true
+    },
+    "live_activation_without_restart": {
+      "scope": "Disposable dashboard listener",
+      "vaults_http": 200,
+      "notes_http": 200
+    },
+    "frontend_tests_passed": 89,
+    "backend_tests_passed": 21,
+    "production_typecheck_and_build_passed": true,
+    "graft": {
+      "indexed_files": 19549,
+      "indexed_trash_note_symbol": true
+    },
+    "deployment": {
+      "local_source_head": "3ddf26b5dbd81b8863e091153fe4d15cd85b9b2e",
+      "plugins_http": 200,
+      "health_http": 200,
+      "gateway_pid": 2888,
+      "served_assets": [
+        "index-BodTukx6.js",
+        "index-CSbivcdt.css"
+      ],
+      "asset_bytes_match_build": true
+    },
+    "remaining": "Personal-vault activation and broader CLI and agent operation verification remain open.",
+    "row_status": "open"
   }
 }
