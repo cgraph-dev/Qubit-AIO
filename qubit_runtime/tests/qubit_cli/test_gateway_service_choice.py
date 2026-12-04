@@ -90,9 +90,10 @@ def test_import_and_ordinary_setup_never_authorize_install(supervisor, choice, i
 
 @pytest.mark.platforms("linux")
 @pytest.mark.parametrize("answer, fail", [(False, False), (True, False), (True, True)])
-def test_explicit_setup_consent_is_durable_only_after_success(supervisor, monkeypatch, answer, fail):
+@pytest.mark.parametrize("initial_choice", [None, ""])
+def test_explicit_setup_consent_is_durable_only_after_success(supervisor, monkeypatch, answer, fail, initial_choice):
     _profile, calls = supervisor
-    config_api.save_config({"gateway": {"service_install_choice": None}, "custom": "keep"})
+    config_api.save_config({"gateway": {"service_install_choice": initial_choice}, "custom": "keep"})
     prompts = []
     monkeypatch.setattr(gateway, "prompt_yes_no", lambda *args: prompts.append(args) or answer)
     stream = io.StringIO()
@@ -102,7 +103,7 @@ def test_explicit_setup_consent_is_durable_only_after_success(supervisor, monkey
         monkeypatch.setenv("CHOICE_FAIL", "1")
     config = config_api.load_config()
     result = setup_service.ensure_gateway_service(interactive=True, config=config)
-    expected = None if fail else ("install" if answer else "decline")
+    expected = initial_choice if fail else ("install" if answer else "decline")
     assert config_api.load_config()["gateway"]["service_install_choice"] == expected
     assert config["gateway"]["service_install_choice"] == expected
     assert config_api.load_config()["custom"] == "keep"

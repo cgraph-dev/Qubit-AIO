@@ -29,7 +29,8 @@ def editable_schema(schema: Any) -> Any:
         return schema
     fields = {
         key: value for key, value in schema["fields"].items()
-        if key not in {"terminal", "memory.provider"} and not key.startswith("terminal.")
+        if key not in {"terminal", "memory.provider", "gateway.multiplex_profiles"}
+        and not key.startswith("terminal.")
         and not _is_secret_config_key(key)
     }
     return {**schema, "fields": fields}
@@ -63,3 +64,14 @@ def normalize_wake_input_device(values: dict[str, Any]) -> bool:
         values[key] = device.strip() or None
         return True
     return device is None or type(device) is int
+
+
+def normalize_gateway_service_choice(values: dict[str, Any]) -> bool:
+    key = "gateway.service_install_choice"
+    if key not in values:
+        return True
+    choice = values[key]
+    if choice == "":
+        values[key] = None
+        return True
+    return choice in (None, "install", "decline")
