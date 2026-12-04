@@ -10804,5 +10804,41 @@
       "frontend_reused": true
     },
     "checklist": "23 of 30 complete. All current editable Config fields have two-profile persistence evidence. Item 15 remains open for its live external-vault evidence and remaining live service behavior."
+  },
+  "operations_argument_validation_and_board_confirm_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "2a3fceb44455be2fa93be4a201821cc6f6cb83f1",
+    "checklist_row": 19,
+    "baseline": "Operations silently discarded object and list arguments before running the selected handler. A non-object body could throw instead of returning a typed validation error.",
+    "scope": "Real authenticated classic and SPA Operations routes on a disposable listener, Chromium with desktop and 390-pixel touch input, and independent read-only SQLite checks on the fixture board.",
+    "verification": {
+      "catalog_count": 613,
+      "invalid_arguments_refused_on_both_routes": true,
+      "cancel_kept_card_title": true,
+      "exact_confirmation_saved_card_title": true,
+      "replay_refused": true,
+      "card_id": 1,
+      "independent_sqlite_readback": true,
+      "browser_action_status_recorded": true
+    },
+    "desktop_chromium": {
+      "operation": "auth_status",
+      "http": 200
+    },
+    "mobile_chromium": {
+      "mobile_confirmed_exact_id": true,
+      "mobile_horizontal_overflow": false,
+      "independent_sqlite_readback": true
+    },
+    "focused_backend_tests_passed": 17,
+    "deployment": {
+      "port": 8890,
+      "health_http": 200,
+      "operations_page_http": 200,
+      "malformed_request_http": 400,
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": "23 of 30 complete. Broader profile, workspace, agent and Operations coverage in item 19 remains open."
   }
 }
