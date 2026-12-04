@@ -91,6 +91,57 @@ def test_skills_update_settles_through_banner(tmp_path, monkeypatch):
     assert again["state"] == "failed", again
 
 
+def test_skill_editor_body_profile_and_replay_stay_in_the_original_home(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path, monkeypatch)
+    from voicebridge import qubit_compat as HC
+
+    root = tmp_path / "qh"
+    files = {}
+    for profile in ("default", "work", "sibling"):
+        home = root if profile == "default" else root / "profiles" / profile
+        skill = home / "skills/demo/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        (home / "config.yaml").write_text("{}\n", encoding="utf-8")
+        skill.write_text(f"---\nname: demo\ndescription: Fixture skill.\n---\n\n{profile} original.\n")
+        files[profile] = skill
+    before = {name: file.read_bytes() for name, file in files.items()}
+    updated = "---\nname: demo\ndescription: Fixture skill.\n---\n\nWork edit.\n"
+    body = {"name": "demo", "content": updated, "profile": "work"}
+    endpoint = "/api/skills/content"
+
+    code, response = HC.dispatch(cfg, "PUT", endpoint, {"profile": "sibling"}, body)
+    assert code == 400 and response["code"] == "PROFILE_MISMATCH"
+    code, staged = HC.dispatch(cfg, "PUT", endpoint, {}, body)
+    assert code == 409 and staged["confirmation_id"]
+    token = staged["confirmation_id"]
+    code, _ = HC.dispatch(cfg, "PUT", endpoint, {}, {**body, "profile": "sibling", "confirmation_id": token})
+    assert code == 409
+    assert all(file.read_bytes() == before[name] for name, file in files.items())
+
+    code, _ = HC.dispatch(cfg, "PUT", endpoint, {"profile": "work"}, {**body, "confirmation_id": token})
+    assert code == 200 and files["work"].read_text() == updated
+    code, _ = HC.dispatch(cfg, "PUT", endpoint, {"profile": "work"}, {**body, "confirmation_id": token})
+    assert code == 409
+    assert all(files[name].read_bytes() == before[name] for name in ("default", "sibling"))
+
+
+def test_named_skill_delete_cannot_fall_back_to_shared_permissions(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path, monkeypatch)
+    from voicebridge import permissions, qubit_compat as HC
+
+    profile = tmp_path / "qh" / "profiles" / "work"
+    profile.mkdir(parents=True)
+    (profile / "config.yaml").write_text("{}\n", encoding="utf-8")
+
+    def unexpected_store(_cfg):
+        pytest.fail("A named-profile delete reached the machine-wide permission store")
+
+    monkeypatch.setattr(permissions, "permissions_store", unexpected_store)
+    status, reply = HC.dispatch(cfg, "DELETE", "/api/skills", {},
+                                {"name": "missing", "profile": "work", "confirm": True})
+    assert status == 404 and reply["code"] == "NOT_FOUND"
+
+
 def test_skills_delete_settles_through_banner(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path, monkeypatch)
     from voicebridge import qubit_compat as HC
