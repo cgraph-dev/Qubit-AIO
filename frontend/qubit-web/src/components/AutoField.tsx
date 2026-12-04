@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Label } from "@nous-research/ui/ui/components/label";
 import { Input, NumberField, Select, Textarea, Toggle } from "@/sakuga/ui";
 
@@ -26,6 +27,34 @@ function formatScalar(value: unknown): string {
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   return JSON.stringify(value);
+}
+
+function ListFieldInput({ id, label, value, onChange }: {
+  id: string;
+  label: string;
+  value: unknown;
+  onChange: (value: string[]) => void;
+}) {
+  const formatted = Array.isArray(value) ? value.join(", ") : String(value ?? "");
+  const [draft, setDraft] = useState({ text: formatted, formatted });
+  if (draft.formatted !== formatted) {
+    setDraft({ text: formatted, formatted });
+  }
+  return (
+    <Input
+      id={id}
+      label={label}
+      value={draft.formatted === formatted ? draft.text : formatted}
+      onChange={(text) => {
+        const values = text.split(",").map((part) => part.trim()).filter(Boolean);
+        // The text may end in a comma while the user is starting the next item.
+        setDraft({ text, formatted: values.join(", ") });
+        onChange(values);
+      }}
+      placeholder="comma-separated values"
+      className="qsk-field"
+    />
+  );
 }
 
 const MODEL_GATE_OPTIONS = [
@@ -238,21 +267,7 @@ export function AutoField({
       <div className="grid gap-1.5">
         <Label htmlFor={fieldId} className="text-sm">{label}</Label>
         <FieldHint schema={schema} schemaKey={schemaKey} />
-        <Input
-          id={fieldId}
-          label={label}
-          value={Array.isArray(value) ? value.join(", ") : String(value ?? "")}
-          onChange={(raw) =>
-            onChange(
-              raw
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean),
-            )
-          }
-          placeholder="comma-separated values"
-          className="qsk-field"
-        />
+        <ListFieldInput id={fieldId} label={label} value={value} onChange={onChange} />
       </div>
     );
   }
