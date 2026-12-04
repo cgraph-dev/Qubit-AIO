@@ -170,7 +170,7 @@ export function AutoField({
           value={value === undefined || value === null ? "" : String(value)}
           onChange={(next) => {
             if (next === "") {
-              onChange(0);
+              onChange(schema.nullable === true ? null : 0);
               return;
             }
             const n = typeof next === "number" ? next : Number(next);

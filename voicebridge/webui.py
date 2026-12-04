@@ -3747,6 +3747,8 @@ class WebUIHandler(BaseHTTPRequestHandler):
         # fork proxy even if the allow/route tables change underneath it.
         is_read = method in ("GET", "HEAD")
         settings_read = is_read and api_path.rstrip("/") in ("/api/config", "/api/config/defaults")
+        editable_schema = (is_read and api_path.rstrip("/") == "/api/config/schema"
+                           and query.get("editable") == "1")
         draft = None
         if is_read and api_path.rstrip("/") == "/api/config":
             try:
@@ -3823,6 +3825,10 @@ class WebUIHandler(BaseHTTPRequestHandler):
                                 redact = _redact_settings_response if settings_read else _redact_served
                                 parsed = redact(parsed)
                                 parsed = _rebrand_proxied_json(parsed)
+                                if editable_schema:
+                                    from . import settings_fields
+
+                                    parsed = settings_fields.editable_schema(parsed)
                                 if draft is not None and isinstance(parsed, dict):
                                     parsed = config_approval.draft_response(parsed, draft)
                                 rbody = json.dumps(parsed).encode()
@@ -3877,6 +3883,10 @@ class WebUIHandler(BaseHTTPRequestHandler):
                         "detail": redact_obj(str(exc))[:200]}, 500)
             return
         out = correct_mcp_test_verdict(method, api_path, code, out)
+        if editable_schema and code == 200:
+            from . import settings_fields
+
+            out = settings_fields.editable_schema(out)
         self._json(out, code, settings=settings_read, config_draft=draft)
 
     def _qubit_backend_enabled(self) -> bool:
