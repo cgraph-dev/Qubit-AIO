@@ -238,6 +238,26 @@ def test_config_discord_ids_and_action_allowlist_round_trip(tmp_path, monkeypatc
         ui.stop()
 
 
+def test_config_computer_use_permissions_accept_supported_modes(tmp_path, monkeypatch):
+    root = tmp_path / "runtime"
+    home = root / "profiles" / "work"
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("{}\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    route = "/agent/api/config?profile=work"
+    key = "computer_use.permission_mode"
+    try:
+        code, raw = _req(port, "PUT", route, {"config": {key: "unsupported"}})
+        assert code == 403 and _json_body(raw)["code"] == "BAD_CONFIG_VALUE"
+        code, raw = _req(port, "PUT", route, {"config": {key: "bounded"}, "confirm": True})
+        assert code == 200 and _json_body(raw)["config"][key] == "bounded"
+        code, raw = _req(port, "PUT", route, {"config": {key: ""}, "confirm": True})
+        assert code == 200 and _json_body(raw)["config"][key] == "standard"
+    finally:
+        ui.stop()
+
+
 def test_wake_input_device_can_change_between_supported_types(tmp_path, monkeypatch):
     root = tmp_path / "runtime"
     home = root / "profiles" / "work"

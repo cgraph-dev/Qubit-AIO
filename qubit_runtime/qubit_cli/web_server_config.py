@@ -120,6 +120,12 @@ _SCHEMA_OVERRIDES: Dict[str, Dict[str, Any]] = {
     },
     "computer_use.capture_after_mode": _select(
         "How to capture the desktop after an action", "som", "vision", "ax"),
+    "computer_use.permission_mode": _select(
+        "Use normal approvals or restrict desktop actions to a reviewed capability manifest",
+        "standard", "bounded"),
+    "computer_use.capability_manifest": {
+        "description": "Path to a reviewed capability manifest. Required for bounded mode.",
+    },
     "nous.anthropic_wire": _select(
         "Protocol for Anthropic models routed through Qubit", "chat", "native", "auto"),
     "plugins.isolation": _select(
@@ -184,6 +190,10 @@ _SCHEMA_OVERRIDES: Dict[str, Dict[str, Any]] = {
     "proxy.enforce_on_docker": {
         "type": "boolean",
         "description": "Refuse Docker sandboxes when egress is enabled but not configured/running",
+        "category": "security",
+    },
+    "proxy.allow_env_fallback": {
+        "description": "Allow host credentials as a fallback when the selected Bitwarden source is unavailable",
         "category": "security",
     },
     "auth.adopt_external_logins": {
