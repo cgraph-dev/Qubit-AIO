@@ -99,6 +99,10 @@ def test_editable_config_schema_matches_supported_controls(tmp_path, monkeypatch
         assert editable["voice.voice_chat_mode"]["options"] == ["chained", "gpt-live"]
         assert editable["wake_word.capture"]["options"] == ["auto", "local", "client"]
         assert editable["wake_word.surface"]["options"] == ["auto", "cli", "tui", "gui"]
+        assert editable["attachments.storage"]["options"] == ["qubit-home", "workspace"]
+        assert editable["lsp.wait_mode"]["options"] == ["document", "full"]
+        assert editable["local_runtime.backend"]["options"] == ["auto", "cuda", "vulkan", "metal", "hip", "cpu"]
+        assert editable["moa.privacy_filter"]["options"] == ["", "display", "full"]
         timeout = editable["auxiliary.compression.no_progress_timeout"]
         assert timeout["type"] == "number" and timeout["nullable"] is True
         key = "auxiliary.compression.no_progress_timeout"
@@ -108,6 +112,28 @@ def test_editable_config_schema_matches_supported_controls(tmp_path, monkeypatch
         code, raw = save(0)
         assert code == 403 and _json_body(raw)["code"] == "BAD_CONFIG_VALUE"
         assert save(None)[0] == 200
+    finally:
+        ui.stop()
+
+
+def test_config_moa_privacy_filter_can_edit_legacy_boolean(tmp_path, monkeypatch):
+    root = tmp_path / "runtime"
+    home = root / "profiles" / "work"
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("moa:\n  privacy_filter: true\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    route = "/agent/api/config?profile=work"
+    try:
+        code, raw = _req(port, "GET", route)
+        assert code == 200 and _json_body(raw)["moa"]["privacy_filter"] == "full"
+        for value in ("display", ""):
+            code, raw = _req(port, "PUT", route, {
+                "config": {"moa.privacy_filter": value}, "confirm": True,
+            })
+            assert code == 200
+            code, raw = _req(port, "GET", route)
+            assert code == 200 and _json_body(raw)["moa"]["privacy_filter"] == value
     finally:
         ui.stop()
 
