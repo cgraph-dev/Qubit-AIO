@@ -9559,5 +9559,237 @@
     },
     "remaining": "Personal-vault activation and broader CLI and agent operation verification remain open.",
     "row_status": "open"
+  },
+  "obsidian_cli_agent_vault_roundtrip_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "35da29a6a9c07ec6d4a7957a09f93d6d1588423d",
+    "checklist_row": 23,
+    "baseline": "The project-files CLI exposed read and patch but had no command to invoke the existing reversible file delete and restore backend.",
+    "scope": "A real pinned Obsidian plugin ran in a disposable dashboard listener with two vaults. CLI mutations were confined to one registered vault project. A loopback model supplied deterministic tool calls to the native agent conversation loop.",
+    "pinned_obsidian": {
+      "revision": "11239984e82caa6dbf02106ce315e3019368b5fc",
+      "enabled": true,
+      "both_fixture_vaults_discovered": true
+    },
+    "agent": {
+      "model": "deterministic local OpenAI-compatible fixture",
+      "real_agent_tool_calls": [
+        "skill_view",
+        "write_file",
+        "read_file",
+        "patch",
+        "search_files"
+      ],
+      "edited_markdown_matches_disk": true,
+      "search_returned_fixture_marker": true,
+      "sibling_excluded_from_selected_search": true,
+      "agent_terminal_reached_public_cli": true,
+      "missing_human_confirmation_refused": true,
+      "note_bytes_unchanged": true
+    },
+    "cli_dashboard_and_disk": {
+      "public_qubit_read_and_delete": true,
+      "module_entrypoint_patch_and_restore": true,
+      "unconfirmed_delete_refused": true,
+      "unregistered_sibling_refused": true,
+      "archive_bytes_and_independent_disk_readback": true,
+      "pinned_dashboard_and_cli_agreed_after_each_refresh": true,
+      "restored_exact_edited_markdown": true
+    },
+    "local_cli": {
+      "previous": "The project venv's qubit script resolved to the vendored runtime console entry point because both distributions register that name.",
+      "repair": "Reinstalled the root project editable in the existing project venv, offline and without dependency changes, to regenerate its public launcher.",
+      "qubit_files_help": true,
+      "installed_launcher_delete_and_restore": true
+    },
+    "focused_backend_tests_passed": 23,
+    "live_read_only": {
+      "openviking_healthy": true,
+      "openviking_version": "0.5.0",
+      "configured_memory_provider": "openviking",
+      "obsidian_catalog_state": "READY",
+      "obsidian_installed": false
+    },
+    "supporting_evidence": [
+      "current_openviking_isolated_store_recovery",
+      "current_openviking_studio_and_real_model_extraction",
+      "managed_obsidian_plugin_lifecycle_2026_12_03",
+      "openviking_context_preview_selection_2026_12_04",
+      "obsidian_dashboard_recoverable_trash_2026_12_04"
+    ],
+    "row_status": "complete",
+    "completion_scope": "Continuation audit with the real local OpenViking server, pinned Obsidian running against disposable vaults, and Graft CLI and MCP fixtures. Activation of an operator's personal vault is a separate configuration action."
+  },
+  "continuation_prompt_row_reconciliation_2026_12_04": {
+    "source": "Numbered by top-level checkbox order in qubit-vscode-continuation-prompt.md. Completion uses the demonstrated scope of the continuation audit.",
+    "previous_reconciliation": "continuation_prompt_row_reconciliation_2026_12_03",
+    "completed_rows": 22,
+    "open_rows": 8,
+    "total_rows": 30,
+    "open_row_numbers": [
+      13,
+      15,
+      18,
+      19,
+      22,
+      24,
+      25,
+      30
+    ],
+    "newly_completed": [
+      23
+    ],
+    "rows": [
+      {
+        "number": 1,
+        "title": "Linux packaged wheel",
+        "status": "complete"
+      },
+      {
+        "number": 2,
+        "title": "Installed chat and streaming",
+        "status": "complete"
+      },
+      {
+        "number": 3,
+        "title": "Restart, populated-state upgrade, rollback and backup",
+        "status": "complete"
+      },
+      {
+        "number": 4,
+        "title": "Authorization and data handling",
+        "status": "complete"
+      },
+      {
+        "number": 5,
+        "title": "Gateway readiness and process recovery",
+        "status": "complete"
+      },
+      {
+        "number": 6,
+        "title": "Structured artifact and CI evidence",
+        "status": "complete"
+      },
+      {
+        "number": 7,
+        "title": "Deployed Chat and Workbench lifecycle",
+        "status": "complete"
+      },
+      {
+        "number": 8,
+        "title": "Named gateway ownership and emergency stop",
+        "status": "complete"
+      },
+      {
+        "number": 9,
+        "title": "Named chat images, per-turn settings and retry",
+        "status": "complete"
+      },
+      {
+        "number": 10,
+        "title": "Session history and maintenance",
+        "status": "complete"
+      },
+      {
+        "number": 11,
+        "title": "Provider-aware model picker",
+        "status": "complete"
+      },
+      {
+        "number": 12,
+        "title": "Terminal model handoff and fallback",
+        "status": "complete"
+      },
+      {
+        "number": 13,
+        "title": "Dashboard route and action audit",
+        "status": "open"
+      },
+      {
+        "number": 14,
+        "title": "Seven dashboard defect rechecks",
+        "status": "complete"
+      },
+      {
+        "number": 15,
+        "title": "Config, Keys and Approvals",
+        "status": "open"
+      },
+      {
+        "number": 16,
+        "title": "Logs, Files, Reports and Analytics",
+        "status": "complete"
+      },
+      {
+        "number": 17,
+        "title": "Cron and scheduler lifecycle",
+        "status": "complete"
+      },
+      {
+        "number": 18,
+        "title": "System, Gateway, Channels, Webhooks, Pairing and Devices",
+        "status": "open"
+      },
+      {
+        "number": 19,
+        "title": "Profiles, workspace, boards, agents, operations and achievements",
+        "status": "open"
+      },
+      {
+        "number": 20,
+        "title": "MCP and toolsets",
+        "status": "complete"
+      },
+      {
+        "number": 21,
+        "title": "Named-profile MCP policy and schema behavior",
+        "status": "complete"
+      },
+      {
+        "number": 22,
+        "title": "Plugins and Markdown skills",
+        "status": "open"
+      },
+      {
+        "number": 23,
+        "title": "OpenViking, Obsidian and Graft",
+        "status": "complete"
+      },
+      {
+        "number": 24,
+        "title": "Expanded CLI behavior",
+        "status": "open"
+      },
+      {
+        "number": 25,
+        "title": "Hermes compatibility",
+        "status": "open"
+      },
+      {
+        "number": 26,
+        "title": "OpenClaw compatibility",
+        "status": "complete"
+      },
+      {
+        "number": 27,
+        "title": "OpenJarvis compatibility",
+        "status": "complete"
+      },
+      {
+        "number": 28,
+        "title": "PicoClaw compatibility",
+        "status": "complete"
+      },
+      {
+        "number": 29,
+        "title": "Portable Agent Plugins",
+        "status": "complete"
+      },
+      {
+        "number": 30,
+        "title": "Cross-platform and release engineering",
+        "status": "open"
+      }
+    ]
   }
 }
