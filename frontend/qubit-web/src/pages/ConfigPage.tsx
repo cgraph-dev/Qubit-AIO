@@ -436,7 +436,7 @@ function ProfileSettings({ profile }: { profile: string }) {
     } catch (e) {
       const code = typedErrorCode(e);
       if (code === "CONFIG_EDIT_CONFLICT") {
-        showToast("A setting changed during approval. Review the current values before saving your draft again.", "error");
+        showToast("A setting changed while you were editing. Keep a copy of your edits, then reload Settings to review the current values.", "error");
         return;
       }
       if (code === "CONFIG_NO_FIELDS") {
