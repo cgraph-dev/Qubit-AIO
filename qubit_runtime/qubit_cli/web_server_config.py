@@ -94,6 +94,15 @@ _SCHEMA_OVERRIDES: Dict[str, Dict[str, Any]] = {
     "moa.privacy_filter": _select(
         "Redact advisor output in the display and traces, or also in the aggregator input",
         "", "display", "full"),
+    "secrets.bitwarden.access_token_env": {
+        "description": "Environment variable name for the Bitwarden Secrets Manager token. The saved name is masked. Blank uses BWS_ACCESS_TOKEN.",
+    },
+    "secrets.onepassword.service_account_token_env": {
+        "description": "Environment variable name for the 1Password secrets token. The saved name is masked. Blank uses OP_SERVICE_ACCOUNT_TOKEN.",
+    },
+    "vault.onepassword.service_account_token_env": {
+        "description": "Environment variable name for the 1Password login vault token. The saved name is masked. Blank uses OP_SERVICE_ACCOUNT_TOKEN.",
+    },
     "tools.tool_search.enabled": _select("When tool search is available", "auto", "on", "off"),
     "tools.tool_search.listing": _select("When tool search lists deferred tools", "auto", "on", "off"),
     "auxiliary.compression.no_progress_timeout": {

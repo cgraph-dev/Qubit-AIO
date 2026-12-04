@@ -138,6 +138,37 @@ def test_config_moa_privacy_filter_can_edit_legacy_boolean(tmp_path, monkeypatch
         ui.stop()
 
 
+def test_config_vault_provider_credentials_require_variable_names(tmp_path, monkeypatch):
+    import yaml
+
+    root = tmp_path / "runtime"
+    home = root / "profiles" / "work"
+    home.mkdir(parents=True)
+    config_path = home / "config.yaml"
+    config_path.write_text("{}\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    route = "/agent/api/config?profile=work"
+    bad_name = "fixture contains a space"
+    try:
+        for key in ("secrets.bitwarden.access_token_env", "secrets.onepassword.service_account_token_env",
+                    "vault.onepassword.service_account_token_env"):
+            code, raw = _req(port, "PUT", route, {"config": {key: bad_name}})
+            assert code == 403 and _json_body(raw)["code"] == "BAD_CONFIG_VALUE"
+            assert bad_name not in raw.decode()
+            code, raw = _req(port, "PUT", route, {
+                "config": {key: "FIXTURE_BOOTSTRAP_VAR"}, "confirm": True,
+            })
+            assert code == 200 and _json_body(raw)["config"][key] == "[REDACTED]"
+            stored = yaml.safe_load(config_path.read_text())
+            for segment in key.split("."):
+                stored = stored[segment]
+            assert stored == "FIXTURE_BOOTSTRAP_VAR"
+        assert bad_name not in config_path.read_text()
+    finally:
+        ui.stop()
+
+
 def test_wake_input_device_can_change_between_supported_types(tmp_path, monkeypatch):
     root = tmp_path / "runtime"
     home = root / "profiles" / "work"
