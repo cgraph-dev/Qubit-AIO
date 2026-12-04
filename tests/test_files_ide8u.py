@@ -192,6 +192,21 @@ def test_cli_files_delete_and_restore(tmp_path, monkeypatch, capsys):
     assert target.read_bytes() == original and not archive.exists()
 
 
+def test_cli_files_patch_missing_input_is_a_typed_error(tmp_path, monkeypatch, capsys):
+    from voicebridge import cli as CLI, file_patch as FP
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    folder = _project(cfg, tmp_path)
+    target = folder / "notes.md"
+    original = target.read_bytes()
+    args = CLI.build_parser().parse_args([
+        "files", "patch", str(target), "--patch-file", str(tmp_path / "absent.diff"), "--confirm",
+    ])
+    assert CLI._cmd_files(cfg, args) == 2
+    assert json.loads(capsys.readouterr().out)["code"] == FP.IO_CODE
+    assert target.read_bytes() == original
+
+
 def test_voice_files_parity(tmp_path, monkeypatch):
     from voicebridge import voice_commands as VC
 
