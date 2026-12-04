@@ -10239,5 +10239,79 @@
       "frontend_reused": true
     },
     "checklist": "23 of 30 complete. Item 15 remains open for the remaining editable fields and external-vault evidence."
+  },
+  "config_runtime_choices_and_attachment_storage_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "ee3d6aa68f5ad7ff065304439cec05436a72bc06",
+    "checklist_row": 15,
+    "baseline": "The Config form displayed legacy Boolean advisor privacy even though the runtime normalized it to full redaction. Four enumerated settings rendered as free text.",
+    "scope": "Authenticated dashboard saves with field versions and exact approvals in disposable default and named profiles. Independent native CLI read-back, actual native file staging, and runtime setting resolution. No live model or provider calls, local engine start, or language-server spawn.",
+    "fields_verified_in_both_profiles": [
+      "attachments.storage",
+      "local_runtime.backend",
+      "local_runtime.enabled",
+      "lsp.wait_mode",
+      "moa.active_preset",
+      "moa.default_preset",
+      "moa.presets.default.aggregator.provider",
+      "moa.presets.default.enabled",
+      "moa.privacy_filter",
+      "moa.save_traces",
+      "model",
+      "model_context_length"
+    ],
+    "verification": {
+      "verified": [
+        "attachments.storage",
+        "local_runtime.backend",
+        "local_runtime.enabled",
+        "lsp.wait_mode",
+        "moa.active_preset",
+        "moa.default_preset",
+        "moa.presets.default.aggregator.provider",
+        "moa.presets.default.enabled",
+        "moa.privacy_filter",
+        "moa.save_traces",
+        "model",
+        "model_context_length"
+      ],
+      "profile_pairs": {
+        "default": 12,
+        "work": 12
+      },
+      "sibling_unchanged": true,
+      "full_schema": 915,
+      "editable_schema": 855,
+      "legacy_privacy_boolean_normalized": true,
+      "context_clear_restores_auto": true,
+      "lsp_config_constructor_read_back": true,
+      "cpu_backend_resolution": true,
+      "moa_preset_and_trace_resolution": true,
+      "workspace_file_attach_bytes_and_relative_ref": true
+    },
+    "coverage": {
+      "full_schema": 915,
+      "editable_schema": 855,
+      "verified_editable_fields": 773,
+      "remaining_editable_fields": 82
+    },
+    "chromium": {
+      "attachments": true,
+      "diagnostics": true,
+      "local_backend": true,
+      "advisor_privacy": true
+    },
+    "backend_tests_passed": 54,
+    "native_privacy_and_attachment_tests_passed": 14,
+    "deployment": {
+      "port": 8890,
+      "health_http": 200,
+      "config_http": 200,
+      "editable_schema_http": 200,
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true,
+      "frontend_reused": true
+    },
+    "checklist": "23 of 30 complete. Item 15 remains open for remaining editable fields and external-vault evidence."
   }
 }
