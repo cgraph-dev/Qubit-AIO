@@ -819,7 +819,8 @@ def _merged_plugins_hub(force_refresh: bool = False) -> Dict[str, Any]:
         _plugin_status,
         _read_manifest as _read_plugin_manifest_at,
     )
-    from qubit_cli.plugins_cmd_catalog import removed_annotation
+    from qubit_cli.plugins_cmd_catalog import catalog_install_record, removed_annotation
+    from qubit_cli.plugins_provenance import read_sidecar_rows
     from qubit_cli.plugin_catalog import resolved_removed_entries
 
     dashboard_list = _get_dashboard_plugins()
@@ -828,6 +829,7 @@ def _merged_plugins_hub(force_refresh: bool = False) -> Dict[str, Any]:
     enabled_set = _get_enabled_set()
     hidden_plugins: list = cfg_get(load_config(), "dashboard", "hidden_plugins", default=[]) or []
     plugins_root_resolved = (get_qubit_home() / "plugins").resolve()
+    install_records = read_sidecar_rows(plugins_root_resolved)
     rows: List[Dict[str, Any]] = []
 
     # One kill-list resolution for the whole rebuild: resolving per row costs a live-catalog
@@ -851,7 +853,12 @@ def _merged_plugins_hub(force_refresh: bool = False) -> Dict[str, Any]:
             under_user_tree = True
         except ValueError:
             under_user_tree = False
-        can_remove_update = source in {"user", "git"} and under_user_tree and dir_path.is_dir()
+        can_remove = source in {"user", "git"} and under_user_tree and dir_path.is_dir()
+        record = install_records.get(dir_path.name) if can_remove else None
+        owned = isinstance(record, dict) and bool(record.get("source"))
+        removed = removed_annotation(name, dir_str, removed_entries)
+        can_update = owned and (not removed or record.get("allow_removed") is True)
+        catalog_update = bool(can_update and catalog_install_record(dir_path))
 
         provides_tools = _read_plugin_manifest_at(dir_path).get("provides_tools") or []
         auth_required, auth_command = _plugin_auth_hint(name, provides_tools) if provides_tools else (False, "")
@@ -866,12 +873,14 @@ def _merged_plugins_hub(force_refresh: bool = False) -> Dict[str, Any]:
             "has_dashboard_manifest": dm is not None or (dir_path / "dashboard" / "manifest.json").exists(),
             "dashboard_manifest": _strip_dashboard_manifest(dm) if dm else None,
             "path": dir_str,
-            "can_remove": can_remove_update,
-            "can_update_git": can_remove_update and (dir_path / ".git").exists(),
+            "can_remove": can_remove,
+            "can_update_git": bool(can_update and not catalog_update and not record.get("pinned")
+                                   and (dir_path / ".git").is_dir()),
+            "can_update_catalog": catalog_update,
             "auth_required": auth_required,
             "auth_command": auth_command,
             "user_hidden": name in hidden_plugins,
-            "removed_reason": removed_annotation(name, dir_str, removed_entries),
+            "removed_reason": removed,
         })
 
     agent_names = {r["name"] for r in rows}
