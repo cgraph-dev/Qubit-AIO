@@ -9254,5 +9254,32 @@
       "catalog_tests_skipped": 1
     },
     "remaining": "Profile selection in dashboard controls and the rest of the plugin and skill audit remain open."
+  },
+  "pinned_plugins_page_profile_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "9300db22e",
+    "checklist_row": 22,
+    "scope": "Pinned plugin index on the dashboard. The local plugin catalog and its other controls continue using their existing scope.",
+    "frontend_tests_passed": 78,
+    "production_build": "passed",
+    "profile_switch_during_install": "Frontend regression confirmed the operation retains work, the toast names work and only the currently selected sibling index refreshes.",
+    "browser": {
+      "engine": "Chromium",
+      "plugin": "obsidian-memory",
+      "pin": "11239984e82caa6dbf02106ce315e3019368b5fc",
+      "selected_profile": "browser",
+      "pinned_row_changed_to_installed": true,
+      "independent_catalog_and_disk_readback": true,
+      "default_and_sibling_absent": true
+    },
+    "deployment": {
+      "local_source_head": "a75f9ef8fe4d2ac606a67481fcb24b8dcd0aa0cc",
+      "plugins_http": 200,
+      "health_http": 200,
+      "gateway_pid": 2888,
+      "served_asset": "PluginsPage-xfFevnC1.js",
+      "asset_bytes_match_build": true
+    },
+    "row_status": "open"
   }
 }
