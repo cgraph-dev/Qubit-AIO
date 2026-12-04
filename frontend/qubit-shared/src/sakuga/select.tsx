@@ -193,14 +193,16 @@ export function SakugaSelect(props: SakugaSelectProps) {
           ? createElement(SakugaRadio, {
             label,
             name: `${listId}-options`,
+            // SakugaRadio replaces empty option values with their index.
+            // Prefix every value so a blank stays distinct from a literal index.
             options: filtered.map((option): SakugaRadioOption => ({
-              value: option.value,
+              value: `:${option.value}`,
               label: option.label,
               selected: option.value === current,
               disabled: option.disabled,
             })),
-            value: current,
-            onChange: choose,
+            value: `:${current ?? ''}`,
+            onChange: (next) => choose(next.slice(1)),
           })
           : createElement('p', { style: { margin: '10px 0 0', color: 'var(--sk-dim, #8580b0)' } }, 'No matches'),
       )
