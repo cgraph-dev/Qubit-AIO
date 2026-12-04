@@ -191,7 +191,9 @@ def test_confirm_op_settles_staged_config_write_and_persists(tmp_path,
     cfg = _cfg(tmp_path, monkeypatch)
     cid = _stage_config_write(cfg)
     # The stage recorded the real scalar set (no secrets) for id-only confirm.
-    assert OPS._journal(cfg).get(cid).meta["payload"] == {"vad.enabled": False}
+    payload = OPS._journal(cfg).get(cid).meta["payload"]
+    assert payload["config"] == {"vad.enabled": False}
+    assert payload["profile"] == "" and len(payload["field_revision"]) == 64
 
     out = OPS.confirm_op(cfg, cid)
     assert out["state"] == "executed", out
@@ -208,6 +210,32 @@ def test_confirm_op_settles_staged_config_write_and_persists(tmp_path,
     replay = OPS.confirm_op(cfg, cid)
     assert replay["state"] == "failed" and replay["code"] == "NO_CONFIRMATION", \
         replay
+
+
+@pytest.mark.parametrize("banner", [False, True])
+def test_stale_config_approval_cannot_overwrite_same_field(tmp_path, monkeypatch, banner):
+    from voicebridge import qubit_compat as HC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    home = tmp_path / "runtime" / "profiles" / "work"
+    home.mkdir(parents=True)
+    path = home / "config.yaml"
+    path.write_text("agent:\n  max_turns: 30\n")
+    monkeypatch.setenv("QUBIT_HOME", str(tmp_path / "runtime"))
+    query = {"profile": "work"}
+    patch = {"config": {"agent": {"max_turns": 41}}}
+    status, staged = HC.dispatch(cfg, "PUT", "/api/config", query, patch)
+    assert status == 409 and staged["code"] == "CONFIRM_REQUIRED"
+    path.write_text("agent:\n  max_turns: 52\n")
+    identifier = {"confirmation_id": staged["confirmation_id"]}
+    if banner:
+        status, reply = HC.dispatch(cfg, "POST", "/api/ops/confirm", {}, identifier)
+        assert status == 400
+    else:
+        status, reply = HC.dispatch(cfg, "PUT", "/api/config", query, {**patch, **identifier})
+        assert status == 409
+    assert reply["code"] == "CONFIG_EDIT_CONFLICT"
+    assert path.read_text() == "agent:\n  max_turns: 52\n"
 
 
 def test_confirm_op_unknown_and_expired_ids_are_typed(tmp_path, monkeypatch):
