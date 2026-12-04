@@ -3227,7 +3227,8 @@ def _skill_authority_error(exc: Exception) -> Tuple[int, Dict[str, Any]]:
         # the detail-adjacent mapping only.
         code = ("NOT_FOUND" if exc.code == SkillAuthorityError.NOT_FOUND
                 else exc.code)
-        http = 404 if exc.code == SkillAuthorityError.NOT_FOUND else 400
+        http = {SkillAuthorityError.NOT_FOUND: 404,
+                SkillAuthorityError.EDIT_CONFLICT: 409}.get(exc.code, 400)
         return http, {"ok": False, "code": code,
                       "detail": _redact(exc.detail)[:400]}
     return _fail(exc)
@@ -3259,6 +3260,7 @@ def h_skill_content(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                      "detail": f"no skill {name!r}"}
     # SkillContent wire shape.
     return _ok(name=name, content=res["content"], path=res["path"],
+               revision=skill_catalog.skill_content_revision(res["content"], res["path"], res["origin"]),
                origin=res.get("origin", ""))
 
 
@@ -14651,17 +14653,23 @@ def skill_update(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     content = b.get("content", "")
     if not isinstance(content, str):
         content = ""
+    revision = b.get("expected_revision")
+    payload = {"skill_id": name, "content": content, "profile": str(q.get("profile") or "")}
+    if "expected_revision" in b:
+        if not isinstance(revision, str) or not re.fullmatch(r"[a-f0-9]{64}", revision):
+            return 400, {"ok": False, "code": "MALFORMED", "detail": "invalid skill revision"}
+        payload["expected_revision"] = revision
     guard = _compat_confirm(
         cfg, "skills_update",
         f"rewriting skill {name!r} requires explicit confirmation: "
         "re-POST with {\"confirm\": true}", q, b,
-        payload={"skill_id": name, "content": content, "profile": str(q.get("profile") or "")},
+        payload=payload,
         match_payload=True)
     if guard is not None:
         return guard
     try:
         out = skill_catalog.edit_skill_file(
-            cfg, name, content, requested_by="dashboard:user")
+            cfg, name, content, requested_by="dashboard:user", expected_revision=revision)
     except Exception as exc:
         return _skill_authority_error(exc)
     return _ok(ok=True, success=True, skill_id=name,

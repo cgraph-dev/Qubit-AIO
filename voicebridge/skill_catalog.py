@@ -23,6 +23,7 @@ unless the process genuinely has no Qubit home.
 """
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -38,6 +39,7 @@ class SkillAuthorityError(Exception):
     QUARANTINED = "SKILL_QUARANTINED"
     UNREADABLE = "SKILL_UNREADABLE"
     ESSENTIAL = "SKILL_ESSENTIAL"
+    EDIT_CONFLICT = "SKILL_EDIT_CONFLICT"
 
     def __init__(self, code: str, detail: str) -> None:
         super().__init__(detail)
@@ -451,6 +453,35 @@ def _read_skill_markdown(name: str, path: Path) -> str:
             SkillAuthorityError.UNREADABLE, f"Skill {name!r} could not be read: {exc}") from exc
 
 
+def skill_content_revision(content: str, path: str, origin: str) -> str:
+    """Identify the Markdown and the backing record opened by the editor."""
+    data = "\0".join((origin, path, content))
+    return hashlib.sha256(data.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def _check_edit_revision(expected: Optional[str], current: Optional[Dict[str, Any]]) -> None:
+    if expected is not None and (
+        current is None or expected != skill_content_revision(
+            current["content"], current["path"], current["origin"])
+    ):
+        raise SkillAuthorityError(
+            SkillAuthorityError.EDIT_CONFLICT,
+            "This skill changed while the editor was open. Copy your draft before reopening the skill.",
+        )
+
+
+def _catalog_skill_content(name: str, skill_md: Path) -> Dict[str, Any]:
+    return {"name": name, "content": _read_skill_markdown(name, skill_md),
+            "path": str(skill_md), "origin": "catalog"}
+
+
+def _permissioned_skill_content(name: str, record: Dict[str, Any]) -> Dict[str, Any]:
+    man = record.get("manifest", {})
+    content = str(man.get("instructions", "") or man.get("description", "") or "")
+    return {"name": name, "content": content,
+            "path": str(record.get("source_path", "") or ""), "origin": "permissioned"}
+
+
 def read_skill_content(cfg: Any, name: str) -> Optional[Dict[str, Any]]:
     """Raw SKILL.md text for the dashboard editor (live ``get_skill_content``).
 
@@ -464,23 +495,9 @@ def read_skill_content(cfg: Any, name: str) -> Optional[Dict[str, Any]]:
         return None
     resolved = resolve_skill(cfg, clean)
     if resolved is not None:
-        skill_md = resolved["skill_md"]
-        return {"name": clean, "content": _read_skill_markdown(clean, skill_md), "path": str(skill_md),
-                "origin": "catalog"}
-    try:
-        from .permissions import permissions_store
-
-        rec = permissions_store(cfg).skill(clean)
-    except Exception:  # noqa: BLE001
-        rec = None
-    if rec is None:
-        return None
-    d = rec.to_dict()
-    man = d.get("manifest", {}) if isinstance(d, dict) else {}
-    content = str(man.get("instructions", "") or man.get("description", "") or "")
-    return {"name": clean, "content": content,
-            "path": str(d.get("source_path", "") or ""),
-            "origin": "permissioned"}
+        return _catalog_skill_content(clean, resolved["skill_md"])
+    rec = _permissioned_record(cfg, clean)
+    return _permissioned_skill_content(clean, rec) if rec is not None else None
 
 
 def show_skill(cfg: Any, name: str, *, include_content: bool = False) -> Optional[Dict[str, Any]]:
@@ -549,12 +566,13 @@ def create_skill_file(cfg: Any, name: str, content: str,
     """Create a skill through the fork's ``_create_skill`` (validation,
     atomic write, security scan). Caller owns confirmation/e-stop."""
     _fork_scope(cfg)
-    from tools.skill_manager_tool import _create_skill  # type: ignore
+    from tools.skill_manager_tool import _create_skill, _skill_mutation_lock  # type: ignore
 
-    out = _fork_result_or_raise(
-        _create_skill(str(name or ""), str(content or ""),
-                      (str(category) if category else None) or None),
-        str(name or ""))
+    clean = str(name or "")
+    with _skill_mutation_lock(clean):
+        out = _fork_result_or_raise(
+            _create_skill(clean, str(content or ""),
+                          (str(category) if category else None) or None), clean)
     clear_skills_prompt_cache()
     _audit("create", requested_by,
            {"skill_id": str(name or ""), "path": str(out.get("path", ""))})
@@ -575,7 +593,8 @@ def _permissioned_record(cfg: Any, name: str) -> Optional[Dict[str, Any]]:
 
 
 def edit_skill_file(cfg: Any, name: str, content: str,
-                    *, requested_by: str) -> Dict[str, Any]:
+                    *, requested_by: str,
+                    expected_revision: Optional[str] = None) -> Dict[str, Any]:
     """Full-rewrite a skill's SKILL.md through the fork's skill manager.
 
     Resolution goes through :func:`resolve_skill`, so a skill whose frontmatter
@@ -590,23 +609,35 @@ def edit_skill_file(cfg: Any, name: str, content: str,
     from tools.skill_manager_tool import (  # type: ignore
         _create_skill,
         _edit_skill,
+        _skill_mutation_lock,
     )
 
     resolved = resolve_skill(cfg, clean)
-    materialized = False
-    if resolved is not None:
-        out = _fork_result_or_raise(
-            _edit_skill(_fork_lookup_name(cfg, resolved), body), clean)
-    else:
-        rec = _permissioned_record(cfg, clean)
-        if rec is None:
+    lock_name = resolved["skill_dir"].name if resolved is not None else clean
+    with _skill_mutation_lock(lock_name):
+        resolved = resolve_skill(cfg, clean)
+        if resolved is not None and resolved["skill_dir"].name != Path(lock_name).name:
             raise SkillAuthorityError(
-                SkillAuthorityError.NOT_FOUND, f"no skill {clean!r}")
-        man = rec.get("manifest", {}) if isinstance(rec, dict) else {}
-        category = str(man.get("category", "") or "qubit")
-        out = _fork_result_or_raise(
-            _create_skill(clean, body, category or None), clean)
-        materialized = True
+                SkillAuthorityError.EDIT_CONFLICT,
+                "The skill moved while the save was waiting. Reopen the skill and try again.",
+            )
+        materialized = resolved is None
+        if resolved is not None:
+            if expected_revision is not None:
+                _check_edit_revision(expected_revision, _catalog_skill_content(clean, resolved["skill_md"]))
+            out = _fork_result_or_raise(
+                _edit_skill(_fork_lookup_name(cfg, resolved), body), clean)
+        else:
+            rec = _permissioned_record(cfg, clean)
+            _check_edit_revision(expected_revision, _permissioned_skill_content(clean, rec)
+                                 if rec is not None and expected_revision is not None else None)
+            if rec is None:
+                raise SkillAuthorityError(
+                    SkillAuthorityError.NOT_FOUND, f"no skill {clean!r}")
+            man = rec.get("manifest", {}) if isinstance(rec, dict) else {}
+            category = str(man.get("category", "") or "qubit")
+            out = _fork_result_or_raise(
+                _create_skill(clean, body, category or None), clean)
     clear_skills_prompt_cache()
     _audit("edit", requested_by,
            {"skill_id": clean, "path": str(out.get("path", "")),
@@ -623,15 +654,16 @@ def delete_skill_file(cfg: Any, name: str,
     deletes the real directory the catalog row points at.
     """
     _fork_scope(cfg)
-    from tools.skill_manager_tool import _delete_skill  # type: ignore
+    from tools.skill_manager_tool import _delete_skill, _skill_mutation_lock  # type: ignore
 
     clean = str(name or "")
     resolved = resolve_skill(cfg, clean)
     if resolved is None:
         raise SkillAuthorityError(
             SkillAuthorityError.NOT_FOUND, f"no skill {clean!r}")
-    out = _fork_result_or_raise(
-        _delete_skill(_fork_lookup_name(cfg, resolved)), clean)
+    lookup = _fork_lookup_name(cfg, resolved)
+    with _skill_mutation_lock(lookup):
+        out = _fork_result_or_raise(_delete_skill(lookup), clean)
     clear_skills_prompt_cache()
     _audit("delete", requested_by, {"skill_id": clean})
     return out
