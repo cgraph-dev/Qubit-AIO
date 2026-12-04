@@ -137,6 +137,14 @@ _SCHEMA_OVERRIDES: Dict[str, Dict[str, Any]] = {
         ),
         "category": "security",
     },
+    "voice.submit_mode": _select("Send a TUI voice transcript immediately or review it as a draft", "direct", "draft"),
+    "voice.voice_chat_mode": _select("Desktop voice conversation mode", "chained", "gpt-live"),
+    "wake_word.capture": _select("Microphone source for wake detection", "auto", "local", "client"),
+    "wake_word.surface": _select("Which interface can listen for the wake phrase", "auto", "cli", "tui", "gui"),
+    "wake_word.input_device": {
+        "type": "string",
+        "description": "PortAudio microphone name. Leave blank for the default input.",
+    },
     "wake_word.provider": _select(
         "Wake engine. Auto selects a platform-supported engine; Porcupine requires PORCUPINE_ACCESS_KEY.",
         "auto", *_PROVIDER_PREFERENCE,

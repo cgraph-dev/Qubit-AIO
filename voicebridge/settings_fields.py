@@ -34,3 +34,14 @@ def normalize_compression_timeout(values: dict[str, Any]) -> bool:
         return False
     values[key] = timeout
     return True
+
+
+def normalize_wake_input_device(values: dict[str, Any]) -> bool:
+    key = "wake_word.input_device"
+    if key not in values:
+        return True
+    device = values[key]
+    if isinstance(device, str):
+        values[key] = device.strip() or None
+        return True
+    return device is None or type(device) is int
