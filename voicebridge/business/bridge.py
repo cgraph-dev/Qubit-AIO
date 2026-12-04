@@ -105,6 +105,7 @@ def _status_for(code: str) -> int:
         "BUSINESS_EXISTS",
         "BUSINESS_IDEMPOTENCY_CONFLICT",
         "BUSINESS_BAD_STATE",
+        "AGENT_EDIT_CONFLICT",
         "AGENT_NO_ACTIVE_TURN",
         "AGENT_APPROVAL_REQUIRED",
         "AGENT_BUDGET_EXCEEDED",
@@ -1137,12 +1138,13 @@ def h_business_agent_update(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         if changes is None:
             changes = {
                 key: value for key, value in b.items()
-                if key not in ("owner", "tenant_id", "idempotency_key", "changes")
+                if key not in ("owner", "tenant_id", "idempotency_key", "changes", "expected_revision")
             }
         if not isinstance(changes, Mapping) or not changes:
             raise BusinessError("BUSINESS_BAD_INPUT", "changes must be a non-empty mapping")
         agent = service.update(
             tenant, agent_id, changes=changes,
+            expected_revision=b.get("expected_revision"),
             idempotency_key=_unique_idempotency(
                 b, "agent.update", tenant, agent_id, dict(changes)),
             actor="dashboard:user",

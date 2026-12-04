@@ -393,6 +393,31 @@ def test_agent_lifecycle_mutations_require_owner(env):
     assert out["result"]["permissions"]["files"] == ["/tmp/workspace"]
 
 
+def test_agent_update_rejects_stale_revision_and_replays_approved_update(env):
+    cfg, store = env
+    tenant, business = _scope(store)
+    agent = _agent(store, tenant, business)
+    base = f"/api/office/business/agents/{agent.agent_id}"
+    common = {"tenant_id": tenant.tenant_id, "owner": True, "expected_revision": agent.revision}
+    winning = {**common, "idempotency_key": "revision-winner", "changes": {"model": "fresh-model"}}
+    code, out = _call(cfg, "POST", f"{base}/update", body=winning)
+    assert code == 200 and out["agent"]["revision"] == agent.revision + 1
+    code, out = _call(cfg, "POST", f"{base}/update", body={
+        **common, "idempotency_key": "revision-stale", "changes": {"model": "stale-model"},
+    })
+    assert code == 409 and out["code"] == "AGENT_EDIT_CONFLICT"
+    code, out = _call(cfg, "POST", f"{base}/update", body=winning)
+    assert code == 200 and out["agent"]["revision"] == agent.revision + 1
+    code, out = _call(cfg, "GET", base, query={"tenant_id": tenant.tenant_id})
+    assert code == 200 and out["agent"]["model"] == "fresh-model"
+    assert out["agent"]["revision"] == agent.revision + 1
+    assert sum(row["action"] == "agent.update" for row in out["audit"]) == 1
+    code, out = _call(cfg, "POST", f"{base}/update", body={
+        **common, "expected_revision": True, "changes": {"model": "invalid-revision"},
+    })
+    assert code == 400 and out["code"] == "BUSINESS_BAD_INPUT"
+
+
 def test_agent_stop_is_honest_about_an_active_turn(env):
     cfg, store = env
     tenant, business = _scope(store)
