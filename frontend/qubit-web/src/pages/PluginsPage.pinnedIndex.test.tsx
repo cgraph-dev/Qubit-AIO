@@ -28,6 +28,7 @@ const apiMocks = vi.hoisted(() => ({
   enableAgentPlugin: vi.fn(),
   disableAgentPlugin: vi.fn(),
   removeAgentPlugin: vi.fn(),
+  updateAgentPlugin: vi.fn(),
   getMemoryProviderConfig: vi.fn(),
 }));
 
@@ -604,6 +605,31 @@ describe("PluginsPage memory provider refusal", () => {
 });
 
 describe("PluginsPage plugin row controls", () => {
+  it("uses the selected hub profile and canonical key for plugin updates", async () => {
+    const row = {
+      name: "Named hub plugin", key: "category/profile-plugin", source: "user", version: "1",
+      runtime_status: "enabled", can_update_git: true, can_remove: true,
+      has_dashboard_manifest: true, user_hidden: false,
+    };
+    const empty = { plugins: [], orphan_dashboard_plugins: [], providers: {
+      memory_provider: "", context_engine: "compressor", memory_options: [], context_options: [],
+    } };
+    apiMocks.getPluginsHub.mockImplementation((profile) => Promise.resolve(
+      profile === "work" ? { ...empty, plugins: [row] } : empty,
+    ));
+    apiMocks.updateAgentPlugin.mockResolvedValue({ ok: true });
+    const selectProfile = await renderPage("work");
+    await waitFor(() => container.textContent?.includes(row.name) === true);
+    const update = [...container.querySelectorAll<HTMLElement>("button, sakuga-button")]
+      .find((control) => control.textContent?.trim() === "Git pull");
+    expect(update).toBeTruthy();
+    await act(async () => update?.click());
+    expect(apiMocks.updateAgentPlugin).toHaveBeenCalledWith(row.key, "work");
+    await selectProfile("sibling");
+    expect(container.textContent).not.toContain(row.name);
+    expect(apiMocks.getPluginsHub).toHaveBeenCalledWith("sibling");
+  });
+
   it("uses the selected profile for local plugin details and activation", async () => {
     apiMocks.getPluginCatalog.mockResolvedValue({
       pinned_index: pinnedIndex,
