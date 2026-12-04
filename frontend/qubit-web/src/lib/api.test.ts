@@ -654,6 +654,18 @@ describe("api.createSkill", () => {
     expect(fetchMock.mock.calls[3][0]).toBe("/agent/api/ops/cancel");
     expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toEqual({ confirmation_id: "edit-2" });
   });
+
+  it("surfaces a stale skill edit as a readable error after approval", async () => {
+    const detail = "This skill changed while the editor was open.";
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse(confirmEnvelope("stale-edit"), 409))
+      .mockResolvedValueOnce(jsonResponse({ code: "SKILL_EDIT_CONFLICT", detail }, 409));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(api.updateSkillContent("demo", "Draft", "work", () => true, "a".repeat(64)))
+      .rejects.toThrow(new Error(detail));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("api.saveConfig / api.powerAction / api.getPowerStatus", () => {

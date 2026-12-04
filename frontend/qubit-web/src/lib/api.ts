@@ -156,10 +156,7 @@ export interface ConfirmEnvelope {
   qubit_counterpart?: string;
 }
 
-/** Parse a typed staged-confirmation envelope out of a response body (or the
- *  `"<status>: <body>"` string `fetchJSON` would have thrown). Null when the
- *  payload is not a confirm-gate. */
-export function parseConfirmEnvelope(input: string): ConfirmEnvelope | null {
+function parseMutationEnvelope(input: string): ConfirmEnvelope | null {
   const at = input.indexOf("{");
   if (at < 0) return null;
   let body: unknown;
@@ -169,7 +166,15 @@ export function parseConfirmEnvelope(input: string): ConfirmEnvelope | null {
     return null;
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
-  const env = body as ConfirmEnvelope;
+  return body as ConfirmEnvelope;
+}
+
+/** Parse a typed staged-confirmation envelope out of a response body (or the
+ *  `"<status>: <body>"` string `fetchJSON` would have thrown). Null when the
+ *  payload is not a confirm-gate. */
+export function parseConfirmEnvelope(input: string): ConfirmEnvelope | null {
+  const env = parseMutationEnvelope(input);
+  if (!env) return null;
   const code = String(env.code || env.state || "");
   // Qubit's confirm-gates answer with several typed spellings: the compat
   // mutations use `CONFIRM_REQUIRED`/`CONFIRMATION_REQUIRED` +
@@ -558,6 +563,10 @@ export async function fetchJSON<T>(
     // A typed confirm-gate is a normal stage, not a failure: surface it as a
     // ConfirmRequiredError carrying the settle path so callers can complete it.
     if (res.status === 409) {
+      const conflict = parseMutationEnvelope(text);
+      if (conflict?.code === "SKILL_EDIT_CONFLICT" && typeof conflict.detail === "string") {
+        throw new Error(conflict.detail);
+      }
       const envelope = parseConfirmEnvelope(text);
       if (envelope) {
         const confirmationId = String(envelope.confirmation_id || "");
