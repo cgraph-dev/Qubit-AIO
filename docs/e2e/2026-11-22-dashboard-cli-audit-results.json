@@ -9454,5 +9454,55 @@
       "asset_bytes_match_build": true
     },
     "row_status": "open"
+  },
+  "openviking_context_preview_selection_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "c65ad261e20e430c8b663e5c2492710a5186051d",
+    "checklist_row": 23,
+    "baseline": "Selecting a second context-tree file while the first preview was pending let the first response replace the second file's URI and content. A related lookup could also render under the wrong selection.",
+    "frontend_tests_passed": 22,
+    "studio_backend_tests_passed": 13,
+    "production_typecheck_and_build_passed": true,
+    "browser": {
+      "engine": "Chromium",
+      "scope": "Production bundle attached to a disposable dashboard listener. The second fixture rendered before the first HTTP handler was released.",
+      "second_preview_and_uri_survived_first_handler_completion": true
+    },
+    "store_ownership": {
+      "studio_offline": true,
+      "local_engine": "qubit-local-context",
+      "independent_disk_readback": true
+    },
+    "live_memory": {
+      "openviking_healthy": true,
+      "openviking_version": "0.5.0",
+      "configured_memory_provider": "openviking",
+      "obsidian_catalog_state": "READY",
+      "obsidian_installed": false
+    },
+    "graft_fixture": {
+      "version": "0.30.1",
+      "changed_fixture_reported_stale": true,
+      "rebuild_found_updated_source_and_caller": true,
+      "mcp": {
+        "tools": 6,
+        "indexed_updated_source": true,
+        "freshness": true
+      }
+    },
+    "deployment": {
+      "local_source_head": "25089f35f7e4265bd5a088da2e42049a65e2cdf5",
+      "context_store_http": 200,
+      "health_http": 200,
+      "gateway_pid": 2888,
+      "served_asset": "OpenVikingPage-fqU_Aqrl.js",
+      "asset_bytes_match_build": true
+    },
+    "row_status": "open",
+    "remaining": "Live Obsidian vault activation and dashboard note deletion remain outside the verified scope.",
+    "graft_checkout": {
+      "indexed_files": 19547,
+      "wiring_graph_in_sync": true
+    }
   }
 }
