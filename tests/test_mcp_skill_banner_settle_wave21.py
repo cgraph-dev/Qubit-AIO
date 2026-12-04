@@ -125,6 +125,40 @@ def test_skill_editor_body_profile_and_replay_stay_in_the_original_home(tmp_path
     assert all(files[name].read_bytes() == before[name] for name in ("default", "sibling"))
 
 
+def test_stale_skill_edit_fails_through_both_confirmation_paths(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path, monkeypatch)
+    from voicebridge import qubit_compat as HC
+
+    skill = _seed_skill(cfg) / "SKILL.md"
+    endpoint = "/api/skills/content"
+    query = {"name": "demo"}
+    code, opened = HC.dispatch(cfg, "GET", endpoint, query, {})
+    assert code == 200 and len(opened["revision"]) == 64
+
+    draft = {"name": "demo", "expected_revision": opened["revision"]}
+    older = {**draft, "content": opened["content"].replace("Old body.", "Older draft.")}
+    newer = {**draft, "content": opened["content"].replace("Old body.", "Saved first.")}
+    _, direct = HC.dispatch(cfg, "PUT", endpoint, {}, older)
+    _, banner = HC.dispatch(cfg, "PUT", endpoint, {}, {**older, "content": older["content"] + "\n"})
+    assert direct["code"] == banner["code"] == "CONFIRM_REQUIRED"
+    assert direct["confirmation_id"] != banner["confirmation_id"]
+    code, _ = HC.dispatch(cfg, "PUT", endpoint, {}, {**newer, "confirm": True})
+    assert code == 200
+
+    code, conflict = HC.dispatch(cfg, "PUT", endpoint, {},
+                                  {**older, "confirmation_id": direct["confirmation_id"]})
+    assert code == 409 and conflict["code"] == "SKILL_EDIT_CONFLICT"
+    failed = _settle(cfg, banner)
+    assert failed["state"] == "failed" and failed["code"] == "SKILL_EDIT_CONFLICT", failed
+    assert skill.read_text() == newer["content"]
+
+    code, latest = HC.dispatch(cfg, "GET", endpoint, query, {})
+    assert code == 200 and latest["revision"] != opened["revision"]
+    code, _ = HC.dispatch(cfg, "PUT", endpoint, {},
+                          {**older, "expected_revision": latest["revision"], "confirm": True})
+    assert code == 200 and skill.read_text() == older["content"]
+
+
 def test_named_skill_delete_cannot_fall_back_to_shared_permissions(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path, monkeypatch)
     from voicebridge import permissions, qubit_compat as HC
