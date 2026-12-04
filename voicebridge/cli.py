@@ -10767,6 +10767,11 @@ def _cmd_ghost(cfg, args) -> int:
         return 2
 
 
+def _cli_preview(action: str) -> int:
+    print(json.dumps({"state": "preview", "would": action}, indent=2))
+    return 0
+
+
 def _cmd_pause(cfg, args) -> int:
     """`qubit pause --confirm` -> the ONE Qubit emergency stop latch.
 
@@ -10777,6 +10782,8 @@ def _cmd_pause(cfg, args) -> int:
     handler also enforces confirmation defensively.
     """
     import json as _json
+    if getattr(args, "dry_run", False):
+        return _cli_preview("power emergency-stop")
     if not getattr(args, "confirm", False):
         print(_json.dumps({
             "state": "refused", "code": "ESTOP_QUBIT_OWNED",
@@ -10813,6 +10820,10 @@ def _cmd_power(cfg, args) -> int:
     import json as _json
     from . import power as PW
     cmd = getattr(args, "power_command", None) or "profile"
+    if getattr(args, "dry_run", False) and cmd in (
+        "reset-grant", "emergency-stop", "reset", "disable", "enable",
+    ):
+        return _cli_preview(f"power {cmd}")
     control = PW.power_control(cfg)
 
     def _store():
@@ -11325,6 +11336,8 @@ def _cmd_files(cfg, args) -> int:
     from . import files as FI
     from . import file_patch as FP
     cmd = getattr(args, "files_command", None) or "inspect"
+    if getattr(args, "dry_run", False) and cmd in ("patch", "rollback", "delete", "restore"):
+        return _cli_preview(f"files {cmd}")
     try:
         if cmd == "list":
             out = FI.list_dir(cfg, args.path,
@@ -11337,7 +11350,10 @@ def _cmd_files(cfg, args) -> int:
             text = getattr(args, "patch", "") or ""
             pf = getattr(args, "patch_file", "") or ""
             if pf:
-                text = Path(pf).read_text(encoding="utf-8", errors="replace")
+                try:
+                    text = Path(pf).read_text(encoding="utf-8", errors="replace")
+                except OSError as exc:
+                    raise FP.FilePatchError(FP.IO_CODE, f"cannot read patch file ({exc})") from exc
             out = FP.apply_patch(
                 cfg, args.target, text, requested_by="cli:user",
                 confirmed=bool(getattr(args, "confirm", False)))
@@ -11430,6 +11446,8 @@ def _cmd_worktree(cfg, args) -> int:
             "FORK_SUB_UNCLASSIFIED",
             "qubit worktree expects add|remove|switch here; list/prune are "
             "owned by the fork router")
+    if getattr(args, "dry_run", False):
+        return _cli_preview(f"worktree {sub}")
     if not getattr(args, "confirm", False):
         return _refuse(
             "FORK_SUB_UNCLASSIFIED",

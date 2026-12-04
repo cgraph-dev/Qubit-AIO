@@ -104,6 +104,44 @@ def test_pause_confirm_is_idempotent(tmp_path, monkeypatch):
     assert json.loads(out)["state"] == "OK"
 
 
+def test_dry_run_previews_file_worktree_and_power_commands(tmp_path, monkeypatch):
+    from voicebridge import file_patch as FP, power as PW
+
+    cfgp, repo = _fixture(tmp_path, monkeypatch)
+    file = str(repo / "a.txt")
+
+    def unexpected(*_args, **_kwargs):
+        pytest.fail("A preview reached a mutation backend")
+
+    for name in ("apply_patch", "rollback", "delete_path", "restore_deleted"):
+        monkeypatch.setattr(FP, name, unexpected)
+    monkeypatch.setattr(CLI, "_worktree_git", unexpected)
+    monkeypatch.setattr(PW, "power_control", unexpected)
+    cases = (
+        (["--dry-run", "files", "delete", file, "--confirm"], "files delete"),
+        (["files", "--dry-run", "restore", file, "--confirm"], "files restore"),
+        (["files", "patch", file, "--patch-file", str(tmp_path / "absent.diff"), "--dry-run"], "files patch"),
+        (["files", "rollback", file, "--confirm", "--dry-run"], "files rollback"),
+        (["worktree", "--dry-run", "add", "fixture"], "worktree add"),
+        (["worktree", "remove", "fixture", "--dry-run", "--force", "--confirm"], "worktree remove"),
+        (["worktree", "switch", "main", "--dry-run"], "worktree switch"),
+        (["pause", "--dry-run"], "power emergency-stop"),
+        (["pause", "--confirm", "--dry-run"], "power emergency-stop"),
+        (["power", "emergency-stop", "--confirm", "--dry-run"], "power emergency-stop"),
+        (["power", "reset-grant", "--confirm", "--dry-run"], "power reset-grant"),
+        (["power", "reset", "--confirm", "--dry-run"], "power reset"),
+        (["power", "disable", "--confirm", "--dry-run"], "power disable"),
+        (["power", "enable", "--confirm", "--dry-run"], "power enable"),
+    )
+    for argv, action in cases:
+        rc, output = _run([*argv, "--config", str(cfgp)])
+        assert rc == 0 and json.loads(output) == {"state": "preview", "would": action}, argv
+
+
+def test_worktree_add_help_uses_the_public_parser():
+    assert HF.route(["worktree", "add", "--help"]) is None
+
+
 # ---------------------------------------------------------------------------
 # `qubit worktree add|remove|switch` -> confined git operations.
 # ---------------------------------------------------------------------------
