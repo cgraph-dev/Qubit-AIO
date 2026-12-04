@@ -9,6 +9,12 @@ _VAULT_TOKEN_ENV_FIELDS = {
     "secrets.onepassword.service_account_token_env",
     "vault.onepassword.service_account_token_env",
 }
+MODEL_GATE_FIELDS = {
+    "agent.execution_guidance",
+    "agent.intent_ack_continuation",
+    "agent.tool_use_enforcement",
+}
+_MODEL_GATE_MODES = {"auto", "true", "always", "yes", "on", "false", "never", "no", "off"}
 
 
 def valid_vault_token_env_names(values: dict[str, Any]) -> bool:
@@ -75,3 +81,22 @@ def normalize_gateway_service_choice(values: dict[str, Any]) -> bool:
         values[key] = None
         return True
     return choice in (None, "install", "decline")
+
+
+def normalize_model_gates(values: dict[str, Any]) -> bool:
+    for key in MODEL_GATE_FIELDS.intersection(values):
+        value = values[key]
+        if isinstance(value, str):
+            value = value.strip()
+            if value.lower().startswith("models:"):
+                value = [name.strip() for name in value[7:].split(",") if name.strip()]
+            else:
+                value = value.lower() or "auto"
+        if not (
+            isinstance(value, bool)
+            or isinstance(value, str) and value in _MODEL_GATE_MODES
+            or isinstance(value, list) and all(isinstance(name, str) and name.strip() for name in value)
+        ):
+            return False
+        values[key] = value
+    return True

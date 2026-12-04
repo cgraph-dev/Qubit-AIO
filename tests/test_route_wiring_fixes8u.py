@@ -191,6 +191,27 @@ def test_config_gateway_service_choice_can_return_to_prompting(tmp_path, monkeyp
         ui.stop()
 
 
+def test_config_agent_model_guidance_accepts_all_supported_types(tmp_path, monkeypatch):
+    root = tmp_path / "runtime"
+    home = root / "profiles" / "work"
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("{}\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    ui, port = _live(tmp_path, monkeypatch)
+    route = "/agent/api/config?profile=work"
+    try:
+        for field in ("execution_guidance", "intent_ack_continuation", "tool_use_enforcement"):
+            key = "agent." + field
+            for value, expected in ((True, True), (["fixture"], ["fixture"]),
+                                    ("models: Alpha, Beta", ["Alpha", "Beta"]), ("", "auto")):
+                code, raw = _req(port, "PUT", route, {"config": {key: value}, "confirm": True})
+                assert code == 200 and _json_body(raw)["config"][key] == expected
+            code, raw = _req(port, "PUT", route, {"config": {key: [False, "fixture"]}})
+            assert code == 403 and _json_body(raw)["code"] == "BAD_CONFIG_VALUE"
+    finally:
+        ui.stop()
+
+
 def test_wake_input_device_can_change_between_supported_types(tmp_path, monkeypatch):
     root = tmp_path / "runtime"
     home = root / "profiles" / "work"

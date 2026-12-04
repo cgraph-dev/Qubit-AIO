@@ -81,6 +81,18 @@ _SCHEMA_OVERRIDES: Dict[str, Dict[str, Any]] = {
     "memory.provider": _select("Memory provider plugin", *_memory_provider_options()),
     "agent.coding_context": _select("When to include coding workspace context", "auto", "focus", "on", "off"),
     "agent.image_input_mode": _select("How to send images to the model", "auto", "native", "text"),
+    "agent.execution_guidance": {
+        "type": "model_gate",
+        "description": "Choose which models receive task execution and verification guidance.",
+    },
+    "agent.intent_ack_continuation": {
+        "type": "model_gate",
+        "description": "Choose which models can retry after announcing an action without calling a tool.",
+    },
+    "agent.tool_use_enforcement": {
+        "type": "model_gate",
+        "description": "Choose which models receive extra instructions to use tools for their tasks.",
+    },
     "compression.tail_mode": _select("How much recent conversation to retain when compressing", "lean", "legacy"),
     "compression.codex_app_server_auto": _select(
         "Who triggers Codex app-server compaction", "native", "qubit", "off"),
@@ -110,6 +122,8 @@ _SCHEMA_OVERRIDES: Dict[str, Dict[str, Any]] = {
         "How to capture the desktop after an action", "som", "vision", "ax"),
     "nous.anthropic_wire": _select(
         "Protocol for Anthropic models routed through Qubit", "chat", "native", "auto"),
+    "plugins.isolation": _select(
+        "Where third-party Python plugins run", "in_process", "host"),
     "secrets.bitwarden.access_token_env": {
         "description": "Environment variable name for the Bitwarden Secrets Manager token. The saved name is masked. Blank uses BWS_ACCESS_TOKEN.",
     },
