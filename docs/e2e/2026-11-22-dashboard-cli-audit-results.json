@@ -10313,5 +10313,97 @@
       "frontend_reused": true
     },
     "checklist": "23 of 30 complete. Item 15 remains open for remaining editable fields and external-vault evidence."
+  },
+  "config_external_vault_settings_and_fixture_rotation_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "9e4429bfbeb975ca80fd408493f2d738c22f4126",
+    "checklist_row": 15,
+    "baseline": "The Config writer staged approval for malformed bootstrap environment variable names.",
+    "scope": "Authenticated dashboard saves with field versions and exact approvals in disposable default and named profiles. Independent native CLI read-back and loopback Bitwarden Secrets Manager and 1Password CLI fixtures. No live vault accounts were contacted.",
+    "fields_verified_in_both_profiles": [
+      "secrets.bitwarden.access_token_env",
+      "secrets.bitwarden.auto_install",
+      "secrets.bitwarden.cache_ttl_seconds",
+      "secrets.bitwarden.enabled",
+      "secrets.bitwarden.encrypted_cache.enabled",
+      "secrets.bitwarden.encrypted_cache.max_stale_seconds",
+      "secrets.bitwarden.override_existing",
+      "secrets.bitwarden.project_id",
+      "secrets.bitwarden.server_url",
+      "secrets.onepassword.account",
+      "secrets.onepassword.binary_path",
+      "secrets.onepassword.cache_ttl_seconds",
+      "secrets.onepassword.enabled",
+      "secrets.onepassword.override_existing",
+      "secrets.onepassword.service_account_token_env",
+      "vault.bitwarden.binary_path",
+      "vault.bitwarden.enabled",
+      "vault.onepassword.account",
+      "vault.onepassword.binary_path",
+      "vault.onepassword.enabled",
+      "vault.onepassword.service_account_token_env"
+    ],
+    "verification": {
+      "verified": [
+        "secrets.bitwarden.access_token_env",
+        "secrets.bitwarden.auto_install",
+        "secrets.bitwarden.cache_ttl_seconds",
+        "secrets.bitwarden.enabled",
+        "secrets.bitwarden.encrypted_cache.enabled",
+        "secrets.bitwarden.encrypted_cache.max_stale_seconds",
+        "secrets.bitwarden.override_existing",
+        "secrets.bitwarden.project_id",
+        "secrets.bitwarden.server_url",
+        "secrets.onepassword.account",
+        "secrets.onepassword.binary_path",
+        "secrets.onepassword.cache_ttl_seconds",
+        "secrets.onepassword.enabled",
+        "secrets.onepassword.override_existing",
+        "secrets.onepassword.service_account_token_env",
+        "vault.bitwarden.binary_path",
+        "vault.bitwarden.enabled",
+        "vault.onepassword.account",
+        "vault.onepassword.binary_path",
+        "vault.onepassword.enabled",
+        "vault.onepassword.service_account_token_env"
+      ],
+      "profile_pairs": {
+        "default": 21,
+        "work": 21
+      },
+      "sibling_unchanged": true,
+      "full_schema": 915,
+      "editable_schema": 855,
+      "malformed_token_env_names_refused": true,
+      "blank_restores_default_token_env": true,
+      "fixture_fetches": 20,
+      "encrypted_cache_transport_only": true,
+      "existing_values_preserved": true,
+      "disabled_browser_login_sources": true,
+      "fixture_resolved_credential_rotation": true
+    },
+    "coverage": {
+      "full_schema": 915,
+      "editable_schema": 855,
+      "verified_editable_fields": 794,
+      "remaining_editable_fields": 61
+    },
+    "chromium": {
+      "bitwarden_name_help": true,
+      "onepassword_secret_name_help": true,
+      "onepassword_login_name_help": true
+    },
+    "backend_tests_passed": 55,
+    "native_vault_and_source_tests_passed": 28,
+    "deployment": {
+      "port": 8890,
+      "health_http": 200,
+      "config_http": 200,
+      "editable_schema_http": 200,
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true,
+      "frontend_reused": true
+    },
+    "checklist": "23 of 30 complete. Item 15 remains open for remaining editable fields and live external-vault evidence."
   }
 }
