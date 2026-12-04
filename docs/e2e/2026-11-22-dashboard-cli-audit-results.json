@@ -9322,5 +9322,39 @@
       "asset_bytes_match_build": true
     },
     "row_status": "open"
+  },
+  "native_plugin_hub_profile_2026_12_04": {
+    "date": "2026-12-04",
+    "fix_commit": "820e04f8b",
+    "checklist_row": 22,
+    "scope": "Native plugin hub rows and actions. Provider settings and the sidebar visibility store continue their existing dashboard scope.",
+    "frontend_tests_passed": 80,
+    "focused_backend_tests_passed": 3,
+    "http_and_git": {
+      "unauthenticated": 401,
+      "unknown_profile": 404,
+      "default_install_absent": true,
+      "enable_disable_readback": true,
+      "unconfirmed_update": 409,
+      "confirmed_update": 200,
+      "selected_version": "2.0.0",
+      "sibling_version": "1.0.0",
+      "initial_revision": "f7693ba6e052f76113974dc5d47ca8d643a6f911",
+      "updated_revision": "f7a0fcba87fecbc944960a09d1058c99edaeabe5",
+      "independent_git_head": true,
+      "fixture_provenance": "Both disposable local clones were registered with qubit agent plugins adopt after the updater refused an untracked directory."
+    },
+    "deployment": {
+      "local_source_head": "6b4819c45294c93baa674419e952d4d5f5c1a9ed",
+      "plugins_http": 200,
+      "health_http": 200,
+      "gateway_pid": 2888,
+      "served_asset": "PluginsPage-DgUYosZB.js",
+      "asset_bytes_match_build": true,
+      "default_hub_http": 200,
+      "default_hub_plugins": 77,
+      "unknown_profile_hub_http": 404
+    },
+    "row_status": "open"
   }
 }
