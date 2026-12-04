@@ -220,6 +220,7 @@ export function removePermissionScope(
 }
 
 export interface AgentDraft {
+  revision: number;
   provider: string;
   model: string;
   reasoning_effort: string;
@@ -252,6 +253,7 @@ export function parseMoneyToMinor(raw: string): number | null {
 
 export function draftFromAgent(agent: AgentRecord): AgentDraft {
   return {
+    revision: agent.revision,
     provider: agent.provider ?? "",
     model: agent.model ?? "",
     reasoning_effort: agent.reasoning_effort ?? "medium",

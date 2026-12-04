@@ -664,10 +664,10 @@ type TurnResult = { ok: true; agent_id: string;
 
 export const updateAgent = (
   agentId: string, changes: Record<string, unknown>,
-  opts: BusinessFetchOptions = {},
+  opts: BusinessFetchOptions & { expectedRevision?: number } = {},
 ) => businessFetch<{ ok: true; tenant_id: string; agent: AgentRecord }>(
   `/agents/${encodeURIComponent(agentId)}/update`,
-  { ...opts, method: "POST", body: { changes } });
+  { ...opts, method: "POST", body: { changes, expected_revision: opts.expectedRevision } });
 
 export const pauseAgent = (agentId: string, opts: BusinessFetchOptions = {}) =>
   businessFetch<AgentResult>(`/agents/${encodeURIComponent(agentId)}/pause`,
