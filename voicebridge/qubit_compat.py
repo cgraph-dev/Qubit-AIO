@@ -17101,6 +17101,9 @@ def config_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                      "to apply",
                      "GET /api/config + PUT the changed keys")
     values = remaining
+    if not settings_fields.valid_vault_token_env_names(values):
+        return _gate("BAD_CONFIG_VALUE", "Enter an environment variable name for the vault token, or leave it blank.",
+                     "GET /api/config/schema")
     for key, value in values.items():
         if key.startswith(_OTLP_RESOURCE_PREFIX):
             from agent.monitoring.otlp_exporter import _safe_resource_attributes
