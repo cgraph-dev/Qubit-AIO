@@ -82,7 +82,7 @@ beforeEach(() => {
   fetchCalls.length = 0;
   stubFetch((url) => {
     if (url.includes("/agent-workspace/get")) {
-      return jsonResponse({ path: "agent/main.py", content: "print('ok')\n" });
+      return jsonResponse({ file: { path: "agent/main.py", content: "print('ok')\n" } });
     }
     if (url.includes("/agent-workspace/run-status")) {
       return jsonResponse({ run_id: "run-1", state: "done", detail: "exit 0" });
@@ -126,6 +126,35 @@ describe("AgentWorkspacePage browse (agents.workspace.list/get)", () => {
     ) as HTMLButtonElement;
     await act(async () => open.click());
     await waitFor(() => (container.textContent ?? "").includes("print('ok')"));
+  });
+
+  it("keeps the selected file when an earlier read finishes late", async () => {
+    let finishFirst!: (response: ReturnType<typeof jsonResponse>) => void;
+    const first = new Promise<ReturnType<typeof jsonResponse>>((resolve) => {
+      finishFirst = resolve;
+    });
+    let firstSignal: AbortSignal | undefined;
+    stubFetch((url, init) => {
+      if (url.includes("/agent-workspace/get")) {
+        if (url.includes("main.py")) {
+          firstSignal = init?.signal ?? undefined;
+          return first;
+        }
+        return jsonResponse({ file: { path: "agent/notes.md", content: "Current preview" } });
+      }
+      return jsonResponse({ ...LIST, files: [...LIST.files, { path: "agent/notes.md", readable: true }] });
+    });
+    await renderWorkspacePage();
+    const open = async (path: string) => {
+      await act(async () => container.querySelector<HTMLButtonElement>(`[aria-label="Open file ${path}"]`)!.click());
+    };
+    await open("agent/main.py");
+    await open("agent/notes.md");
+    await waitFor(() => container.querySelector("pre")?.textContent === "Current preview");
+    await act(async () => finishFirst(jsonResponse({ path: "agent/main.py", content: "Stale preview", truncated: true })));
+    expect(container.querySelector("pre")?.textContent).toBe("Current preview");
+    expect(container.textContent).not.toContain("Truncated by the backend");
+    expect(firstSignal?.aborted).toBe(true);
   });
 
   it("checks run status (agent.wait)", async () => {
