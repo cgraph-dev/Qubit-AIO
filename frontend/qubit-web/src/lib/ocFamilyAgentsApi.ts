@@ -82,10 +82,19 @@ export async function getWorkspaceFile(path: string, signal?: AbortSignal): Prom
 }
 
 /** Read one agent run's status (agent.wait). */
-export function getAgentRunStatus(runId: string): Promise<AgentRunStatus> {
-  return fetchJSON<AgentRunStatus>(
+export async function getAgentRunStatus(runId: string): Promise<AgentRunStatus> {
+  const response = await fetchJSON<Omit<AgentRunStatus, "run_id"> & {
+    run_id?: string;
+    runId?: string;
+    task?: { state?: string; detail?: string };
+  }>(
     `/api/qubit/agent-workspace/run-status?run_id=${encodeURIComponent(runId)}`,
   );
+  return {
+    run_id: response.run_id ?? response.runId ?? runId,
+    state: response.task?.state ?? response.state,
+    detail: response.task?.detail || response.detail,
+  };
 }
 
 // ── Nodes ───────────────────────────────────────────────────────────────

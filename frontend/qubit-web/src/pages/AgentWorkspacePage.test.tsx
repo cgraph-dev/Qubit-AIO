@@ -85,7 +85,7 @@ beforeEach(() => {
       return jsonResponse({ file: { path: "agent/main.py", content: "print('ok')\n" } });
     }
     if (url.includes("/agent-workspace/run-status")) {
-      return jsonResponse({ run_id: "run-1", state: "done", detail: "exit 0" });
+      return jsonResponse({ runId: "run-1", state: "OK", task: { state: "done", detail: "exit 0" } });
     }
     return jsonResponse(LIST);
   });
