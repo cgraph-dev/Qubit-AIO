@@ -24,8 +24,9 @@
     panel: {flex: "1 1 420px", minWidth: 0},
     list: {maxHeight: 460, overflowY: "auto", border: "1px solid #2a3443",
            borderRadius: 8},
-    row: {padding: "8px 10px", borderBottom: "1px solid #222c39",
-          cursor: "pointer"},
+    row: {display: "block", width: "100%", textAlign: "left", color: "inherit",
+          background: "transparent", padding: "8px 10px", border: 0,
+          borderBottom: "1px solid #222c39", outlineOffset: -2, cursor: "pointer"},
     input: {padding: "7px 9px", width: "100%", boxSizing: "border-box",
             marginBottom: 8, background: "#0c1118", color: "inherit",
             border: "1px solid #2a3443", borderRadius: 6},
@@ -68,6 +69,11 @@
     var rst = hooks.useState(null); var result = rst[0], setResult = rst[1];
     var pst = hooks.useState([]); var pending = pst[0], setPending = pst[1];
     var wst = hooks.useState(""); var working = wst[0], setWorking = wst[1];
+    var operationHeading = React.useRef(null);
+
+    hooks.useEffect(function () {
+      if (sel && operationHeading.current) operationHeading.current.focus();
+    }, [sel]);
 
     function refreshPending() {
       fetchJSON("/api/ops/approvals" + suffix).then(function (res) {
@@ -103,15 +109,20 @@
       if (groups.indexOf(groupOf(o)) < 0) groups.push(groupOf(o));
     });
     var q = query.trim().toLowerCase();
-    var visible = catalog.filter(function (o) {
+    var matches = catalog.filter(function (o) {
       if (group !== "all" && groupOf(o) !== group) return false;
       if (!q) return true;
       return (o.id + " " + (o.title || "") + " " +
         (o.help || "") + " " + (o.aliases || []).join(" ")).toLowerCase()
         .indexOf(q) >= 0;
-    }).slice(0, 200);
+    });
+    var visible = matches.slice(0, 200);
 
     function openOp(op) {
+      if (sel === op) {
+        operationHeading.current.focus();
+        return;
+      }
       setSel(op);
       var a = {};
       (op.args || []).forEach(function (arg) { a[arg.name] = ""; });
@@ -202,34 +213,39 @@
           groups.map(function (g) {
             return e("option", {key: g, value: g}, g);
           })),
-        e("span", {style: {alignSelf: "center", opacity: 0.7, fontSize: 12}},
-          visible.length + " / " + catalog.length + " ops")),
+        e("span", {role: "status", style: {alignSelf: "center", opacity: 0.7, fontSize: 12}},
+          visible.length < matches.length
+            ? "Showing " + visible.length + " of " + matches.length + " matches. Refine your search."
+            : matches.length + " of " + catalog.length + " operations")),
 
       e("div", {style: S.col},
         e("div", {style: S.panel},
-          e("div", {style: S.list, role: "list"},
+          visible.length ? e("div", {style: S.list, role: "list", "aria-label": "Operations catalog"},
             visible.map(function (op) {
               var active = sel && sel.id === op.id;
-              return e("div", {key: op.id, role: "listitem", style:
+              return e("div", {key: op.id, role: "listitem"},
+                e("button", {type: "button",
+                  "aria-label": op.title ? op.title + " (" + op.id + ")" : op.id,
+                  "aria-pressed": Boolean(active), style:
                   Object.assign({}, S.row, active ?
                     {background: "#16202c"} : null),
                 onClick: function () { openOp(op); }},
-                e("div", {style: {fontSize: 13}},
+                e("span", {style: {display: "block", fontSize: 13}},
                   e("strong", null, op.title || op.id),
                   op.confirm ? e("span", {style: S.badge}, "confirm") : null,
                   op.voice_guard ? e("span", {style: S.badge,
                     title: "spoken form: " + op.voice_guard}, "voice: linked")
                     : null,
                   e("span", {style: S.badge}, groupOf(op))),
-                e("div", {style: {opacity: 0.65, fontSize: 12}},
-                  op.id + " — " + (op.help || "").slice(0, 90)));
-            }))),
+                e("span", {style: {display: "block", opacity: 0.65, fontSize: 12}},
+                  op.id + " — " + (op.help || "").slice(0, 90))));
+            })) : e("p", {"data-state": "empty"}, "No matching operations.")),
 
         e("div", {style: S.panel},
           !sel ? e("p", {"data-state": "empty", style: {opacity: 0.7}},
               "Select an operation to configure and run it.") :
           e("div", null,
-            e("h2", {style: {fontSize: 16, margin: "0 0 2px"}},
+            e("h2", {ref: operationHeading, tabIndex: -1, style: {fontSize: 16, margin: "0 0 2px"}},
               sel.title || sel.id),
             e("p", {style: {opacity: 0.7, fontSize: 12, marginTop: 0}},
               sel.id, " · group ", groupOf(sel)),
