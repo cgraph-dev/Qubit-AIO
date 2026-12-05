@@ -656,6 +656,33 @@ def test_named_operations_scope_approvals_cards_and_receipts(tmp_path, monkeypat
     status, result = HC.dispatch(cfg, "POST", "/api/ops/run", work, {"id": "kanban_list"})
     assert status == 200 and [row["title"] for row in result["result"]["tasks"]] == ["Work card"]
 
+    def apply(operation, **args):
+        status, result = HC.dispatch(cfg, "POST", "/api/ops/run", work, {
+            "id": operation, "args": args,
+        })
+        assert status == 409, result
+        cid = result["confirmation_id"]
+        status, result = HC.dispatch(cfg, "POST", "/api/ops/confirm", work, {
+            "confirmation_id": cid,
+        })
+        assert status == 200, result
+        return result["receipt"]["result"]
+
+    task_id = work_card["id"]
+    assert apply("kanban_boards_create", board="review")["board"] == "review"
+    moved = apply("kanban_move", task_id=task_id, board="review", status="blocked")["task"]
+    assert (moved["board"], moved["status"]) == ("review", "blocked")
+    assert apply("kanban_archive", task_id=task_id)["task"]["status"] == "archived"
+    assert apply("kanban_restore", task_id=task_id)["task"]["status"] == "blocked"
+    status, result = HC.dispatch(cfg, "POST", "/api/ops/run", work, {
+        "id": "kanban_stats", "args": {"board": "review"},
+    })
+    assert status == 200 and result["result"]["stats"]["review"]["blocked"] == 1
+    default_task = kanban.show(cfg, task_id)["task"]
+    assert (default_task["title"], default_task["board"], default_task["status"]) == (
+        "Default card", "main", "open",
+    )
+
 
 def test_ops_page_branding_nav_and_accessibility(tmp_path):
     html = (REPO_ROOT / "frontend" / "ops.html").read_text(encoding="utf-8")
