@@ -1230,8 +1230,12 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
                 "detail": f"No executable Qubit backend for {action!r}; "
                           "cancel it instead."}
     payload = dict(meta.get("payload") or meta.get("args") or {})
+    if action.startswith("family.devices.") and payload.get("device_code_proof"):
+        return {"state": "failed", "code": "DEVICE_RECONFIRM_IN_FORM",
+                "detail": "Confirm the one-time setup code in its Devices form."}
     if isinstance(supplied, dict) and not (
-            action.startswith(("cron.", "mcp_server_", "skills_", "sessions.", "webhook_", "kanban.", "obsidian."))
+            action.startswith(("cron.", "mcp_server_", "skills_", "sessions.", "webhook_", "kanban.", "obsidian.",
+                               "family.devices."))
             or action in {"config.write", "mcp.catalog_install", "messaging.platform_update", "agent_plugin_update",
                           "workspaces.reorder"}):
         payload.update(supplied)
