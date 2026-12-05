@@ -129,6 +129,7 @@ const PROFILE_SCOPED_PREFIXES = [
   // the running gateway never sees.
   "/api/pairing",
   "/api/qubit/devices/",
+  "/api/plugins/kanban/",
 ];
 
 function withManagementProfile(url: string): string {
