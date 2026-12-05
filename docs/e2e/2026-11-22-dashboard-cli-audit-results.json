@@ -11239,5 +11239,47 @@
     },
     "remaining": "Broader workspace, agent and Operations coverage remains open.",
     "completed_checklist_rows": 23
+  },
+  "workbench_named_workspace_registry_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 19,
+    "repair_commit": "3e9eb45bdd4878197a7cf7999ee4c5d81920cb7a",
+    "baseline": "Workbench registry reads and edits used the listener's project registry even when the request named a separate profile.",
+    "scope": "Real Chromium and authenticated Workbench registry endpoints with disposable default, work, and sibling home folders.",
+    "browser": {
+      "activeProfileSwitchRequests": 0,
+      "profile": "work",
+      "sidebarLinkScoped": true,
+      "renameApprovalExact": true,
+      "removeApprovalExact": true,
+      "namedRegistryChanged": true,
+      "defaultUnchanged": true,
+      "siblingUnchanged": true,
+      "independentRegistryReadback": true,
+      "nativeCliReadback": true,
+      "unregisteredFolderPreserved": true,
+      "unauthenticatedNamedRosterHttp": 401
+    },
+    "regression": [
+      "named add and rename target the correct project registry",
+      "another profile cannot use or cancel a staged workspace approval",
+      "shared approval banner reorders only the staged profile",
+      "opening the scoped Workbench registry does not call active profile switching"
+    ],
+    "focused_backend_tests_passed": 25,
+    "dashboard_typecheck_passed": true,
+    "deployment": {
+      "local_source_head": "d096495915780307214bc80bdede68427211ed66",
+      "port": 8890,
+      "health_http": 200,
+      "workbench_http": 200,
+      "dashboard_build_bytes_match": true,
+      "workbench_script_bytes_match": true,
+      "readiness": "READY",
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "remaining": "Workbench checkpoint listing and broader workspace, agent and Operations coverage remain open.",
+    "completed_checklist_rows": 23
   }
 }
