@@ -136,8 +136,7 @@ $ grep -rhoE "['\"`](/api/[A-Za-z0-9_/.:{}$*-]*)" --include=*.js --include=*.htm
 188 distinct **literal** `/api/...` prefixes. Normalising the template-literal
 tails (`/api/session/<id>` written as `` `/api/session/${sid}` ``) and dropping
 the two non-endpoint fragments (`/api` alone, `/api/share/$`) leaves
-**184 distinct endpoints**, which is the denominator for every table below.
-The brief's ~165 was an estimate; 184 is the measurement.
+**185 distinct endpoints**, which is the denominator for the current verdict table.
 
 > Note one honest caveat: an earlier route-by-route scan against
 > `qubit_compat.ROUTES` reported "14 matched". That scan was too narrow — it
@@ -147,18 +146,18 @@ The brief's ~165 was an estimate; 184 is the measurement.
 > §2.4 were then confirmed by matching each endpoint's real request form. The
 > number to trust is §2.4's 6, and `_endpoint_table.py` re-derives it.
 
-### 2.2 Verdict summary — 124 answered / 54 GAP of 184
+### 2.2 Verdict summary — 133 answered / 52 GAP of 185
 
 | Verdict | Endpoints | What it means |
 |---|---:|---|
-| **PORT** | 124 | No Qubit route exists; this port writes a shim handler answering from a real Qubit authority. |
+| **PORT** | 127 | Workbench serves the endpoint through its own handler. |
 | **EXISTING** | 6 | `qubit_compat.ROUTES` already serves this exact path; the shim passes through to `qubit_compat.dispatch`. |
-| **GAP** | 54 | No Qubit authority. Typed refusal (`ok:false` + code + detail naming the missing capability) so the UI renders its own error path. Never an empty list — an empty list reads "you have none", which is a lie. |
-| **Total** | **184** | 124 PORT (the 6 EXISTING are counted inside that 124) + 54 GAP, checked in `_endpoint_table.py`. |
+| **GAP** | 52 | Workbench returns a typed refusal naming the missing capability. |
+| **Total** | **185** | 127 PORT, 6 EXISTING and 52 GAP, checked in `_endpoint_table.py`. |
 
-**"How many of the 165 work" → 130 of 184** answer real Qubit data or a typed
-refusal that names why; 54 are GAP. The brief's ~165 was an estimate; the
-measured distinct count is 184 after normalising template tails. Every number
+**133 of 185** answer real Qubit data or a typed refusal that names why.
+The checkpoint list and diff use the native checkpoint manager for the selected
+profile and registered workspace. Every number
 here is reproduced mechanically by `voicebridge/workbench_ui/_endpoint_table.py`
 (which prints this very table), so the doc cannot drift from the code.
 
@@ -194,12 +193,12 @@ the gateway already answered (`dashboard/config`, `dashboard/status`,
 `PORT_SET` and were being counted GAP. `_endpoint_table.py` now reads them, so
 the receipt matches what the server actually answers.
 
-## 2.3 The PORT set (124) — what each maps to
+## 2.3 The PORT set (127) — what each maps to
 
 Every handler resolves its dependency INSIDE the call and answers a typed 503
 when it is absent (the `workbench_routes.py` rule: a missing capability is a
 refusal, never an ImportError at boot). `_endpoint_table.py` asserts this table
-has exactly the 124 PORT entries and no others.
+reports 127 PORT entries for the client paths.
 
 | Endpoint | Method | Qubit authority |
 |---|---|---|
@@ -435,9 +434,9 @@ code install is `qubit plugins install`), `extensions/sidecar-proxy-consent`
 | **Onboarding & updates** | 0 | Ported. `status`/`probe`/`setup`/`complete` answer real Qubit authority; the three OAuth verbs adapt the one device-code flow (`WB_EGRESS_BLOCKED` names `qubit auth` when the guard denies it); `updates/check` reads Qubit's own source and the four updater WRITES are named refusals. |
 | **Extensions** | 0 | Ported: `status`/`registry`/`toggle` answer from real plugin discovery; `install`/`uninstall`/`sidecar-proxy-consent` are typed refusals naming the real path. |
 | **Notes / wiki / insights / goal** | 8 | No Qubit notes/wiki/insights/goal authority. |
-| **Rollback / scripts / shutdown / misc** | 8 | Qubit has its own checkpoint surface at a different path; `share` has no Qubit authority. |
+| **Rollback / scripts / shutdown / misc** | 6 | Checkpoint list and diff are PORT. Checkpoint restore and the other listed paths remain GAP. |
 | **Settings, upstream-only families** | 2 | Only the two background-poll routes remain (`/api/background`, `/api/background/status` — no Qubit background-job surface at those paths). Auxiliary config, cost history, gateway, git-info and system health are PORT; quota, models/refresh, self-hosted-provider writes and the restart/lifecycle verbs are named refusals. |
-| **Total** | **54** | Recomputes to the 54 GAP in §2.2 exactly: 20 session verbs + 2 background + 5 projects/workspaces + 6 files-mutating/escape + 3 notes + 3 wiki + 3 skills + 3 rollback + 1 scripts + 1 shutdown + 1 insights + 1 goal + 2 `/api/gateway` path forms + 2 profile + 1 `share/revoke`. Chat contributes **0** — `verdicts()` puts all four chat routes in PORT and none in GAP; the group line that claimed 3 was the doc's error and `_endpoint_table.py` never agreed with it. |
+| **Total** | **52** | Matches the endpoint count in §2.2. |
 
 **Chat / streaming** (0 GAP). All four are PORT rows and were measured live on 2026-11-09:
 
@@ -489,7 +488,7 @@ Honest residual: per-token vs per-sentence granularity is the provider's own chu
 
 **Notes / wiki / insights / goal** (8): `/api/goal`, `/api/insights`, `/api/notes/item`, `/api/notes/search`, `/api/notes/sources`, `/api/wiki/browse`, `/api/wiki/page`, `/api/wiki/status`
 
-**Rollback / scripts / shutdown / misc** (8): `/api/list`, `/api/rollback/diff`, `/api/rollback/list`, `/api/rollback/restore`, `/api/scripts/list`, `/api/share`, `/api/share/revoke`, `/api/shutdown`
+**Rollback / scripts / shutdown / misc** (6): `/api/list`, `/api/rollback/restore`, `/api/scripts/list`, `/api/share`, `/api/share/revoke`, `/api/shutdown`
 
 **Settings, upstream-only families** — two remain: `/api/background`, `/api/background/status` (Qubit has no background-job surface at those paths). Everything else in the old 24 is answered: §2.5's table covers the settings/onboarding/updates wave; `client-events/log`, `dashboard/*`, `health/agent`, `providers`(GET/POST), `providers/delete`, `skills/{save,delete,usage}`, `workspace/upload`, `profile/create`, `profile/delete` are the config/extensions wave (§2.3). `/api/gateway` and `/api/gateway/$` are the client's own two path FORMS of the lifecycle route — they parse as GAP because no PORT row names the bare path; `gateway/start|stop|restart` are answered (§2.5).
 
