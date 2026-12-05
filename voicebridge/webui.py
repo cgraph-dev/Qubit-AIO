@@ -5543,10 +5543,7 @@ class WebUIHandler(BaseHTTPRequestHandler):
                             sensitive=dict(sensitive)
                             if isinstance(sensitive, dict) else None)
                 else:
-                    cid = body.get("confirmation_id") or None
-                    out = OPS.cancel_op(cfg, str(cid) if cid else None,
-                                        actor="dashboard:user",
-                                        session="dashboard")
+                    out = HC.ops_cancel_request(cfg, body)
                 self._json(out)
             except Exception as exc:
                 self._json({"state": "failed",
