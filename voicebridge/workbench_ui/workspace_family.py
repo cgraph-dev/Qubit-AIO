@@ -40,6 +40,24 @@ from typing import Any, Dict, List, Optional, Tuple
 from ..workbench_shim import confirm_gate
 
 ENDPOINT = "workspaces"
+PROFILE_ROUTES = frozenset({
+    "workspaces", "workspaces/add", "workspaces/rename", "workspaces/remove",
+    "workspaces/cancel", "workspaces/reorder",
+})
+
+
+def profile_config(cfg: Any, profile: str) -> Any:
+    """Resolve the registry to edit while keeping the listener's approvals."""
+    from .. import qubit_compat as HC
+
+    profile = profile.strip().lower()
+    home = HC.settings_profile_home(cfg, {"profile": profile})
+    if home is None:
+        return cfg
+    scope = HC._named_state_config(cfg, home)
+    scope.workspace_profile = profile
+    scope.workspace_approval_cfg = cfg
+    return scope
 
 
 def _refuse(code: str, detail: str, *, status: int = 400,
@@ -118,7 +136,11 @@ def _gate(cfg: Any, action: str, detail: str, q: Dict[str, str], b: Dict[str, An
     if q.get("confirmation_id") or b.get("confirmation_id"):
         q = {key: value for key, value in q.items() if key != "confirm"}
         b = {key: value for key, value in b.items() if key != "confirm"}
-    return confirm_gate(cfg, action, detail, q, b, target, match_payload=True)
+    profile = getattr(cfg, "workspace_profile", "")
+    if profile:
+        target = {**target, "profile": profile}
+    listener = getattr(cfg, "workspace_approval_cfg", cfg)
+    return confirm_gate(listener, action, detail, q, b, target, match_payload=True)
 
 
 def _body_path(b: Dict[str, Any]) -> str:
@@ -262,12 +284,16 @@ def cancel(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     if not cid:
         return _refuse("MALFORMED", "confirmation_id is required")
     try:
-        approval = OPS._journal(cfg).get(cid)
+        listener = getattr(cfg, "workspace_approval_cfg", cfg)
+        approval = OPS._journal(listener).get(cid)
         allowed = {"qubit.workspaces.add", "qubit.workspaces.rename", "qubit.workspaces.remove",
                    "qubit.workspaces.reorder"}
         if approval is None or approval.capability not in allowed:
             return _refuse("NO_CONFIRMATION", "Workspace confirmation is unavailable.", status=404)
-        result = OPS.cancel_compat_op(cfg, cid, actor="dashboard:user", session="dashboard")
+        payload = (approval.meta or {}).get("payload") or {}
+        if (payload.get("profile") or "") != getattr(cfg, "workspace_profile", ""):
+            return _refuse("NO_CONFIRMATION", "Workspace confirmation is unavailable.", status=404)
+        result = OPS.cancel_compat_op(listener, cid, actor="dashboard:user", session="dashboard")
     except Exception:
         return _refuse("CONFIRM_UNAVAILABLE", "Could not cancel the workspace approval.", status=503)
     ok = result.get("state") == "executed"
