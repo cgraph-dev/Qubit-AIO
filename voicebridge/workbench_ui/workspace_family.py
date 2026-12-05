@@ -287,7 +287,7 @@ def cancel(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         listener = getattr(cfg, "workspace_approval_cfg", cfg)
         approval = OPS._journal(listener).get(cid)
         allowed = {"qubit.workspaces.add", "qubit.workspaces.rename", "qubit.workspaces.remove",
-                   "qubit.workspaces.reorder"}
+                   "qubit.workspaces.reorder", "qubit.rollback.restore"}
         if approval is None or approval.capability not in allowed:
             return _refuse("NO_CONFIRMATION", "Workspace confirmation is unavailable.", status=404)
         payload = (approval.meta or {}).get("payload") or {}

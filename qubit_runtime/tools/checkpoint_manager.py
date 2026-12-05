@@ -850,7 +850,8 @@ class CheckpointManager:
         except Exception as exc:
             logger.debug("record_agent_write failed for %s: %s", file_path, exc)
 
-    def _safe_restore_plan(self, working_dir: str, commit_hash: str) -> Dict:
+    def _safe_restore_plan(self, working_dir: str, commit_hash: str, *,
+                           recorded_only: bool = False) -> Dict:
         """Classify files changed since ``commit_hash`` for a safe restore.
 
         Returns ``{"success", "restore": [rel...], "skipped": [rel...],
@@ -872,8 +873,12 @@ class CheckpointManager:
         index_file = _index_path(store, dir_hash)
 
         # Stage the current tree so the name-only diff sees new files too.
-        _run_git(["add", "-A"], store, abs_dir,
-                 timeout=_GIT_TIMEOUT * 2, index_file=index_file)
+        staged, _, err = _run_git(["add", "-A"], store, abs_dir,
+                                  timeout=_GIT_TIMEOUT * 2, index_file=index_file)
+        if recorded_only and not staged:
+            _run_git(["read-tree", _ref_name(dir_hash)], store, abs_dir,
+                     index_file=index_file, allowed_returncodes={128})
+            return {"success": False, "error": f"Could not inspect current files: {err}"}
         ok, names_out, err = _run_git(
             ["diff", "--name-only", "-z", commit_hash, "--cached"],
             store, abs_dir, index_file=index_file,
@@ -887,6 +892,9 @@ class CheckpointManager:
         # Read the same marker-walked project key as record_agent_write.
         ledger = _load_ledger(store, self._ledger_key(abs_dir))
         if not ledger:
+            if recorded_only:
+                return {"success": False, "code": "CHECKPOINT_NO_AGENT_HISTORY",
+                        "error": "Qubit has no recorded writes for this workspace."}
             # No agent-write ledger yet (pre-existing store, or Qubit has
             # not written any files here since the ledger was introduced).
             # Signal callers to fall back to a full restore rather than
@@ -895,6 +903,7 @@ class CheckpointManager:
                     "ledger_empty": True}
         restore: List[str] = []
         skipped: List[str] = []
+        recorded_files: Dict[str, str] = {}
         for rel in filter(None, names_out.split("\x00")):
             abs_path = Path(abs_dir) / rel
             entry = ledger.get(str(abs_path))
@@ -903,6 +912,23 @@ class CheckpointManager:
                 # Qubit never wrote this file (or the ledger predates it) —
                 # do not touch it in safe mode.
                 skipped.append(rel)
+                continue
+            if recorded_only:
+                # Restore existing regular files with recoverable current
+                # contents. Keep additions, user deletions, and symlinks.
+                found, entry, _ = _run_git(
+                    ["ls-tree", "-z", commit_hash, "--", rel], store, abs_dir,
+                    extra_env={"GIT_LITERAL_PATHSPECS": "1"})
+                if (not found or not entry.startswith(("100644 blob ", "100755 blob "))
+                        or not abs_path.is_file()
+                        or abs_path.resolve() != abs_path or self._exceeds_size_cap(abs_path)):
+                    skipped.append(rel)
+                    continue
+                if _hash_file(abs_path) == recorded:
+                    restore.append(rel)
+                    recorded_files[rel] = recorded
+                else:
+                    skipped.append(rel)
                 continue
             current = _hash_file(abs_path)
             if current is None:
@@ -913,7 +939,21 @@ class CheckpointManager:
                 restore.append(rel)
             else:
                 skipped.append(rel)
-        return {"success": True, "restore": restore, "skipped": skipped}
+        result = {"success": True, "restore": restore, "skipped": skipped}
+        if recorded_only:
+            result["fingerprint"] = hashlib.sha256(
+                json.dumps(recorded_files, sort_keys=True).encode()).hexdigest()
+        return result
+
+    def preview_recorded_restore(self, working_dir: str, commit_hash: str) -> Dict:
+        """Preview an undo limited to existing files with recorded Qubit writes."""
+        from tools.checkpoint_pruning import PruneError, store_lock
+
+        try:
+            with store_lock(_resolve_checkpoint_base()):
+                return self._safe_restore_plan(working_dir, commit_hash, recorded_only=True)
+        except (PruneError, OSError, RuntimeError) as exc:
+            return {"success": False, "error": str(exc)}
 
     def ensure_checkpoint(self, working_dir: str, reason: str = "auto") -> bool:
         """Take a checkpoint if enabled and not already done this turn.
@@ -1119,6 +1159,8 @@ class CheckpointManager:
         commit_hash: str,
         file_path: str | None = None,
         safe: bool = False,
+        *,
+        recorded_plan: str | None = None,
     ) -> Dict:
         """Restore files to a checkpoint state.
 
@@ -1129,21 +1171,27 @@ class CheckpointManager:
         ``skipped_oversize`` listing paths kept because the size cap excluded
         them from every checkpoint, and — only when a delete failed —
         ``failed_deletes`` listing paths that could not be removed.
+        A ``recorded_plan`` from :meth:`preview_recorded_restore` selects the
+        stricter mode and must match under the store lock.
         """
         from tools.checkpoint_pruning import PruneError, store_lock
 
         try:
             with store_lock(_resolve_checkpoint_base()):
-                return self._restore(working_dir, commit_hash, file_path, safe)
+                return self._restore(working_dir, commit_hash, file_path, safe, recorded_plan=recorded_plan)
         except (PruneError, OSError) as exc:
             return {"success": False, "error": str(exc)}
 
-    def _restore(self, working_dir: str, commit_hash: str, file_path: str | None, safe: bool) -> Dict:
+    def _restore(self, working_dir: str, commit_hash: str, file_path: str | None, safe: bool,
+                 *, recorded_plan: str | None = None) -> Dict:
         hash_err = _validate_commit_hash(commit_hash)
         if hash_err:
             return {"success": False, "error": hash_err}
 
         abs_dir = str(_normalize_path(working_dir))
+        recorded_only = recorded_plan is not None
+        if recorded_only and file_path:
+            return {"success": False, "error": "A recorded restore uses the workspace preview."}
 
         if file_path:
             path_err = _validate_file_path(file_path, abs_dir)
@@ -1250,10 +1298,13 @@ class CheckpointManager:
         kept_oversize: List[str] = []
         failed_deletes: List[str] = []
         restore_paths: Optional[List[str]] = None
-        if safe and not file_path:
-            plan = self._safe_restore_plan(abs_dir, commit_hash)
+        if (safe or recorded_only) and not file_path:
+            plan = self._safe_restore_plan(abs_dir, commit_hash, recorded_only=recorded_only)
             if not plan.get("success"):
-                return {"success": False, "error": plan.get("error", "Safe-restore plan failed")}
+                return plan
+            if recorded_only and plan.get("fingerprint") != recorded_plan:
+                return {"success": False, "code": "CHECKPOINT_PLAN_CHANGED",
+                        "error": "The eligible files changed. Preview the restore again."}
             if plan.get("ledger_empty"):
                 # No agent-write history to compare against — fall back to
                 # the classic full restore rather than restoring nothing.
@@ -1273,7 +1324,15 @@ class CheckpointManager:
                     }
 
         # Take a pre-rollback snapshot so you can undo the undo.
-        self._take(abs_dir, f"pre-rollback snapshot (restoring to {commit_hash[:8]})", prune=False)
+        backed_up = self._take(abs_dir, f"pre-rollback snapshot (restoring to {commit_hash[:8]})",
+                               prune=False, allow_unchanged=recorded_only)
+        if recorded_only:
+            if not backed_up:
+                return {"success": False, "error": "Could not save a checkpoint of the current files."}
+            current = self._safe_restore_plan(abs_dir, commit_hash, recorded_only=True)
+            if not current.get("success") or current.get("fingerprint") != recorded_plan:
+                return {"success": False, "code": "CHECKPOINT_PLAN_CHANGED",
+                        "error": "The eligible files changed. Preview the restore again."}
 
         dir_hash = _project_hash(abs_dir)
         index_file = _index_path(store, dir_hash)
@@ -1290,6 +1349,8 @@ class CheckpointManager:
                 )
                 if ok_in_commit:
                     checkout_targets.append(rel)
+                elif recorded_only:
+                    return {"success": False, "error": "A selected file is missing from the checkpoint."}
                 elif self._exceeds_size_cap(Path(abs_dir) / rel):
                     # Absent from the checkpoint because ``max_file_size_mb``
                     # kept it out (_drop_oversize_from_index), not because
@@ -1413,7 +1474,8 @@ class CheckpointManager:
     # Internal
     # ------------------------------------------------------------------
 
-    def _take(self, working_dir: str, reason: str, *, prune: bool = True) -> bool:
+    def _take(self, working_dir: str, reason: str, *, prune: bool = True,
+              allow_unchanged: bool = False) -> bool:
         """Take a snapshot.  Returns True on success."""
         store = _store_path()
 
@@ -1484,7 +1546,7 @@ class CheckpointManager:
         )
         has_ref = ok_ref and bool(ref_commit)
 
-        if has_ref:
+        if has_ref and not allow_unchanged:
             ok_diff, _, _ = _run_git(
                 ["diff-index", "--cached", "--quiet", ref_commit],
                 store, working_dir,
@@ -1494,7 +1556,7 @@ class CheckpointManager:
             if ok_diff:
                 logger.debug("Checkpoint skipped: no changes in %s", working_dir)
                 return False
-        else:
+        elif not has_ref:
             # No ref yet — skip only if the index is empty.
             ok_ls, ls_out, _ = _run_git(
                 ["ls-files", "--cached"],

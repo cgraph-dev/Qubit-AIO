@@ -664,6 +664,83 @@ def test_workbench_checkpoint_reads_follow_workspace_and_profile(env, tmp_path, 
     assert (root / "a.txt").read_text().startswith("Updated checkpoint fixture")
 
 
+def test_workbench_checkpoint_restore_requires_the_approved_recorded_changes(env, tmp_path, monkeypatch):
+    from voicebridge import qubit_runtime as QR
+    from voicebridge import workbench_ui_routes as WB
+
+    cfg, root, _ = env
+    home = tmp_path / "runtime"
+    monkeypatch.setenv("QUBIT_HOME", str(home))
+    named = home / "profiles" / "work"
+    named.mkdir(parents=True)
+    (named / "config.yaml").write_text("{}\n")
+    register(Cfg(named / "voice" / "state"), [root.parent])
+
+    QR.ensure_path()
+    from qubit_cli.web_server_profiles import _qubit_home_scope
+    from tools.checkpoint_manager import CheckpointManager
+
+    manager = CheckpointManager(enabled=True)
+    agent_file = root / "a.txt"
+    edited = root / "edited.txt"
+    deleted = root / "deleted.txt"
+    added = root / "added.txt"
+    for path in (edited, deleted):
+        path.write_text("original\n")
+    with _qubit_home_scope(named):
+        assert manager.ensure_checkpoint(str(root), "Before Qubit edits")
+        seed = manager.list_checkpoints(str(root))[0]["hash"]
+
+    def restore(extra=None, *, profile="work", method="POST"):
+        return WB.h_wb_gateway(
+            cfg, {"profile": profile},
+            {"workspace": str(root), "checkpoint": seed, **(extra or {})},
+            {"sub": "rollback/restore", "method": method})
+
+    agent_file.write_text("Qubit changed this\n")
+    status, refused = restore({"confirm": True})
+    assert status == 409 and refused["code"] == "CHECKPOINT_NO_AGENT_HISTORY"
+    assert agent_file.read_text() == "Qubit changed this\n"
+    with _qubit_home_scope(named):
+        for path in (edited, deleted, added):
+            path.write_text("Qubit wrote this\n")
+        for path in (agent_file, edited, deleted, added):
+            manager.record_agent_write(str(path))
+    edited.write_text("User changed this\n")
+    deleted.unlink()
+    assert restore(method="GET")[0] == 405
+    assert restore(profile="")[0] == 404
+
+    status, staged = restore({"confirm": True})
+    assert status == 409 and staged["code"] == "CONFIRM_REQUIRED"
+    option = {"confirmation_id": staged["confirmation_id"]}
+    assert WB.h_wb_gateway(cfg, {"profile": ""}, option,
+                           {"sub": "workspaces/cancel", "method": "POST"})[0] == 404
+    assert WB.h_wb_gateway(cfg, {"profile": "work"}, option,
+                           {"sub": "workspaces/cancel", "method": "POST"})[0] == 200
+    status, staged = restore(option)
+    assert status == 409 and agent_file.read_text() == "Qubit changed this\n"
+
+    agent_file.write_text("Qubit changed the approved bytes\n")
+    with _qubit_home_scope(named):
+        manager.record_agent_write(str(agent_file))
+    status, updated = restore({"confirmation_id": staged["confirmation_id"]})
+    assert status == 409 and updated["code"] == "CONFIRM_REQUIRED"
+    assert updated["confirmation_id"] != staged["confirmation_id"]
+    assert agent_file.read_text() == "Qubit changed the approved bytes\n"
+    status, result = restore({"confirmation_id": updated["confirmation_id"]})
+    assert status == 200 and result["files_restored_count"] == 1
+    assert result["files_preserved_count"] == 3
+    assert agent_file.read_text() == "one\n"
+    assert edited.read_text() == "User changed this\n"
+    assert not deleted.exists()
+    assert added.read_text() == "Qubit wrote this\n"
+    assert restore({"confirmation_id": updated["confirmation_id"]})[0] == 409
+    with _qubit_home_scope(named):
+        assert any("pre-rollback snapshot" in row["reason"]
+                   for row in manager.list_checkpoints(str(root)))
+
+
 def test_workspaces_add_refuses_a_missing_directory(env, tmp_path):
     cfg, _root, _outside = env
     status, payload = workspace_family.add(
