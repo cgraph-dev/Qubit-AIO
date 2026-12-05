@@ -103,7 +103,7 @@ async function setSelectValue(label: string, value: string) {
   await act(async () => trigger.click());
   const radio = document.querySelector("sakuga-radio") as (HTMLElement & { value?: string }) | null;
   if (!radio) throw new Error(`no select radio for ${label}`);
-  radio.value = value;
+  radio.value = `:${value}`;
   await act(async () => {
     radio.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
   });
