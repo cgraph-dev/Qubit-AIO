@@ -955,8 +955,7 @@ def _control_impl(cfg: Any, action: str, *, confirmed: bool = False,
     state = "RESTARTING" if clean == "restart" else "STOPPING"
     _audit(clean, actor, {"unit": unit, "detached": True, **receipt})
     return {"ok": True, "state": state, "action": clean, "detached": True,
-            "detail": f"service {clean} dispatched; it completes in "
-                      f"~{int(DETACH_DELAY_S)}s", "status": before,
+            "detail": f"Service {clean} requested.", "status": before,
             "receipt": receipt}
 
 
