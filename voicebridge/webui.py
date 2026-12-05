@@ -1793,8 +1793,38 @@ class WebUIHandler(BaseHTTPRequestHandler):
     _MIN_GZIP_BYTES = 1024
 
     def _accepts_gzip(self) -> bool:
-        enc = (self.headers.get("Accept-Encoding") or "").lower()
-        return "gzip" in enc
+        wildcard = False
+        for item in self.headers.get("Accept-Encoding", "").lower().split(","):
+            coding, _, params = item.strip().partition(";")
+            if coding.strip() not in ("gzip", "*"):
+                continue
+            quality = 1.0
+            for param in params.split(";"):
+                name, _, value = param.strip().partition("=")
+                if name.strip() == "q":
+                    try:
+                        quality = float(value)
+                    except ValueError:
+                        quality = 0.0
+            allowed = 0 < quality <= 1
+            if coding.strip() == "gzip":
+                return allowed
+            wildcard = allowed
+        return wildcard
+
+    def _send_dynamic_html(self, html: str, *, studio_frame_origin: str = "") -> None:
+        # The bootstrap can vary per request, so use uncached compression.
+        body = html.encode("utf-8")
+        extra = [("Vary", "Accept-Encoding")]
+        if len(body) >= self._MIN_GZIP_BYTES and self._accepts_gzip():
+            try:
+                body = gzip.compress(body, 6)
+            except OSError:
+                pass
+            else:
+                extra.append(("Content-Encoding", "gzip"))
+        self._send(200, body, "text/html; charset=utf-8",
+                   extra_headers=extra, studio_frame_origin=studio_frame_origin)
 
     def _gzip_if_wanted(self, body: bytes, path: Path) -> tuple[bytes, bool]:
         """Wire-only compression for text assets.
@@ -2666,21 +2696,6 @@ class WebUIHandler(BaseHTTPRequestHandler):
         # string. Title ownership belongs to the build.
         html = html.replace('"/hermes/', '"/')
         html = debrand_theme_style_id(html)
-        # Compress the shell on the wire. It is generated per request (token +
-        # theme injection), so do not key it by file mtime: compress directly
-        # instead of using the static-body cache. The decoded bytes are the
-        # exact same document, and the response stays no-store.
-        body = html.encode("utf-8")
-        wire = body
-        extra = None
-        if len(body) >= self._MIN_GZIP_BYTES and self._accepts_gzip():
-            try:
-                wire = gzip.compress(body, 6)
-                extra = [("Content-Encoding", "gzip"),
-                         ("Vary", "Accept-Encoding")]
-            except Exception:  # noqa: BLE001 - never fail a request over gzip
-                wire = body
-                extra = None
         # TWO same-origin documents may be framed, and only these two:
         #
         #  1. The Office plugin app (`/plugin-apps/qubit-office/...`), served by
@@ -2709,8 +2724,7 @@ class WebUIHandler(BaseHTTPRequestHandler):
         try:
             from .viking_studio import studio_frame_origin
 
-            self._send(200, wire, "text/html; charset=utf-8",
-                       extra_headers=extra, studio_frame_origin=studio_frame_origin())
+            self._send_dynamic_html(html, studio_frame_origin=studio_frame_origin())
         finally:
             self._allow_same_origin_frame = False
 
