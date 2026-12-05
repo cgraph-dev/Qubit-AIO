@@ -11626,5 +11626,29 @@
     },
     "remaining": "Separate agent lifecycle controls and broader Operations coverage.",
     "completed_checklist_rows": 23
+  },
+  "operations_approval_expiry_validation_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 19,
+    "repair_commit": "d3251e7ec5b59edcbeb7dba1bd2eaf5982104daa",
+    "browser": {
+      "invalidIdRefused": true,
+      "expiredApprovalReported": true,
+      "profileSwitchClearedResult": true,
+      "freshApprovalApplied": true
+    },
+    "sqlite_readback": "Only the fresh audit card existed after settling. Peer did not acquire a task database.",
+    "regression": "Server clock expiry invalidated the pending view without a journal write. Confirm and cancel both returned APPROVAL_EXPIRED.",
+    "focused_backend_tests_passed": 35,
+    "additional_suite": "The older overlay parity sweep also reported the deferred Office route inventory and its stale page-count assertion.",
+    "deployment": {
+      "local_source_head": "33ef78749c439eb42b49f8d9a4f94f0454c65137",
+      "port": 8890,
+      "operations_plugin_bytes_match": true,
+      "readiness": "READY",
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "completed_checklist_rows": 23
   }
 }
