@@ -209,16 +209,23 @@ describe("the drawer shows real control data and actions", () => {
     expect(allByTestId(h, "agent-control-audit-row")).toHaveLength(1);
   });
 
-  it("pauses through the owner-scoped bridge and re-reads the record", async () => {
+  it("pauses and resumes in the selected tenant and re-reads the record", async () => {
     const { calls, impl } = backend();
     const { h } = await mount(impl);
     const pause = byTestId(h, "agent-control-pause")[0];
     (pause.props.onClick as () => void)();
     await h.settle();
-    const post = calls.find((c) => c.method === "POST" && c.url.endsWith("/pause"));
+    const post = calls.find((c) => c.method === "POST" && new URL(c.url).pathname.endsWith("/pause"));
+    expect(post && new URL(post.url).searchParams.get("tenant_id")).toBe("ten_1");
     expect(post?.body.owner).toBe(true);
     expect(textOf(byTestId(h, "agent-control-status")[0])).toContain("paused");
     expect(textOf(byTestId(h, "agent-control-notice")[0])).toContain("recorded");
+    (byTestId(h, "agent-control-resume")[0].props.onClick as () => void)();
+    await h.settle();
+    const resume = calls.find((c) => c.method === "POST" && new URL(c.url).pathname.endsWith("/resume"));
+    expect(resume && new URL(resume.url).searchParams.get("tenant_id")).toBe("ten_1");
+    expect(resume?.body.owner).toBe(true);
+    expect(textOf(byTestId(h, "agent-control-status")[0])).toContain("active");
   });
 
   it("renders a typed stop refusal instead of a fake success", async () => {
@@ -241,7 +248,8 @@ describe("the drawer shows real control data and actions", () => {
     const { h } = await mount(impl);
     (byTestId(h, "agent-control-revoke")[0].props.onClick as () => void)();
     await h.settle();
-    const post = calls.find((c) => c.method === "POST" && c.url.endsWith("/revoke"));
+    const post = calls.find((c) => c.method === "POST" && new URL(c.url).pathname.endsWith("/revoke"));
+    expect(post && new URL(post.url).searchParams.get("tenant_id")).toBe("ten_1");
     expect(post?.body.owner).toBe(true);
     expect(textOf(byTestId(h, "agent-control-status")[0])).toContain("revoked");
   });
