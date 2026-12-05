@@ -151,7 +151,7 @@ describe("HarnessRouterPage", () => {
     await act(async () => trigger.click());
     const radio = document.querySelector("sakuga-radio") as (HTMLElement & { value?: string }) | null;
     if (!radio) throw new Error("harness select radio missing");
-    radio.value = "qubit-codex";
+    radio.value = ":qubit-codex";
     await act(async () => {
       radio.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     });

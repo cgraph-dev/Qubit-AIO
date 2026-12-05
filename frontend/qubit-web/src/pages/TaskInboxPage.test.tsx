@@ -93,7 +93,7 @@ async function chooseView(value: string) {
   await act(async () => trigger.click());
   const radio = document.querySelector("sakuga-radio");
   await waitForSakuga(radio);
-  const option = sakugaInnerAll<HTMLInputElement>(radio, "input").find((i) => i.value === value);
+  const option = sakugaInnerAll<HTMLInputElement>(radio, "input").find((i) => i.value === `:${value}`);
   if (!option) throw new Error(`missing view option ${value}`);
   option.click();
 }
