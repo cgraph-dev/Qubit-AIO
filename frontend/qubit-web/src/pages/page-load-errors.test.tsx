@@ -13,7 +13,7 @@ vi.mock("@/plugins", () => ({ PluginSlot: () => null }));
 afterEach(() => vi.restoreAllMocks());
 describe("page load errors", () => {
   for (const [name, Page, method] of [
-    ["configuration", ConfigPage, "getConfig"],
+    ["configuration", ConfigPage, "getConfigDraft"],
     ["keys", EnvPage, "getEnvVars"],
     ["sessions", SessionsPage, "getSessions"],
   ] as const) {
