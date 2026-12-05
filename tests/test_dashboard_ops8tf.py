@@ -593,6 +593,15 @@ def test_ops_status_keeps_exact_confirmed_and_cancelled_receipts(tmp_path, monke
         "profile": "work", "confirmation_id": approved_id,
     })[0] == 404
 
+    HC._ACTION_STATUS.clear()
+    assert HC.dispatch(cfg, "GET", status_path, {"confirmation_id": approved_id})[1] == approved
+    assert HC.dispatch(cfg, "GET", status_path, {"confirmation_id": cancelled_id})[1] == cancelled
+    assert HC.dispatch(cfg, "GET", status_path, {
+        "profile": "work", "confirmation_id": approved_id,
+    })[0] == 404
+    assert HC.dispatch(cfg, "GET", "/api/actions/kanban_edit/status",
+                       {"confirmation_id": approved_id})[0] == 404
+
 
 def test_named_operations_scope_approvals_cards_and_receipts(tmp_path, monkeypatch):
     from voicebridge import dashboard_ops, kanban, qubit_compat as HC
