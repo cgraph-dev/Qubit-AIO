@@ -18,9 +18,12 @@ _ACTION_STATUS_CAP = 64
 _ACTION_TERMINAL_STATES = ("executed", "failed", "blocked", "cancelled",
                            "rejected")
 _PROFILE_OPERATIONS = frozenset({
-    "kanban_boards", "kanban_list", "kanban_show", "kanban_current",
-    "kanban_create", "kanban_claim", "kanban_complete", "kanban_comment",
-    "kanban_link", "kanban_unlink",
+    "kanban_boards", "kanban_boards_create", "kanban_stats", "kanban_log",
+    "kanban_list", "kanban_show", "kanban_current",
+    "kanban_create", "kanban_edit", "kanban_move", "kanban_assign",
+    "kanban_claim", "kanban_reassign", "kanban_reclaim", "kanban_complete",
+    "kanban_block", "kanban_unblock", "kanban_archive", "kanban_restore",
+    "kanban_comment", "kanban_link", "kanban_unlink",
 })
 _PROFILE_OPERATIONS_SESSION = "dashboard:operations"
 
