@@ -11166,5 +11166,37 @@
       "gateway_pid_unchanged": true
     },
     "completed_checklist_rows": 23
+  },
+  "operations_exact_settlement_readback_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 19,
+    "repair_commit": "d129e702fc18fccd23c0ef1bfc802e44d81e4147",
+    "baseline": "An Operations approval executed its card mutation but the action-status route returned 404 for that operation and approval ID.",
+    "scope": "Canonical classic and SPA Operations run and settlement endpoints, with action status held by the executing dashboard listener.",
+    "browser": {
+      "approvedHttp": 200,
+      "cancelledHttp": 200,
+      "siblingHttp": 404,
+      "differentActionHttp": 404,
+      "exactIdsDispatched": true,
+      "survivedReload": true,
+      "independentSqliteReadback": true
+    },
+    "focused_backend_tests_passed": 8,
+    "regression": [
+      "a pending operation has no terminal status",
+      "a replay leaves the first outcome intact",
+      "an operation also exposes its latest settled outcome by name"
+    ],
+    "deployment": {
+      "readiness": "READY",
+      "health_path": "/api/health",
+      "http_port": 8890,
+      "operations_http": 200,
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "remaining": "Broader operation forms and named-profile execution coverage remain open.",
+    "completed_checklist_rows": 23
   }
 }
