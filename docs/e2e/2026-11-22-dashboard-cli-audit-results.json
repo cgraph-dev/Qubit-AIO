@@ -11405,5 +11405,40 @@
     },
     "remaining": "Broader agent management and Operations coverage remain open.",
     "completed_checklist_rows": 23
+  },
+  "agents_profile_roster_and_model_approval_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 19,
+    "repair_commit": "cabda80423af1fa8cbb35f42e7760ae502ef8f82",
+    "baseline": "The Agents page showed the listener's worker and adapters after switching management profiles. The profile model confirmation bound only the action name.",
+    "scope": "Compiled dashboard in Chromium with disposable Work, Peer and Default homes. Focused Python regression uses the native model persistence path and an isolated model validator.",
+    "browser": {
+      "work_saved_model_and_provider": true,
+      "peer_had_no_saved_model": true,
+      "default_worker_visible": true,
+      "work_refresh_kept_profile": true
+    },
+    "independent_readback": "The native profile registry in a separate process reported Work's saved model/provider and Peer without an assignment.",
+    "regression": [
+      "a staged approval cannot change another profile, provider or model even when sent alongside confirm=true",
+      "the exact request applies once and the named roster reflects the saved assignment",
+      "a missing profile returns HTTP 404"
+    ],
+    "focused_backend_tests_passed": 13,
+    "agents_frontend_tests_passed": 2,
+    "dashboard_typecheck_passed": true,
+    "deployment": {
+      "local_source_head": "72b5ded54c6700b1eba2c0b18d8494252b57d821",
+      "port": 8890,
+      "health_http": 200,
+      "agents_http": 200,
+      "dashboard_build_bytes_match": true,
+      "agents_chunk_bytes_match": true,
+      "readiness": "READY",
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "remaining": "Broader agent management and Operations coverage remain open.",
+    "completed_checklist_rows": 23
   }
 }
