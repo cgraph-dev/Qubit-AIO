@@ -11598,5 +11598,33 @@
     },
     "remaining": "Separate agent create, update and delete still require a multi-agent authority. Broader Operations coverage remains open.",
     "completed_checklist_rows": 23
+  },
+  "operations_named_profile_kanban_transitions_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 19,
+    "repair_commit": "e5e12d2ca5a81b9abe50e83ab87897e747d653a8",
+    "http_fixture": {
+      "new_operation_ids_exercised": 12,
+      "work_restored_status": "blocked",
+      "default_preserved": true,
+      "sqlite_readback": true
+    },
+    "browser": {
+      "boardCreated": true,
+      "cardMoved": true,
+      "exactApprovalIds": true
+    },
+    "browser_sqlite_readback": true,
+    "focused_backend_tests_passed": 44,
+    "deployment": {
+      "local_source_head": "9ed74e1fa4c9a11ccd11400ca0f79b9521f70aad",
+      "port": 8890,
+      "operations_http": 200,
+      "readiness": "READY",
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "remaining": "Separate agent lifecycle controls and broader Operations coverage.",
+    "completed_checklist_rows": 23
   }
 }
