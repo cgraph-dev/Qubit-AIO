@@ -6,6 +6,7 @@ Cold scans run on a background thread; ``/achievements`` serves the last snapsho
 """
 from __future__ import annotations
 
+from contextvars import copy_context
 import json
 import math
 import re
@@ -591,8 +592,7 @@ def scan_sessions(limit: Optional[int] = None, progress_callback: Optional[Any] 
         # history (a successful zero-session scan), not a scan failure. Only a
         # genuine open error is reported as "failed".
         try:
-            from qubit_constants import get_process_qubit_home
-            store_missing = not (get_process_qubit_home() / "state.db").exists()
+            store_missing = not (get_qubit_home() / "state.db").exists()
         except Exception:
             store_missing = isinstance(exc, FileNotFoundError)
         if store_missing:
@@ -846,7 +846,10 @@ def _start_background_scan() -> None:
         existing = _BACKGROUND_SCAN_THREAD
         if existing is not None and existing.is_alive():
             return
-        thread = threading.Thread(target=_run_scan_and_update_cache, kwargs={"publish_partial_snapshots": True}, name="qubit-achievements-scan", daemon=True)
+        thread = threading.Thread(
+            target=copy_context().run, args=(_run_scan_and_update_cache,),
+            name="qubit-achievements-scan", daemon=True,
+        )
         _BACKGROUND_SCAN_THREAD = thread
         thread.start()
 
@@ -915,16 +918,18 @@ async def rescan():
     return {"ok": True, **evaluate_all(force=True)}
 
 
+def clear_achievement_state() -> None:
+    global _SNAPSHOT_CACHE, _SNAPSHOT_CACHE_AT
+    with _SCAN_LOCK:
+        for name in (SNAPSHOT_FILE, CHECKPOINT_FILE):
+            _data_file(name).unlink(missing_ok=True)
+        save_state({"unlocks": {}})
+        _SNAPSHOT_CACHE = None
+        _SNAPSHOT_CACHE_AT = 0
+        _SCAN_STATUS.update(state="idle", started_at=None, finished_at=None, last_error=None, last_duration_ms=None)
+
+
 @router.post("/reset-state")
 async def reset_state():
-    global _SNAPSHOT_CACHE, _SNAPSHOT_CACHE_AT
-    save_state({"unlocks": {}})
-    _SNAPSHOT_CACHE = None
-    _SNAPSHOT_CACHE_AT = 0
-    _SCAN_STATUS.update(state="idle", started_at=None, finished_at=None, last_error=None, last_duration_ms=None)
-    for name in (SNAPSHOT_FILE, CHECKPOINT_FILE):
-        try:
-            _data_file(name).unlink(missing_ok=True)
-        except Exception:
-            pass
+    clear_achievement_state()
     return {"ok": True}

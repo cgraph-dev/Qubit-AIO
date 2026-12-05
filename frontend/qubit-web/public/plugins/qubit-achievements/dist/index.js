@@ -713,14 +713,22 @@
     const [category, setCategory] = hooks.useState("All");
     const [visibility, setVisibility] = hooks.useState("all");
     const [resetArmed, setResetArmed] = hooks.useState(false);
+    const [resetting, setResetting] = hooks.useState(false);
 
     function resetState() {
+      if (resetting) return;
       setError(null);
+      setResetting(true);
       api("/reset-state", { method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirm: true }) })
+        body: JSON.stringify({}) })
+        .catch(function (err) {
+          if (err && err.hasConfirmationId && typeof err.settle === "function") return err.settle();
+          throw err;
+        })
         .then(function () { setResetArmed(false); load(); })
-        .catch(function (err) { setError(String(err)); setResetArmed(false); });
+        .catch(function (err) { setError(String(err)); setResetArmed(false); })
+        .finally(function () { setResetting(false); });
     }
 
     function load() {
@@ -829,8 +837,8 @@
           React.createElement(SakugaButton, { onClick: function () { api("/rescan", { method: "POST" }).then(function () { return load(); }).catch(function (err) { setError(String(err)); }); }, className: "ha-refresh" }, tx(t, "actions.rescan", "Rescan")),
           resetArmed
             ? React.createElement(React.Fragment, null,
-                React.createElement(SakugaButton, { onClick: resetState, className: "ha-refresh ha-danger" }, tx(t, "actions.reset_confirm", "Confirm reset")),
-                React.createElement(SakugaButton, { variant: "secondary", onClick: function () { setResetArmed(false); }, className: "ha-refresh" }, tx(t, "common.cancel", "Cancel")))
+                React.createElement(SakugaButton, { onClick: resetState, disabled: resetting, className: "ha-refresh ha-danger" }, tx(t, "actions.reset_confirm", "Confirm reset")),
+                React.createElement(SakugaButton, { variant: "secondary", disabled: resetting, onClick: function () { setResetArmed(false); }, className: "ha-refresh" }, tx(t, "common.cancel", "Cancel")))
             : React.createElement(SakugaButton, { variant: "secondary", onClick: function () { setResetArmed(true); }, className: "ha-refresh" }, tx(t, "actions.reset", "Reset")))
       ),
       scanBanner,
