@@ -30,8 +30,8 @@ async function api(path,opts={}){
     &&typeof _namedSessionProfileFromLocation==='function'
     ? _namedSessionProfileFromLocation(url.searchParams.get('session_id')) : '';
   if(linkedProfile) url.searchParams.set('profile',linkedProfile);
-  const checkpointRead=/\/api\/rollback\/(?:list|diff)$/.test(url.pathname);
-  const workspaceProfile=checkpointRead||/\/api\/workspaces(?:\/(?:add|rename|remove|cancel|reorder))?$/.test(url.pathname)
+  const checkpointAction=/\/api\/rollback\/(?:list|diff|restore)$/.test(url.pathname);
+  const workspaceProfile=checkpointAction||/\/api\/workspaces(?:\/(?:add|rename|remove|cancel|reorder))?$/.test(url.pathname)
     ? workspaceRegistryProfile() : '';
   if(workspaceProfile) url.searchParams.set('profile',workspaceProfile);
   const timeoutMs=Object.prototype.hasOwnProperty.call(opts,'timeoutMs')?opts.timeoutMs:30000;
@@ -52,7 +52,7 @@ async function api(path,opts={}){
     let upstreamAbort=null;
     try{
       const fetchOpts={...opts};
-      if((linkedProfile||workspaceProfile||checkpointRead)&&window.__QUBIT_SESSION_TOKEN__){
+      if((linkedProfile||workspaceProfile||checkpointAction)&&window.__QUBIT_SESSION_TOKEN__){
         const headers=new Headers(fetchOpts.headers);
         headers.set('X-Qubit-Session-Token',window.__QUBIT_SESSION_TOKEN__);
         fetchOpts.headers=headers;
@@ -192,10 +192,15 @@ async function changeWorkspace(path, body){
     if(!approval) throw error;
     const confirmation={confirmation_id:approval.confirmation_id};
     const removing=path==='/api/workspaces/remove';
-    const dialog={message:approval.detail,focusCancel:true,danger:removing};
+    const restoring=path==='/api/rollback/restore';
+    const dialog={message:approval.detail,focusCancel:true,danger:removing||restoring};
     if(removing){
       dialog.title=t('workspace_remove_confirm_title');
       dialog.confirmLabel=t('remove');
+    }
+    if(restoring){
+      dialog.title=t('checkpoint_restore_confirm_title');
+      dialog.confirmLabel=t('checkpoint_restore');
     }
     if(!await showConfirmDialog(dialog)){
       await post('/api/workspaces/cancel',confirmation);

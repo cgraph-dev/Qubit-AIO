@@ -14777,7 +14777,7 @@ async function _loadCheckpoints(workspace){
             <button class="panel-head-btn" title="${esc(t('checkpoint_view_diff'))}" onclick="event.stopPropagation();_viewCheckpointDiff(${jsArg(workspace)},${jsArg(ck.id)})">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
             </button>
-            <button class="panel-head-btn" title="${esc(t('checkpoint_restore'))}" disabled>
+            <button class="panel-head-btn" title="${esc(t('checkpoint_restore'))}" onclick="event.stopPropagation();_restoreCheckpoint(${jsArg(workspace)},${jsArg(ck.id)})">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
             </button>
           </div>
@@ -14839,17 +14839,11 @@ async function _viewCheckpointDiff(workspace,checkpoint){
   }
 }
 
-async function _restoreCheckpoint(workspace,checkpoint,message){
-  const label=message||checkpoint;
-  const ok=await showConfirmDialog({title:t('checkpoint_restore_confirm_title'),message:t('checkpoint_restore_confirm_message',label),confirmLabel:t('checkpoint_restore'),danger:true,focusCancel:true});
-  if(!ok) return;
+async function _restoreCheckpoint(workspace,checkpoint){
   try{
-    const data=await api('/api/rollback/restore',{method:'POST',body:JSON.stringify({workspace,checkpoint})});
-    if(data&&data.ok){
-      showToast(t('checkpoint_restored')+(data.files_restored_count?` (${data.files_restored_count} ${t('checkpoint_files').toLowerCase()})`:''));
-    }else{
-      showToast((data&&data.error)||'Restore failed','error');
-    }
+    const data=await changeWorkspace('/api/rollback/restore',{workspace,checkpoint});
+    showToast(t('checkpoint_restored')+` (${data.files_restored_count} ${t('checkpoint_files').toLowerCase()})`);
+    if(_currentWorkspaceDetail?.path===workspace) await _loadCheckpoints(workspace);
   }catch(e){
     showToast(t('checkpoint_restore')+': '+e.message,'error');
   }
