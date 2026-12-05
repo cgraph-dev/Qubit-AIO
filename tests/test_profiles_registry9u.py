@@ -118,6 +118,47 @@ def test_set_model_echoes_stored_values_not_fabricated(tmp_path, monkeypatch):
     assert rows["p9u"]["model"] == "deepseek-v4-flash", rows["p9u"]
 
 
+def test_model_approval_and_agent_roster_stay_with_the_target_profile(tmp_path, monkeypatch):
+    from voicebridge import qubit_compat as QC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    _create(cfg, "work")
+    _create(cfg, "peer")
+    target = {"name": "work"}
+    choice = {"provider": "opencode-go", "model": "deepseek-v4-flash"}
+    code, staged = QC.profile_model(cfg, {}, choice, target)
+    assert code == 409, staged
+    replay = {**choice, "confirmation_id": staged["confirmation_id"], "confirm": True}
+
+    for fields, route in [
+        (replay, {"name": "peer"}),
+        ({**replay, "model": "changed"}, target),
+        ({**replay, "provider": "changed"}, target),
+    ]:
+        code, result = QC.profile_model(cfg, {}, fields, route)
+        assert code == 409, result
+    rows = _rows(cfg)
+    assert rows["work"]["model"] is None
+    assert rows["peer"]["model"] is None
+
+    code, result = QC.profile_model(cfg, {}, replay, target)
+    assert code == 200, result
+    code, result = QC.profile_model(cfg, {}, replay, target)
+    assert code == 409, result
+
+    code, roster = QC.h_agents(cfg, {"profile": "work"}, {}, {})
+    assert code == 200, roster
+    assert roster["agents"] == [
+        {"id": "profile:work", "kind": "profile", "state": "Configured", **choice}
+    ]
+    assert "worker" not in roster
+    code, peer = QC.h_agents(cfg, {"profile": "peer"}, {}, {})
+    assert code == 200, peer
+    assert peer["agents"][0]["state"] == "No saved model"
+    code, missing = QC.h_agents(cfg, {"profile": "missing"}, {}, {})
+    assert code == 404, missing
+
+
 def test_description_and_soul_round_trip(tmp_path, monkeypatch):
     from voicebridge import qubit_compat as QC
 

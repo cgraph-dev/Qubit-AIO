@@ -14296,12 +14296,6 @@ def profile_model(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         return 400, {"ok": False, "code": "MALFORMED",
                      "detail": "provider and model are required",
                      "qubit_counterpart": "CLI `qubit agent profile model`"}
-    guard = _compat_confirm(
-        cfg, "profile_model",
-        f"profile {_redact(name)!r} model assignment; re-POST with "
-        "{\"confirm\": true}", q, b)
-    if guard is not None:
-        return guard
     try:
         P = _profiles_module(cfg)
     except Exception as exc:
@@ -14310,8 +14304,20 @@ def profile_model(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     if err is not None:
         return err
     try:
+        identity = _profile_home_identity(prof_dir)
+    except OSError as exc:
+        return _fail(exc)
+    guard = _confirm_profile_change(
+        cfg, "profile_model",
+        f"Assign {_redact(provider)}/{_redact(model)} to profile {_redact(name)!r}",
+        q, b, {"name": name, "profile_identity": identity,
+               "provider": provider, "model": model})
+    if guard is not None:
+        return guard
+    try:
         from qubit_cli.web_routers.profiles import _write_profile_model
         _write_profile_model(prof_dir, provider, model)
+        model, provider = P._read_config_model(prof_dir)
     except Exception as exc:
         from fastapi import HTTPException
         if isinstance(exc, HTTPException):
@@ -20483,10 +20489,25 @@ def h_agents(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
              p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """GET /api/qubit/agents -> canonical agent/worker roster (A41).
 
-    Read-only aggregation of the real worker lane, runtime adapters, active
-    agent profile, and recent sessions the same modules serve to the CLI and
-    voice. No second registry and no fabricated agents.
+    Report runtime data for this listener and saved configuration for other
+    profiles using the native profile registry's model reader.
     """
+    try:
+        home = settings_profile_home(cfg, q)
+        if home is not None:
+            from qubit_cli.profiles import _read_config_model
+
+            model, provider = _read_config_model(home)
+            return _ok(agents=[{
+                "id": f"profile:{q['profile'].strip()}",
+                "kind": "profile",
+                "state": "Configured" if model else "No saved model",
+                "model": model,
+                "provider": provider,
+            }], authority="Saved profile configuration")
+    except Exception as exc:
+        return _settings_profile_error(exc)
+
     from .integration_status import worker_status
     from .runtime_inventory import runtime_inventory
 
