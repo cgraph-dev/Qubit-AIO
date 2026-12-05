@@ -1,8 +1,12 @@
 """Operations and approval requests shared by the dashboard transports."""
 from __future__ import annotations
 
+from contextlib import closing
 from functools import wraps
 import json
+import logging
+import os
+import sqlite3
 import threading
 import time
 from pathlib import Path
@@ -12,10 +16,12 @@ from . import read_cache as _rc
 from .qubit_compat_responses import (
     _fail, _gate, _mutation_envelope, _ok, _redact, _res, _staged,
 )
+from .redaction import redact_obj
 
 _ACTION_STATUS: Dict[Tuple[Path, str, str], Dict[str, Any]] = {}
 _ACTION_STATUS_LOCK = threading.Lock()
 _ACTION_STATUS_CAP = 64
+_ACTION_RECEIPT_DB = "dashboard-operation-receipts.db"
 _ACTION_TERMINAL_STATES = ("executed", "failed", "blocked", "cancelled",
                            "rejected")
 _PROFILE_OPERATIONS = frozenset({
@@ -76,6 +82,37 @@ def _named_approval_failure(journal: Any, cid: Optional[str]) -> Optional[Dict[s
     return None
 
 
+def _persist_action_receipt(scope: Path, name: str, confirmation_id: str,
+                            status: Dict[str, Any]) -> None:
+    """Keep recent exact receipts in the same profile as their approval journal."""
+    path = scope / _ACTION_RECEIPT_DB
+    try:
+        scope.mkdir(parents=True, exist_ok=True)
+        os.close(os.open(path, os.O_CREAT | os.O_WRONLY, 0o600))
+        with closing(sqlite3.connect(path, timeout=1.0)) as db, db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS receipts (
+                    seq INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    confirmation_id TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    UNIQUE (name, confirmation_id)
+                )
+            """)
+            db.execute(
+                "INSERT OR IGNORE INTO receipts (name, confirmation_id, payload) VALUES (?, ?, ?)",
+                (name, confirmation_id, json.dumps(status)),
+            )
+            db.execute(
+                "DELETE FROM receipts WHERE seq IN "
+                "(SELECT seq FROM receipts ORDER BY seq DESC LIMIT -1 OFFSET ?)",
+                (_ACTION_STATUS_CAP,),
+            )
+    except (OSError, sqlite3.Error):
+        # The operation has already settled. Keep the listener's receipt available.
+        logging.getLogger(__name__).warning("Could not save an Operations receipt")
+
+
 def record_action_status(cfg: Any, name: str, out: Dict[str, Any],
                          *, confirmation_id: str = "") -> None:
     """Record the real terminal outcome of one named dashboard action."""
@@ -93,9 +130,9 @@ def record_action_status(cfg: Any, name: str, out: Dict[str, Any],
     result = out.get("result")
     if result is not None:
         try:
-            lines.append(json.dumps(result, indent=2, sort_keys=True)[:8000])
+            lines.append(json.dumps(redact_obj(result), indent=2, sort_keys=True)[:8000])
         except (TypeError, ValueError):
-            lines.append(str(result)[:8000])
+            lines.append(_redact(str(result))[:8000])
     status = {
         "name": name, "running": False,
         "exit_code": 0 if state == "executed" else 1,
@@ -104,6 +141,8 @@ def record_action_status(cfg: Any, name: str, out: Dict[str, Any],
     if confirmation_id:
         status["confirmation_id"] = confirmation_id
     scope = Path(cfg.state_dir()).resolve()
+    if confirmation_id:
+        _persist_action_receipt(scope, name, confirmation_id, status)
     with _ACTION_STATUS_LOCK:
         keys = [(scope, name, "")]
         if confirmation_id:
@@ -119,7 +158,21 @@ def read_action_status(cfg: Any, name: str, confirmation_id: str) -> Optional[Di
     """Read the recorded outcome for this listener and exact action."""
     key = (Path(cfg.state_dir()).resolve(), name, confirmation_id)
     with _ACTION_STATUS_LOCK:
-        return _ACTION_STATUS.get(key)
+        cached = _ACTION_STATUS.get(key)
+    if cached is not None or not confirmation_id:
+        return cached
+    path = key[0] / _ACTION_RECEIPT_DB
+    if not path.is_file():
+        return None
+    try:
+        with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=1.0)) as db:
+            match = db.execute(
+                "SELECT payload FROM receipts WHERE name = ? AND confirmation_id = ?",
+                (name, confirmation_id),
+            ).fetchone()
+        return json.loads(match[0]) if match else None
+    except (OSError, sqlite3.Error, ValueError):
+        return None
 
 
 def h_ops(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
