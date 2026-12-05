@@ -148,6 +148,63 @@ def test_scan_status_and_recent_unlocks_are_real_routes(tmp_path, monkeypatch):
     assert isinstance(recent, (list, dict))
 
 
+def test_named_scans_and_reset_approval_are_isolated(tmp_path, monkeypatch):
+    import os
+    import time
+
+    from voicebridge import qubit_runtime
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    home = Path(os.environ["QUBIT_HOME"])
+    work = home / "profiles" / "work"
+    work.mkdir(parents=True)
+    (work / "config.yaml").write_text("{}\n")
+    qubit_runtime.ensure_path()
+    from qubit_state import SessionDB
+
+    for profile_home, model in ((home, "gpt-4o"), (work, "ollama/llama3")):
+        db = SessionDB(db_path=profile_home / "state.db")
+        try:
+            db.create_session("same-session", "cli", model=model)
+            db.append_message("same-session", "user", "fixture")
+        finally:
+            db.close()
+    base = "/api/plugins/qubit-achievements"
+    named = {"profile": "work"}
+    assert _dispatch(cfg, "POST", f"{base}/rescan")[0] == 200
+    assert _dispatch(cfg, "GET", f"{base}/achievements", named)[0] == 200
+    for _ in range(150):
+        state = _dispatch(cfg, "GET", f"{base}/scan-status", named)[1]
+        if state["state"] == "idle" and state["run_count"] == 1:
+            break
+        time.sleep(0.02)
+    else:
+        pytest.fail(f"Named background scan did not finish: {state}")
+
+    badges = f"{base}/sessions/same-session/badges"
+    local_badge = "open_weights_pilgrim"
+    assert local_badge in {b["id"] for b in _dispatch(cfg, "GET", badges, named)[1]["badges"]}
+    assert local_badge not in {b["id"] for b in _dispatch(cfg, "GET", badges)[1]["badges"]}
+    reset = f"{base}/reset-state"
+    code, approval = _dispatch(cfg, "POST", reset, named)
+    assert code == 409
+    confirm = {"confirmation_id": approval["confirmation_id"], "confirm": True}
+    assert _dispatch(cfg, "POST", reset, body=confirm)[0] == 409
+
+    default_data = home / "plugin-data" / "qubit-achievements"
+    work_data = work / "plugin-data" / "qubit-achievements"
+    default_snapshot = (default_data / "scan_snapshot.json").read_bytes()
+    assert local_badge in json.loads((work_data / "state.json").read_text())["unlocks"]
+    code, result = _dispatch(cfg, "POST", reset, named, confirm)
+    assert code == 200, result
+    assert result["scan_status"] == _dispatch(cfg, "GET", f"{base}/scan-status", named)[1]
+    assert _dispatch(cfg, "POST", reset, named, confirm)[0] == 409
+    assert _dispatch(cfg, "POST", reset, {"profile": "missing"}, confirm)[0] == 404
+    assert json.loads((work_data / "state.json").read_text()) == {"unlocks": {}}
+    assert not (work_data / "scan_snapshot.json").exists()
+    assert (default_data / "scan_snapshot.json").read_bytes() == default_snapshot
+
+
 def test_served_bundle_wires_the_real_workflow_controls():
     assert BUNDLE.is_file()
     src = BUNDLE.read_text(encoding="utf-8")
@@ -162,7 +219,7 @@ def test_served_bundle_wires_the_real_workflow_controls():
         assert label in src, label
     # Reset is a two-step confirmation against the confirm-gated endpoint.
     assert "setResetArmed" in src
-    assert "confirm: true" in src
+    assert "err.settle()" in src
 
 
 def test_served_bundle_rebrands_backend_product_names():
