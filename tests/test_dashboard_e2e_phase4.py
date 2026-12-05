@@ -1599,15 +1599,18 @@ def test_operations_run_op_action_status(browser, ui_server):
         search = page.get_by_label("Search operations")
         search.wait_for(timeout=20000)
         search.fill("auth_status")
-        item = page.get_by_role("listitem").filter(has_text="auth_status").first
+        item = page.get_by_role("listitem").filter(has_text="auth_status").first.get_by_role("button")
         item.wait_for(timeout=10000)
-        item.click()
+        item.press("Enter")
         run = page.get_by_role("button", name="Run auth_status")
         run.wait_for(timeout=10000)
+        assert page.evaluate("document.activeElement.tagName") == "H2"
+        page.keyboard.press("Tab")
+        assert run.evaluate("(element) => document.activeElement === element")
         with page.expect_response(
                 lambda r: r.url.endswith("/api/ops/run")
                 and r.request.method == "POST") as info:
-            run.click()
+            page.keyboard.press("Enter")
         assert info.value.status == 200, info.value.status
         sent = json.loads(info.value.request.post_data)
         assert sent.get("id") == "auth_status", sent
