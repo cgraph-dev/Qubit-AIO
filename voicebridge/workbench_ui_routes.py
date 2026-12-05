@@ -241,7 +241,7 @@ def serve_asset(handler: Any, path: str,
         getattr(handler, "_peer_is_loopback", lambda: False)()
         and getattr(handler, "_token_bootstrap_allowed", lambda: True)())
     html = _inject_globals(html, token if bootstrap_ok else "", base_path)
-    handler._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
+    handler._send_dynamic_html(html)
 
 
 # --------------------------------------------------------------------- shims
