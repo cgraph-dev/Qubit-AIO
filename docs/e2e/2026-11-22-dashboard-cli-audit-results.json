@@ -10996,5 +10996,22 @@
       "gateway_pid_unchanged": true
     },
     "checklist": "23 of 30 complete. Office agent controls use the selected runtime home. Broader profile lifecycle, service ownership and remaining Office actions are open."
+  },
+  "profile_lifecycle_2026_12_05": {
+    "date": "2026-12-05",
+    "source_commit": "5e7c547090749f04395d02340a759acf6a25d59f",
+    "checklist_row": 19,
+    "scope": "Authenticated loopback dashboard handlers, native profile CLI and two disposable named homes.",
+    "profile_lifecycle": {
+      "create": true,
+      "description": true,
+      "active_marker": true,
+      "rename": true,
+      "rename_wrong_target_rejected": true,
+      "native_archive_round_trip": true,
+      "approved_cleanup": true,
+      "sibling_untouched": true
+    },
+    "checklist": "23 of 30 complete. Profile lifecycle has fixture evidence. Gateway service ownership and remaining Office action coverage are open."
   }
 }
