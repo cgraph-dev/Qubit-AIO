@@ -20,6 +20,7 @@ expects, and typed error envelopes on failure.
 """
 from __future__ import annotations
 
+from functools import wraps
 import importlib.util
 import json
 import os
@@ -27,6 +28,7 @@ import re
 import shutil
 import sys
 import time
+from threading import Lock
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -38,9 +40,8 @@ from . import qubit_runtime
 # unbounded operation. Overridable via ``QUBIT_ACHIEVEMENTS_SCAN_LIMIT``.
 _DEFAULT_SCAN_LIMIT = 20000
 
-_ENGINES: Dict[str, Any] = {}
-_ACTIVE_BOUND = _DEFAULT_SCAN_LIMIT
-_BOUND_INSTALLED = False
+_ENGINES: Dict[tuple[str, Optional[Path]], Any] = {}
+_ENGINE_LOCK = Lock()
 
 # The complete vendored Qubit plugin fleet, in the order the direct source
 # inventory records it. Exposed as the single authority for the fleet audit so
@@ -72,10 +73,6 @@ def _qubit_home(cfg: Any) -> Path:
     if env:
         return Path(env)
     return qubit_runtime.default_home()
-
-
-def _plugin_data_dir(cfg: Any, name: str) -> Path:
-    return _qubit_home(cfg) / "plugin-data" / name
 
 
 # ---------------------------------------------------------------------------
@@ -207,9 +204,8 @@ def _scan_limit() -> int:
     return value if value > 0 else _DEFAULT_SCAN_LIMIT
 
 
-def _harden_state(cfg: Any, name: str) -> None:
+def _harden_state(root: Path) -> None:
     """Register 0600/0700 on the plugin's durable state files."""
-    root = _plugin_data_dir(cfg, name)
     if not root.is_dir():
         return
     try:
@@ -371,12 +367,6 @@ def _unavailable(exc: Exception, plugin: str) -> Tuple[int, Dict[str, Any]]:
                  "rollback": "read-only; nothing to roll back"}
 
 
-def _need_confirm(detail: str) -> Tuple[int, Dict[str, Any]]:
-    return 409, {"ok": False, "state": "NEEDS_CONFIRMATION",
-                 "code": "CONFIRM_REQUIRED", "detail": detail,
-                 "qubit_counterpart": "resend with confirm=true"}
-
-
 # ---------------------------------------------------------------------------
 # Vendored engine loading
 # ---------------------------------------------------------------------------
@@ -469,81 +459,79 @@ def dashboard_surface(name: str) -> Optional[Path]:
     return manifest if manifest.is_file() else None
 
 
-def _load_engine(name: str) -> Any:
-    engine = _ENGINES.get(name)
-    if engine is not None:
-        return engine
-    path = _plugin_api_path(name)
-    module_name = "qubit_plugin_" + name.replace("-", "_").replace(".", "_")
-    try:
-        spec = importlib.util.spec_from_file_location(module_name, path)
-        if spec is None or spec.loader is None:
+def _load_engine(name: str, *, home: Optional[Path] = None) -> Any:
+    key = (name, home)
+    with _ENGINE_LOCK:
+        engine = _ENGINES.get(key)
+        if engine is not None:
+            return engine
+        path = _plugin_api_path(name)
+        module_name = "qubit_plugin_" + name.replace("-", "_").replace(".", "_")
+        if home is not None:
+            module_name += f"_{len(_ENGINES)}"
+        try:
+            spec = importlib.util.spec_from_file_location(module_name, path)
+            if spec is None or spec.loader is None:
+                raise PluginUnavailable(
+                    f"cannot load vendored plugin {name!r} from {path}")
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[module_name] = module
+            spec.loader.exec_module(module)
+            if home is not None:
+                _install_scan_bound(module)
+        except PluginUnavailable:
+            raise
+        except Exception as exc:
             raise PluginUnavailable(
-                f"cannot load vendored plugin {name!r} from {path}")
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[module_name] = module
-        spec.loader.exec_module(module)
-    except PluginUnavailable:
-        raise
-    except Exception as exc:  # missing dependency / syntax error / etc.
-        raise PluginUnavailable(
-            f"vendored plugin {name!r} failed to import: {exc}") from exc
-    _ENGINES[name] = module
-    return module
+                f"vendored plugin {name!r} failed to import: {exc}") from exc
+        _ENGINES[key] = module
+        return module
 
 
 def _install_scan_bound(engine: Any) -> None:
-    """Bound the vendored scanner without forking its orchestration.
-
-    ``compute_all``/``evaluate_all``/``_run_scan_and_update_cache`` all resolve
-    the module global ``scan_sessions``; wrapping it once injects the Qubit
-    session cap while keeping the vendored checkpointing, partial publishes,
-    caching, and persistence intact.
-    """
-    global _BOUND_INSTALLED
-    if _BOUND_INSTALLED:
-        return
     original = engine.scan_sessions
 
     def _bounded(*args: Any, **kwargs: Any) -> Any:
         if kwargs.get("limit") is None:
-            kwargs["limit"] = _ACTIVE_BOUND
+            kwargs["limit"] = _scan_limit()
         return original(*args, **kwargs)
 
     engine.scan_sessions = _bounded
-    _BOUND_INSTALLED = True
 
 
-def _achievements_engine(cfg: Any) -> Any:
-    _prepare_runtime(cfg)
-    migrate_legacy_plugin_dirs(cfg)
-    engine = _load_engine("qubit-achievements")
-    _install_scan_bound(engine)
-    return engine
+def _achievements_engine() -> Any:
+    from qubit_constants import get_qubit_home
+
+    return _load_engine("qubit-achievements", home=get_qubit_home().resolve())
 
 
 def reset_plugin_caches() -> None:
-    """Clear in-memory plugin caches (test/reload seam).
+    """Drop the cached engines while preserving their durable state."""
+    with _ENGINE_LOCK:
+        for key in list(_ENGINES):
+            if key[0] == "qubit-achievements":
+                engine = _ENGINES.pop(key)
+                sys.modules.pop(engine.__name__, None)
 
-    Mirrors a process restart for the achievements engine: snapshot cache and
-    scan bookkeeping are dropped while the durable ``plugin-data`` files remain,
-    and the active scan bound is restored to the environment default. The
-    already-installed scan bound wrapper is kept (re-wrapping would nest caps).
-    """
-    global _ACTIVE_BOUND
-    _ACTIVE_BOUND = _scan_limit()
-    engine = _ENGINES.get("qubit-achievements")
-    if engine is None:
-        return
-    engine._SNAPSHOT_CACHE = None
-    engine._SNAPSHOT_CACHE_AT = 0
-    engine._BACKGROUND_SCAN_THREAD = None
-    try:
-        engine._SCAN_STATUS.update(
-            state="idle", started_at=None, finished_at=None, last_error=None,
-            last_duration_ms=None, run_count=0)
-    except Exception:
-        pass
+
+def _profiled_achievements(handler):
+    @wraps(handler)
+    def scoped(cfg, q, b, p):
+        from .qubit_compat import _settings_profile_error, settings_profile_home
+
+        try:
+            listener_home = _prepare_runtime(cfg)
+            home = settings_profile_home(cfg, q)
+        except Exception as exc:
+            return _settings_profile_error(exc)
+        from qubit_cli.web_server_profiles import _qubit_home_scope
+
+        if home is None:
+            migrate_legacy_plugin_dirs(cfg)
+        with _qubit_home_scope(home or listener_home):
+            return handler(cfg, q, b, p)
+
+    return scoped
 
 
 # ---------------------------------------------------------------------------
@@ -563,33 +551,35 @@ def _achievements_payload(engine: Any) -> Dict[str, Any]:
     return _rebrand_obj(payload)
 
 
+@_profiled_achievements
 def h_plugin_achievements(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                           p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     try:
-        engine = _achievements_engine(cfg)
-        globals()["_ACTIVE_BOUND"] = _scan_limit()
+        engine = _achievements_engine()
         payload = _achievements_payload(engine)
-        _harden_state(cfg, "qubit-achievements")
+        _harden_state(engine._data_dir())
         return 200, payload
     except Exception as exc:
         return _fail(exc, "qubit-achievements")
 
 
+@_profiled_achievements
 def h_plugin_achievements_scan_status(
         cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     try:
-        engine = _achievements_engine(cfg)
+        engine = _achievements_engine()
         return 200, engine._scan_status_payload()
     except Exception as exc:
         return _fail(exc, "qubit-achievements")
 
 
+@_profiled_achievements
 def h_plugin_achievements_recent_unlocks(
         cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         p: Dict[str, str]) -> Tuple[int, Any]:
     try:
-        engine = _achievements_engine(cfg)
+        engine = _achievements_engine()
         data = engine.evaluate_all()
         unlocked = [a for a in data.get("achievements", []) if a.get("unlocked")]
         return 200, sorted(unlocked, key=lambda a: a.get("unlocked_at") or 0,
@@ -598,12 +588,13 @@ def h_plugin_achievements_recent_unlocks(
         return _fail(exc, "qubit-achievements")
 
 
+@_profiled_achievements
 def h_plugin_achievements_session_badges(
         cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     try:
         session_id = str(p.get("session_id") or "").strip()
-        engine = _achievements_engine(cfg)
+        engine = _achievements_engine()
         data = engine.evaluate_all()
         session = next((s for s in data.get("sessions", [])
                         if s.get("session_id") == session_id), None)
@@ -619,6 +610,7 @@ def h_plugin_achievements_session_badges(
         return _fail(exc, "qubit-achievements")
 
 
+@_profiled_achievements
 def h_plugin_achievements_rescan(
         cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
@@ -626,41 +618,44 @@ def h_plugin_achievements_rescan(
         return 403, {"ok": False, "state": "ESTOP", "code": "ESTOP_ENGAGED",
                      "detail": "Emergency stop is engaged; rescan refused."}
     try:
-        engine = _achievements_engine(cfg)
-        globals()["_ACTIVE_BOUND"] = _scan_limit()
+        engine = _achievements_engine()
         data = engine.evaluate_all(force=True)
-        _harden_state(cfg, "qubit-achievements")
+        _harden_state(engine._data_dir())
+        status = engine._scan_status_payload()
+        if status["state"] == "failed" or data.get("error"):
+            return _fail(RuntimeError(status.get("last_error") or data.get("error")),
+                         "qubit-achievements")
         _audit("achievements_rescan", {"unlocked": data.get("unlocked_count")})
-        return 200, {"ok": True, **data}
+        return 200, {"ok": True, **data, "scan_status": status}
     except Exception as exc:
         return _fail(exc, "qubit-achievements")
 
 
+@_profiled_achievements
 def h_plugin_achievements_reset_state(
         cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     if _estop(cfg):
         return 403, {"ok": False, "state": "ESTOP", "code": "ESTOP_ENGAGED",
                      "detail": "Emergency stop is engaged; state reset refused."}
-    if b.get("confirm") is not True:
-        return _need_confirm(
-            "Resetting achievement unlock history and cached scans requires "
-            "confirm=true.")
+    from qubit_constants import get_qubit_home
+    from .qubit_compat import _confirm_profile_change, _profile_home_identity
+
     try:
-        engine = _achievements_engine(cfg)
-        engine.save_state({"unlocks": {}})
-        engine._SNAPSHOT_CACHE = None
-        engine._SNAPSHOT_CACHE_AT = 0
-        engine._SCAN_STATUS.update(
-            state="idle", started_at=None, finished_at=None,
-            last_error=None, last_duration_ms=None)
-        for name in (engine.SNAPSHOT_FILE, engine.CHECKPOINT_FILE):
-            try:
-                engine._data_file(name).unlink(missing_ok=True)
-            except OSError:
-                pass
+        home = get_qubit_home().resolve()
+        target = {"profile_identity": _profile_home_identity(home)}
+        if b.get("confirm") is not True:
+            b = {key: value for key, value in b.items() if key != "confirm"}
+        guard = _confirm_profile_change(
+            cfg, "achievements_reset", "Reset this profile's achievement unlocks and cached scans.",
+            {key: value for key, value in q.items() if key != "confirm"}, b, target)
+        if guard is not None:
+            return guard
+        engine = _achievements_engine()
+        engine.clear_achievement_state()
+        _harden_state(engine._data_dir())
         _audit("achievements_reset", {"ok": True})
-        return 200, {"ok": True}
+        return 200, {"ok": True, "scan_status": engine._scan_status_payload()}
     except Exception as exc:
         return _fail(exc, "qubit-achievements")
 
