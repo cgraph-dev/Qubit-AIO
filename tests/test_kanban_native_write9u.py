@@ -66,6 +66,50 @@ def test_task_create_read_write_share_one_store(tmp_path, monkeypatch):
     assert _tasks_in_board(cfg)["write me"]["id"] == tid
 
 
+def test_kanban_board_card_and_approval_follow_named_profile(tmp_path, monkeypatch):
+    from voicebridge import qubit_compat as QC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    home = tmp_path / "runtime"
+    monkeypatch.setenv("QUBIT_HOME", str(home))
+    for profile in ("work", "sibling"):
+        folder = home / "profiles" / profile
+        folder.mkdir(parents=True)
+        (folder / "config.yaml").write_text("{}\n")
+
+    path = "/api/plugins/kanban"
+
+    def call(method, route, body=None, profile="work", **query):
+        return QC.dispatch(cfg, method, path + route, {"profile": profile, **query}, body or {})
+
+    status, staged = call("POST", "/boards", {"slug": "fixture", "name": "Work board", "switch": True})
+    assert status == 409
+    status, settled = QC.dispatch(cfg, "POST", "/api/ops/confirm", {}, {
+        "confirmation_id": staged["confirmation_id"],
+    })
+    assert status == 200, settled
+    assert any(board["slug"] == "fixture" for board in call("GET", "/boards")[1]["boards"])
+    assert call("GET", "/board", profile="sibling", board="fixture")[0] == 404
+    assert call("GET", "/board", profile="", board="fixture")[0] == 404
+
+    _, default_card = call("POST", "/tasks", {"title": "Default card", "confirm": True}, profile="")
+    _, work_card = call("POST", "/tasks", {
+        "title": "Work card", "board": "fixture", "confirm": True,
+    })
+    assert default_card["task"]["id"] == work_card["task"]["id"]
+    card_path = "/tasks/" + work_card["task"]["id"]
+    body = {"title": "Work card edited", "status": "blocked"}
+    status, stage = call("PATCH", card_path, body)
+    assert status == 409
+    approved = {**body, "confirmation_id": stage["confirmation_id"], "confirm": True}
+    assert call("PATCH", card_path, approved, profile="")[0] == 409
+    status, changed = call("PATCH", card_path, approved)
+    assert status == 200 and changed["task"]["status"] == "blocked"
+    assert call("GET", card_path, profile="")[1]["task"]["title"] == "Default card"
+    assert call("GET", card_path)[1]["task"]["title"] == "Work card edited"
+    assert not call("GET", "/events", profile="sibling")[1]["events"]
+
+
 def test_task_transitions_and_archive_restore(tmp_path, monkeypatch):
     from voicebridge import qubit_compat as QC
 
