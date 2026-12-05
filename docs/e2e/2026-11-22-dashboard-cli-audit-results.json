@@ -11082,5 +11082,42 @@
       "local_source_head": "75256b0836a385375aac8b4f6fa72527387f22e6"
     },
     "checklist": "23 of 30 complete. Pairing has named-profile lifecycle, scope, redaction and exact approval evidence. Live channel and physical device checks remain open."
+  },
+  "devices_named_profile_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 18,
+    "repair_commit": "8de3176ebd4417f24937b34b8a35b68127fb6f44",
+    "test_target": "disposable loopback dashboard with independent default and named profile state",
+    "browser": {
+      "profile": "work",
+      "stagedHttp": 409,
+      "confirmedHttp": 200,
+      "mintMetadataOnly": true,
+      "approved": true,
+      "removed": true,
+      "defaultUnchanged": true,
+      "independentStoreReadback": true
+    },
+    "focused_backend_tests_passed": 64,
+    "devices_frontend_tests_passed": 6,
+    "dashboard_typecheck_passed": true,
+    "backend_regression": [
+      "approval tied to profile and request",
+      "named approval replay preserves scopes",
+      "one-time code stays out of the approval journal",
+      "native token rotation and revoke use named store",
+      "dashboard rotation returns metadata"
+    ],
+    "deployment": {
+      "local_source_head": "232849cae40f940544915401df3555e5aa30858e",
+      "port": 8890,
+      "health_http": 200,
+      "devices_http": 200,
+      "dashboard_build_bytes_match": true,
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "physical_device_checked": false,
+    "completed_checklist_rows": 23
   }
 }
