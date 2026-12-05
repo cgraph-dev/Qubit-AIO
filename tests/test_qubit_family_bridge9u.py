@@ -1022,3 +1022,69 @@ def test_dashboard_device_mint_from_approval_keeps_scopes_and_returns_only_metad
         "pairing_id": receipt["id"], "confirm": True,
     })
     assert status == 404 and failed["ok"] is False
+
+
+def test_dashboard_devices_use_selected_profile_and_keep_secrets_private(tmp_path, monkeypatch):
+    from voicebridge import device, pairing, qubit_compat as HC
+    from voicebridge.dashboard_ops import _journal
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    home = tmp_path / "qubit_home" / "profiles" / "work"
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("{}\n")
+    profile = {"profile": "work"}
+    scoped = HC._pairing_profile_config(cfg, profile, {})
+    assert scoped.state_dir() != cfg.state_dir()
+    path = "/api/qubit/devices/"
+
+    def call(action, body=None, query=profile):
+        return HC.dispatch(cfg, "GET" if body is None else "POST",
+                           path + action, query, body or {})
+
+    scopes = ["operator.read", "status.read"]
+    status, staged = call("setup-code-mint", {"label": "Work companion", "scopes": scopes})
+    assert status == 409
+    status, settled = HC.dispatch(cfg, "POST", "/api/ops/confirm", {}, {
+        "confirmation_id": staged["confirmation_id"],
+    })
+    assert status == 200, settled
+    receipt = settled["receipt"]["results"][0]["result"]
+    assert receipt["scopes"] == scopes and receipt["code_present"]
+    ident = receipt["id"]
+    assert call("setup-status", query={})[1]["pending_codes"] == 0
+    assert call("setup-status")[1]["pending_codes"] == 1
+    assert call("identity", query={"id": ident})[0] == 404
+    assert call("identity", query=profile | {"id": ident})[1]["identity"]["device_id"] == ident
+
+    status, staged = call("approve", {"pairing_id": ident})
+    assert status == 409
+    confirm = {"confirmation_id": staged["confirmation_id"], "confirm": True}
+    assert call("approve", {"pairing_id": ident, **confirm}, {})[0] == 409
+    assert call("approve", {"pairing_id": "pair_0123456789abcdef", **confirm})[0] == 409
+    assert call("approve", {"pairing_id": ident, "profile": "default", **confirm})[0] == 400
+    assert call("approve", {"pairing_id": ident, **confirm})[0] == 200
+    assert call("setup-status")[1]["paired_devices"] == 1
+    assert call("remove", {"pairing_id": ident, "confirm": True})[0] == 200
+
+    native = pairing.encode_setup(scoped, "Fixture", scopes, confirmed=True)
+    raw_code = native["code"]
+    status, staged = call("enroll", {"setup_code_id": raw_code})
+    assert status == 409
+    assert raw_code not in repr(_journal(cfg).get(staged["confirmation_id"]).meta)
+    _, banner = HC.dispatch(cfg, "POST", "/api/ops/confirm", {}, {
+        "confirmation_id": staged["confirmation_id"],
+    })
+    assert "DEVICE_RECONFIRM_IN_FORM" in repr(banner)
+    status, enrolled = call("enroll", {"setup_code_id": raw_code,
+                                      "confirmation_id": staged["confirmation_id"]})
+    assert status == 200, enrolled
+    assert raw_code not in repr(enrolled)
+
+    issued = device.token_issue(scoped, device_id="work-device", scopes=scopes, confirmed=True)
+    token_id = issued["token_id"]
+    assert call("token-rotate", {"pairing_id": token_id, "confirm": True}, {})[0] == 404
+    status, rotated = call("token-rotate", {"pairing_id": token_id, "confirm": True})
+    assert status == 200 and rotated["secret_set"] and "token" not in rotated
+    assert call("token-revoke", {"pairing_id": rotated["id"], "confirm": True})[0] == 200
+    assert all(row["status"] == "revoked" for row in device.token_list(scoped)["tokens"])
+    assert device.token_list(cfg)["tokens"] == []
