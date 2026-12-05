@@ -56,11 +56,10 @@ ROOT = HERE / "static"
 #: /qubit-boards already write. Ten answer real store data; ``kanban/links`` is
 #: a NAMED refusal (the store has no dependency edges) and ``links/delete`` is
 #: its idempotent no-op, both still ANSWERED because the panel gets a reason.
-#: The current tree adds a previously uncounted answered route and two
-#: native checkpoint reads. Restore remains a gap.
-EXPECTED_ANSWERED = 133
+#: The current tree includes the workspace reorder and native checkpoint routes.
+EXPECTED_ANSWERED = 134
 EXPECTED_EXISTING = 6
-EXPECTED_GAP = 52
+EXPECTED_GAP = 51
 EXPECTED_TOTAL = 185
 
 #: The chat routes are PORT and always were: ``verdicts()`` below resolves

@@ -56,7 +56,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-from .workbench_ui.checkpoint_family import ROUTES as CHECKPOINT_READ_ROUTES, read as checkpoint_read
+from .workbench_ui.checkpoint_family import ROUTES as CHECKPOINT_ROUTES, handle as checkpoint_action
 
 #: The SERVING ROOT — the ``workbench_ui/`` directory, not its ``static/`` child.
 #: The HTML's own asset URLs are ``static/ui.js``, i.e. they carry the ``static/``
@@ -1495,9 +1495,10 @@ _CRON_ACTIONS = frozenset({
 #: Presence here is what makes an endpoint PORT or EXISTING rather than GAP;
 #: ``_endpoint_table.py`` reads this dict and must agree with the doc's 48+6.
 PORT_SET: Dict[str, str] = {
-    # Native workspace checkpoint reads.
-    "rollback/list": "checkpoint_read",
-    "rollback/diff": "checkpoint_read",
+    # Native workspace checkpoints.
+    "rollback/list": "checkpoint_action",
+    "rollback/diff": "checkpoint_action",
+    "rollback/restore": "checkpoint_action",
     # sessions
     "sessions": "h_wb_sessions",
     "session": "h_wb_session",
@@ -2306,7 +2307,7 @@ def is_blocking(sub: str) -> bool:
     it starts nothing.
     """
     clean = str(sub or "").strip("/")
-    return clean in CHECKPOINT_READ_ROUTES or clean.startswith(("git/", "worktree/", "worktrees"))
+    return clean in CHECKPOINT_ROUTES or clean.startswith(("git/", "worktree/", "worktrees"))
 
 
 def stream_kind(sub: str) -> Optional[str]:
