@@ -514,6 +514,9 @@ def test_ops_http_end_to_end(tmp_path):
                                 {"confirmation_id": cid})
         out = json.loads(body)
         assert out["state"] == "executed", out
+        approved_status = "/agent/api/actions/kanban_create/status?confirmation_id=" + cid
+        status, _, body = _http(port, "GET", approved_status)
+        assert status == 200 and json.loads(body)["state"] == "executed"
         status, _, body = _http(port, "POST", "/api/ops/run",
                                 {"id": "kanban_create",
                                  "args": {"title": "cancelled http"}})
@@ -521,6 +524,8 @@ def test_ops_http_end_to_end(tmp_path):
         status, _, body = _http(port, "POST", "/api/ops/cancel",
                                 {"confirmation_id": cid})
         assert json.loads(body)["state"] == "executed"
+        status, _, body = _http(port, "GET", "/agent/api/actions/kanban_create/status")
+        assert status == 200 and json.loads(body)["state"] == "cancelled"
         # Unknown op is typed, never HTML.
         status, _, body = _http(port, "POST", "/api/ops/run",
                                 {"id": "nope", "args": {}})
@@ -544,6 +549,49 @@ def test_ops_http_end_to_end(tmp_path):
             "approvals page task"
     finally:
         ui.stop()
+
+
+def test_ops_status_keeps_exact_confirmed_and_cancelled_receipts(tmp_path, monkeypatch):
+    from voicebridge import qubit_compat as HC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    home = tmp_path / "runtime"
+    monkeypatch.setenv("QUBIT_HOME", str(home))
+    sibling = home / "profiles" / "work"
+    sibling.mkdir(parents=True)
+    (sibling / "config.yaml").write_text("{}\n")
+    status_path = "/api/actions/kanban_create/status"
+
+    def stage(title):
+        status, result = HC.dispatch(cfg, "POST", "/api/ops/run", {}, {
+            "id": "kanban_create", "args": {"title": title},
+        })
+        assert status == 409, result
+        return result["confirmation_id"]
+
+    approved_id = stage("Approved fixture card")
+    assert HC.dispatch(cfg, "GET", status_path, {"confirmation_id": approved_id})[0] == 404
+    assert HC.dispatch(cfg, "POST", "/api/ops/confirm", {}, {
+        "confirmation_id": approved_id,
+    })[0] == 200
+    http, approved = HC.dispatch(cfg, "GET", status_path, {"confirmation_id": approved_id})
+    assert http == 200 and approved["state"] == "executed" and approved["exit_code"] == 0
+    assert approved["confirmation_id"] == approved_id
+
+    cancelled_id = stage("Cancelled fixture card")
+    assert HC.dispatch(cfg, "POST", "/api/ops/cancel", {}, {
+        "confirmation_id": cancelled_id,
+    })[0] == 200
+    _, cancelled = HC.dispatch(cfg, "GET", status_path)
+    assert cancelled["state"] == "cancelled" and cancelled["confirmation_id"] == cancelled_id
+    assert HC.dispatch(cfg, "GET", status_path, {"confirmation_id": approved_id})[1] == approved
+    assert HC.dispatch(cfg, "POST", "/api/ops/confirm", {}, {
+        "confirmation_id": approved_id,
+    })[0] == 400
+    assert HC.dispatch(cfg, "GET", status_path, {"confirmation_id": approved_id})[1] == approved
+    assert HC.dispatch(cfg, "GET", status_path, {
+        "profile": "work", "confirmation_id": approved_id,
+    })[0] == 404
 
 
 def test_ops_page_branding_nav_and_accessibility(tmp_path):
