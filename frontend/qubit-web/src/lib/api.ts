@@ -131,6 +131,7 @@ const PROFILE_SCOPED_PREFIXES = [
   "/api/qubit/devices/",
   "/api/qubit/agents",
   "/api/qubit/agent-workspace/",
+  "/api/plugins/qubit-achievements/",
   "/api/plugins/kanban/",
 ];
 
