@@ -602,10 +602,16 @@
   // contiguous legacy literal ships in the bundle (same pattern as usePlugins).
   const LS_BOARD_KEY_LEGACY = String.fromCharCode(104, 101, 114, 109, 101, 115) + ".kanban.selectedBoard";
 
-  function readSelectedBoard() {
+  function selectedBoardKey() {
+    const profile = new URLSearchParams(window.location.search).get("profile");
+    return profile ? LS_BOARD_KEY + "." + encodeURIComponent(profile) : LS_BOARD_KEY;
+  }
+
+  function readSelectedBoard(key) {
     try {
-      const v = window.localStorage.getItem(LS_BOARD_KEY);
+      const v = window.localStorage.getItem(key);
       if (v !== null) return (v || "").trim() || null;
+      if (key !== LS_BOARD_KEY) return null;
       const legacy = window.localStorage.getItem(LS_BOARD_KEY_LEGACY);
       if (legacy !== null) {
         window.localStorage.setItem(LS_BOARD_KEY, legacy);
@@ -616,7 +622,7 @@
     } catch (_e) { return null; }
   }
 
-  function writeSelectedBoard(slug) {
+  function writeSelectedBoard(key, slug) {
     try {
       // Persist the user's dashboard-side board pin even for "default".
       // Previously this stripped "default" to keep localStorage empty,
@@ -629,8 +635,8 @@
       // Persisting every selection keeps the dashboard's board opinion
       // independent of the CLI's active board, which was the original
       // design intent. Regression: #20879.
-      if (slug) window.localStorage.setItem(LS_BOARD_KEY, slug);
-      else window.localStorage.removeItem(LS_BOARD_KEY);
+      if (slug) window.localStorage.setItem(key, slug);
+      else window.localStorage.removeItem(key);
     } catch (_e) { /* ignore quota / private mode */ }
   }
 
@@ -936,7 +942,8 @@
   function KanbanPage() {
     const { t } = useI18n();
     const kanbanDialogs = useKanbanDialogs(t);
-    const [board, setBoard] = useState(() => readSelectedBoard() || null);
+    const [boardKey] = useState(selectedBoardKey);
+    const [board, setBoard] = useState(() => readSelectedBoard(boardKey));
     const [boardList, setBoardList] = useState([]);      // [{slug, name, counts, ...}]
     const [showNewBoard, setShowNewBoard] = useState(false);
     const [showBoardSettings, setShowBoardSettings] = useState(false);
@@ -1020,7 +1027,7 @@
       return SDK.fetchJSON(withBoard(`${API}/boards`, board))
         .then(function (data) {
           const boards = (data && data.boards) || [];
-          const storedBoard = readSelectedBoard();
+          const storedBoard = readSelectedBoard(boardKey);
           setBoardList(boards);
           if (!storedBoard && !board && data && data.current) {
             setBoard(data.current);
@@ -1030,12 +1037,13 @@
           // deleted in the CLI while dashboard was open), fall back to
           // default so the UI doesn't hang on a 404.
           if (board && board !== "default" && !boards.find(function (b) { return b.slug === board; })) {
-            setBoard("default");
-            writeSelectedBoard("default");
+            const fallback = (data && data.current) || "default";
+            setBoard(fallback);
+            writeSelectedBoard(boardKey, fallback);
           }
         })
         .catch(function () { /* non-fatal */ });
-    }, [board]);
+    }, [board, boardKey]);
 
     useEffect(function () { loadBoardList(); }, [loadBoardList]);
 
@@ -1452,14 +1460,14 @@
       cursorRef.current = 0;
       setLoading(true);
       setBoard(nextSlug);
-      writeSelectedBoard(nextSlug);
+      writeSelectedBoard(boardKey, nextSlug);
       // Reset filters so stale search/tenant/assignee don't persist across boards.
       setSearch("");
       setTenantFilter("");
       setAssigneeFilter("");
       setIncludeArchived(false);
       clearSelected();
-    }, [board, clearSelected]);
+    }, [board, boardKey, clearSelected]);
 
     const createNewBoard = useCallback(function (payload) {
       return SDK.fetchJSON(`${API}/boards`, {

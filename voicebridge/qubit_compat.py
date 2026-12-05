@@ -24,7 +24,7 @@ import hashlib
 import hmac
 import json
 import math
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from functools import wraps
 import os
 import re
@@ -4475,9 +4475,11 @@ def _pairing_profile_config(cfg: Any, q: Dict[str, str], b: Dict[str, Any]) -> A
 
         raise HTTPException(400, "The request names two different profiles.")
     home = settings_profile_home(cfg, {"profile": query_profile or body_profile})
-    if home is None:
-        return cfg
+    return cfg if home is None else _named_state_config(cfg, home)
 
+
+def _named_state_config(cfg: Any, home: Path) -> Any:
+    """Operate on a profile's state while honoring the listener's stop latch."""
     from types import SimpleNamespace
     from .paths import new_voice_dirs
 
@@ -19745,10 +19747,30 @@ def _kanban_vendor_task(cfg: Any, tid: int) -> Dict[str, Any]:
 _KANBAN_APPROVAL_KEY = secrets.token_bytes(32)
 
 
+@contextmanager
+def _kanban_profile_scope(cfg: Any, profile: str):
+    profile = profile.strip().lower()
+    home = settings_profile_home(cfg, {"profile": profile})
+    if home is None:
+        yield cfg
+        return
+
+    from qubit_cli.web_server_profiles import _qubit_home_scope
+
+    scope = _named_state_config(cfg, home)
+    scope.kanban_profile = profile
+    scope.kanban_approval_cfg = cfg
+    with _qubit_home_scope(home):
+        yield scope
+
+
 def _kanban_confirm(cfg: Any, action: str, detail: str, q: Dict[str, str],
                     b: Dict[str, Any], payload: Dict[str, Any]
                     ) -> Optional[Tuple[int, Dict[str, Any]]]:
     staged = {"version": 1, **payload}
+    profile = getattr(cfg, "kanban_profile", "")
+    if profile:
+        staged["profile"] = profile
     form_text = {key: staged.pop(key) for key in ("body", "summary") if key in staged}
     if any(form_text.values()):
         text = json.dumps(form_text, sort_keys=True).encode()
@@ -19756,7 +19778,8 @@ def _kanban_confirm(cfg: Any, action: str, detail: str, q: Dict[str, str],
     if q.get("confirmation_id") or b.get("confirmation_id"):
         q = {key: value for key, value in q.items() if key != "confirm"}
         b = {key: value for key, value in b.items() if key != "confirm"}
-    return _compat_confirm(cfg, action, detail, q, b, payload=staged, match_payload=True)
+    listener = getattr(cfg, "kanban_approval_cfg", cfg)
+    return _compat_confirm(listener, action, detail, q, b, payload=staged, match_payload=True)
 
 
 def _kanban_unsupported_options(body: Dict[str, Any], supported: frozenset
@@ -19824,7 +19847,9 @@ def h_plugin_kanban_boards_create(cfg: Any, q: Dict[str, str],
     """POST /api/plugins/kanban/boards -> create on the native board store."""
     from . import kanban as KB
 
-    unsupported = _kanban_unsupported_options(b, frozenset({"slug", "name"}))
+    # The dashboard switches its own board view after a successful creation.
+    # This option does not change the stored board or the approval target.
+    unsupported = _kanban_unsupported_options(b, frozenset({"slug", "name", "switch"}))
     if unsupported is not None:
         return unsupported
 
@@ -21245,10 +21270,12 @@ def dispatch(cfg: Any, method: str, path: str,
             # Legacy XDG fallbacks belong to the listener's existing store.
             state_dir = new_voice_dirs({"QUBIT_HOME": str(home)})["state"]
             cfg = SimpleNamespace(state_dir=lambda: state_dir)
+    profile = str(q.get("profile") or "") if clean.startswith("/api/plugins/kanban/") else ""
     try:
-        code, out = handler(cfg, q, body or {}, params)
+        with (_kanban_profile_scope(cfg, profile) if profile else nullcontext(cfg)) as scoped:
+            code, out = handler(scoped, q, body or {}, params)
     except Exception as exc:
-        return _fail(exc)
+        return _settings_profile_error(exc) if profile else _fail(exc)
     _audit("served", actor, {"route": f"{method} {path}", "code": str(code)})
     return code, out
 
