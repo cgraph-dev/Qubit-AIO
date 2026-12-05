@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**The Safety Team preschool mix (2026-12-06).** Three new deAPI arrangements were requested with a straight clap beat, a short repeated tune and a toy-instrument arrangement. The selected MiniMax take was retimed without pitch shift and closed with two truck horn cues. The 3:11 master measured about 101 BPM. The 48 kHz WAV and MP3 decoded successfully. The three generation jobs cost US$0.06389578.
+
 **Signed channel HTTP delivery and replay after restart (2026-12-06).** Two disposable loopback listeners used the same state. The CLI configured a Telegram sender policy, HTTP refused an excluded sender, accepted one signed message, and rejected the same delivery ID with a fresh signature after the listener restarted. A separate process read back one receipt. Twenty-four channel webhook and confirmation tests passed. Real provider and physical device checks remain open under item 18. The checklist stands at 23 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **The Safety Team singalong mix (2026-12-05).** A new deAPI arrangement was slowed without shifting pitch and finished with two truck horn cues. The 2:42 master measured about 106 BPM from onsets, down from about 110 BPM in the previous arrangement. The 48 kHz stereo WAV and MP3 decoded successfully. The Workbench compression revision passed automatic CI. [Workbench CI](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47557445535)
