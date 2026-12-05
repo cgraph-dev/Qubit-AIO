@@ -13865,7 +13865,8 @@ def _supervision_action_status(cfg: Any, name: str, *, home: Optional[Path] = No
     than only an in-memory process registry. Qubit's equivalent durable record
     is written by :func:`voicebridge.gateway_supervisor._record_control_status`;
     the live systemd state resolves a detached restart/stop to its real
-    terminal outcome. Returns ``None`` when no control was ever dispatched.
+    terminal outcome. Start and restart also require the daemon's own live
+    readiness for that PID. Returns ``None`` when no control was ever dispatched.
     """
     from . import gateway_supervisor as GS
 
@@ -13883,18 +13884,22 @@ def _supervision_action_status(cfg: Any, name: str, *, home: Optional[Path] = No
     active_state = str(live.get("active_state") or "unknown")
     pid = live.get("pid")
     running, exit_code, status_state = False, None, state
-    if state in ("RESTARTING", "STOPPING"):
+    detached = state in ("RESTARTING", "STOPPING")
+    starting = state == "OK" and action == "start"
+    if detached or starting:
         age = time.time() - float(rec.get("updated_at") or 0.0)
         before = rec.get("before") or {}
         new_identity = any(live.get(key) and live[key] != before.get(key)
                            for key in ("pid", "started_at", "active_enter_timestamp"))
         trusted = (live.get("control_available") is not False
                    and live.get("state") not in {"UNAVAILABLE", "NOT_INSTALLED"})
+        ready = bool(pid and active_state == "active" and live.get("daemon_live")
+                     and live.get("daemon_pid") == pid and live.get("daemon_state") == "running")
         completed = trusted and (
             (state == "STOPPING" and active_state == "inactive")
-            or (state == "RESTARTING" and active_state == "active" and new_identity and bool(before))
+            or (ready and (starting or (state == "RESTARTING" and new_identity and bool(before))))
         )
-        if age < GS.DETACH_DELAY_S + 1.0:
+        if detached and age < GS.DETACH_DELAY_S + 1.0:
             running, status_state = True, "in_progress"
         elif live.get("failed") or active_state == "failed":
             exit_code, status_state = 1, "failed"
@@ -13905,7 +13910,7 @@ def _supervision_action_status(cfg: Any, name: str, *, home: Optional[Path] = No
         else:
             exit_code, status_state = 1, "failed"
             code = "GATEWAY_OUTCOME_UNVERIFIED"
-            detail = "The gateway did not report the requested service transition."
+            detail = "The gateway did not report the requested service transition before the deadline."
     elif state == "OK":
         exit_code, status_state = 0, "completed"
     elif state in ("FAILED", "TIMEOUT", "UNAVAILABLE"):
