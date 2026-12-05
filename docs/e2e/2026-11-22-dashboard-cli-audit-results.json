@@ -11198,5 +11198,46 @@
     },
     "remaining": "Broader operation forms and named-profile execution coverage remain open.",
     "completed_checklist_rows": 23
+  },
+  "kanban_named_profile_board_lifecycle_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 19,
+    "repair_commit": "0baeb8474f3ef93faa872b99bb25b705c44787f0",
+    "baseline": "A board created with the work profile selector could also be opened under sibling and default because the plugin routes used the listener's board store.",
+    "scope": "Kanban plugin and authenticated loopback endpoints in disposable default, work, and sibling homes. Browser confirmations were accepted by the fixture.",
+    "browser": {
+      "profile": "work",
+      "board": "work-browser-board",
+      "bothApprovalsExact": true,
+      "browserConfirmations": 2,
+      "defaultVisibleOnlyInDefault": true,
+      "siblingVisibleOnlyInSibling": true,
+      "rememberedBoardOnReturn": true,
+      "siblingBoardHttp": 404,
+      "independentSqliteReadback": true,
+      "nativeCliReadback": true
+    },
+    "regression": [
+      "shared approval banner creates the board only in the staged profile",
+      "matching numeric task IDs in different profile stores stay independent",
+      "wrong-profile approval replay is refused",
+      "the named profile's event feed reads its own store"
+    ],
+    "focused_backend_tests_passed": 21,
+    "kanban_plugin_tests_passed": 4,
+    "dashboard_typecheck_passed": true,
+    "deployment": {
+      "local_source_head": "02c83c3f7bed3afb7f47a2372d3cfd6e6e6b2e90",
+      "port": 8890,
+      "health_http": 200,
+      "kanban_http": 200,
+      "dashboard_build_bytes_match": true,
+      "kanban_bundle_bytes_match": true,
+      "readiness": "READY",
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "remaining": "Broader workspace, agent and Operations coverage remains open.",
+    "completed_checklist_rows": 23
   }
 }
