@@ -10963,5 +10963,38 @@
       "gateway_pid_unchanged": true
     },
     "checklist": "23 of 30 complete. Office agent lifecycle actions carry the selected tenant. Runtime profile ownership and remaining Office action coverage are open."
+  },
+  "office_agent_runtime_profile_2026_12_05": {
+    "date": "2026-12-05",
+    "fix_commit": "5ac77e0160d03e127e93544e367c78d262dae76a",
+    "checklist_row": 19,
+    "baseline": "An explicit named runtime profile on the Office overview returned the listener's default tenant and agents.",
+    "scope": "Real Chromium Office with two disposable runtime homes. The dashboard profile switcher closes the old drawer, then the matching seat is opened in the selected profile.",
+    "chromium": {
+      "bootstrapHttp": 200,
+      "bootstrapCreated": 283,
+      "saveHttp": 200,
+      "crossProfileHttp": 404,
+      "defaultUntouched": true,
+      "discardedDefaultDraft": true,
+      "namedRevision": 2,
+      "switchedBack": true,
+      "sqlite_home_isolation": true,
+      "unknown_profile_http": 404
+    },
+    "focused_backend_tests_passed": 54,
+    "focused_frontend_tests_passed": 51,
+    "dashboard_typecheck_passed": true,
+    "deployment": {
+      "local_source_head": "dfd53c2e75e53e1dbe796b4d994a53713df7871b",
+      "port": 8890,
+      "health_http": 200,
+      "office_http": 200,
+      "office_asset_bytes_match": true,
+      "dashboard_build_bytes_match": true,
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": "23 of 30 complete. Office agent controls use the selected runtime home. Broader profile lifecycle, service ownership and remaining Office actions are open."
   }
 }
