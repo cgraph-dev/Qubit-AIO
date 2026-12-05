@@ -11476,5 +11476,43 @@
     },
     "remaining": "Broader agent management and Operations coverage remain open.",
     "completed_checklist_rows": 23
+  },
+  "graft_compatibility_dispatch_index_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 19,
+    "repair_commit": "e6ea5ee1f7b84c294b4c8cafa2009d67821eddaa",
+    "baseline": "The compatibility dispatcher exceeded Graft's single-file byte limit and was omitted from the graph.",
+    "graft": {
+      "single_file_limit_bytes": 1000000,
+      "dispatcher_before_bytes": 1005305,
+      "dispatcher_after_bytes": 985845,
+      "isolated_dispatcher_operations_and_responses_cards_present": true,
+      "full_repository_cards_present": true,
+      "full_repository_source_files_parsed": 19554
+    },
+    "moved_function_asts_unchanged": 21,
+    "http_fixture": {
+      "classic_and_spa_malformed_http": 400,
+      "approval_listed": true,
+      "approved_receipt": "executed",
+      "cancelled_receipt": "cancelled",
+      "other_profile_http": 404,
+      "pending_receipt_http": 404,
+      "sqlite_approved_card_only": true
+    },
+    "focused_backend_tests_passed": 80,
+    "deployment": {
+      "local_source_head": "69c9c6a65f2d02d5ab564da06088c573a2b708f7",
+      "port": 8890,
+      "health_http": 200,
+      "operations_http": 200,
+      "dashboard_build_bytes_match": true,
+      "dashboard_entry_chunk_bytes_match": true,
+      "readiness": "READY",
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "remaining": "Broader agent management and Operations behavior in named profiles remains open.",
+    "completed_checklist_rows": 23
   }
 }
