@@ -56,7 +56,9 @@
 
   function groupOf(op) { return op.group || "other"; }
 
-  function Operations() {
+  function Operations(props) {
+    var profile = props && props.profile;
+    var suffix = profile ? "?profile=" + encodeURIComponent(profile) : "";
     var cst = hooks.useState(null); var catalog = cst[0], setCatalog = cst[1];
     var est = hooks.useState(""); var err = est[0], setErr = est[1];
     var qst = hooks.useState(""); var query = qst[0], setQuery = qst[1];
@@ -68,13 +70,13 @@
     var wst = hooks.useState(""); var working = wst[0], setWorking = wst[1];
 
     function refreshPending() {
-      fetchJSON("/api/ops/approvals").then(function (res) {
+      fetchJSON("/api/ops/approvals" + suffix).then(function (res) {
         setPending((res && res.approvals) || []);
       }).catch(function () { /* banner quiet; page shows typed errors inline */ });
     }
 
     hooks.useEffect(function () {
-      fetchJSON("/api/ops").then(function (res) {
+      fetchJSON("/api/ops" + suffix).then(function (res) {
         setCatalog((res && res.ops) || []);
         setErr("");
       }).catch(function (ex) {
@@ -135,7 +137,7 @@
           coerced[arg.name] = v;
         }
       });
-      postJS("/api/ops/run", {id: sel.id, args: coerced}).then(function (r) {
+      postJS("/api/ops/run" + suffix, {id: sel.id, args: coerced}).then(function (r) {
         setResult(r);
         if (r.status === 409) refreshPending();
         setWorking("");
@@ -149,7 +151,7 @@
     function settle(id, action) {
       if (working) return;
       setWorking(id + ":" + action);
-      postJS("/api/ops/" + action, {confirmation_id: id}).then(function (response) {
+      postJS("/api/ops/" + action + suffix, {confirmation_id: id}).then(function (response) {
         setResult({status: response.status, body: response.body, action: action});
         refreshPending();
       }).catch(function (ex) {

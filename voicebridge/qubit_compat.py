@@ -13544,7 +13544,8 @@ def h_action_status(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         except Exception as exc:
             return _settings_profile_error(exc)
     confirmation_id = str(q.get("confirmation_id") or "")
-    rec = None if home is not None else read_action_status(cfg, name, confirmation_id)
+    scope = cfg if home is None else _named_state_config(cfg, home)
+    rec = read_action_status(scope, name, confirmation_id)
     if rec is None:
         if name in _SUPERVISION_ACTION_NAMES:
             return _ok(name=name, running=False, exit_code=None, pid=None,
