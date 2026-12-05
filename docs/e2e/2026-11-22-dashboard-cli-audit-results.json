@@ -11320,5 +11320,51 @@
     },
     "remaining": "Workbench checkpoint restore and broader item 19 coverage remain open.",
     "completed_checklist_rows": 23
+  },
+  "workbench_confirmed_checkpoint_restore_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 19,
+    "repair_commit": "61ed2510af682b3545b7d6d56706de9d1be26647",
+    "baseline": "Workbench displayed checkpoint lists and diffs but its Restore button was disabled and the restore endpoint had no handler.",
+    "scope": "Real Chromium, a selected named profile, and the native checkpoint manager on a disposable registered workspace.",
+    "browser": {
+      "profile": "work",
+      "cancelApprovalExact": true,
+      "cancelKeptWorktree": true,
+      "restoreApprovalExact": true,
+      "restoredFiles": 1,
+      "preservedFiles": 3,
+      "backupVisible": true,
+      "independentFileReadback": true,
+      "nativeCheckpointReadback": true,
+      "authRequiredHttp": 401
+    },
+    "regression": [
+      "a boolean cannot stand in for the staged approval",
+      "a changed recorded plan requires a fresh approval",
+      "an empty agent-write ledger cannot trigger a whole-workspace restore",
+      "a user-edited file, a deleted file, and a newly added file are preserved"
+    ],
+    "focused_workbench_tests_passed": 27,
+    "native_checkpoint_tests_passed": 128,
+    "native_checkpoint_tests_skipped": 2,
+    "endpoint_inventory": {
+      "total": 185,
+      "port": 128,
+      "existing": 6,
+      "gap": 51
+    },
+    "deployment": {
+      "readiness": "READY",
+      "health_path": "/api/health",
+      "http_port": 8890,
+      "workbench_http": 200,
+      "restore_unauthenticated_http": 401,
+      "workbench_scripts_bytes_match": true,
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "remaining": "Broader workspace, agent and Operations verification remains open.",
+    "completed_checklist_rows": 23
   }
 }
