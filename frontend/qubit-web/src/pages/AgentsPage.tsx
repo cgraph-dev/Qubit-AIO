@@ -4,11 +4,11 @@
  * voice use). No second registry and no fabricated agents.
  */
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { Button, HoverTooltip, SakugaLoading, emitFx } from "@/sakuga/ui";
 
-import { useI18n } from "@/i18n";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +23,6 @@ interface AgentRow {
 }
 
 export default function AgentsPage() {
-  const { t } = useI18n();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [agents, setAgents] = useState<AgentRow[]>([]);
@@ -55,7 +54,7 @@ export default function AgentsPage() {
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-medium tracking-[0.08em]">
-            {t.app.nav?.chat ? "Agents" : "Agents"}
+            Agents
           </h2>
           <p className="text-xs text-text-tertiary">
             Agent roster for the selected profile.
@@ -117,22 +116,14 @@ export default function AgentsPage() {
         <p className="text-[0.6875rem] text-text-tertiary">{authority}</p>
       ) : null}
 
-      {/* Agent create / edit / activate / per-agent permissions, tools, and
-          skills are a desktop-app surface (apps/desktop side-agents +
-          subagents). The dashboard owns no agent-mutation API, so this is
-          gated honestly rather than shown as a dead control. */}
-      <div
-        data-state="gated"
-        className="border border-border bg-background-base/40 px-3 py-2 text-xs text-text-tertiary"
-      >
-        <p>
-          Creating, editing, activating, and permissioning agents — plus their
-          tools, skills, and ownership — is managed in the Qubit desktop app.
-        </p>
-        <p className="mt-1">
-          This dashboard exposes the read-only roster above.
-        </p>
-      </div>
+      <nav aria-label="Agent settings" className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
+        <Link className="text-primary underline-offset-4 hover:underline" to="/models">
+          Model settings
+        </Link>
+        <Link className="text-primary underline-offset-4 hover:underline" to="/profiles">
+          Manage profiles
+        </Link>
+      </nav>
     </div>
   );
 }

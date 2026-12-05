@@ -7,6 +7,7 @@
  */
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 let container: HTMLDivElement;
@@ -56,7 +57,9 @@ async function renderAgentsPage() {
   ]);
   await renderAgents(
     <I18nProvider>
-      <AgentsPage />
+      <MemoryRouter initialEntries={["/agents"]}>
+        <AgentsPage />
+      </MemoryRouter>
     </I18nProvider>,
   );
   await waitFor(() =>
@@ -92,10 +95,10 @@ describe("AgentsPage roster (A41)", () => {
       .toBe(2);
   });
 
-  it("honestly gates the desktop-only agent-management controls", async () => {
+  it("links to the dashboard's model and profile controls", async () => {
     await renderAgentsPage();
-    const gated = container.querySelector('[data-state="gated"]');
-    expect(gated).not.toBeNull();
-    expect(gated?.textContent).toContain("desktop app");
+    const links = container.querySelectorAll('[aria-label="Agent settings"] a');
+    expect(Array.from(links, (link) => [link.textContent?.trim(), link.getAttribute("href")]))
+      .toEqual([["Model settings", "/models"], ["Manage profiles", "/profiles"]]);
   });
 });
