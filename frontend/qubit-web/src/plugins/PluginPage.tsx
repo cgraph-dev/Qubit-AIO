@@ -32,6 +32,10 @@ export function PluginPage({ name }: { name: string }) {
   );
 
   if (Component) {
+    if (name === "qubit-ops") {
+      const Operations = Component as ComponentType<{ profile: string }>;
+      return <Operations key={profile} profile={profile} />;
+    }
     if (name === "qubit-office") {
       const Office = Component as ComponentType<{ profile: string }>;
       return <Office profile={profile} />;
