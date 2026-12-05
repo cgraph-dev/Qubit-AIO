@@ -1,4 +1,45 @@
 {
+  "workbench_html_transfer_and_dashboard_bundle_2026_12_05": {
+    "fix": "5bac9f4a9",
+    "frontend_artifact": {
+      "run": 47545656987,
+      "source": "7c4155a79683cd27eab246cbdfb4a207bbf86411",
+      "files": 1050,
+      "bytes": 17707862,
+      "js_css_files": 140,
+      "js_css_bytes": 5361382,
+      "js_css_individual_gzip_bytes": 1763157
+    },
+    "chat_chromium_assets": {
+      "scope": "/assets/ only, in a disposable browser and listener",
+      "requests": 26,
+      "cold_transfer_bytes": 622415,
+      "reload_transfer_bytes": 0
+    },
+    "workbench_http_body_bytes": {
+      "/wb": {
+        "identity": 224317,
+        "gzip": 40083
+      },
+      "/qubit-workbench": {
+        "identity": 224356,
+        "gzip": 40087
+      }
+    },
+    "independent_readback": "Direct HTTP verified gzip decodes to the identity response, gzip;q=0 overrides wildcard, HEAD returns gzip headers without a body, and both variants retain no-store. Chromium loaded both mounts. The fixture has no configured Workbench model provider.",
+    "focused_pytest_passed": 27,
+    "live": {
+      "state": "READY",
+      "wb_gzip_body_bytes": 40113,
+      "qubit_workbench_gzip_body_bytes": 40119,
+      "gateway_pid_before_and_after": 2659
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_30": "open"
+    }
+  },
   "date": "2026-11-22",
   "source_branch": "audit/qubit-dashboard-cli-2026-11-21",
   "source_baseline": "69dced7fb50b5e46cb7cce9cd469bbb663b0bcf2",
