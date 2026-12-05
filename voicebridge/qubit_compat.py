@@ -7890,8 +7890,8 @@ def h_ops(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                              actor="dashboard:user", session="dashboard",
                              sensitive=sensitive)
     ok = out.get("state") == "executed"
-    record_action_status(op_id, out)
-    record_action_status(name, out)
+    record_action_status(cfg, op_id, out)
+    record_action_status(cfg, name, out)
     if out.get("confirmation_id") and not ok:
         return _staged(_redact(out.get("speech", ""))[:300],
                        out["confirmation_id"])
@@ -7958,7 +7958,7 @@ def ops_run_request(cfg: Any, body: Dict[str, Any]) -> Dict[str, Any]:
             if isinstance(v, (str, int, float, bool))}
     out = OPS.run_op(cfg, op_id, args, actor="dashboard:user",
                      session="dashboard")
-    record_action_status(op_id, out)
+    record_action_status(cfg, op_id, out)
     return out
 
 
@@ -7992,9 +7992,33 @@ def ops_confirm_request(cfg: Any, body: Dict[str, Any]) -> Dict[str, Any]:
         return {"state": "failed", "code": "MALFORMED",
                 "detail": "confirmation_id required"}
     sensitive = body.get("sensitive")
-    return OPS.confirm_op(
+    out = OPS.confirm_op(
         cfg, cid, actor="dashboard:user", session="dashboard",
         sensitive=dict(sensitive) if isinstance(sensitive, dict) else None)
+    receipt = out.get("receipt") or {}
+    if receipt.get("confirmation_id") == cid:
+        op = receipt.get("entry") or receipt.get("op")
+        if op:
+            record_action_status(cfg, op, out, confirmation_id=cid)
+    return out
+
+
+def ops_cancel_request(cfg: Any, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Cancel through the broker and record the targeted operation's outcome."""
+    from . import dashboard_ops as OPS
+    from .approvals import DENIED
+
+    cid = str(body.get("confirmation_id", body.get("id", "")) or "") or None
+    out = OPS.cancel_op(cfg, cid, actor="dashboard:user", session="dashboard")
+    if cid and out.get("state") == "executed":
+        try:
+            item = OPS._journal(cfg).get(cid)
+        except Exception:
+            return out
+        prefix, _, op = str(getattr(item, "capability", "")).partition(".")
+        if op and prefix in ("voice", "dashboard") and item.state == DENIED:
+            record_action_status(cfg, op, {**out, "state": "cancelled"}, confirmation_id=cid)
+    return out
 
 
 def h_ops_run(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -8125,11 +8149,7 @@ def h_ops_confirm(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
 
 def h_ops_cancel(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                  p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
-    from . import dashboard_ops as OPS
-    cid = str(b.get("confirmation_id", b.get("id", "")) or "") or None
-    out = OPS.cancel_op(cfg, cid, actor="dashboard:user",
-                        session="dashboard")
-    return _confirm_payload(out)
+    return _confirm_payload(ops_cancel_request(cfg, b))
 
 
 def _rebrand_nested(value: Any) -> Any:
@@ -13781,7 +13801,7 @@ def h_checkpoints_prune(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     speech = (f"Pruned {int(result.get('deleted_orphan', 0)) + int(result.get('deleted_stale', 0))} "
               f"checkpoint entr{'y' if int(result.get('deleted_orphan', 0)) + int(result.get('deleted_stale', 0)) == 1 else 'ies'}; "
               f"reclaimed {int(result.get('bytes_freed', 0))} bytes")
-    record_action_status("checkpoints-prune",
+    record_action_status(cfg, "checkpoints-prune",
                          {"state": "executed", "result": result,
                           "speech": speech})
     return _ok(ok=True, name="checkpoints-prune", pruned=True,
@@ -13807,7 +13827,8 @@ def h_actions_read(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
 # outcome of each named action and serves the truthful status. A name with no
 # recorded outcome is a typed ACTION_NOT_TRACKED refusal, never a fabricated
 # "running" or success state.
-_ACTION_STATUS: Dict[str, Dict[str, Any]] = {}
+_ACTION_STATUS: Dict[Tuple[Path, str, str], Dict[str, Any]] = {}
+_ACTION_STATUS_LOCK = threading.Lock()
 _ACTION_STATUS_CAP = 64
 _ACTION_TERMINAL_STATES = ("executed", "failed", "blocked", "cancelled",
                            "rejected")
@@ -13827,7 +13848,8 @@ _SUPERVISION_ACTION_NAMES = frozenset({
 })
 
 
-def record_action_status(name: str, out: Dict[str, Any]) -> None:
+def record_action_status(cfg: Any, name: str, out: Dict[str, Any],
+                         *, confirmation_id: str = "") -> None:
     """Record the real terminal outcome of one named dashboard action."""
     name = str(name or "").strip()
     state = str((out or {}).get("state") or "")
@@ -13846,13 +13868,23 @@ def record_action_status(name: str, out: Dict[str, Any]) -> None:
             lines.append(json.dumps(result, indent=2, sort_keys=True)[:8000])
         except (TypeError, ValueError):
             lines.append(str(result)[:8000])
-    _ACTION_STATUS[name] = {
+    status = {
         "name": name, "running": False,
         "exit_code": 0 if state == "executed" else 1,
         "pid": None, "state": state, "code": code, "lines": lines,
     }
-    while len(_ACTION_STATUS) > _ACTION_STATUS_CAP:
-        _ACTION_STATUS.pop(next(iter(_ACTION_STATUS)))
+    if confirmation_id:
+        status["confirmation_id"] = confirmation_id
+    scope = Path(cfg.state_dir()).resolve()
+    with _ACTION_STATUS_LOCK:
+        keys = [(scope, name, "")]
+        if confirmation_id:
+            keys.insert(0, (scope, name, confirmation_id))
+        for key in keys:
+            _ACTION_STATUS.pop(key, None)
+            _ACTION_STATUS[key] = status
+        while len(_ACTION_STATUS) > _ACTION_STATUS_CAP:
+            _ACTION_STATUS.pop(next(iter(_ACTION_STATUS)))
 
 
 def _supervision_action_status(cfg: Any, name: str, *, home: Optional[Path] = None,
@@ -13944,7 +13976,15 @@ def h_action_status(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         if home is not None:
             return _ok(name=name, running=False, exit_code=None, pid=None,
                        state="unknown", lines=[], detail="No recorded action for this profile.")
-    rec = _ACTION_STATUS.get(name)
+    else:
+        try:
+            home = settings_profile_home(cfg, q)
+        except Exception as exc:
+            return _settings_profile_error(exc)
+    confirmation_id = str(q.get("confirmation_id") or "")
+    with _ACTION_STATUS_LOCK:
+        rec = None if home is not None else _ACTION_STATUS.get(
+            (Path(cfg.state_dir()).resolve(), name, confirmation_id))
     if rec is None:
         if name in _SUPERVISION_ACTION_NAMES:
             return _ok(name=name, running=False, exit_code=None, pid=None,
