@@ -5,6 +5,10 @@ function namedProfileChatUrl(profile, sessionId) {
   return url.href;
 }
 
+function workspaceRegistryProfile(){
+  return new URLSearchParams(location.search).get('workspace_profile')||'';
+}
+
 async function api(path,opts={}){
   // Strip leading slash so URL resolves relative to location.href (supports subpath mounts)
   const rel = path.startsWith('/') ? path.slice(1) : path;
@@ -26,6 +30,9 @@ async function api(path,opts={}){
     &&typeof _namedSessionProfileFromLocation==='function'
     ? _namedSessionProfileFromLocation(url.searchParams.get('session_id')) : '';
   if(linkedProfile) url.searchParams.set('profile',linkedProfile);
+  const workspaceProfile=/\/api\/workspaces(?:\/(?:add|rename|remove|cancel|reorder))?$/.test(url.pathname)
+    ? workspaceRegistryProfile() : '';
+  if(workspaceProfile) url.searchParams.set('profile',workspaceProfile);
   const timeoutMs=Object.prototype.hasOwnProperty.call(opts,'timeoutMs')?opts.timeoutMs:30000;
   const timeoutToast=opts.timeoutToast!==false;
   const redirect401=opts.redirect401!==false;
@@ -44,7 +51,7 @@ async function api(path,opts={}){
     let upstreamAbort=null;
     try{
       const fetchOpts={...opts};
-      if(linkedProfile&&window.__QUBIT_SESSION_TOKEN__){
+      if((linkedProfile||workspaceProfile)&&window.__QUBIT_SESSION_TOKEN__){
         const headers=new Headers(fetchOpts.headers);
         headers.set('X-Qubit-Session-Token',window.__QUBIT_SESSION_TOKEN__);
         fetchOpts.headers=headers;
