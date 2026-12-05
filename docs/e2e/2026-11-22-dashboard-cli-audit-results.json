@@ -11112,6 +11112,8 @@
       "local_source_head": "232849cae40f940544915401df3555e5aa30858e",
       "port": 8890,
       "health_http": 200,
+      "health_path": "/api/health",
+      "readiness": "READY",
       "devices_http": 200,
       "dashboard_build_bytes_match": true,
       "voicebridge_restarted": true,
