@@ -1,5 +1,9 @@
 # Qubit Office — session status (2026-10-24)
 
+**The Safety Team melodic mix (2026-12-06).** Three higher-step ACE-Step XL Base takes and a fresh MiniMax take were compared. One XL take used a locally composed chorus reference. The MiniMax take preserved the most lines in the transcription review. The 2:36 master retained its original pace of about 119 BPM. The 48 kHz WAV and MP3 decoded successfully. The four renders cost US$0.083369.
+
+**Signed channel replay across fresh processes (2026-12-06).** The first disposable HTTP process accepted a signed delivery and exited. A new process sharing its state rejected the same delivery ID with HTTP 409 and accepted a fresh delivery. A separate read found exactly two receipts. Twenty-four focused tests passed. Item 18 remains open for external provider and physical device checks. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **The Safety Team preschool mix (2026-12-06).** Three new deAPI arrangements were requested with a straight clap beat, a short repeated tune and a toy-instrument arrangement. The selected MiniMax take was retimed without pitch shift and closed with two truck horn cues. The 3:11 master measured about 101 BPM. The 48 kHz WAV and MP3 decoded successfully. The three generation jobs cost US$0.06389578.
 
 **Signed channel HTTP delivery and replay after restart (2026-12-06).** Two disposable loopback listeners used the same state. The CLI configured a Telegram sender policy, HTTP refused an excluded sender, accepted one signed message, and rejected the same delivery ID with a fresh signature after the listener restarted. A separate process read back one receipt. Twenty-four channel webhook and confirmation tests passed. Real provider and physical device checks remain open under item 18. The checklist stands at 23 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
