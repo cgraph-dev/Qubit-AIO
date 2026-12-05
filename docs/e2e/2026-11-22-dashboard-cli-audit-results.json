@@ -11514,5 +11514,46 @@
     },
     "remaining": "Broader agent management and Operations behavior in named profiles remains open.",
     "completed_checklist_rows": 23
+  },
+  "operations_named_profile_kanban_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 19,
+    "repair_commit": "7abb3633432b6cd4ab3b9d72401d00901bb3239b",
+    "baseline": "The Operations overlay ignored the management profile, so catalog actions and approvals always ran against the listener.",
+    "scope": "Compiled dashboard in Chromium with disposable Work, Peer, and Default profiles. Named profiles expose the Kanban operations backed by the profile's task store.",
+    "browser": {
+      "workApproved": true,
+      "workCancelled": true,
+      "peerHadNoPending": true,
+      "workCardTitles": [
+        "Work browser approved"
+      ],
+      "peerStatus": 404,
+      "defaultStatus": 404,
+      "reload": true
+    },
+    "independent_readback": "Separate CLI and SQLite reads reported card 1 in Work and a different card 1 in Default. Peer had no task database.",
+    "regression": [
+      "cross-profile approval and cancellation are refused",
+      "the named Operations journal view excludes a voice approval in the same profile",
+      "approval is single-use and results are scoped by exact receipt ID",
+      "unsupported operations and unknown profiles return typed errors"
+    ],
+    "focused_backend_tests_passed": 63,
+    "dashboard_typecheck_passed": true,
+    "deployment": {
+      "local_source_head": "0f46aa2f20a98752ca3e70132f3f346982043220",
+      "port": 8890,
+      "health_http": 200,
+      "operations_http": 200,
+      "dashboard_build_bytes_match": true,
+      "dashboard_entry_chunk_bytes_match": true,
+      "overlay_bytes_match": true,
+      "readiness": "READY",
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "remaining": "Broader Operations coverage and agent management remain open.",
+    "completed_checklist_rows": 23
   }
 }
