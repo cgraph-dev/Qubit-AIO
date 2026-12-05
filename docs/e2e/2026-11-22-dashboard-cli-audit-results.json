@@ -11440,5 +11440,41 @@
     },
     "remaining": "Broader agent management and Operations coverage remain open.",
     "completed_checklist_rows": 23
+  },
+  "achievements_profile_scans_and_reset_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 19,
+    "repair_commit": "00e08afb91de7e1abb5c05449c5c924d9c1adb7e",
+    "baseline": "The dashboard shared the listener's achievements cache across selected profiles, and reset relied on a boolean without a target-bound journal entry.",
+    "scope": "Compiled dashboard in Chromium, the native scan engine, and disposable Work and Default state databases with the same session ID.",
+    "browser": {
+      "rescan_http": 200,
+      "work_sessions_scanned": 1,
+      "cancel_dispatched_requests": 0,
+      "reset_stage_http": 409,
+      "reset_apply_http": 200,
+      "exact_approval_id_used": true
+    },
+    "independent_readback": "Disk inspection confirmed the reset removed Work's sticky unlock, preserved Default's unlock, and left both original session records intact.",
+    "regression": [
+      "a background scan and per-session badges use the selected profile",
+      "reset refuses another profile, replay and a missing profile",
+      "scan status can be read separately after reset"
+    ],
+    "focused_backend_tests_passed": 19,
+    "dashboard_typecheck_passed": true,
+    "deployment": {
+      "local_source_head": "4556c7249c5616d9b0bdd282227e7a8cf871246e",
+      "port": 8890,
+      "health_http": 200,
+      "achievements_http": 200,
+      "dashboard_build_bytes_match": true,
+      "achievements_chunk_bytes_match": true,
+      "readiness": "READY",
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "remaining": "Broader agent management and Operations coverage remain open.",
+    "completed_checklist_rows": 23
   }
 }
