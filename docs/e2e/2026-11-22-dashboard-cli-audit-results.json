@@ -11121,5 +11121,50 @@
     },
     "physical_device_checked": false,
     "completed_checklist_rows": 23
+  },
+  "native_systemd_gateway_readiness_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 18,
+    "repair_commits": [
+      "e5b65bddff0eb902cc451d52851a44f7eb5e6b73",
+      "921b205c691ce5f352682857887dc0d4bdddaa13"
+    ],
+    "baseline": "A Type=simple systemd unit reported active with a new PID during an intentional boot delay. The dashboard returned exit code 0 for Start before native readiness.",
+    "scope": "Real systemd user unit and native Qubit daemon in an isolated named profile. Authenticated dashboard endpoints and the native control socket were read independently. The fixture had no live messaging accounts.",
+    "lifecycle": {
+      "profile": "audit-lifecycle-zmlvfgci",
+      "named_unit": "qubit-gateway-audit-lifecycle-zmlvfgci.service",
+      "route_alias_agreed": true,
+      "start_approval_http": 409,
+      "restart_approval_http": 409,
+      "first_readiness_pid": 3607677,
+      "second_readiness_pid": 3612200,
+      "dashboard_and_native_readiness_agreed": true,
+      "restart_receipt_state": "RESTARTING",
+      "stop_receipt_state": "STOPPING",
+      "start_and_stop_idempotent": true,
+      "production_gateway_pid_unchanged": true,
+      "no_premature_action_completion": true
+    },
+    "detached_timeout_and_recovery": {
+      "detached_restart_timeout": true,
+      "timeout_code": "GATEWAY_OUTCOME_UNVERIFIED",
+      "recovery_changed_pid": true,
+      "native_and_dashboard_ready": true,
+      "clean_stop": true,
+      "production_pid_unchanged": true
+    },
+    "fixture_unit_removed": true,
+    "focused_backend_tests_passed": 12,
+    "deployment": {
+      "readiness": "READY",
+      "health_path": "/api/health",
+      "http_port": 8890,
+      "system_http": 200,
+      "gateway_alias_http": 200,
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "completed_checklist_rows": 23
   }
 }
