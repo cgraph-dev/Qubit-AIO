@@ -198,3 +198,55 @@ def test_pairing_mutations_refuse_while_estop_latched(tmp_path, monkeypatch):
                             {"label": "dev", "scopes": ["chat"],
                              "confirm": True})
     assert code == 403 and out["code"] == "EMERGENCY_STOP", (code, out)
+
+
+def test_pairing_approval_stays_with_its_profile_and_request(tmp_path, monkeypatch):
+    from voicebridge import qubit_compat as HC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    home = tmp_path / "runtime"
+    monkeypatch.setenv("QUBIT_HOME", str(home))
+    for profile in ("work", "sibling"):
+        folder = home / "profiles" / profile
+        folder.mkdir(parents=True)
+        (folder / "config.yaml").write_text("{}\n")
+
+    def call(method, suffix="", *, profile="work", body=None):
+        return HC.dispatch(cfg, method, "/api/pairing" + suffix,
+                           {"profile": profile}, body or {})
+
+    def create(profile, label):
+        code, out = call("POST", profile=profile,
+                         body={"label": label, "scopes": ["chat"], "confirm": True})
+        assert code == 200 and out["ok"]
+        return out["result"]
+
+    work = create("work", "Work fixture")
+    other = create("work", "Second work fixture")
+    sibling = create("sibling", "Sibling fixture")
+    _, roster = call("GET")
+    assert {row["request_id"] for row in roster["pending"]} == {work["code_id"], other["code_id"]}
+    assert work["code"] not in str(roster)
+
+    body = {"request_id": work["code_id"]}
+    code, stage = call("POST", "/approve", body=body)
+    assert code == 409 and stage["confirmation_id"]
+    approval = {"confirmation_id": stage["confirmation_id"]}
+    assert call("POST", "/approve", body=approval | {"request_id": other["code_id"]})[0] == 409
+    assert call("POST", "/approve", profile="sibling",
+                body=approval | {"request_id": sibling["code_id"]})[0] == 409
+    code, granted = call("POST", "/approve", body=body | approval)
+    assert code == 200 and granted["result"]["scopes"] == ["chat"]
+    assert call("POST", "/approve", body=body | approval)[0] == 409
+
+    assert call("POST", "/revoke", body={"user_id": work["code_id"], "confirm": True})[0] == 200
+    assert call("GET")[1]["approved"] == []
+    code, clear = call("POST", "/clear-pending")
+    assert code == 409 and clear["confirmation_id"]
+    create("work", "New request after approval")
+    code, fresh = call("POST", "/clear-pending", body={"confirmation_id": clear["confirmation_id"]})
+    assert code == 409 and len(call("GET")[1]["pending"]) == 2
+    code, cleared = call("POST", "/clear-pending", body={"confirmation_id": fresh["confirmation_id"]})
+    assert code == 200 and cleared["cleared"] == 2
+    assert call("GET")[1]["pending"] == []
+    assert [row["request_id"] for row in call("GET", profile="sibling")[1]["pending"]] == [sibling["code_id"]]

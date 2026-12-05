@@ -4467,17 +4467,55 @@ def mcp_invoke(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return (200 if ok else 403), {"ok": ok, **out}
 
 
+def _pairing_profile_config(cfg: Any, q: Dict[str, str], b: Dict[str, Any]) -> Any:
+    query_profile = str(q.get("profile") or "").strip().lower()
+    body_profile = str(b.get("profile") or "").strip().lower()
+    if query_profile and body_profile and query_profile != body_profile:
+        from fastapi import HTTPException
+
+        raise HTTPException(400, "The pairing request names two different profiles.")
+    home = settings_profile_home(cfg, {"profile": query_profile or body_profile})
+    if home is None:
+        return cfg
+
+    from types import SimpleNamespace
+    from .paths import new_voice_dirs
+
+    state_dir = new_voice_dirs({"QUBIT_HOME": str(home)})["state"]
+
+    def get(*keys: str, default: Any = None) -> Any:
+        if keys == ("permissions", "state_path"):
+            return default
+        if keys == ("power", "control_path"):
+            return cfg.get(*keys, default="") or (Path(cfg.state_dir()) / "power-control.json")
+        return cfg.get(*keys, default=default)
+
+    return SimpleNamespace(state_dir=lambda: state_dir, get=get)
+
+
+def _pending_pairing(record: Dict[str, Any], now: float) -> bool:
+    return (not record.get("approved") and not record.get("used")
+            and not record.get("revoked") and float(record.get("expires_at") or 0) > now)
+
+
 def h_pairing_list(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                    p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     from . import pairing as P
     try:
-        res = P.list_codes(cfg)
+        scope = _pairing_profile_config(cfg, q, b)
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    try:
+        res = P.list_codes(scope)
     except Exception as exc:
         return _fail(exc)
     codes = res.get("codes", []) if isinstance(res, dict) else []
     pending, approved = [], []
+    now = time.time()
     for c in codes if isinstance(codes, list) else []:
-        if not isinstance(c, dict):
+        if not isinstance(c, dict) or c.get("revoked"):
+            continue
+        if not c.get("approved") and not _pending_pairing(c, now):
             continue
         code_id = str(c.get("id", "") or "")
         # ``request_id`` must be usable: the SPA's Approve sends it back as the
@@ -4526,142 +4564,84 @@ def _pairing_error(exc: Exception) -> Tuple[int, Dict[str, Any]]:
     return status, {"ok": False, "code": code, "detail": detail}
 
 
-def _pairing_approve_request(cfg: Any, code_id: str,
-                             requested_by: str = "dashboard:user"
-                             ) -> Dict[str, Any]:
-    """Approve a pending pairing request by its opaque ``code_id``.
+_PAIRING_APPROVAL_KEY = secrets.token_bytes(32)
 
-    Ports the reference's request-id approve path
-    (``hermes_cli/web_routers/ops.py:87``: ``store.approve_request(platform,
-    request_id)``) onto the Qubit ``voicebridge.pairing`` store. The one-time
-    code is shown once and stored only as a salted hash, so a dashboard admin
-    who listed a pending request can only approve it by the request id the list
-    surfaced; hashing makes code-verification impossible without the secret
-    code. This issues the SAME scoped ``gateway.access`` grant, marks the record
-    used, and audits ``pairing.approve`` — identical to the code path, reached
-    by request id.
-    """
-    from . import pairing as P
-    from .permissions import permissions_store
 
-    state = P._load(cfg)
-    rec = state.get("codes", {}).get((code_id or "").strip())
-    if not isinstance(rec, dict):
-        raise P.PairingError(P.BAD_CODE, "unknown or consumed pairing code")
-    if rec.get("used") or rec.get("revoked"):
-        raise P.PairingError(P.BAD_CODE, "unknown or consumed pairing code")
-    now = P._now()
-    if now > float(rec.get("expires_at", 0) or 0):
-        raise P.PairingError(P.EXPIRED_CODE, "pairing code expired")
-    store = permissions_store(cfg)
-    ttl = max(60.0, min(float(rec["expires_at"]) - now, P.MAX_TTL_S))
-    try:
-        grant = store.grant("gateway.access", requested_by=requested_by,
-                            confirmed=True,
-                            scopes=tuple(rec.get("scopes", []) or []),
-                            ttl_s=ttl, note=f"pairing {rec['id']}")
-    except Exception as exc:
-        rec["attempts"] = int(rec.get("attempts", 0)) + 1
-        P._save(cfg, state)
-        raise P.PairingError("PAIRING_GRANT_FAILED",
-                             f"grant issue failed: {exc}") from exc
-    rec["used"] = True
-    rec["grant_id"] = grant.id
-    P._save(cfg, state)
-    P._audit("approve", requested_by,
-             {"code_id": rec["id"], "grant_id": grant.id,
-              "scopes": rec.get("scopes", []), "by_request_id": True})
-    return {"state": "OK", "approved": rec["id"], "grant_id": grant.id,
-            "scopes": list(rec.get("scopes", []) or []),
-            "account": rec.get("account", ""), "approved_by_request_id": True}
+def _pairing_confirm(cfg: Any, scope: Any, action: str, detail: str,
+                     q: Dict[str, str], b: Dict[str, Any], intent: Dict[str, Any]):
+    # Binding the selected store and mutation to the approval must not expose
+    # a one-time pairing code in the approval journal.
+    encoded = json.dumps([str(Path(scope.state_dir()).resolve()), intent], sort_keys=True).encode()
+    proof = hmac.digest(_PAIRING_APPROVAL_KEY, encoded, "sha256").hex()
+    return _compat_confirm(cfg, f"pairing.{action}", detail, q, b,
+                           payload={"proof": proof}, match_payload=True)
 
 
 def h_pairing_mutate(fn_name: str, cfg: Any, q: Dict[str, str],
                      b: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
-    """POST /api/pairing[/approve|/revoke] -> confirmed, typed pairing mutation.
-
-    Accepts the SPA's field names (``approve`` sends ``request_id``; ``revoke``
-    sends ``user_id``) as aliases, requires the shared confirmation (e-stop +
-    journal) like every other mutation, and maps the canonical ``PairingError``
-    codes to typed 4xx/429 statuses instead of collapsing them to a 500.
-
-    Approving by ``request_id`` resolves the pending request id the list
-    surfaced (:func:`_pairing_approve_request`); approving by the one-time
-    ``code`` verifies the hash via ``pairing.approve`` — the same two paths the
-    reference ``approve_pairing`` exposes.
-    """
+    """Apply a confirmed pairing mutation to the selected profile's store."""
     from . import pairing as P
-    guard = _compat_confirm(
-        cfg, f"pairing.{fn_name}",
-        f"pairing {fn_name} requires explicit confirmation: "
-        "re-POST with {\"confirm\": true}", q, b)
+
+    try:
+        scope = _pairing_profile_config(cfg, q, b)
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    by_request_id = False
+    if fn_name == "create":
+        scopes = b.get("scopes", ["chat"])
+        if not isinstance(scopes, list):
+            return _pairing_error(P.PairingError("PAIRING_BAD_SCOPE", "scopes must be a list"))
+        intent = {"label": str(b.get("label", "dashboard")), "scopes": scopes,
+                  "account": str(b.get("account", ""))}
+    elif fn_name == "approve":
+        request_id = str(b.get("request_id") or "").strip()
+        by_request_id = request_id.startswith("pair_")
+        target = request_id if by_request_id else str(b.get("code") or request_id)
+        intent = {"code": target}
+    else:
+        intent = {"code_id": str(b.get("code_id") or b.get("id") or b.get("user_id") or "")}
+    guard = _pairing_confirm(cfg, scope, fn_name,
+                             f"Confirm pairing {fn_name} for the selected profile.",
+                             q, b, intent)
     if guard is not None:
         return guard
     try:
-        if fn_name == "create":
-            res = P.create(cfg, str(b.get("label", "dashboard")),
-                           list(b.get("scopes", ["chat"])),
-                           account=str(b.get("account", "")),
-                           requested_by="dashboard:user", confirmed=True)
-        elif fn_name == "approve":
-            request_id = str(b.get("request_id") or "").strip()
-            target = str(b.get("code") or b.get("request_id") or "")
-            if request_id and request_id.startswith("pair_"):
-                # Reference semantics: an admin surface approves by the request
-                # id it listed; a request-id-shaped value in the older ``code``
-                # field routes to the same request path (never a bogus 404).
-                res = _pairing_approve_request(cfg, request_id,
-                                               requested_by="dashboard:user")
-            else:
-                res = P.approve(cfg, target, requested_by="dashboard:user",
-                                confirmed=True)
-        elif fn_name == "revoke":
-            target = str(b.get("code_id") or b.get("id")
-                         or b.get("user_id") or "")
-            res = P.revoke(cfg, target, requested_by="dashboard:user",
-                           confirmed=True)
-        else:
-            res = {"ok": True, "cleared": True}
+        operation = {"create": P.create, "approve": P.approve, "revoke": P.revoke}[fn_name]
+        res = operation(scope, **intent, requested_by="dashboard:user", confirmed=True)
     except Exception as exc:
         return _pairing_error(exc)
-    ok = not (isinstance(res, dict) and res.get("ok") is False)
+    if by_request_id:
+        res["approved_by_request_id"] = True
+    ok = res.get("ok") is not False
     return (200 if ok else 400), {"ok": ok, "result": res}
 
 
 def h_pairing_clear_pending(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                             p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
-    """POST /api/pairing/clear-pending -> revoke every live pending code.
-
-    Uses the same ``pairing`` store the CLI/voice use: each non-approved,
-    unused, unrevoked code is tombstoned (confirmed + audited), so pending
-    device requests are cleared without touching approved grants. The clear
-    itself is a mutation and shares the e-stop + confirmation contract.
-    """
+    """Clear the confirmed set of pending requests in the selected profile."""
     from . import pairing as P
-    guard = _compat_confirm(
-        cfg, "pairing.clear_pending",
-        "clearing every pending pairing request requires explicit "
-        "confirmation: re-POST with {\"confirm\": true}", q, b)
+
+    try:
+        scope = _pairing_profile_config(cfg, q, b)
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    try:
+        codes = P.list_codes(scope)["codes"]
+        now = time.time()
+        pending = sorted(c["id"] for c in codes if _pending_pairing(c, now))
+    except Exception as exc:
+        return _pairing_error(exc)
+    guard = _pairing_confirm(cfg, scope, "clear_pending",
+                             "Confirm clearing pending requests in the selected profile.",
+                             q, b, {"request_ids": pending})
     if guard is not None:
         return guard
-    try:
-        codes = P.list_codes(cfg).get("codes", [])
-    except Exception as exc:
-        return _fail(exc)
     revoked: List[str] = []
-    for rec in codes if isinstance(codes, list) else []:
-        if not isinstance(rec, dict):
-            continue
-        if rec.get("approved") or rec.get("used") or rec.get("revoked"):
-            continue
-        code_id = str(rec.get("id", "") or "")
-        if not code_id:
-            continue
+    for code_id in pending:
         try:
-            P.revoke(cfg, code_id, requested_by="dashboard:user",
-                     confirmed=True)
+            P.revoke(scope, code_id, requested_by="dashboard:user", confirmed=True)
             revoked.append(code_id)
-        except Exception:
+        except P.PairingError:
             continue
     return _ok(ok=True, cleared=len(revoked), revoked=revoked)
 
