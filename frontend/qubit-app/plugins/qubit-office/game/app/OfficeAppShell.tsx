@@ -67,6 +67,7 @@ export const OFFICE_ART_CREDIT = OFFICE_BRAND.credit;
 export const OFFICE_ART_CREDIT_URL = OFFICE_BRAND.creditUrl;
 
 export interface OfficeAppProps {
+  profile?: string;
   /** The dashboard's base path (empty at the root). */
   base?: string;
   /** Serve the client's own demo data. Off by default — see office-app.ts. */
@@ -1037,7 +1038,8 @@ export function createOfficeApp(
         "aria-label": "Agent controls",
       }, [
         R.createElement(AgentControlDrawer as never, {
-          key: "body", base: props.base, seat: controlSeat,
+          key: props.profile ?? "", base: props.base, seat: controlSeat,
+          profile: props.profile,
           onClose: () => setControlSeat(null),
         }),
       ]));

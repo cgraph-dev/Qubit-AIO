@@ -93,7 +93,7 @@ function createOfficeWithSeatRouting(
 ) {
   const OfficeApp = createOfficeApp(R, H);
 
-  return function OfficeWithSeatRouting() {
+  return function OfficeWithSeatRouting({ profile }: { profile?: string } = {}) {
     const [seats, setSeats] = H.useState<Array<{ agent_id: number; slug: string }>>([]);
     const [seatId, setSeatId] = H.useState<number | null>(null);
     const [seatError, setSeatError] = H.useState<string>("");
@@ -169,6 +169,7 @@ function createOfficeWithSeatRouting(
     }, []);
 
     return R.createElement(OfficeApp, {
+      profile,
       seats,
       seatAgentId: seatId ?? undefined,
       seatLabel: seatId === null

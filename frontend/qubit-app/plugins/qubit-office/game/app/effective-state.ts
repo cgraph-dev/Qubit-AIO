@@ -99,6 +99,7 @@ export interface EffectiveFetchOptions {
   fetchImpl?: typeof fetch;
   signal?: AbortSignal;
   tenantId?: string;
+  profile?: string;
 }
 
 export async function fetchEffectiveState(
@@ -117,6 +118,7 @@ export async function fetchEffectiveState(
       base: opts.base,
       fetchImpl: opts.fetchImpl,
       signal: opts.signal,
+      profile: opts.profile,
       query: opts.tenantId ? { tenant_id: opts.tenantId } : undefined,
     });
     if (!body || !body.projection) {

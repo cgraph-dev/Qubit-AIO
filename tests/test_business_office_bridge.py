@@ -87,6 +87,34 @@ def _agent(store, tenant, business, **overrides):
     return AgentControlService(store).create(**args)[0]
 
 
+def test_office_agent_routes_use_selected_profile_store(env):
+    cfg, default_store = env
+    work_home = default_store.path.parent.parent / "home" / "profiles" / "work"
+    work_home.mkdir(parents=True)
+    (work_home / "config.yaml").write_text("{}\n", encoding="utf-8")
+    work_store = BusinessStore(work_home / "voice" / "state" / "business" / "business.db")
+    default_tenant, default_business = _scope(default_store)
+    default = _agent(default_store, default_tenant, default_business)
+    work_tenant, work_business = _scope(work_store)
+    work = _agent(work_store, work_tenant, work_business)
+
+    root = "/api/office/business"
+    code, overview = _call(cfg, "GET", f"{root}/overview", query={"profile": "work"})
+    assert code == 200 and overview["default_tenant_id"] == work.tenant_id
+    code, _ = _call(cfg, "GET", f"{root}/agents/{default.agent_id}", query={"profile": "work"})
+    assert code == 404
+    code, updated = _call(
+        cfg, "POST", f"{root}/agents/{work.agent_id}/pause",
+        body={"owner": True}, query={"profile": "work", "tenant_id": work.tenant_id},
+    )
+    assert code == 200 and updated["result"]["status"] == "paused"
+    assert AgentControlService(default_store).get(default.tenant_id, default.agent_id).status == "active"
+    assert AgentControlService(work_store).get(work.tenant_id, work.agent_id).status == "paused"
+
+    code, missing = _call(cfg, "GET", f"{root}/overview", query={"profile": "missing"})
+    assert code == 404 and missing["code"] == "SETTINGS_PROFILE_INVALID"
+
+
 # ---------------------------------------------------------------------------
 # Routes and auth
 # ---------------------------------------------------------------------------

@@ -80,6 +80,7 @@ export function newIdempotencyKey(action: string): string {
 }
 
 export interface BusinessFetchOptions {
+  profile?: string;
   method?: BusinessMethod;
   body?: Record<string, unknown>;
   base?: string;
@@ -100,7 +101,8 @@ export async function businessFetch<T>(
 ): Promise<T> {
   const f = opts.fetchImpl ?? fetch;
   const method: BusinessMethod = opts.method ?? "GET";
-  const url = businessUrl(path, opts.base, opts.query);
+  const query = opts.profile ? { ...opts.query, profile: opts.profile } : opts.query;
+  const url = businessUrl(path, opts.base, query);
   const headers: Record<string, string> = { Accept: "application/json" };
   const token = readToken(opts.win);
   if (token) headers["X-Qubit-Session-Token"] = token;
