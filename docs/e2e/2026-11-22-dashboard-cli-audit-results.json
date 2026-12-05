@@ -11281,5 +11281,44 @@
     },
     "remaining": "Workbench checkpoint listing and broader workspace, agent and Operations coverage remain open.",
     "completed_checklist_rows": 23
+  },
+  "workbench_native_checkpoint_reads_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 19,
+    "repair_commit": "f1ae5b7f960fd7d7cb6c92dd6bee1180a6e5e617",
+    "baseline": "Workbench checkpoint listing and diff were outside the route table. The first diff click also tried to show a dialog reference that had remained null after creation.",
+    "scope": "Real Chromium, authenticated Workbench reads, and native checkpoint manager read-back on a disposable registered workspace in the Work profile.",
+    "browser": {
+      "profile": "work",
+      "listedHttp": 200,
+      "diffHttp": 200,
+      "exactNativeCheckpoint": true,
+      "diffRendered": true,
+      "credentialRedacted": true,
+      "defaultStoreEmpty": true,
+      "shortAliasAgreed": true,
+      "nativeReadbackUnchanged": true,
+      "worktreeUnchanged": true,
+      "unauthenticatedDiffHttp": 401
+    },
+    "focused_backend_tests_passed": 26,
+    "endpoint_inventory": {
+      "total": 185,
+      "port": 127,
+      "existing": 6,
+      "gap": 52
+    },
+    "deployment": {
+      "readiness": "READY",
+      "health_path": "/api/health",
+      "http_port": 8890,
+      "workbench_http": 200,
+      "checkpoint_unauthenticated_http": 401,
+      "workbench_scripts_bytes_match": true,
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "remaining": "Workbench checkpoint restore and broader item 19 coverage remain open.",
+    "completed_checklist_rows": 23
   }
 }
