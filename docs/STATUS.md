@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Romanian and English Con Hero song masters delivered (2026-12-05).** The configured deAPI client rendered both supplied songs. The selected arrangements were edited with separately recorded character cues and three closing truck horns. The Romanian master runs 3:20 and the English master runs 2:09. Both 48 kHz stereo WAV and MP3 exports decoded end to end. Some generated sung phrasing varies from the supplied lyrics. The two music sessions and their transcription checks cost US$0.11891814.
+
 **Operations and release qualification follow-up (2026-12-05).** Thirty-eight focused tests passed across the Operations broker, approval sessions and native profile registry. The receipt restart revision passed GitHub frontend, artifact build and reproduction, installed end-to-end, dashboard end-to-end and Windows CI. The macOS job was skipped in this workflow run. The local dashboard reported READY. The checklist remains at 23 of 30. [Release qualification](https://github.com/cgraph-dev/Qubit-AIO/actions/runs/47539942176)
 
 **Con Hero song master delivered (2026-12-05).** Qubit's configured deAPI client rendered four arrangements from the supplied lyrics. The selected MiniMax-Music3 mix includes an edited closing truck horn and was exported as a three-minute 48 kHz stereo WAV and MP3. Both files decoded successfully. The four renders cost US$0.05497231.
