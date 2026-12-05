@@ -624,6 +624,46 @@ def test_workspaces_add_needs_confirmation_then_registers(env, tmp_path):
     assert check == 200, ok
 
 
+def test_workbench_checkpoint_reads_follow_workspace_and_profile(env, tmp_path, monkeypatch):
+    from voicebridge import qubit_runtime as QR
+    from voicebridge import workbench_ui_routes as WB
+
+    cfg, root, outside = env
+    home = tmp_path / "runtime"
+    monkeypatch.setenv("QUBIT_HOME", str(home))
+    named = home / "profiles" / "work"
+    named.mkdir(parents=True)
+    (named / "config.yaml").write_text("{}\n")
+    named_state = named / "voice" / "state"
+    register(Cfg(named_state), [root.parent])
+
+    QR.ensure_path()
+    from qubit_cli.web_server_profiles import _qubit_home_scope
+    from tools.checkpoint_manager import CheckpointManager
+
+    manager = CheckpointManager(enabled=True)
+    with _qubit_home_scope(named):
+        assert manager.ensure_checkpoint(str(root), "Named workspace fixture")
+        seed = manager.list_checkpoints(str(root))[0]["hash"]
+    (root / "a.txt").write_text("Updated checkpoint fixture\nAPI_KEY=private-checkpoint-fixture\n")
+
+    def call(sub="rollback/list", path=root, profile="work", **query):
+        return WB.h_wb_gateway(cfg, {"workspace": str(path), "profile": profile, **query},
+                               {}, {"sub": sub, "method": "GET"})
+
+    status, listed = call()
+    assert status == 200 and [row["id"] for row in listed["checkpoints"]] == [seed]
+    assert listed["checkpoints"][0]["message"] == "Named workspace fixture"
+    assert call(profile="")[1]["checkpoints"] == []
+    assert call(path=outside)[0] == 403
+    assert call("rollback/diff", path=root.parent, checkpoint=seed)[0] == 404
+    status, preview = call("rollback/diff", checkpoint=seed)
+    assert status == 200 and preview["total_changes"] == 1
+    assert "Updated checkpoint fixture" in preview["diff"]
+    assert "private-checkpoint-fixture" not in preview["diff"]
+    assert (root / "a.txt").read_text().startswith("Updated checkpoint fixture")
+
+
 def test_workspaces_add_refuses_a_missing_directory(env, tmp_path):
     cfg, _root, _outside = env
     status, payload = workspace_family.add(

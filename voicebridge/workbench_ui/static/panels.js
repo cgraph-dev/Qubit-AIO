@@ -14747,8 +14747,11 @@ switchSettingsSection=function(name, opts){
 async function _loadCheckpoints(workspace){
   const container=$('checkpointListContainer');
   if(!container) return;
+  const isCurrent=()=>_currentWorkspaceDetail?.path===workspace;
+  container.textContent=t('checkpoint_loading');
   try{
     const data=await api(`/api/rollback/list?workspace=${encodeURIComponent(workspace)}`);
+    if(!isCurrent()) return;
     const checkpoints=data.checkpoints||[];
     if(!checkpoints.length){
       container.innerHTML=`<div style="color:var(--muted);font-size:12px;padding:8px 0">${esc(t('checkpoint_empty'))}</div>`;
@@ -14774,7 +14777,7 @@ async function _loadCheckpoints(workspace){
             <button class="panel-head-btn" title="${esc(t('checkpoint_view_diff'))}" onclick="event.stopPropagation();_viewCheckpointDiff(${jsArg(workspace)},${jsArg(ck.id)})">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
             </button>
-            <button class="panel-head-btn" title="${esc(t('checkpoint_restore'))}" onclick="event.stopPropagation();_restoreCheckpoint(${jsArg(workspace)},${jsArg(ck.id)},${jsArg(msg)})">
+            <button class="panel-head-btn" title="${esc(t('checkpoint_restore'))}" disabled>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
             </button>
           </div>
@@ -14782,12 +14785,13 @@ async function _loadCheckpoints(workspace){
     }
     container.innerHTML=html;
   }catch(e){
+    if(!isCurrent()) return;
     container.innerHTML=`<div style="color:var(--error,#f87171);font-size:12px;padding:8px 0">${esc(t('checkpoint_error'))}: ${esc(e.message)}</div>`;
   }
 }
 
 async function _viewCheckpointDiff(workspace,checkpoint){
-  const modal=document.getElementById('checkpointDiffModal');
+  let modal=document.getElementById('checkpointDiffModal');
   if(!modal){
     const m=document.createElement('div');
     m.id='checkpointDiffModal';
@@ -14804,6 +14808,7 @@ async function _viewCheckpointDiff(workspace,checkpoint){
       </div>`;
     m.onclick=(e)=>{if(e.target===m) m.style.display='none';};
     document.body.appendChild(m);
+    modal=m;
   }
   modal.style.display='flex';
   $('checkpointDiffModalTitle').textContent=t('checkpoint_diff_title');
