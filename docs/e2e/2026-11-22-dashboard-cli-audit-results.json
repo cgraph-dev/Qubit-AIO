@@ -11045,5 +11045,42 @@
       "local_source_head": "0065ef0997f4b6e873f678e41875eb174b90d42b"
     },
     "checklist": "23 of 30 complete. Named host and shared guest ownership have fixture evidence. Other Office actions and real multi-host service lifecycle coverage remain open."
+  },
+  "dashboard_pairing_profile_and_approval_2026_12_05": {
+    "date": "2026-12-05",
+    "fix_commit": "fd48327cd7ce7cae1b2efa833f8c66ca33dc9fe2",
+    "checklist_row": 18,
+    "baseline": "The Pairing page sent a profile selector, but the compat handlers listed and changed the listener store. An approval was tied to the action name without a profile or request target.",
+    "scope": "Real Chromium Pairing page and authenticated loopback handlers. The native CLI created four disposable requests across default, work and sibling.",
+    "chromium_cli_and_http": {
+      "browser_approve": true,
+      "browser_clear": true,
+      "browser_revoke": true,
+      "sibling_visible_in_chromium": true,
+      "cli_http_agreement": true,
+      "masked_roster": true,
+      "grant_scope": [
+        "chat"
+      ],
+      "grant_revoked": true,
+      "default_untouched": true,
+      "sibling_untouched": true
+    },
+    "approval_regression": {
+      "wrong_request_refused": true,
+      "wrong_profile_refused": true,
+      "replay_refused": true,
+      "stale_clear_refused": true
+    },
+    "focused_backend_tests_passed": 29,
+    "deployment": {
+      "port": 8890,
+      "health_http": 200,
+      "pairing_page_http": 200,
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true,
+      "local_source_head": "75256b0836a385375aac8b4f6fa72527387f22e6"
+    },
+    "checklist": "23 of 30 complete. Pairing has named-profile lifecycle, scope, redaction and exact approval evidence. Live channel and physical device checks remain open."
   }
 }
