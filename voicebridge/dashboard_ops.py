@@ -1162,8 +1162,14 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
                 return 409, {"ok": False, "code": "KANBAN_RECONFIRM_IN_FORM",
                              "detail": "Open the board and confirm this change from the form."}
             tid = str(staged.pop("task_id", "") or "")
+            profile = str(staged.pop("profile", "") or "")
             handler = getattr(HC, kanban_handlers[action])
-            return handler(cfg, {}, {**staged, "confirm": True}, {"task_id": tid})
+            query = {"profile": profile} if profile else {}
+            try:
+                with HC._kanban_profile_scope(cfg, profile) as scoped:
+                    return handler(scoped, query, {**staged, "confirm": True}, {"task_id": tid})
+            except Exception as exc:
+                return HC._settings_profile_error(exc)
         return _run
     if action == "workspaces.reorder":
         def _run(cfg: Any, payload: Dict[str, Any]) -> Any:
