@@ -2146,6 +2146,17 @@ def h_wb_gateway(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         params["action"] = sub.split("/")[-1]
     if handler is h_wb_terminal:
         params["action"] = sub.split("/")[-1]
+    profile = str(q.get("profile") or "")
+    if profile:
+        from .workbench_ui import workspace_family
+
+        if sub in workspace_family.PROFILE_ROUTES:
+            from . import qubit_compat as HC
+
+            try:
+                cfg = workspace_family.profile_config(cfg, profile)
+            except Exception as exc:
+                return HC._settings_profile_error(exc)
     return handler(cfg, q, b, params)
 
 
