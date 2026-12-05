@@ -11555,5 +11555,48 @@
     },
     "remaining": "Broader Operations coverage and agent management remain open.",
     "completed_checklist_rows": 23
+  },
+  "agents_open_profile_and_model_controls_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 19,
+    "repair_commit": "47f36f1930cd7274bbb9e9e573697e631a89ae03",
+    "baseline": "The Agents page claimed that separate agent management lived in desktop. Its gateway endpoints return an operator-required response.",
+    "scope": "Compiled dashboard in Chromium with Work and Default fixture profiles and a loopback model catalog.",
+    "browser": {
+      "modelSettingsRetainedWork": true,
+      "confirmedWorkModel": true,
+      "rosterUpdated": true,
+      "persistedAfterReload": true,
+      "profilesRetainedWork": true,
+      "profilesShowSavedModel": true
+    },
+    "independent_readback": {
+      "default": [
+        "default-fixture-model",
+        "openai"
+      ],
+      "work": [
+        "fixture/beta",
+        "custom:fixture"
+      ]
+    },
+    "focused_backend_tests_passed": 19,
+    "focused_frontend_tests_passed": 13,
+    "dashboard_typecheck_passed": true,
+    "deployment": {
+      "local_source_head": "2462422b28b5f7152423c6e0c5ac8fa3a27241e0",
+      "port": 8890,
+      "health_http": 200,
+      "agents_http": 200,
+      "dashboard_build_bytes_match": true,
+      "agents_chunk_bytes_match": true,
+      "readiness": "READY",
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true,
+      "models_route_http": 200,
+      "models_chunk_bytes_match": true
+    },
+    "remaining": "Separate agent create, update and delete still require a multi-agent authority. Broader Operations coverage remains open.",
+    "completed_checklist_rows": 23
   }
 }
