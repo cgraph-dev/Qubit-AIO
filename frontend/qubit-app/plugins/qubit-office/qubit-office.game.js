@@ -198393,6 +198393,11 @@ html body .ui-root .ui-deliv-card:active {
 				load.kind === "ready" ? load.tenantId : ""
 			]);
 			const selected = detail?.agent ?? (load.kind === "ready" ? load.agents.find((a) => a.agent_id === selectedId) ?? null : null);
+			const agentOptions = {
+				base: props.base,
+				fetchImpl: props.fetchImpl,
+				query: { tenant_id: selected?.tenant_id }
+			};
 			const refresh = async () => {
 				if (!selectedId || load.kind !== "ready") return;
 				const next = await fetchAgent(selectedId, { tenant_id: load.tenantId }, {
@@ -198465,10 +198470,8 @@ html body .ui-root .ui-deliv-card:active {
 				setBusy("Save");
 				try {
 					await updateAgent(selected.agent_id, changes, {
-						base: props.base,
-						fetchImpl: props.fetchImpl,
-						expectedRevision: draft.revision,
-						query: { tenant_id: load.kind === "ready" ? load.tenantId : void 0 }
+						...agentOptions,
+						expectedRevision: draft.revision
 					});
 					await refresh();
 					setEditing(false);
@@ -198531,11 +198534,7 @@ html body .ui-root .ui-deliv-card:active {
 					body.spend_minor = Math.round(amount * 100);
 				}
 				try {
-					const result = await previewAgentTurn(selected.agent_id, body, {
-						base: props.base,
-						fetchImpl: props.fetchImpl,
-						query: { tenant_id: load.kind === "ready" ? load.tenantId : void 0 }
-					});
+					const result = await previewAgentTurn(selected.agent_id, body, agentOptions);
 					setPreviewPlan(result.plan);
 				} catch (exc) {
 					setPreviewError(errText$1(exc));
@@ -198983,10 +198982,7 @@ html body .ui-root .ui-deliv-card:active {
 						className: "office-game__btn",
 						"data-testid": "agent-control-pause",
 						disabled: lock,
-						onClick: () => run("Pause", () => pauseAgent(selected.agent_id, {
-							base: props.base,
-							fetchImpl: props.fetchImpl
-						}))
+						onClick: () => run("Pause", () => pauseAgent(selected.agent_id, agentOptions))
 					}, "Pause"));
 					if (canResume(selected)) buttons.push(sakugaButton(R, {
 						key: "resume",
@@ -198994,10 +198990,7 @@ html body .ui-root .ui-deliv-card:active {
 						className: "office-game__btn",
 						"data-testid": "agent-control-resume",
 						disabled: lock,
-						onClick: () => run("Resume", () => resumeAgent(selected.agent_id, {
-							base: props.base,
-							fetchImpl: props.fetchImpl
-						}))
+						onClick: () => run("Resume", () => resumeAgent(selected.agent_id, agentOptions))
 					}, "Resume"));
 					buttons.push(sakugaButton(R, {
 						key: "stop",
@@ -199005,10 +198998,7 @@ html body .ui-root .ui-deliv-card:active {
 						className: "office-game__btn",
 						"data-testid": "agent-control-stop",
 						disabled: lock,
-						onClick: () => run("Stop", () => stopAgent(selected.agent_id, {}, {
-							base: props.base,
-							fetchImpl: props.fetchImpl
-						}))
+						onClick: () => run("Stop", () => stopAgent(selected.agent_id, {}, agentOptions))
 					}, "Stop turn"));
 					buttons.push(sakugaButton(R, {
 						key: "takeover",
@@ -199016,10 +199006,7 @@ html body .ui-root .ui-deliv-card:active {
 						className: "office-game__btn",
 						"data-testid": "agent-control-takeover",
 						disabled: lock,
-						onClick: () => run("Takeover", () => takeoverAgent(selected.agent_id, {
-							base: props.base,
-							fetchImpl: props.fetchImpl
-						}))
+						onClick: () => run("Takeover", () => takeoverAgent(selected.agent_id, agentOptions))
 					}, "Take over"));
 					if (canRevoke(selected)) buttons.push(sakugaButton(R, {
 						key: "revoke",
@@ -199027,10 +199014,7 @@ html body .ui-root .ui-deliv-card:active {
 						className: "office-game__btn agent-control__danger",
 						"data-testid": "agent-control-revoke",
 						disabled: lock,
-						onClick: () => run("Revoke", () => revokeAgent(selected.agent_id, void 0, {
-							base: props.base,
-							fetchImpl: props.fetchImpl
-						}))
+						onClick: () => run("Revoke", () => revokeAgent(selected.agent_id, void 0, agentOptions))
 					}, "Revoke all scopes"));
 					if (canArchive(selected)) buttons.push(sakugaButton(R, {
 						key: "archive",
@@ -199038,10 +199022,7 @@ html body .ui-root .ui-deliv-card:active {
 						className: "office-game__btn agent-control__danger",
 						"data-testid": "agent-control-archive",
 						disabled: lock,
-						onClick: () => run("Archive", () => archiveAgent(selected.agent_id, {
-							base: props.base,
-							fetchImpl: props.fetchImpl
-						}))
+						onClick: () => run("Archive", () => archiveAgent(selected.agent_id, agentOptions))
 					}, "Archive"));
 				}
 				children.push(R.createElement("div", {
@@ -199056,20 +199037,19 @@ html body .ui-root .ui-deliv-card:active {
 				"data-testid": "agent-control-busy",
 				role: "status"
 			}, `${busy}…`));
-			if (selectedId) {
-				children.push(section$1(R, "Character Studio", "character-studio", [R.createElement(CharacterStudio, {
-					key: "studio",
-					initialProfile: { agent_id: selectedId },
-					base: props.base,
-					fetchImpl: props.fetchImpl
-				})]));
-				children.push(section$1(R, "Effective state", "effective", [R.createElement(EffectiveStatePanel, {
-					key: "effective",
-					agentId: selectedId,
-					base: props.base,
-					fetchImpl: props.fetchImpl
-				})]));
-			}
+			if (selectedId) children.push(section$1(R, "Character Studio", "character-studio", [R.createElement(CharacterStudio, {
+				key: "studio",
+				initialProfile: { agent_id: selectedId },
+				base: props.base,
+				fetchImpl: props.fetchImpl
+			})]));
+			if (selected) children.push(section$1(R, "Effective state", "effective", [R.createElement(EffectiveStatePanel, {
+				key: `effective:${selected.tenant_id}:${selected.agent_id}:${selected.revision}`,
+				agentId: selected.agent_id,
+				tenantId: selected.tenant_id,
+				base: props.base,
+				fetchImpl: props.fetchImpl
+			})]));
 			if (actionError) children.push(R.createElement("div", {
 				key: "error",
 				className: "agent-control__state agent-control__state--error",

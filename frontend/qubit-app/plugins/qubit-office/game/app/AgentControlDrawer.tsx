@@ -224,6 +224,11 @@ export function createAgentControlDrawer(
       ?? (load.kind === "ready"
         ? load.agents.find((a) => a.agent_id === selectedId) ?? null
         : null);
+    const agentOptions = {
+      base: props.base,
+      fetchImpl: props.fetchImpl,
+      query: { tenant_id: selected?.tenant_id },
+    };
 
     const refresh = async () => {
       if (!selectedId || load.kind !== "ready") return;
@@ -302,9 +307,7 @@ export function createAgentControlDrawer(
       setBusy("Save");
       try {
         await updateAgent(selected.agent_id, changes, {
-          base: props.base, fetchImpl: props.fetchImpl,
-          expectedRevision: draft.revision,
-          query: { tenant_id: load.kind === "ready" ? load.tenantId : undefined },
+          ...agentOptions, expectedRevision: draft.revision,
         });
         // Re-read the record and its audit trail so the panel shows the store's
         // answer (new revision, scopes, budgets and the agent.update event).
@@ -375,11 +378,7 @@ export function createAgentControlDrawer(
         body.spend_minor = Math.round(amount * 100);
       }
       try {
-        const result = await previewAgentTurn(selected.agent_id, body, {
-          base: props.base, fetchImpl: props.fetchImpl,
-          query: { tenant_id: load.kind === "ready"
-            ? load.tenantId : undefined },
-        });
+        const result = await previewAgentTurn(selected.agent_id, body, agentOptions);
         setPreviewPlan(result.plan);
       } catch (exc) {
         setPreviewError(errText(exc));
@@ -858,8 +857,7 @@ export function createAgentControlDrawer(
             key: "pause", type: "button", className: "office-game__btn",
             "data-testid": "agent-control-pause",
             disabled: lock,
-            onClick: () => run("Pause", () => pauseAgent(selected.agent_id, {
-              base: props.base, fetchImpl: props.fetchImpl })),
+            onClick: () => run("Pause", () => pauseAgent(selected.agent_id, agentOptions)),
           }, "Pause"));
         }
         if (canResume(selected)) {
@@ -867,23 +865,20 @@ export function createAgentControlDrawer(
             key: "resume", type: "button", className: "office-game__btn",
             "data-testid": "agent-control-resume",
             disabled: lock,
-            onClick: () => run("Resume", () => resumeAgent(selected.agent_id, {
-              base: props.base, fetchImpl: props.fetchImpl })),
+            onClick: () => run("Resume", () => resumeAgent(selected.agent_id, agentOptions)),
           }, "Resume"));
         }
         buttons.push(sakugaButton(R, {
           key: "stop", type: "button", className: "office-game__btn",
           "data-testid": "agent-control-stop",
           disabled: lock,
-          onClick: () => run("Stop", () => stopAgent(selected.agent_id, {}, {
-            base: props.base, fetchImpl: props.fetchImpl })),
+          onClick: () => run("Stop", () => stopAgent(selected.agent_id, {}, agentOptions)),
         }, "Stop turn"));
         buttons.push(sakugaButton(R, {
           key: "takeover", type: "button", className: "office-game__btn",
           "data-testid": "agent-control-takeover",
           disabled: lock,
-          onClick: () => run("Takeover", () => takeoverAgent(selected.agent_id, {
-            base: props.base, fetchImpl: props.fetchImpl })),
+          onClick: () => run("Takeover", () => takeoverAgent(selected.agent_id, agentOptions)),
         }, "Take over"));
         if (canRevoke(selected)) {
           buttons.push(sakugaButton(R, {
@@ -891,9 +886,7 @@ export function createAgentControlDrawer(
             className: "office-game__btn agent-control__danger",
             "data-testid": "agent-control-revoke",
             disabled: lock,
-            onClick: () => run("Revoke", () => revokeAgent(
-              selected.agent_id, undefined, {
-                base: props.base, fetchImpl: props.fetchImpl })),
+            onClick: () => run("Revoke", () => revokeAgent(selected.agent_id, undefined, agentOptions)),
           }, "Revoke all scopes"));
         }
         if (canArchive(selected)) {
@@ -902,9 +895,7 @@ export function createAgentControlDrawer(
             className: "office-game__btn agent-control__danger",
             "data-testid": "agent-control-archive",
             disabled: lock,
-            onClick: () => run("Archive", () => archiveAgent(
-              selected.agent_id, {
-                base: props.base, fetchImpl: props.fetchImpl })),
+            onClick: () => run("Archive", () => archiveAgent(selected.agent_id, agentOptions)),
           }, "Archive"));
         }
       }
@@ -929,9 +920,12 @@ export function createAgentControlDrawer(
           fetchImpl: props.fetchImpl,
         }),
       ]));
+    }
+    if (selected) {
       children.push(section(R, "Effective state", "effective", [
         R.createElement(EffectiveStatePanel, {
-          key: "effective", agentId: selectedId,
+          key: `effective:${selected.tenant_id}:${selected.agent_id}:${selected.revision}`,
+          agentId: selected.agent_id, tenantId: selected.tenant_id,
           base: props.base, fetchImpl: props.fetchImpl,
         }),
       ]));
