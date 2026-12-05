@@ -29,6 +29,7 @@ import {
 } from "./agent-control";
 
 export interface AgentControlDrawerProps {
+  profile?: string;
   seat?: AgentSeat | null;
   base?: string;
   fetchImpl?: typeof fetch;
@@ -134,6 +135,7 @@ export function createAgentControlDrawer(
         : new AbortController();
       const opts = {
         base: props.base, fetchImpl: props.fetchImpl, signal: ctl?.signal,
+        profile: props.profile,
       };
       (async () => {
         try {
@@ -187,7 +189,7 @@ export function createAgentControlDrawer(
       })();
       return () => { live = false; ctl?.abort(); };
       // The seat identity and the host seam are the effect's dependencies.
-    }, [props.base, props.fetchImpl, seatSlug, seatName]);
+    }, [props.base, props.fetchImpl, props.profile, seatSlug, seatName]);
 
     // Read the selected agent's full record (including its audit trail).
     useEffect(() => {
@@ -209,6 +211,7 @@ export function createAgentControlDrawer(
         try {
           const next = await fetchAgent(selectedId, { tenant_id: load.tenantId }, {
             base: props.base, fetchImpl: props.fetchImpl, signal: ctl?.signal,
+            profile: props.profile,
           });
           if (live) setDetail(next);
         } catch (exc) {
@@ -217,7 +220,7 @@ export function createAgentControlDrawer(
         }
       })();
       return () => { live = false; ctl?.abort(); };
-    }, [selectedId, load.kind, props.base, props.fetchImpl,
+    }, [selectedId, load.kind, props.base, props.fetchImpl, props.profile,
         load.kind === "ready" ? load.tenantId : ""]);
 
     const selected = detail?.agent
@@ -227,13 +230,14 @@ export function createAgentControlDrawer(
     const agentOptions = {
       base: props.base,
       fetchImpl: props.fetchImpl,
+      profile: props.profile,
       query: { tenant_id: selected?.tenant_id },
     };
 
     const refresh = async () => {
       if (!selectedId || load.kind !== "ready") return;
       const next = await fetchAgent(selectedId, { tenant_id: load.tenantId }, {
-        base: props.base, fetchImpl: props.fetchImpl,
+        base: props.base, fetchImpl: props.fetchImpl, profile: props.profile,
       });
       setDetail(next);
     };
@@ -925,7 +929,7 @@ export function createAgentControlDrawer(
       children.push(section(R, "Effective state", "effective", [
         R.createElement(EffectiveStatePanel, {
           key: `effective:${selected.tenant_id}:${selected.agent_id}:${selected.revision}`,
-          agentId: selected.agent_id, tenantId: selected.tenant_id,
+          agentId: selected.agent_id, tenantId: selected.tenant_id, profile: props.profile,
           base: props.base, fetchImpl: props.fetchImpl,
         }),
       ]));

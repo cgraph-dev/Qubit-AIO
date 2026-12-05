@@ -195677,7 +195677,11 @@ html body .ui-root .ui-deliv-card:active {
 	async function businessFetch(path, opts = {}) {
 		const f = opts.fetchImpl ?? fetch;
 		const method = opts.method ?? "GET";
-		const url = businessUrl(path, opts.base, opts.query);
+		const query = opts.profile ? {
+			...opts.query,
+			profile: opts.profile
+		} : opts.query;
+		const url = businessUrl(path, opts.base, query);
 		const headers = { Accept: "application/json" };
 		const token = readToken(opts.win);
 		if (token) headers["X-Qubit-Session-Token"] = token;
@@ -196655,6 +196659,7 @@ html body .ui-root .ui-deliv-card:active {
 				base: opts.base,
 				fetchImpl: opts.fetchImpl,
 				signal: opts.signal,
+				profile: opts.profile,
 				query: opts.tenantId ? { tenant_id: opts.tenantId } : void 0
 			});
 			if (!body || !body.projection) return {
@@ -196716,6 +196721,7 @@ html body .ui-root .ui-deliv-card:active {
 					base: props.base,
 					fetchImpl: props.fetchImpl,
 					tenantId: props.tenantId,
+					profile: props.profile,
 					signal: ctl?.signal
 				}).then((next) => {
 					if (live) setRead(next);
@@ -196728,7 +196734,8 @@ html body .ui-root .ui-deliv-card:active {
 				props.agentId,
 				props.base,
 				props.fetchImpl,
-				props.tenantId
+				props.tenantId,
+				props.profile
 			]);
 			if (read.kind === "loading") return R.createElement("div", {
 				className: "agent-control__state",
@@ -198292,7 +198299,8 @@ html body .ui-root .ui-deliv-card:active {
 				const opts = {
 					base: props.base,
 					fetchImpl: props.fetchImpl,
-					signal: ctl?.signal
+					signal: ctl?.signal,
+					profile: props.profile
 				};
 				(async () => {
 					try {
@@ -198353,6 +198361,7 @@ html body .ui-root .ui-deliv-card:active {
 			}, [
 				props.base,
 				props.fetchImpl,
+				props.profile,
 				seatSlug,
 				seatName
 			]);
@@ -198373,7 +198382,8 @@ html body .ui-root .ui-deliv-card:active {
 						const next = await fetchAgent(selectedId, { tenant_id: load.tenantId }, {
 							base: props.base,
 							fetchImpl: props.fetchImpl,
-							signal: ctl?.signal
+							signal: ctl?.signal,
+							profile: props.profile
 						});
 						if (live) setDetail(next);
 					} catch (exc) {
@@ -198390,19 +198400,22 @@ html body .ui-root .ui-deliv-card:active {
 				load.kind,
 				props.base,
 				props.fetchImpl,
+				props.profile,
 				load.kind === "ready" ? load.tenantId : ""
 			]);
 			const selected = detail?.agent ?? (load.kind === "ready" ? load.agents.find((a) => a.agent_id === selectedId) ?? null : null);
 			const agentOptions = {
 				base: props.base,
 				fetchImpl: props.fetchImpl,
+				profile: props.profile,
 				query: { tenant_id: selected?.tenant_id }
 			};
 			const refresh = async () => {
 				if (!selectedId || load.kind !== "ready") return;
 				const next = await fetchAgent(selectedId, { tenant_id: load.tenantId }, {
 					base: props.base,
-					fetchImpl: props.fetchImpl
+					fetchImpl: props.fetchImpl,
+					profile: props.profile
 				});
 				setDetail(next);
 			};
@@ -199047,6 +199060,7 @@ html body .ui-root .ui-deliv-card:active {
 				key: `effective:${selected.tenant_id}:${selected.agent_id}:${selected.revision}`,
 				agentId: selected.agent_id,
 				tenantId: selected.tenant_id,
+				profile: props.profile,
 				base: props.base,
 				fetchImpl: props.fetchImpl
 			})]));
@@ -212543,9 +212557,10 @@ html body .ui-root .ui-deliv-card:active {
 				role: "region",
 				"aria-label": "Agent controls"
 			}, [R.createElement(AgentControlDrawer, {
-				key: "body",
+				key: props.profile ?? "",
 				base: props.base,
 				seat: controlSeat,
+				profile: props.profile,
 				onClose: () => setControlSeat(null)
 			})]));
 			if (approvalsOpen) children.push(R.createElement("div", {
@@ -212919,7 +212934,7 @@ html body .ui-root .ui-deliv-card:active {
 	*/
 	function createOfficeWithSeatRouting(R, H) {
 		const OfficeApp = createOfficeApp(R, H);
-		return function OfficeWithSeatRouting() {
+		return function OfficeWithSeatRouting({ profile } = {}) {
 			const [seats, setSeats] = H.useState([]);
 			const [seatId, setSeatId] = H.useState(null);
 			const [seatError, setSeatError] = H.useState("");
@@ -212974,6 +212989,7 @@ html body .ui-root .ui-deliv-card:active {
 				return () => adapter.dispose();
 			}, []);
 			return R.createElement(OfficeApp, {
+				profile,
 				seats,
 				seatAgentId: seatId ?? void 0,
 				seatLabel: seatId === null ? void 0 : seats.find((s) => s.agent_id === seatId)?.slug,

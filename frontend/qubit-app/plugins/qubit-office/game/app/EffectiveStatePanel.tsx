@@ -27,6 +27,7 @@ export interface EffectiveStatePanelProps {
   base?: string;
   fetchImpl?: typeof fetch;
   tenantId?: string;
+  profile?: string;
 }
 
 export function createEffectiveStatePanel(
@@ -48,6 +49,7 @@ export function createEffectiveStatePanel(
         base: props.base,
         fetchImpl: props.fetchImpl,
         tenantId: props.tenantId,
+        profile: props.profile,
         signal: ctl?.signal,
       }).then((next) => {
         if (live) setRead(next);
@@ -56,7 +58,7 @@ export function createEffectiveStatePanel(
         live = false;
         ctl?.abort();
       };
-    }, [props.agentId, props.base, props.fetchImpl, props.tenantId]);
+    }, [props.agentId, props.base, props.fetchImpl, props.tenantId, props.profile]);
 
     if (read.kind === "loading") {
       return R.createElement("div", {
