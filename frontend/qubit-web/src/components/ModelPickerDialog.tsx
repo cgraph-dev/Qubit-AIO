@@ -506,10 +506,10 @@ export function ModelPickerDialog(props: Props) {
       </div>
       <ConfirmDialog
         open={!!pendingConfirm}
-        title="Expensive Model Warning"
+        title="Confirm model change"
         description={pendingConfirm?.message}
         destructive
-        confirmLabel="Switch anyway"
+        confirmLabel="Switch model"
         cancelLabel="Cancel"
         loading={applying}
         onCancel={() => setPendingConfirm(null)}

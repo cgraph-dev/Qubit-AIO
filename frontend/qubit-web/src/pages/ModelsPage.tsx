@@ -365,10 +365,10 @@ function UseAsMenu({
       )}
       <ConfirmDialog
         open={!!pendingConfirm}
-        title="Expensive Model Warning"
+        title="Confirm model change"
         description={pendingConfirm?.message}
         destructive
-        confirmLabel="Switch anyway"
+        confirmLabel="Switch model"
         cancelLabel="Cancel"
         loading={busy}
         onCancel={() => setPendingConfirm(null)}
