@@ -11013,5 +11013,37 @@
       "sibling_untouched": true
     },
     "checklist": "23 of 30 complete. Profile lifecycle has fixture evidence. Gateway service ownership and remaining Office action coverage are open."
+  },
+  "named_gateway_host_service_ownership_2026_12_05": {
+    "date": "2026-12-05",
+    "fix_commit": "8e452182f9fda742f05de2e2ab446a7518f8fcc2",
+    "checklist_row": 19,
+    "baseline": "When a named profile launched the multiplexer, the default listener took the default unit path and the named host was treated as a shared guest.",
+    "scope": "Real Chromium System page and authenticated loopback handlers. The disposable fixture used a live rendezvous record and lock with a simulated service manager.",
+    "chromium_and_http": {
+      "hostHttp": 200,
+      "hostPid": 3135733,
+      "hostUnit": "qubit-gateway-audit-host.service",
+      "defaultControlsDisabled": true,
+      "namedHostControlsEnabled": true,
+      "confirmationHttp": 409,
+      "confirmationDeclined": true,
+      "explicitDefaultControlsDisabled": true,
+      "readback_matches_rendezvous": true,
+      "cancelled_spawn_count": 0,
+      "guest_restart_http": 503,
+      "owner_restart_http": 200,
+      "fixture_command_targets_owner": true
+    },
+    "focused_backend_tests_passed": 21,
+    "deployment": {
+      "port": 8890,
+      "health_http": 200,
+      "system_page_http": 200,
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true,
+      "local_source_head": "0065ef0997f4b6e873f678e41875eb174b90d42b"
+    },
+    "checklist": "23 of 30 complete. Named host and shared guest ownership have fixture evidence. Other Office actions and real multi-host service lifecycle coverage remain open."
   }
 }
