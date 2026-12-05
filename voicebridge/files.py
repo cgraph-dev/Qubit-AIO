@@ -92,7 +92,11 @@ def _fallback_root(cfg: Any) -> Optional[Path]:
     dashboard falls back to the backend's working directory (the install
     checkout) so Files, Agent Workspace and Worktrees keep a usable root.
     An unset project never falls back: ``inspect("")`` still answers EMPTY.
+    A request scoped to another profile uses only its registered folders.
     """
+    if getattr(cfg, "scoped_profile_home", None) is not None:
+        return None
+
     try:
         from . import projects as PJ
 

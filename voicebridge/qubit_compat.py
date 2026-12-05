@@ -4486,13 +4486,13 @@ def _named_state_config(cfg: Any, home: Path) -> Any:
     state_dir = new_voice_dirs({"QUBIT_HOME": str(home)})["state"]
 
     def get(*keys: str, default: Any = None) -> Any:
-        if keys == ("permissions", "state_path"):
+        if keys in (("permissions", "state_path"), ("actions", "state_path")):
             return default
         if keys == ("power", "control_path"):
             return cfg.get(*keys, default="") or (Path(cfg.state_dir()) / "power-control.json")
         return cfg.get(*keys, default=default)
 
-    return SimpleNamespace(state_dir=lambda: state_dir, get=get)
+    return SimpleNamespace(state_dir=lambda: state_dir, get=get, scoped_profile_home=home)
 
 
 def _pending_pairing(record: Dict[str, Any], now: float) -> bool:
@@ -21362,7 +21362,7 @@ def _qubit_family_http(code: Any) -> int:
     if "BAD_PARAMS" in c or "MALFORMED" in c:
         return 400
     if ("OPERATOR_REQUIRED" in c or "OPERATOR_OWNED" in c
-            or c == "EMERGENCY_STOP"):
+            or c in {"EMERGENCY_STOP", "FILES_OUTSIDE_ROOT"}):
         return 403
     if "CONFIRM" in c:
         return 409
@@ -21565,6 +21565,9 @@ def _qubit_family_gateway_call(cfg: Any, entry: Dict[str, Any],
         result = {"result": result}
     if entry.get("family") == "devices":
         return _device_dashboard_result(cfg, str(entry["action"]), result)
+    if (entry.get("family") == "agent-workspace" and entry["action"] == "run-status"
+            and result.get("state") == "NOT_FOUND"):
+        return 404, {"ok": False, **_jsonable(result)}
     return 200, _jsonable(result)
 
 
@@ -21622,6 +21625,13 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         except Exception as exc:
             return _settings_profile_error(exc)
         params["profile"] = str(q.get("profile") or "").strip() or b.get("profile") or ""
+    elif family == "agent-workspace" and q.get("profile"):
+        try:
+            home = settings_profile_home(cfg, q)
+        except Exception as exc:
+            return _settings_profile_error(exc)
+        if home is not None:
+            scope = _named_state_config(cfg, home)
     if kind in ("mutation", "write"):
         if _estop(cfg):
             return 403, {"ok": False, "state": "UNAVAILABLE",
