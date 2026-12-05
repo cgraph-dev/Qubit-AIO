@@ -1077,6 +1077,58 @@ def test_profile_gateway_and_log_reads_over_http(tmp_path, monkeypatch):
         ui.stop()
 
 
+def test_named_gateway_host_owns_controls_for_default_listener(tmp_path, monkeypatch):
+    from voicebridge import gateway_supervisor as GS
+    from voicebridge import qubit_runtime
+
+    root = tmp_path / "runtime"
+    host = root / "profiles" / "work"
+    for home in (root, host):
+        home.mkdir(parents=True, exist_ok=True)
+        (home / "config.yaml").write_text("{}\n")
+    monkeypatch.setenv("QUBIT_HOME", str(root))
+    qubit_runtime.ensure_path()
+    from gateway import host_topology
+    from qubit_cli import web_server_gateway
+
+    topology = host_topology.HostGatewayTopology(77, ("default", "work"), "host_record", host)
+    monkeypatch.setattr(host_topology, "host_gateway_topology", lambda: topology)
+    monkeypatch.setattr(web_server_gateway, "_has_own_gateway", lambda _home: False)
+    requests = []
+
+    def fake_status(_cfg, *, unit_override="", home=None):
+        requests.append(("status", unit_override, home))
+        return {"state": "OK", "service_unit": unit_override,
+                "running": True, "available": True, "pid": 77}
+
+    def fake_control(_cfg, action, *, confirmed, actor, unit_override="", home=None):
+        requests.append((action, unit_override, home))
+        assert confirmed
+        return {"ok": True, "state": "RESTARTING"}
+
+    monkeypatch.setattr(GS, "status", fake_status)
+    monkeypatch.setattr(GS, "control", fake_control)
+    ui, port = _live(tmp_path, monkeypatch)
+    try:
+        for selected in ("", "?profile=default"):
+            status, body = _req(port, "GET", "/agent/api/gateway" + selected)
+            assert status == 200 and _json_body(body)["process"]["shared"] is True
+            assert _json_body(body)["process"]["pid"] == 77
+            status, _ = _req(port, "POST", "/agent/api/gateway/restart" + selected, {"confirm": True})
+            assert status == 503
+        assert requests == []
+        status, body = _req(port, "GET", "/agent/api/gateway?profile=work")
+        assert status == 200 and _json_body(body)["supervision"] == ""
+        status, _ = _req(port, "POST", "/agent/api/gateway/restart?profile=work", {"confirm": True})
+        assert status == 200
+        assert requests == [
+            ("status", "qubit-gateway-work.service", host),
+            ("restart", "qubit-gateway-work.service", host),
+        ]
+    finally:
+        ui.stop()
+
+
 def test_profile_mcp_and_skills_over_http(tmp_path, monkeypatch):
     import yaml
 

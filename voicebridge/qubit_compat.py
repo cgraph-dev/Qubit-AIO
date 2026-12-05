@@ -5959,25 +5959,31 @@ def h_files(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
 def _gateway_target(cfg: Any, q: Dict[str, str]) -> Tuple[Optional[Path], str, Optional[int]]:
     """Identify the profile's own service or a host gateway that serves it."""
     from . import gateway_supervisor as GS
+    from . import qubit_runtime
 
     home = settings_profile_home(cfg, q)
-    if home is None:
-        from . import qubit_runtime
-        qubit_runtime.ensure_path()
-        from qubit_constants import get_process_qubit_home, profile_name_for_home
-
-        current_home = get_process_qubit_home()
-        name = profile_name_for_home(current_home)
-        if not name or name == "default":
-            return None, "", None
-        home = current_home
+    qubit_runtime.ensure_path()
+    from gateway.host_topology import host_gateway_topology
     from gateway.status import multiplexer_liveness_for_profile
     from qubit_cli.web_server_gateway import _has_own_gateway
+    from qubit_constants import get_default_qubit_root, get_process_qubit_home, profile_name_for_home
 
-    host = multiplexer_liveness_for_profile(home)
-    if host is not None and not _has_own_gateway(home):
-        return home, "", host[0]
-    return home, GS.profile_service_unit(home), None
+    target_home = home or get_process_qubit_home()
+    host = multiplexer_liveness_for_profile(target_home)
+    if host is not None:
+        topology = host_gateway_topology()
+        # A hosted profile and the launch profile both report the host PID.
+        # Only the launch home owns that service.
+        owns_host = (
+            topology is not None and topology.pid == host[0]
+            and target_home.resolve() == (topology.home or get_default_qubit_root()).resolve()
+        )
+        if not owns_host and not _has_own_gateway(target_home):
+            return target_home, "", host[0]
+
+    if home is None and profile_name_for_home(target_home) in (None, "default"):
+        return None, "", None
+    return target_home, GS.profile_service_unit(target_home), None
 
 
 def _shared_gateway_detail() -> str:
