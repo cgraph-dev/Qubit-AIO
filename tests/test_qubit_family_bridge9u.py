@@ -991,6 +991,49 @@ def test_harness_gate_and_typed_rows(tmp_path, monkeypatch):
     assert out.get("code") == "NO_ACTIVE_PROJECT", out
 
 
+def test_agent_workspace_files_and_run_status_use_the_selected_profile(tmp_path, monkeypatch):
+    import json
+
+    from voicebridge import projects
+    from voicebridge import qubit_compat as HC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    home = tmp_path / "qubit_home" / "profiles" / "work"
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("{}\n")
+    work = HC._named_state_config(cfg, home)
+    own_root, work_root = tmp_path / "default-folder", tmp_path / "work-folder"
+    for config, folder in ((cfg, own_root), (work, work_root)):
+        folder.mkdir()
+        (folder / "shared.txt").write_text(f"{folder.name} content\n")
+        projects.create(config, folder.name, [str(folder)], confirmed=True, use=True)
+
+    listener_actions = tmp_path / "listener-actions.json"
+    cfg.data["actions"] = {"state_path": str(listener_actions)}
+    for path, state in ((listener_actions, "done"), (work.state_dir() / "actions.json", "running")):
+        path.write_text(json.dumps({"receipts": {"shared-run": {
+            "adapter": "opencode", "state": state, "action_id": "opencode.run",
+        }}}))
+    prefix = "/api/qubit/agent-workspace/"
+
+    def call(action, *, profile="work", **query):
+        return HC.dispatch(cfg, "GET", prefix + action, {"profile": profile, **query})
+
+    assert call("get", path="shared.txt")[1]["file"]["content"] == "work-folder content\n"
+    assert call("get", profile="", path="shared.txt")[1]["file"]["content"] == "default-folder content\n"
+    status, refused = call("get", path=str(own_root / "shared.txt"))
+    assert status == 403 and refused["code"] == "FILES_OUTSIDE_ROOT"
+    status, work_run = call("run-status", run_id="opencode:shared-run")
+    assert status == 200 and work_run["task"]["state"] == "running"
+    assert call("run-status", profile="", run_id="opencode:shared-run")[1]["task"]["source_state"] == "done"
+    assert call("run-status", run_id="opencode:missing")[0] == 404
+
+    work_root.rename(tmp_path / "moved-work-folder")
+    monkeypatch.chdir(own_root)
+    status, empty = call("list")
+    assert status == 200 and empty["state"] == "EMPTY" and empty["entries"] == []
+
+
 def test_dashboard_device_mint_from_approval_keeps_scopes_and_returns_only_metadata(tmp_path, monkeypatch):
     """The shared approvals path preserves scopes and returns a redacted mint receipt."""
     from voicebridge import qubit_compat as HC
