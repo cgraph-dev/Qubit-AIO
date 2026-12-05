@@ -594,6 +594,69 @@ def test_ops_status_keeps_exact_confirmed_and_cancelled_receipts(tmp_path, monke
     })[0] == 404
 
 
+def test_named_operations_scope_approvals_cards_and_receipts(tmp_path, monkeypatch):
+    from voicebridge import dashboard_ops, kanban, qubit_compat as HC
+    from voicebridge.qubit_compat_operations import operations_profile_config
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    home = tmp_path / "runtime"
+    monkeypatch.setenv("QUBIT_HOME", str(home))
+    for profile in ("work", "peer"):
+        profile_home = home / "profiles" / profile
+        profile_home.mkdir(parents=True)
+        (profile_home / "config.yaml").write_text("{}\n")
+    work = {"profile": "work"}
+    peer = {"profile": "peer"}
+    work_cfg = operations_profile_config(cfg, work)
+    default_card = kanban.create(cfg, "Default card", confirmed=True)["task"]
+    foreign = dashboard_ops.run_op(work_cfg, "kanban_create", {"title": "Voice draft"}, session="voice")
+    foreign_id = foreign["confirmation_id"]
+
+    status, catalog = HC.dispatch(cfg, "GET", "/api/ops", work)
+    assert status == 200 and {"kanban_list", "kanban_create"} <= {row["id"] for row in catalog["ops"]}
+    assert all(row["id"].startswith("kanban_") for row in catalog["ops"])
+    status, refused = HC.dispatch(cfg, "POST", "/api/ops/run", work, {"id": "proxy"})
+    assert status == 400 and refused["code"] == "OP_PROFILE_UNSUPPORTED"
+    assert HC.dispatch(cfg, "GET", "/api/ops", {"profile": "missing"})[0] == 404
+
+    def stage(title):
+        status, result = HC.dispatch(cfg, "POST", "/api/ops/run", work, {
+            "id": "kanban_create", "args": {"title": title},
+        })
+        assert status == 409, result
+        return result["confirmation_id"]
+
+    approved, cancelled = stage("Work card"), stage("Cancelled Work card")
+    listing = "/api/ops/approvals"
+    status, pending = HC.dispatch(cfg, "GET", listing, work)
+    assert status == 200 and {row["id"] for row in pending["approvals"]} == {approved, cancelled}
+    for target in ({}, peer):
+        for action in ("confirm", "cancel"):
+            status, result = HC.dispatch(cfg, "POST", f"/api/ops/{action}", target,
+                                        {"confirmation_id": approved})
+            assert status == 400, result
+    for action in ("confirm", "cancel"):
+        status, result = HC.dispatch(cfg, "POST", f"/api/ops/{action}", work,
+                                    {"confirmation_id": foreign_id})
+        assert status == 400 and result["code"] == "NO_CONFIRMATION"
+    assert HC.dispatch(cfg, "POST", "/api/ops/confirm", work, {"confirmation_id": approved})[0] == 200
+    assert HC.dispatch(cfg, "POST", "/api/ops/confirm", work, {"confirmation_id": approved})[0] == 400
+    assert HC.dispatch(cfg, "POST", "/api/ops/cancel", work, {"confirmation_id": cancelled})[0] == 200
+
+    action_status = "/api/actions/kanban_create/status"
+    for cid, expected in ((approved, "executed"), (cancelled, "cancelled")):
+        status, result = HC.dispatch(cfg, "GET", action_status, {**work, "confirmation_id": cid})
+        assert status == 200 and result["state"] == expected
+        for target in ({}, peer):
+            assert HC.dispatch(cfg, "GET", action_status, {**target, "confirmation_id": cid})[0] == 404
+
+    work_card, = kanban.list_tasks(work_cfg)["tasks"]
+    assert work_card["id"] == default_card["id"] and work_card["title"] == "Work card"
+    assert kanban.show(cfg, default_card["id"])["task"]["title"] == "Default card"
+    status, result = HC.dispatch(cfg, "POST", "/api/ops/run", work, {"id": "kanban_list"})
+    assert status == 200 and [row["title"] for row in result["result"]["tasks"]] == ["Work card"]
+
+
 def test_ops_page_branding_nav_and_accessibility(tmp_path):
     html = (REPO_ROOT / "frontend" / "ops.html").read_text(encoding="utf-8")
     assert "<title>Qubit VoiceBridge — Operations</title>" in html
