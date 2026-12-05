@@ -128,6 +128,7 @@ const PROFILE_SCOPED_PREFIXES = [
   // consults that one — approving into the global store would grant access
   // the running gateway never sees.
   "/api/pairing",
+  "/api/qubit/devices/",
 ];
 
 function withManagementProfile(url: string): string {

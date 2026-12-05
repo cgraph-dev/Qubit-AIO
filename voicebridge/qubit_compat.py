@@ -4473,7 +4473,7 @@ def _pairing_profile_config(cfg: Any, q: Dict[str, str], b: Dict[str, Any]) -> A
     if query_profile and body_profile and query_profile != body_profile:
         from fastapi import HTTPException
 
-        raise HTTPException(400, "The pairing request names two different profiles.")
+        raise HTTPException(400, "The request names two different profiles.")
     home = settings_profile_home(cfg, {"profile": query_profile or body_profile})
     if home is None:
         return cfg
@@ -4567,14 +4567,18 @@ def _pairing_error(exc: Exception) -> Tuple[int, Dict[str, Any]]:
 _PAIRING_APPROVAL_KEY = secrets.token_bytes(32)
 
 
+def _pairing_approval_proof(scope: Any, intent: Dict[str, Any]) -> str:
+    encoded = json.dumps([str(Path(scope.state_dir()).resolve()), intent], sort_keys=True).encode()
+    return hmac.digest(_PAIRING_APPROVAL_KEY, encoded, "sha256").hex()
+
+
 def _pairing_confirm(cfg: Any, scope: Any, action: str, detail: str,
                      q: Dict[str, str], b: Dict[str, Any], intent: Dict[str, Any]):
     # Binding the selected store and mutation to the approval must not expose
     # a one-time pairing code in the approval journal.
-    encoded = json.dumps([str(Path(scope.state_dir()).resolve()), intent], sort_keys=True).encode()
-    proof = hmac.digest(_PAIRING_APPROVAL_KEY, encoded, "sha256").hex()
     return _compat_confirm(cfg, f"pairing.{action}", detail, q, b,
-                           payload={"proof": proof}, match_payload=True)
+                           payload={"proof": _pairing_approval_proof(scope, intent)},
+                           match_payload=True)
 
 
 def h_pairing_mutate(fn_name: str, cfg: Any, q: Dict[str, str],
@@ -21461,6 +21465,9 @@ def _device_dashboard_result(cfg: Any, action: str,
     if action == "identity":
         identity = result["identity"]
         return _ok(**{**result, "identity": {**identity, "device_id": identity["id"]}})
+    if action == "token-rotate":
+        public = {key: value for key, value in result.items() if key not in ("token", "warning")}
+        return _ok(**public, id=result["token_id"], secret_set=bool(result.get("token")))
     return 200, result
 
 
@@ -21496,6 +21503,28 @@ def _qubit_family_gateway_call(cfg: Any, entry: Dict[str, Any],
     return 200, _jsonable(result)
 
 
+def _device_confirmation_payload(scope: Any, action: str,
+                                 params: Dict[str, Any]) -> Dict[str, Any]:
+    from .pairing import looks_like_request_id
+
+    fields = {
+        "setup-code-mint": ("label", "scopes", "account", "ttl_s", "base_url", "baseUrl"),
+        "approve": ("code", "pairingCode", "pairing_code"),
+        "enroll": ("code", "pairingCode", "pairing_code"),
+        "reject": ("codeId", "code_id", "id"),
+        "remove": ("codeId", "code_id", "id"),
+        "token-rotate": ("tokenId", "token_id", "id"),
+        "token-revoke": ("tokenId", "token_id", "id"),
+    }
+    intent = {key: params[key] for key in fields[action] if key in params}
+    profile = str(params.get("profile") or "").strip().lower()
+    if action in ("approve", "enroll") and any(
+        value and not looks_like_request_id(value) for value in intent.values()
+    ):
+        return {"profile": profile, "device_code_proof": _pairing_approval_proof(scope, intent)}
+    return {"profile": profile, **intent}
+
+
 def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                            p: Dict[str, str], http_method: str
                            ) -> Tuple[int, Dict[str, Any]]:
@@ -21520,6 +21549,14 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                      "owner": "qubit-policy",
                      "rollback": "read-only; nothing to roll back"}
     params = _qubit_family_params(entry, q, b, pid)
+    scope = cfg
+    scoped_devices = family == "devices"
+    if scoped_devices:
+        try:
+            scope = _pairing_profile_config(cfg, q, b)
+        except Exception as exc:
+            return _settings_profile_error(exc)
+        params["profile"] = str(q.get("profile") or "").strip() or b.get("profile") or ""
     if kind in ("mutation", "write"):
         if _estop(cfg):
             return 403, {"ok": False, "state": "UNAVAILABLE",
@@ -21530,10 +21567,8 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         if kind == "mutation":
             safe = {k: v for k, v in params.items()
                     if isinstance(v, (str, int, float, bool)) or v is None}
-            if family == "devices" and entry["action"] == "setup-code-mint":
-                scopes = params.get("scopes")
-                if isinstance(scopes, list) and all(isinstance(scope, str) for scope in scopes):
-                    safe["scopes"] = scopes
+            if scoped_devices:
+                safe = _device_confirmation_payload(scope, entry["action"], params)
             # An empty CALLER body cannot be replayed: `_confirm_compat_one`
             # settles by re-issuing this action with the STAGED scalars, so
             # staging with nothing creates a Confirm button guaranteed to fail
@@ -21561,7 +21596,7 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                 cfg, f"family.{family}.{entry['action']}",
                 f"family {family}/{entry['action']} requires explicit "
                 "confirmation: re-POST with {\"confirm\": true}",
-                q, b, payload=safe)
+                q, b, payload=safe, match_payload=scoped_devices)
             if guard is not None:
                 return guard
         params["confirmed"] = True
@@ -21570,7 +21605,7 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         params["requested_by"] = "dashboard:user"
     else:
         params.setdefault("requested_by", "dashboard:user")
-    return _qubit_family_gateway_call(cfg, entry, params)
+    return _qubit_family_gateway_call(scope, entry, params)
 
 
 def h_qubit_family_get(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
