@@ -10907,5 +10907,61 @@
       "dashboard_build_bytes_match": true
     },
     "checklist": "23 of 30 complete. Item 19 remains open for broader profile ownership and Office action coverage."
+  },
+  "office_agent_lifecycle_tenant_2026_12_05": {
+    "date": "2026-12-05",
+    "fix_commit": "83a81ffc0b711ed34ae1a9f358f524b028adefdd",
+    "checklist_row": 19,
+    "baseline": {
+      "implicit_tenant_http": 400,
+      "code": "BUSINESS_TENANT_REQUIRED"
+    },
+    "scope": "Real Chromium Office and authenticated loopback handlers. The disposable Business OS store contained two tenants with same-named agents.",
+    "chromium": {
+      "settlements": [
+        {
+          "action": "pause",
+          "status": "paused",
+          "http": 200,
+          "effectiveHttp": 200
+        },
+        {
+          "action": "resume",
+          "status": "active",
+          "http": 200,
+          "effectiveHttp": 200
+        }
+      ],
+      "crossTenantHttp": 404,
+      "stopHttp": 409,
+      "beforeRevision": 1,
+      "afterRevision": 3,
+      "siblingRevision": 1,
+      "siblingUntouched": true,
+      "auditActions": [
+        "agent.pause",
+        "agent.resume"
+      ],
+      "sqlite_readback_matches": true
+    },
+    "runtime_profile_probe": {
+      "profile_created": true,
+      "default_http": 200,
+      "named_http": 200,
+      "named_profile_read_same_office_agent": true
+    },
+    "focused_backend_tests_passed": 53,
+    "focused_frontend_tests_passed": 51,
+    "deployment": {
+      "local_source_head": "02aa433dba8f83c3a52eec392d6a1825672eb5a5",
+      "port": 8890,
+      "health_http": 200,
+      "office_http": 200,
+      "office_asset_bytes_match": true,
+      "dashboard_build_bytes_match": true,
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": "23 of 30 complete. Office agent lifecycle actions carry the selected tenant. Runtime profile ownership and remaining Office action coverage are open."
   }
 }
