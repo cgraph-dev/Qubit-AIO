@@ -16,6 +16,7 @@ A throwaway ``WebUI`` on an ephemeral loopback port is driven with
 """
 from __future__ import annotations
 
+import gzip
 import http.client
 import json
 import sys
@@ -109,6 +110,27 @@ def test_workbench_mounts_expose_the_public_health_probe(dashboard):
             assert resp.status == 200
             assert resp.getheader("Content-Type").startswith("application/json")
             assert json.loads(body) == canonical
+
+
+@pytest.mark.parametrize("mount", ["/qubit-workbench", "/wb"])
+def test_workbench_html_negotiates_gzip(dashboard, mount):
+    _, port = _base(dashboard)
+    with closing(http.client.HTTPConnection("127.0.0.1", port, timeout=10)) as conn:
+        resp, plain, _ = _request(conn, "GET", mount, {"Accept-Encoding": "gzip;q=0, *;q=1"})
+        assert resp.status == 200
+        assert resp.getheader("Content-Encoding") is None
+        assert resp.getheader("Cache-Control") == "no-store"
+        assert resp.getheader("Vary") == "Accept-Encoding"
+        assert f'<base href="{mount}/">'.encode() in plain
+        assert TOKEN.encode() in plain
+
+        resp, compressed, _ = _request(conn, "GET", mount, {"Accept-Encoding": "br, gzip"})
+        assert resp.status == 200
+        assert resp.getheader("Content-Encoding") == "gzip"
+        assert resp.getheader("Cache-Control") == "no-store"
+        assert resp.getheader("Vary") == "Accept-Encoding"
+        assert int(resp.getheader("Content-Length")) == len(compressed) < len(plain)
+        assert gzip.decompress(compressed) == plain
 
 
 def test_json_and_static_requests_reuse_one_connection(dashboard):
