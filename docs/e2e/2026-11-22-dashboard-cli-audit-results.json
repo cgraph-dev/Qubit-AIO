@@ -11366,5 +11366,44 @@
     },
     "remaining": "Broader workspace, agent and Operations verification remains open.",
     "completed_checklist_rows": 23
+  },
+  "agent_workspace_profile_files_and_runs_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 19,
+    "repair_commit": "d7fcc19179ecdf45c44b89018bbcdf701cc61aa7",
+    "baseline": "Agent Workspace reused the listener's project registry and run stores when the selected profile was Work. The run panel also read the wrong wire field for the run ID.",
+    "scope": "Real Chromium with native CLI-created projects and Kanban tasks in disposable default and Work profiles.",
+    "browser": {
+      "workFileScoped": true,
+      "defaultFileScoped": true,
+      "credentialRedacted": true,
+      "matchingRunIds": true,
+      "workRunState": "running",
+      "defaultRunState": "pending",
+      "profileSwitchResetPanel": true,
+      "nativeCliReadback": true
+    },
+    "regression": [
+      "a different profile's project file returns the typed root refusal",
+      "a listener actions-file override does not redirect named run reads",
+      "a missing run returns 404",
+      "a stale named project does not fall back to the listener checkout"
+    ],
+    "focused_backend_tests_passed": 44,
+    "agent_workspace_frontend_tests_passed": 7,
+    "dashboard_typecheck_passed": true,
+    "deployment": {
+      "local_source_head": "8f9956f3111aed4256f5df5ad4ed09ef2d763ce9",
+      "port": 8890,
+      "health_http": 200,
+      "agent_workspace_http": 200,
+      "dashboard_build_bytes_match": true,
+      "agent_workspace_chunk_bytes_match": true,
+      "readiness": "READY",
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "remaining": "Broader agent management and Operations coverage remain open.",
+    "completed_checklist_rows": 23
   }
 }
