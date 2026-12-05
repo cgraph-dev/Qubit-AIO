@@ -1455,6 +1455,8 @@ function SidebarNavLink({
   expanded = false,
 }: SidebarNavLinkProps) {
   const { path, label, labelKey, icon: Icon } = item;
+  const { profile } = useProfileScope();
+  const workbench = path === "/qubit-workbench";
   const [tooltipAnchor, setTooltipAnchor] = useState<HTMLElement | null>(null);
 
   const navLabel = labelKey
@@ -1480,8 +1482,8 @@ function SidebarNavLink({
       onMouseLeave={canShowTooltip ? hideTooltip : undefined}
     >
       <NavLink
-        to={path}
-        reloadDocument={path === "/qubit-workbench"}
+        to={workbench && profile ? { pathname: path, search: `?workspace_profile=${encodeURIComponent(profile)}` } : path}
+        reloadDocument={workbench}
         end={item.exactEnd ?? path === "/sessions"}
         data-stage-row="nav"
         onClick={(event) => {

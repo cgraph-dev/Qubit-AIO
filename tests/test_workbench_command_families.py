@@ -549,6 +549,60 @@ def test_workspaces_list_reports_registered_folders(env):
     assert gateway_handlers.workspaces(cfg, {}, {}, {}) == (status, payload)
 
 
+def test_workbench_registry_uses_named_profile_for_edits_and_cancellation(env, tmp_path, monkeypatch):
+    from voicebridge import qubit_compat as QC
+    from voicebridge import workbench_ui_routes as WB
+
+    cfg, root, _outside = env
+    home = tmp_path / "runtime"
+    monkeypatch.setenv("QUBIT_HOME", str(home))
+    for profile in ("work", "sibling"):
+        folder = home / "profiles" / profile
+        folder.mkdir(parents=True)
+        (folder / "config.yaml").write_text("{}\n")
+
+    def call(sub="workspaces", body=None, profile="work"):
+        return WB.h_wb_gateway(cfg, {"profile": profile}, body or {},
+                               {"sub": sub, "method": "POST" if body is not None else "GET"})
+
+    assert call()[1]["workspaces"] == []
+    assert [row["path"] for row in call(profile="")[1]["workspaces"]] == [str(root.parent)]
+    candidate = tmp_path / "registered-fixture"
+    candidate.mkdir()
+    add = {"path": str(candidate), "name": "Work registry fixture"}
+    code, staged = call("workspaces/add", add)
+    assert code == 409
+    approval = {"confirmation_id": staged["confirmation_id"]}
+    assert call("workspaces/cancel", approval, profile="sibling")[0] == 404
+    assert call("workspaces/add", {**add, **approval}, profile="")[0] == 409
+    code, result = call("workspaces/add", {**add, **approval})
+    assert code == 200 and result["added"] == str(candidate)
+    assert call(profile="sibling")[1]["workspaces"] == []
+
+    rename = {"path": str(candidate), "name": "Renamed Work fixture"}
+    code, staged = call("workspaces/rename", rename)
+    assert code == 409
+    code, result = call("workspaces/rename", {**rename, "confirmation_id": staged["confirmation_id"]})
+    assert code == 200 and result["workspaces"][0]["name"] == rename["name"]
+    code, staged = call("workspaces/remove", {"path": str(candidate)})
+    assert code == 409
+    assert call("workspaces/cancel", {"confirmation_id": staged["confirmation_id"]})[0] == 200
+    assert call()[1]["workspaces"][0]["path"] == str(candidate)
+    second = tmp_path / "second-fixture"
+    second.mkdir()
+    assert call("workspaces/add", {"path": str(second), "confirm": True})[0] == 200
+    order = [[row["slug"], row["path"]] for row in reversed(call()[1]["workspaces"])]
+    code, staged = call("workspaces/reorder", {"order": order})
+    assert code == 409
+    code, settled = QC.dispatch(cfg, "POST", "/api/ops/confirm", {}, {
+        "confirmation_id": staged["confirmation_id"],
+    })
+    assert code == 200, settled
+    assert [row["path"] for row in call()[1]["workspaces"]] == [str(second), str(candidate)]
+    assert [row["path"] for row in call(profile="")[1]["workspaces"]] == [str(root.parent)]
+    assert candidate.is_dir()
+
+
 def test_workspaces_add_needs_confirmation_then_registers(env, tmp_path):
     cfg, root, _outside = env
     # OUTSIDE the already-registered folder: registering ``work/`` would make

@@ -1175,7 +1175,15 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
         def _run(cfg: Any, payload: Dict[str, Any]) -> Any:
             from .workbench_ui import workspace_family
 
-            return workspace_family.reorder(cfg, {}, {**payload, "confirm": True}, {})
+            from . import qubit_compat as HC
+
+            staged = dict(payload)
+            profile = str(staged.pop("profile", "") or "")
+            try:
+                scope = workspace_family.profile_config(cfg, profile) if profile else cfg
+            except Exception as exc:
+                return HC._settings_profile_error(exc)
+            return workspace_family.reorder(scope, {}, {**staged, "confirm": True}, {})
         return _run
     if action.startswith("family."):
         # Every ``qubit.family.<fam>.<act>`` capability stages through

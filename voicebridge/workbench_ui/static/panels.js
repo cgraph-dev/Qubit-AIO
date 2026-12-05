@@ -6617,6 +6617,9 @@ window.addEventListener('resize',()=>{
 async function loadWorkspacesPanel(){
   const panel=$('workspacesPanel');
   if(!panel)return;
+  const profile=workspaceRegistryProfile();
+  const label=$('workspaceRegistryProfile');
+  if(label) label.textContent=profile ? `(${profile})` : '';
   const data=await loadWorkspaceList();
   renderWorkspacesPanel(data.workspaces);
 }
