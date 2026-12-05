@@ -11650,5 +11650,31 @@
       "gateway_pid_unchanged": true
     },
     "completed_checklist_rows": 23
+  },
+  "operations_keyboard_catalog_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 19,
+    "repair_commit": "f58d525ceb30b333682e9e83c3bbbc28cbabb646",
+    "browser": {
+      "searchEmpty": true,
+      "tabReachedOperation": true,
+      "enterOpenedForm": true,
+      "formFocus": true,
+      "runAndConfirmByKeyboard": true,
+      "exactApproval": true,
+      "mobileNoPageOverflow": true
+    },
+    "sqlite_readback": "The keyboard-created card was open in the Work database. The listener profile had no task database.",
+    "existing_browser_regression_passed": true,
+    "focused_backend_tests_passed": 24,
+    "deployment": {
+      "local_source_head": "873dea65321b7e2424403bccc0bb62b5a7c36541",
+      "port": 8890,
+      "operations_plugin_bytes_match": true,
+      "readiness": "READY",
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "completed_checklist_rows": 23
   }
 }
