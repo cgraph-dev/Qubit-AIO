@@ -1,4 +1,19 @@
 {
+  "signed_channel_http_restart_recheck_2026_12_06": {
+    "revision": "710cab6c1",
+    "scope": "Disposable Qubit home, two loopback WebUI listeners, synthetic Telegram envelope and environment secret reference.",
+    "cli_sender_policy_readback": "Only fixture-sender allowed",
+    "excluded_sender_http": 403,
+    "signed_delivery_http": 200,
+    "freshly_signed_replay_after_restart_http": 409,
+    "independent_receipt_count": 1,
+    "focused_pytest_passed": 24,
+    "checklist": {
+      "item_18": "open",
+      "completed_rows": 23,
+      "total_rows": 30
+    }
+  },
   "workbench_html_transfer_and_dashboard_bundle_2026_12_05": {
     "fix": "5bac9f4a9",
     "frontend_artifact": {
