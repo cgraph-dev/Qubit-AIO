@@ -4,6 +4,7 @@ from __future__ import annotations
 from functools import wraps
 import json
 import threading
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -60,6 +61,19 @@ def _profile_operation_approval(item: Any) -> bool:
     return prefix == "voice" and operation in _PROFILE_OPERATIONS and (
         (item.meta or {}).get("session") == _PROFILE_OPERATIONS_SESSION
     )
+
+
+def _named_approval_failure(journal: Any, cid: Optional[str]) -> Optional[Dict[str, Any]]:
+    from .approvals import IN_PROGRESS
+
+    item = journal.get(cid) if cid else None
+    if not _profile_operation_approval(item) or item.state != IN_PROGRESS:
+        return {"state": "failed", "code": "NO_CONFIRMATION",
+                "detail": "No matching pending approval in this profile."}
+    if item.expires_at <= time.time():
+        return {"state": "failed", "code": "APPROVAL_EXPIRED",
+                "detail": "This approval expired. Run the operation again to request a new approval."}
+    return None
 
 
 def record_action_status(cfg: Any, name: str, out: Dict[str, Any],
@@ -290,9 +304,9 @@ def ops_confirm_request(cfg: Any, body: Dict[str, Any]) -> Dict[str, Any]:
         return {"state": "failed", "code": "MALFORMED",
                 "detail": "confirmation_id required"}
     if _named_operations(cfg):
-        if not _profile_operation_approval(OPS._journal(cfg).get(cid)):
-            return {"state": "failed", "code": "NO_CONFIRMATION",
-                    "detail": "No matching approval in this profile."}
+        failure = _named_approval_failure(OPS._journal(cfg), cid)
+        if failure is not None:
+            return failure
         out = OPS.confirm_registry_op(cfg, cid, session=_PROFILE_OPERATIONS_SESSION)
     else:
         sensitive = body.get("sensitive")
@@ -314,9 +328,9 @@ def ops_cancel_request(cfg: Any, body: Dict[str, Any]) -> Dict[str, Any]:
 
     cid = str(body.get("confirmation_id", body.get("id", "")) or "") or None
     if _named_operations(cfg):
-        if not cid or not _profile_operation_approval(OPS._journal(cfg).get(cid)):
-            return {"state": "failed", "code": "NO_CONFIRMATION",
-                    "detail": "No matching approval in this profile."}
+        failure = _named_approval_failure(OPS._journal(cfg), cid)
+        if failure is not None:
+            return failure
         out = OPS.cancel_registry_op(cfg, cid, session=_PROFILE_OPERATIONS_SESSION)
     else:
         out = OPS.cancel_op(cfg, cid, actor="dashboard:user", session="dashboard")
@@ -404,7 +418,9 @@ def h_approvals_list(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     named = _named_operations(cfg)
     cache_key = _rc.cfg_key(cfg, "approvals", _rc.stamp_of(journal_path), named)
     cached = _rc.get(cache_key)
-    if cached is not None:
+    if cached is not None and all(
+        row["expires_at"] > time.time() for row in cached[1]["approvals"]
+    ):
         return cached[0], cached[1]
     try:
         journal = ApprovalJournal(journal_path, default_ttl_s=120.0)
@@ -422,9 +438,7 @@ def h_approvals_list(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         return _fail(exc)
     result = _ok(approvals=items, count=len(items))
     # The journal is append-only; its stamp invalidates the entry as soon as a
-    # confirmation is staged or settled (in this process or another). The TTL
-    # (kept just above the prewarm's live cadence so the next poll is a hit)
-    # bounds a cached pending row that expires by clock alone.
+    # confirmation is staged or settled (in this process or another).
     _rc.put(cache_key, result, _rc.ttl_seconds("approvals", 30.0))
     return result
 
