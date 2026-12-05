@@ -185,8 +185,39 @@ def test_detached_gateway_restart_requires_an_observed_transition(monkeypatch):
     assert status["running"] and status["exit_code"] is None
     live["pid"] = 43
     _, status = HC._supervision_action_status(_Cfg(), "gateway-restart")
+    assert status["running"] and status["exit_code"] is None
+    live.update(daemon_live=True, daemon_pid=42, daemon_state="running")
+    _, status = HC._supervision_action_status(_Cfg(), "gateway-restart")
+    assert status["running"] and status["exit_code"] is None
+    live.update(daemon_pid=43, daemon_state="starting")
+    _, status = HC._supervision_action_status(_Cfg(), "gateway-restart")
+    assert status["running"] and status["exit_code"] is None
+    live["daemon_state"] = "running"
+    _, status = HC._supervision_action_status(_Cfg(), "gateway-restart")
     assert not status["running"] and status["exit_code"] == 0
     live.clear()
     now += GS.CONTROL_OUTCOME_TIMEOUT_S
     _, status = HC._supervision_action_status(_Cfg(), "gateway-restart")
     assert status["exit_code"] == 1 and "GATEWAY_OUTCOME_UNVERIFIED" in "\n".join(status["lines"])
+
+
+def test_gateway_start_receipt_waits_for_native_readiness(monkeypatch, tmp_path):
+    from voicebridge import gateway_supervisor as GS
+    from voicebridge import qubit_compat as HC
+
+    record = {"state": "OK", "updated_at": HC.time.time()}
+    live = {"pid": 42, "active_state": "active", "daemon_live": False}
+    monkeypatch.setattr(GS, "control_status", lambda *args, **kwargs: record)
+    monkeypatch.setattr(GS, "status", lambda *args, **kwargs: live)
+
+    _, pending = HC._supervision_action_status(_Cfg(), "gateway-start", home=tmp_path)
+    assert pending["running"] and pending["exit_code"] is None
+    record["updated_at"] -= GS.CONTROL_OUTCOME_TIMEOUT_S + 1
+    _, timed_out = HC._supervision_action_status(_Cfg(), "gateway-start", home=tmp_path)
+    assert timed_out["exit_code"] == 1
+    assert "GATEWAY_OUTCOME_UNVERIFIED" in "\n".join(timed_out["lines"])
+
+    record["updated_at"] = HC.time.time()
+    live.update(daemon_live=True, daemon_pid=42, daemon_state="running")
+    _, complete = HC._supervision_action_status(_Cfg(), "gateway-start", home=tmp_path)
+    assert complete["state"] == "completed" and complete["exit_code"] == 0
