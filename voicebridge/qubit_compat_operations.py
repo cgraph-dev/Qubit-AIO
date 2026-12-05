@@ -1,6 +1,7 @@
 """Operations and approval requests shared by the dashboard transports."""
 from __future__ import annotations
 
+from functools import wraps
 import json
 import threading
 from pathlib import Path
@@ -16,6 +17,46 @@ _ACTION_STATUS_LOCK = threading.Lock()
 _ACTION_STATUS_CAP = 64
 _ACTION_TERMINAL_STATES = ("executed", "failed", "blocked", "cancelled",
                            "rejected")
+_PROFILE_OPERATIONS = frozenset({
+    "kanban_boards", "kanban_list", "kanban_show", "kanban_current",
+    "kanban_create", "kanban_claim", "kanban_complete", "kanban_comment",
+    "kanban_link", "kanban_unlink",
+})
+_PROFILE_OPERATIONS_SESSION = "dashboard:operations"
+
+
+def operations_profile_config(cfg: Any, query: Dict[str, str]) -> Any:
+    from .qubit_compat import _named_state_config, settings_profile_home
+
+    home = settings_profile_home(cfg, query)
+    return cfg if home is None else _named_state_config(cfg, home)
+
+
+def _profiled_operations(handler):
+    @wraps(handler)
+    def scoped(cfg, q, b, p):
+        from .qubit_compat import _settings_profile_error
+
+        try:
+            cfg = operations_profile_config(cfg, q)
+        except Exception as exc:
+            return _settings_profile_error(exc)
+        return handler(cfg, q, b, p)
+
+    return scoped
+
+
+def _named_operations(cfg: Any) -> bool:
+    return getattr(cfg, "scoped_profile_home", None) is not None
+
+
+def _profile_operation_approval(item: Any) -> bool:
+    if item is None:
+        return False
+    prefix, _, operation = str(item.capability).partition(".")
+    return prefix == "voice" and operation in _PROFILE_OPERATIONS and (
+        (item.meta or {}).get("session") == _PROFILE_OPERATIONS_SESSION
+    )
 
 
 def record_action_status(cfg: Any, name: str, out: Dict[str, Any],
@@ -149,6 +190,7 @@ def h_ops(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                                   "detail": _redact(out.get("speech", out.get("detail", "")))[:400]}
 
 
+@_profiled_operations
 def h_ops_catalog(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                   p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """Machine-readable operations catalog (same registry as CLI/voice).
@@ -160,6 +202,8 @@ def h_ops_catalog(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     from . import dashboard_ops as OPS
     try:
         ops = OPS.catalog()
+        if _named_operations(cfg):
+            ops = [op for op in ops if op["id"] in _PROFILE_OPERATIONS]
     except Exception as exc:
         return _fail(exc)
     return _ok(ops=ops, count=len(ops))
@@ -202,8 +246,13 @@ def ops_run_request(cfg: Any, body: Dict[str, Any]) -> Dict[str, Any]:
         return {"state": "failed", "code": "MALFORMED", "detail": "operation arguments must be scalar values"}
     args = {k: v for k, v in raw_args.items()
             if isinstance(v, (str, int, float, bool))}
-    out = OPS.run_op(cfg, op_id, args, actor="dashboard:user",
-                     session="dashboard")
+    session = "dashboard"
+    if _named_operations(cfg):
+        if op_id not in _PROFILE_OPERATIONS:
+            return {"state": "failed", "code": "OP_PROFILE_UNSUPPORTED",
+                    "detail": "This operation is unavailable in the selected profile."}
+        session = _PROFILE_OPERATIONS_SESSION
+    out = OPS.run_op(cfg, op_id, args, actor="dashboard:user", session=session)
     record_action_status(cfg, op_id, out)
     return out
 
@@ -237,10 +286,16 @@ def ops_confirm_request(cfg: Any, body: Dict[str, Any]) -> Dict[str, Any]:
     if not cid:
         return {"state": "failed", "code": "MALFORMED",
                 "detail": "confirmation_id required"}
-    sensitive = body.get("sensitive")
-    out = OPS.confirm_op(
-        cfg, cid, actor="dashboard:user", session="dashboard",
-        sensitive=dict(sensitive) if isinstance(sensitive, dict) else None)
+    if _named_operations(cfg):
+        if not _profile_operation_approval(OPS._journal(cfg).get(cid)):
+            return {"state": "failed", "code": "NO_CONFIRMATION",
+                    "detail": "No matching approval in this profile."}
+        out = OPS.confirm_registry_op(cfg, cid, session=_PROFILE_OPERATIONS_SESSION)
+    else:
+        sensitive = body.get("sensitive")
+        out = OPS.confirm_op(
+            cfg, cid, actor="dashboard:user", session="dashboard",
+            sensitive=dict(sensitive) if isinstance(sensitive, dict) else None)
     receipt = out.get("receipt") or {}
     if receipt.get("confirmation_id") == cid:
         op = receipt.get("entry") or receipt.get("op")
@@ -255,7 +310,13 @@ def ops_cancel_request(cfg: Any, body: Dict[str, Any]) -> Dict[str, Any]:
     from .approvals import DENIED
 
     cid = str(body.get("confirmation_id", body.get("id", "")) or "") or None
-    out = OPS.cancel_op(cfg, cid, actor="dashboard:user", session="dashboard")
+    if _named_operations(cfg):
+        if not cid or not _profile_operation_approval(OPS._journal(cfg).get(cid)):
+            return {"state": "failed", "code": "NO_CONFIRMATION",
+                    "detail": "No matching approval in this profile."}
+        out = OPS.cancel_registry_op(cfg, cid, session=_PROFILE_OPERATIONS_SESSION)
+    else:
+        out = OPS.cancel_op(cfg, cid, actor="dashboard:user", session="dashboard")
     if cid and out.get("state") == "executed":
         try:
             item = OPS._journal(cfg).get(cid)
@@ -267,6 +328,7 @@ def ops_cancel_request(cfg: Any, body: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+@_profiled_operations
 def h_ops_run(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
               p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """Run any catalog operation on the shared broker (same path as CLI/voice).
@@ -321,6 +383,7 @@ def _approval_display_meta(approval: Any) -> Dict[str, str]:
     return out
 
 
+@_profiled_operations
 def h_approvals_list(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                      p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """Pending confirmations on the SHARED journal (same records CLI
@@ -335,7 +398,8 @@ def h_approvals_list(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     """
     from .approvals import ApprovalJournal
     journal_path = Path(cfg.state_dir()) / "approvals.jsonl"
-    cache_key = _rc.cfg_key(cfg, "approvals", _rc.stamp_of(journal_path))
+    named = _named_operations(cfg)
+    cache_key = _rc.cfg_key(cfg, "approvals", _rc.stamp_of(journal_path), named)
     cached = _rc.get(cache_key)
     if cached is not None:
         return cached[0], cached[1]
@@ -343,6 +407,8 @@ def h_approvals_list(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         journal = ApprovalJournal(journal_path, default_ttl_s=120.0)
         items = []
         for a in journal.pending():
+            if named and not _profile_operation_approval(a):
+                continue
             row = {"id": a.id, "capability": str(a.capability or ""),
                    "summary": _redact(a.summary)[:300],
                    "created_at": a.created_at, "expires_at": a.expires_at,
@@ -368,10 +434,11 @@ def _confirm_payload(out: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
         "receipt": out.get("receipt")}
 
 
+@_profiled_operations
 def h_ops_confirm(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                   p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     cid = str(b.get("confirmation_id", b.get("id", "")) or "").strip()
-    if cid:
+    if cid and not _named_operations(cfg):
         # The canonical skill/toolset mutation contracts own their journal ids;
         # try them before the dashboard-ops registry so /api/ops/confirm is the
         # ONE standard settle for every staged mutation. Foreign ids return
@@ -393,6 +460,7 @@ def h_ops_confirm(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return _confirm_payload(out)
 
 
+@_profiled_operations
 def h_ops_cancel(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                  p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     return _confirm_payload(ops_cancel_request(cfg, b))
