@@ -11676,5 +11676,29 @@
       "gateway_pid_unchanged": true
     },
     "completed_checklist_rows": 23
+  },
+  "operations_receipts_across_restart_2026_12_05": {
+    "date": "2026-12-05",
+    "checklist_item": 19,
+    "repair_commit": "48ca4a7a71be262499a0effa361715b2b12a2608",
+    "http_restart_fixture": {
+      "approvedAndCancelledSurvivedRestart": true,
+      "otherProfilesAndActionsRefused": true,
+      "pendingHadNoReceipt": true,
+      "pendingConfirmedAfterRestart": true,
+      "sqliteReadback": true
+    },
+    "scope": "Exact Operations receipts read by operation and approval ID. The latest status by name remains process-local.",
+    "receipt_limit_per_profile": 64,
+    "focused_backend_tests_passed": 39,
+    "deployment": {
+      "local_source_head": "7c59deea16a56753561f88199f82bcc4a3a9ccce",
+      "port": 8890,
+      "operations_http": 200,
+      "readiness": "READY",
+      "voicebridge_restarted": true,
+      "gateway_pid_unchanged": true
+    },
+    "completed_checklist_rows": 23
   }
 }
