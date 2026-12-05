@@ -134,6 +134,35 @@ def test_approvals_cache_and_journal_transition_invalidation(cfg, monkeypatch):
     assert calls == [1, 1, 1]
 
 
+def test_approval_expires_even_when_journal_stamp_is_unchanged(cfg, monkeypatch):
+    from types import SimpleNamespace
+    from voicebridge import approvals, qubit_compat, qubit_compat_operations
+
+    home = Path(cfg.state_dir()) / "runtime/profiles/work"
+    home.mkdir(parents=True)
+    (home / "config.yaml").write_text("{}\n")
+    query = {"profile": "work"}
+    scope = qubit_compat_operations.operations_profile_config(cfg, query)
+    now = 100.0
+    clock = SimpleNamespace(time=lambda: now)
+    monkeypatch.setattr(approvals, "time", clock)
+    monkeypatch.setattr(qubit_compat_operations, "time", clock)
+    journal = approvals.ApprovalJournal(Path(scope.state_dir()) / "approvals.jsonl")
+    approval = journal.create("voice.kanban_archive", "Archive fixture card", ttl_s=2,
+                              session="dashboard:operations")
+    assert qubit_compat.h_approvals_list(cfg, query, {}, {})[1]["count"] == 1
+
+    now += 3
+    assert qubit_compat.h_approvals_list(cfg, query, {}, {})[1]["count"] == 0
+    for action in ("confirm", "cancel"):
+        status, result = qubit_compat.dispatch(
+            cfg, "POST", f"/api/ops/{action}", query, {"confirmation_id": approval.id},
+        )
+        assert status == 400 and result["code"] == "APPROVAL_EXPIRED"
+    assert qubit_compat.dispatch(cfg, "GET", "/api/actions/kanban_archive/status",
+                                 {**query, "confirmation_id": approval.id})[0] == 404
+
+
 def test_model_info_cache_and_model_set_invalidation(cfg, monkeypatch):
     from voicebridge import qubit_compat as QC
     from voicebridge import read_cache as RC

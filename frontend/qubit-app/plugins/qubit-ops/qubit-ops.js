@@ -127,15 +127,7 @@
       (sel.args || []).forEach(function (arg) {
         var v = args[arg.name];
         if (v === "" || v === undefined) return;
-        if (arg.type === "int") {
-          var n = parseInt(v, 10);
-          coerced[arg.name] = isNaN(n) ? v : n;
-        } else if (arg.type === "float") {
-          var f = parseFloat(v);
-          coerced[arg.name] = isNaN(f) ? v : f;
-        } else {
-          coerced[arg.name] = v;
-        }
+        coerced[arg.name] = v;
       });
       postJS("/api/ops/run" + suffix, {id: sel.id, args: coerced}).then(function (r) {
         setResult(r);
@@ -275,6 +267,7 @@
                   color: failed ? "#e5484d" : (awaitingConfirmation ? "inherit" : "#3fb950")}},
               awaitingConfirmation ? "Awaiting confirmation" :
                 result.status === 0 ? "Could not reach Qubit" :
+                failed && result.body.detail ? result.body.detail :
                 result.action === "cancel" && !failed ? "Cancelled" :
                 "HTTP " + result.status + " · " + (result.body.state || result.body.code || "ok")),
             awaitingConfirmation ? e("div", {style: {marginBottom: 8}},
