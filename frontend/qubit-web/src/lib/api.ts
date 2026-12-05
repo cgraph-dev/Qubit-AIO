@@ -129,6 +129,7 @@ const PROFILE_SCOPED_PREFIXES = [
   // the running gateway never sees.
   "/api/pairing",
   "/api/qubit/devices/",
+  "/api/qubit/agents",
   "/api/qubit/agent-workspace/",
   "/api/plugins/kanban/",
 ];
@@ -1012,7 +1013,8 @@ export const api = {
         route?: string;
         state?: string;
         enabled?: boolean;
-        model?: string;
+        model?: string | null;
+        provider?: string | null;
       }>;
       worker?: Record<string, unknown>;
       authority?: string;

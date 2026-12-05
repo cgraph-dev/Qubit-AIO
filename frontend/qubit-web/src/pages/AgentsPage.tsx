@@ -18,7 +18,8 @@ interface AgentRow {
   route?: string;
   state?: string;
   enabled?: boolean;
-  model?: string;
+  model?: string | null;
+  provider?: string | null;
 }
 
 export default function AgentsPage() {
@@ -57,10 +58,10 @@ export default function AgentsPage() {
             {t.app.nav?.chat ? "Agents" : "Agents"}
           </h2>
           <p className="text-xs text-text-tertiary">
-            Worker lane and runtime adapters for this Qubit runtime.
+            Agent roster for the selected profile.
           </p>
         </div>
-        <HoverTooltip content="Reload the worker lane and runtime adapters">
+        <HoverTooltip content="Reload the agent roster">
           <Button
             variant="secondary"
             onClick={load}
@@ -99,9 +100,12 @@ export default function AgentsPage() {
               {a.model ? (
                 <span className="text-text-tertiary">model: {a.model}</span>
               ) : null}
+              {a.provider ? (
+                <span className="text-text-tertiary">provider: {a.provider}</span>
+              ) : null}
               <span
                 className="ml-auto font-mono"
-                data-enabled={a.enabled !== false}
+                data-enabled={a.enabled}
               >
                 {a.state ?? "OK"}
               </span>
