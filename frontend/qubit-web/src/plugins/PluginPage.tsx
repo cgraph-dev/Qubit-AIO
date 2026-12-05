@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ComponentType } from "react";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import {
   getPluginComponent,
@@ -10,10 +10,12 @@ import { cn } from "@/lib/utils";
 import type { Translations } from "@/i18n/types";
 import { Button } from "@/sakuga/ui";
 import { ObsidianTrashDialog } from "./ObsidianTrashDialog";
+import { useProfileScope } from "@/contexts/useProfileScope";
 
 /** Renders a plugin tab once its bundle has called `register()`. */
 export function PluginPage({ name }: { name: string }) {
   const { t } = useI18n();
+  const { profile } = useProfileScope();
   const [trashOpen, setTrashOpen] = useState(false);
   const [obsidianRevision, setObsidianRevision] = useState(0);
   // Subscribe in render (via useSyncExternalStore) so we never miss
@@ -30,6 +32,10 @@ export function PluginPage({ name }: { name: string }) {
   );
 
   if (Component) {
+    if (name === "qubit-office") {
+      const Office = Component as ComponentType<{ profile: string }>;
+      return <Office profile={profile} />;
+    }
     if (name === "obsidian-memory") {
       return (
         <>

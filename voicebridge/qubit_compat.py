@@ -21199,8 +21199,26 @@ def dispatch(cfg: Any, method: str, path: str,
     if handler is None:
         return 500, {"ok": False, "code": "NO_HANDLER",
                      "detail": f"handler {route['handler']!r} missing"}
+    q = query or {}
+    office_business = "/api/office/business"
+    if q.get("profile") and (
+        clean in {f"{office_business}/{part}" for part in ("overview", "bootstrap", "agents")}
+        or clean.startswith(f"{office_business}/agents/")
+    ):
+        try:
+            home = settings_profile_home(cfg, q)
+        except Exception as exc:
+            return _settings_profile_error(exc)
+        if home is not None:
+            from types import SimpleNamespace
+            from .paths import new_voice_dirs
+
+            # Named profiles always own new state under their own home.
+            # Legacy XDG fallbacks belong to the listener's existing store.
+            state_dir = new_voice_dirs({"QUBIT_HOME": str(home)})["state"]
+            cfg = SimpleNamespace(state_dir=lambda: state_dir)
     try:
-        code, out = handler(cfg, query or {}, body or {}, params)
+        code, out = handler(cfg, q, body or {}, params)
     except Exception as exc:
         return _fail(exc)
     _audit("served", actor, {"route": f"{method} {path}", "code": str(code)})
