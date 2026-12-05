@@ -1,4 +1,19 @@
 {
+  "signed_channel_fresh_process_replay_2026_12_06": {
+    "revision": "df64796a4",
+    "scope": "Two sequential OS processes on disposable loopback HTTP listeners sharing a disposable state root. The first exited before the second started.",
+    "excluded_sender_http": 403,
+    "initial_delivery_http": 200,
+    "fresh_signature_with_same_delivery_id_http": 409,
+    "fresh_delivery_after_restart_http": 200,
+    "independent_receipt_count": 2,
+    "focused_pytest_passed": 24,
+    "checklist": {
+      "item_18": "open",
+      "completed_rows": 23,
+      "total_rows": 30
+    }
+  },
   "signed_channel_http_restart_recheck_2026_12_06": {
     "revision": "710cab6c1",
     "scope": "Disposable Qubit home, two loopback WebUI listeners, synthetic Telegram envelope and environment secret reference.",
