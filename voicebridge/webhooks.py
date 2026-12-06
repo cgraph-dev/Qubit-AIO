@@ -61,6 +61,7 @@ BAD_INPUT_CODE = "WEBHOOK_BAD_INPUT"
 BAD_SIGNATURE_CODE = "WEBHOOK_BAD_SIGNATURE"
 STALE_CODE = "WEBHOOK_STALE"
 DELIVERY_CHANGED_CODE = "WEBHOOK_DELIVERY_CHANGED"
+RETRY_CHANGED_CODE = "WEBHOOK_RETRY_CHANGED"
 DELETE_CONFLICT_CODE = "WEBHOOK_DELETE_CONFLICT"
 SUBSCRIPTION_CHANGED_CODE = "WEBHOOK_SUBSCRIPTION_CHANGED"
 _UNSPECIFIED_CREATION = object()
@@ -599,9 +600,29 @@ def test_delivery(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
     return out
 
 
+def _latest_failed_delivery(cfg: Any, sub_id: str) -> Dict[str, Any] | None:
+    history = deliveries(cfg, sub_id, limit=200)["deliveries"]
+    return next((row for row in reversed(history) if row.get("verdict") == "FAILED"), None)
+
+
+def _failure_fingerprint(receipt: Dict[str, Any]) -> str:
+    raw = json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(raw).hexdigest()
+
+
+def retry_failure_target(cfg: Any, sub_id: str) -> str:
+    """Identify the failure a retry would use without exposing its receipt."""
+    failed = _latest_failed_delivery(cfg, sub_id)
+    if failed is None:
+        raise WebhookError(NOT_FOUND_CODE,
+                           f"no failed delivery to retry for {sub_id!r}")
+    return _failure_fingerprint(failed)
+
+
 def retry_delivery(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
                    confirmed: bool = False,
                    expected_target: str | None = None,
+                   expected_failure: str | None = None,
                    timeout_s: float = DELIVERY_TIMEOUT_S) -> Dict[str, Any]:
     """Re-issue a signed delivery when a prior delivery failed.
 
@@ -616,10 +637,12 @@ def retry_delivery(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
                            "explicit --confirm required")
     with _write_lock(cfg):
         rec = _delivery_subscription(cfg, sub_id, expected_target)
-        history = deliveries(cfg, rec["id"], limit=200).get("deliveries", [])
-        failed = [r for r in history if isinstance(r, dict)
-                  and r.get("verdict") == "FAILED"]
-        if not failed:
+        failed = _latest_failed_delivery(cfg, rec["id"])
+        if expected_failure is not None and (
+                failed is None or _failure_fingerprint(failed) != expected_failure):
+            raise WebhookError(RETRY_CHANGED_CODE,
+                               "The last failed delivery changed. Review it and confirm again.")
+        if failed is None:
             raise WebhookError(NOT_FOUND_CODE,
                                f"no failed delivery to retry for {rec['id']!r}")
         key = _delivery_key(rec)
@@ -628,7 +651,7 @@ def retry_delivery(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
     out = _deliver(cfg, rec, key=key, body=body, event="webhook.retry",
                    requested_by=requested_by, timeout_s=timeout_s)
     out["mode"] = "retry"
-    out["retried_after_ts"] = failed[-1].get("ts")
+    out["retried_after_ts"] = failed.get("ts")
     return out
 
 
