@@ -1,4 +1,26 @@
 {
+  "dashboard_fixed_route_registration_2026_12_06": {
+    "fix": "f3d02dafd",
+    "focused_tests_passed": 36,
+    "focused_tests_deselected": 2,
+    "server_routes_added": 37,
+    "local_dashboard": {
+      "state": "READY",
+      "legacy_get_and_head_redirects": 72,
+      "standalone_gallery_get_and_head_http": 200,
+      "gateway_pid_unchanged": true
+    },
+    "chromium_routes": [
+      "agent-workspace",
+      "profiles/new",
+      "models/providers"
+    ],
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_13": "open"
+    }
+  },
   "dashboard_legacy_html_links_2026_12_06": {
     "fix": "d2ad7ad35",
     "focused_tests_passed": 35,
