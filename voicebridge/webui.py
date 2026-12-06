@@ -4393,7 +4393,7 @@ class WebUIHandler(BaseHTTPRequestHandler):
             return
         if self._refuse_qubit_ws():
             return
-        path = self.path.split("?")[0]
+        path, separator, query = self.path.partition("?")
         # The ported workbench (upstream's own HTML/CSS/JS) is what
         # /qubit-workbench now serves, and /wb stays as its short alias. The
         # static tree wins over the React page it replaced: the React route and
@@ -4405,7 +4405,6 @@ class WebUIHandler(BaseHTTPRequestHandler):
             return
         if path in ("/", "/index.html"):
             # Ruling 3 → Option A: the root lands on the Qubit chat workspace.
-            _path, separator, query = self.path.partition("?")
             self._redirect("/chat" + separator + query)
             return
         if path == "/hermes" or path.startswith("/hermes/"):
@@ -4537,7 +4536,7 @@ class WebUIHandler(BaseHTTPRequestHandler):
         _alias = qubit_alias_target(path)
         if _alias is not None:
             if _alias != _normalize_route(path):
-                self._redirect(_alias)
+                self._redirect(_alias + separator + query)
             else:
                 self._serve_qubit_index()
             return

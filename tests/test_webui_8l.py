@@ -85,6 +85,31 @@ def _http_status_location(port, path):
         conn.close()
 
 
+def test_public_alias_redirects_preserve_the_query(tmp_path):
+    import http.client
+
+    from voicebridge.webui import PUBLIC_ROUTE_ALIASES
+
+    ui, port = _start(tmp_path)
+    query = "profile=work&filter=a%2Bb%26c&tag=one&tag=two&empty="
+    try:
+        for method in ("GET", "HEAD"):
+            for alias, target in PUBLIC_ROUTE_ALIASES.items():
+                connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+                try:
+                    connection.request(method, f"{alias}?{query}")
+                    response = connection.getresponse()
+                    assert response.status == 302, (method, alias)
+                    assert response.getheader("Location") == f"{target}?{query}", (method, alias)
+                    body = response.read()
+                    if method == "HEAD":
+                        assert body == b""
+                finally:
+                    connection.close()
+    finally:
+        ui.stop()
+
+
 def test_every_normal_route_serves_the_spa_shell(tmp_path):
     """Qubit rebrand: every normal dashboard route serves the root-served
     SPA shell (200); nothing redirects into an upstream-named prefix."""
