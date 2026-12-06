@@ -317,17 +317,14 @@ export default function ProfilesPage() {
   const [editingSoulFor, setEditingSoulFor] = useState<string | null>(null);
   const [soulText, setSoulText] = useState("");
   const [soulSaving, setSoulSaving] = useState(false);
-  // Tracks the latest SOUL request so out-of-order responses don't overwrite
-  // newer state when the user switches profiles or closes the editor.
-  const activeSoulRequest = useRef<string | null>(null);
+  // An editor response belongs to the exact draft it started from.
+  const editorDraftVersion = useRef(0);
 
   // Inline description editor state
   const [editingDescFor, setEditingDescFor] = useState<string | null>(null);
   const [descText, setDescText] = useState("");
   const [descSaving, setDescSaving] = useState(false);
   const [describing, setDescribing] = useState(false);
-  // A description response belongs to the exact draft it started from.
-  const descDraftVersion = useRef(0);
   // Counts in-flight save / auto-describe requests so the saving indicator
   // is only cleared when the last concurrent request settles.
   const descSavingCount = useRef(0);
@@ -505,8 +502,7 @@ export default function ProfilesPage() {
 
   // Closes whichever editor dialog is open (model / description / SOUL).
   const closeEditor = useCallback(() => {
-    activeSoulRequest.current = null;
-    descDraftVersion.current += 1;
+    editorDraftVersion.current += 1;
     setEditingModelFor(null);
     setEditingDescFor(null);
     setEditingSoulFor(null);
@@ -520,19 +516,18 @@ export default function ProfilesPage() {
         closeEditor();
         return;
       }
-      descDraftVersion.current += 1;
+      const version = ++editorDraftVersion.current;
       setEditingDescFor(null);
       setEditingModelFor(null);
       setEditingSoulFor(name);
       setSoulText("");
-      activeSoulRequest.current = name;
       try {
         const soul = await api.getProfileSoul(name);
-        if (activeSoulRequest.current === name) {
+        if (editorDraftVersion.current === version) {
           setSoulText(soul.content);
         }
       } catch (e) {
-        if (activeSoulRequest.current === name) {
+        if (editorDraftVersion.current === version) {
           showToast(`${t.status.error}: ${e}`, "error");
         }
       }
@@ -540,13 +535,18 @@ export default function ProfilesPage() {
     [closeEditor, editingSoulFor, showToast, t.status.error],
   );
 
+  const changeSoulText = (value: string) => {
+    editorDraftVersion.current += 1;
+    setSoulText(value);
+  };
+
   const handleSaveSoul = async (name: string) => {
+    const version = editorDraftVersion.current;
     setSoulSaving(true);
     try {
       await api.updateProfileSoul(name, soulText, () => true);
       showToast(`${t.profiles.soulSaved}: ${name}`, "success");
-      activeSoulRequest.current = null;
-      setEditingSoulFor(null);
+      if (editorDraftVersion.current === version) closeEditor();
     } catch (e) {
       showToast(`${t.status.error}: ${e}`, "error");
     } finally {
@@ -560,7 +560,7 @@ export default function ProfilesPage() {
         closeEditor();
         return;
       }
-      descDraftVersion.current += 1;
+      editorDraftVersion.current += 1;
       setEditingSoulFor(null);
       setEditingModelFor(null);
       setEditingDescFor(p.name);
@@ -570,12 +570,12 @@ export default function ProfilesPage() {
   );
 
   const changeDescText = (value: string) => {
-    descDraftVersion.current += 1;
+    editorDraftVersion.current += 1;
     setDescText(value);
   };
 
   const handleSaveDesc = async (name: string) => {
-    const version = descDraftVersion.current;
+    const version = editorDraftVersion.current;
     descSavingCount.current += 1;
     setDescSaving(true);
     try {
@@ -597,12 +597,12 @@ export default function ProfilesPage() {
             : p,
         ),
       );
-      if (descDraftVersion.current === version) {
+      if (editorDraftVersion.current === version) {
         showToast(`${L.descriptionSaved}: ${name}`, "success");
         closeEditor();
       }
     } catch (e) {
-      if (descDraftVersion.current === version) {
+      if (editorDraftVersion.current === version) {
         showToast(`${t.status.error}: ${e}`, "error");
       }
     } finally {
@@ -612,12 +612,12 @@ export default function ProfilesPage() {
   };
 
   const handleAutoDescribe = async (name: string) => {
-    const version = descDraftVersion.current;
+    const version = editorDraftVersion.current;
     describingCount.current += 1;
     setDescribing(true);
     try {
       const res = await api.describeProfileAuto(name);
-      const current = descDraftVersion.current === version;
+      const current = editorDraftVersion.current === version;
       if (res.ok && res.description != null) {
         if (current) setDescText(res.description);
         setProfiles((prev) =>
@@ -636,7 +636,7 @@ export default function ProfilesPage() {
         showToast(`${L.describeFailed}: ${res.reason}`, "error");
       }
     } catch (e) {
-      if (descDraftVersion.current === version) {
+      if (editorDraftVersion.current === version) {
         showToast(`${t.status.error}: ${e}`, "error");
       }
     } finally {
@@ -651,7 +651,7 @@ export default function ProfilesPage() {
         closeEditor();
         return;
       }
-      descDraftVersion.current += 1;
+      editorDraftVersion.current += 1;
       setEditingSoulFor(null);
       setEditingDescFor(null);
       setEditingModelFor(p.name);
@@ -661,6 +661,11 @@ export default function ProfilesPage() {
     [closeEditor, editingModelFor, loadModelChoices],
   );
 
+  const changeModelChoice = (value: string) => {
+    editorDraftVersion.current += 1;
+    setModelEditChoice(value);
+  };
+
   const handleSaveModel = async (name: string) => {
     const picked = modelEditChoice
       ? modelChoices?.find(
@@ -668,6 +673,7 @@ export default function ProfilesPage() {
         )
       : undefined;
     if (!picked) return;
+    const version = editorDraftVersion.current;
     setModelSaving(true);
     try {
       await api.setProfileModel(name, picked.provider, picked.model, () => true);
@@ -679,7 +685,7 @@ export default function ProfilesPage() {
             : p,
         ),
       );
-      setEditingModelFor(null);
+      if (editorDraftVersion.current === version) closeEditor();
     } catch (e) {
       showToast(`${t.status.error}: ${e}`, "error");
     } finally {
@@ -1271,7 +1277,7 @@ export default function ProfilesPage() {
                       value={modelEditChoice}
                       disabled={modelChoices === null}
                       placeholder={modelChoices === null ? L.modelLoading : L.modelSelect}
-                      onChange={setModelEditChoice}
+                      onChange={changeModelChoice}
                       options={(modelChoices ?? []).map((c) => ({
                         value: `${c.provider}\u0000${c.model}`,
                         label: c.label,
@@ -1354,7 +1360,7 @@ export default function ProfilesPage() {
                     rows={13}
                     placeholder={t.profiles.soulPlaceholder}
                     value={soulText}
-                    onChange={(v) => setSoulText(v)}
+                    onChange={changeSoulText}
                   />
 
                   <div className="flex justify-end">
