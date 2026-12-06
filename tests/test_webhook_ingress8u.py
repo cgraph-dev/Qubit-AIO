@@ -453,3 +453,23 @@ def test_receipt_tail_handles_an_oversized_log(tmp_path, monkeypatch):
     rows = webhooks.deliveries(cfg, "fixture")["deliveries"]
     assert [row["detail"] for row in rows] == ["first", "second", "third"]
     assert path.stat().st_size < 4096
+
+
+def test_unreadable_history_refuses_retry_without_staging_approval(tmp_path, monkeypatch):
+    from voicebridge import dashboard_ops, qubit_compat, webhooks
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    webhooks.add(cfg, "fixture", "http://127.0.0.1:9999/hook", ["test"],
+                 "env:WH_INGRESS_SECRET", confirmed=True)
+    route = "/api/webhooks/fixture"
+    status, empty = qubit_compat.dispatch(cfg, "GET", route + "/deliveries", {}, {})
+    assert status == 200 and empty["deliveries"] == []
+    status, missing = qubit_compat.dispatch(cfg, "POST", route + "/retry", {}, {})
+    assert status == 404 and missing["code"] == "WEBHOOK_NOT_FOUND"
+
+    (cfg.state_dir() / webhooks.LOG_NAME).mkdir(parents=True)
+    for method, suffix in (("GET", "/deliveries"), ("POST", "/retry")):
+        status, response = qubit_compat.dispatch(cfg, method, route + suffix, {}, {})
+        assert status == 503 and response["code"] == "WEBHOOK_HISTORY_UNAVAILABLE", response
+        assert str(cfg.state_dir()) not in response["detail"]
+    assert dashboard_ops._journal(cfg).pending() == []
