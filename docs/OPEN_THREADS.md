@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Webhooks history recovery (2026-12-06).** Browser coverage now includes an unreadable receipt log and reload after recovery. Keep item 18 open for the combined checklist acceptance, including real channel targets and physical device checks. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Historical Windows transition and remaining route parity (2026-12-03).** The combined current-install matrix passed 43 tests. The historical installer lives in a separate repository and needs a supported transition from that layout. The pinned source's database has passed the safe Linux import and rollback. Continue the compatibility routes that are still missing and broader behavioral acceptance. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Native release follow-up (2026-12-03).** The focused Windows Git execution, strict crash, checkout custody, and holder checks passed. Release coverage still requires the direct historical Windows upgrade over a running gateway, the exact-head combined matrix, and the remaining cross-platform delivery checks. The verified Git staging journey began with a fresh install. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
