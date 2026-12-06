@@ -1,4 +1,30 @@
 {
+  "webhook_delivery_approval_managed_key_rotation_2026_12_06": {
+    "fix": "c83fc4031",
+    "focused_pytest_passed": 47,
+    "baseline_failure": "Four stale test and retry approvals reached dispatch after a second rotation at the same file reference.",
+    "loopback_receiver": {
+      "cases": [
+        "test form",
+        "test banner",
+        "retry form",
+        "retry banner"
+      ],
+      "stale_requests": 0,
+      "fresh_requests_per_case": 1,
+      "current_key_signature_verified": true
+    },
+    "live": {
+      "dashboard_state": "READY",
+      "webhooks_page_http": 200,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": {
+      "item_18": "open",
+      "completed_rows": 23,
+      "total_rows": 30
+    }
+  },
   "webhook_toggle_and_rotation_subscription_creation_2026_12_06": {
     "fix": "fcb8acd7a",
     "focused_pytest_passed": 43,
