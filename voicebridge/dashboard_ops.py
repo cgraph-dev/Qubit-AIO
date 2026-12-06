@@ -184,10 +184,15 @@ def _journal(cfg: Any):
                            default_ttl_s=120.0)
 
 
-def _mark_executed(cfg: Any, confirmation_id: str) -> bool:
+def _execution_claim_failure(cfg: Any, approval_id: str) -> Optional[Dict[str, Any]]:
     from . import voice_commands as VC
 
-    return VC._mark_executed(cfg, confirmation_id)
+    try:
+        if VC._mark_executed(cfg, approval_id):
+            return None
+    except VC.ExecutionRecordUnavailable as exc:
+        return {"state": "failed", "code": exc.code, "detail": str(exc)}
+    return {"state": "failed", "code": "ALREADY_DONE", "detail": "Already done."}
 
 
 # ---------------------------------------------------------------- Tier 1
@@ -719,13 +724,18 @@ def confirm_extra_op(cfg: Any, confirmation_id: str, *,
                     "sensitive_required": needed}
         merged[name] = str(supplied[name])
     try:
-        journal.respond(target.id, "approve")
+        settled = journal.respond_pending(target.id, "approve")
     except Exception as exc:
         return {"state": "failed", "code": "SETTLE_ERROR",
                 "detail": _redact(str(exc))[:200]}
-    if not _mark_executed(cfg, target.id):
-        return {"state": "failed", "code": "ALREADY_DONE",
-                "detail": "Already done."}
+    from .approvals import EXECUTING
+
+    if settled is None or settled.state != EXECUTING:
+        return {"state": "failed", "code": "NO_CONFIRMATION",
+                "detail": "That confirmation is gone."}
+    failure = _execution_claim_failure(cfg, target.id)
+    if failure is not None:
+        return failure
     try:
         result = spec.run(cfg, merged, actor)
     except Exception as exc:
@@ -754,6 +764,8 @@ def confirm_extra_op(cfg: Any, confirmation_id: str, *,
 def cancel_extra_op(cfg: Any, confirmation_id: Optional[str] = None, *,
                     actor: str = "dashboard:user",
                     session: str = "dashboard") -> Dict[str, Any]:
+    from .approvals import DENIED
+
     journal = _journal(cfg)
     try:
         items = [a for a in journal.pending()
@@ -768,8 +780,8 @@ def cancel_extra_op(cfg: Any, confirmation_id: Optional[str] = None, *,
     count = 0
     for item in items:
         try:
-            journal.respond(item.id, "deny")
-            count += 1
+            denied = journal.respond_pending(item.id, "deny")
+            count += int(denied is not None and denied.state == DENIED)
         except Exception:
             pass
     _audit("cancelled", actor, {"session": session, "count": count})
@@ -1285,9 +1297,9 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     if settled is None or settled.state != EXECUTING:
         return {"state": "failed", "code": "NO_CONFIRMATION",
                 "detail": "That confirmation is gone."}
-    if not _mark_executed(cfg, item.id):
-        return {"state": "failed", "code": "ALREADY_DONE",
-                "detail": "Already done."}
+    failure = _execution_claim_failure(cfg, item.id)
+    if failure is not None:
+        return failure
     try:
         outcome = runner(cfg, payload)
     except Exception as exc:

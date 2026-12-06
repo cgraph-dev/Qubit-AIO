@@ -213,6 +213,31 @@ def test_confirm_op_settles_staged_config_write_and_persists(tmp_path,
 
 
 @pytest.mark.parametrize("banner", [False, True])
+def test_config_approval_cannot_apply_without_execution_record(tmp_path, monkeypatch, banner):
+    from voicebridge import qubit_compat as HC, voice_commands as VC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    before = HC.dispatch(cfg, "GET", "/api/config", {}, {})[1]["vad"]["enabled"]
+    patch = {"config": {"vad": {"enabled": not before}}}
+    status, staged = HC.dispatch(cfg, "PUT", "/api/config", {}, patch)
+    assert status == 409 and staged["confirmation_id"]
+    identifier = {"confirmation_id": staged["confirmation_id"]}
+
+    registry = VC._registry_path(cfg)
+    registry.mkdir(parents=True)
+    if banner:
+        status, reply = HC.dispatch(cfg, "POST", "/api/ops/confirm", {}, identifier)
+        assert status == 400
+    else:
+        status, reply = HC.dispatch(cfg, "PUT", "/api/config", {}, {**patch, **identifier})
+        assert status == 503
+    assert reply["code"] == VC.ExecutionRecordUnavailable.code
+    assert str(registry) not in reply["detail"]
+    assert HC.dispatch(cfg, "GET", "/api/config", {}, {})[1]["vad"]["enabled"] == before
+    assert registry.is_dir()
+
+
+@pytest.mark.parametrize("banner", [False, True])
 def test_stale_config_approval_cannot_overwrite_same_field(tmp_path, monkeypatch, banner):
     from voicebridge import qubit_compat as HC
 
