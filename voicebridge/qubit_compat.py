@@ -186,8 +186,8 @@ def _compat_confirm(cfg: Any, action: str, detail: str,
             if (target is not None and target.state == "in_progress"
                     and str(target.capability) == "qubit." + str(action)
                     and (not match_payload or (target.meta or {}).get("payload") == payload)):
-                settled = journal.respond(cid, "approve")
-                if settled.state == "executing" and VC._mark_executed(cfg, cid):
+                settled = journal.respond_pending(cid, "approve")
+                if settled is not None and settled.state == "executing" and VC._mark_executed(cfg, cid):
                     return None
         except Exception:
             pass

@@ -14,9 +14,10 @@ import os
 import threading
 import time
 import uuid
-from dataclasses import asdict, dataclass, field
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from filelock import FileLock
 
@@ -75,8 +76,10 @@ class ApprovalJournal:
         self._ttl = float(default_ttl_s)
         self.event_sink = event_sink
         self._lock = threading.Lock()
+        self._file_lock = FileLock(f"{self.path}.lock")
         self._items: Dict[str, Approval] = {}
-        self._load()
+        self._loaded_version = None
+        self._refresh()
 
     def _emit(self, name: str, item: Approval) -> None:
         if self.event_sink is None:
@@ -89,39 +92,59 @@ class ApprovalJournal:
                 "approval event sink failed (%s/%s): %s", name, item.id, exc)
 
     # ------------------------------------------------------------ persistence
-    def _load(self) -> None:
-        if not self.path.exists():
+    def _version(self) -> Optional[Tuple[int, int, int, int]]:
+        try:
+            stat = self.path.stat()
+        except FileNotFoundError:
+            return None
+        return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
+
+    def _refresh(self) -> None:
+        version = self._version()
+        if version == self._loaded_version:
             return
-        with self._lock:
-            for line in self.path.read_text(errors="replace").splitlines():
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    rec = json.loads(line)
-                    prev = self._items.get(rec["id"])
-                    # null settled_at counts as 0 so a same-timestamp state
-                    # transition (e.g. approve) still supersedes the create.
-                    if prev is None or (rec.get("settled_at") or 0) >= \
-                            ((prev.settled_at or 0)):
-                        self._items[rec["id"]] = Approval(**rec)
-                except Exception:
-                    continue                      # torn tail line: skip
+        items: Dict[str, Approval] = {}
+        if version is not None:
+            try:
+                with self.path.open(encoding="utf-8", errors="replace") as journal:
+                    for line in journal:
+                        try:
+                            item = Approval(**json.loads(line))
+                            if not isinstance(item.id, str):
+                                continue
+                            previous = items.get(item.id)
+                            if (previous is None or
+                                    (item.settled_at or 0) >= (previous.settled_at or 0)):
+                                items[item.id] = item
+                        except (TypeError, ValueError):
+                            continue  # torn record
+            except FileNotFoundError:
+                version = None
+        self._items = items
+        self._loaded_version = version
+
+    @contextmanager
+    def _write(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self._lock, self._file_lock:
+            self._refresh()
+            yield
 
     def _append(self, item: Approval) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+        """Write and publish a record under the journal's write lock."""
         record = (json.dumps(asdict(item), separators=(",", ":")) + "\n").encode("utf-8")
-        with FileLock(f"{self.path}.lock"):
-            fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
-            with os.fdopen(fd, "a+b") as journal:
-                if journal.tell():
-                    journal.seek(-1, os.SEEK_END)
-                    if journal.read(1) != b"\n":
-                        # Isolate a torn tail from the next durable transition.
-                        record = b"\n" + record
-                journal.write(record)
-                journal.flush()
-                os.fsync(journal.fileno())
+        fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(fd, "a+b") as journal:
+            if journal.tell():
+                journal.seek(-1, os.SEEK_END)
+                if journal.read(1) != b"\n":
+                    # Isolate a torn tail from the next durable transition.
+                    record = b"\n" + record
+            journal.write(record)
+            journal.flush()
+            os.fsync(journal.fileno())
+        self._items[item.id] = item
+        self._loaded_version = self._version()
 
     # ------------------------------------------------------------- operations
     def create(self, capability: str, summary: str, *,
@@ -131,20 +154,21 @@ class ApprovalJournal:
         item = Approval(id=uuid.uuid4().hex, capability=capability,
                         summary=summary[:300], created_at=now,
                         expires_at=now + max(1.0, min(ttl, 86400.0)), meta=meta)
-        with self._lock:
-            self._items[item.id] = item
-        self._append(item)
+        with self._write():
+            self._append(item)
         self._emit("approval.required", item)
         _invalidate_read_cache()
         return item
 
     def get(self, approval_id: str) -> Optional[Approval]:
         with self._lock:
+            self._refresh()
             return self._items.get(approval_id)
 
     def pending(self) -> List[Approval]:
         now = self._clock()
         with self._lock:
+            self._refresh()
             live = [a for a in self._items.values() if a.state == IN_PROGRESS]
         return [a for a in live if a.expires_at > now]
 
@@ -154,6 +178,7 @@ class ApprovalJournal:
         first. *kind* filters by capability prefix; *limit*/*offset* page."""
         now = self._clock()
         with self._lock:
+            self._refresh()
             items = [a for a in self._items.values()
                      if a.state in TERMINAL
                      or (a.state == IN_PROGRESS and a.expires_at <= now)]
@@ -168,56 +193,57 @@ class ApprovalJournal:
         return {"items": page, "total": total, "next_cursor": next_cursor}
 
     def respond(self, approval_id: str, decision: str) -> Approval:
-        """Settle exactly once; second responses are no-ops returning the
-        already-settled record (CopilotKit settle-once semantics)."""
+        """Use the first response and return it again for later responses."""
+        item, _ = self._respond(approval_id, decision)
+        return item
+
+    def respond_pending(self, approval_id: str, decision: str) -> Optional[Approval]:
+        """Respond only if this request made the durable transition."""
+        item, changed = self._respond(approval_id, decision)
+        return item if changed else None
+
+    def _respond(self, approval_id: str, decision: str) -> Tuple[Approval, bool]:
         if decision not in ("approve", "deny"):
             raise ValueError("decision must be 'approve' or 'deny'")
-        now = self._clock()
-        with self._lock:
-            item = self._items.get(approval_id)
-            if item is None:
-                raise KeyError(approval_id)
-            if item.state in TERMINAL:
-                return item                       # idempotent no-op
-            if item.state != EXECUTING and item.expires_at <= now:
-                item.state, item.decision = ABORTED, "abort"
-                item.settled_at = now
-                self._append(item)
-                self._emit("approval.aborted", item)
-                _invalidate_read_cache()
-                return item
-            item.state = EXECUTING if decision == "approve" else DENIED
-            item.decision = decision
-            item.settled_at = now if decision == "deny" else None
-            self._append(item)                    # durable BEFORE returning
-            self._emit("approval.settled", item)
-            _invalidate_read_cache()
-            return item
+        with self._write():
+            item = self._items[approval_id]
+            if item.state != IN_PROGRESS:
+                return item, False
+            now = self._clock()
+            if item.expires_at <= now:
+                item = replace(item, state=ABORTED, decision="abort", settled_at=now)
+                event = "approval.aborted"
+            else:
+                item = replace(item, state=EXECUTING if decision == "approve" else DENIED,
+                               decision=decision, settled_at=now if decision == "deny" else None)
+                event = "approval.settled"
+            self._append(item)
+        self._emit(event, item)
+        _invalidate_read_cache()
+        return item, True
 
     def finish(self, approval_id: str) -> Approval:
         """Move an approved/EXECUTING record to COMPLETE (single terminal)."""
-        with self._lock:
+        with self._write():
             item = self._items[approval_id]
             if item.state == COMPLETE:
                 return item
             if item.state != EXECUTING:
-                # Explicit (not ``assert``) so ``python -O`` cannot strip the
-                # guard and let an unapproved record reach COMPLETE.
                 raise AssertionError(f"finish on {item.state}")
-            item.state, item.settled_at = COMPLETE, self._clock()
-        self._append(item)
+            item = replace(item, state=COMPLETE, settled_at=self._clock())
+            self._append(item)
         self._emit("approval.finished", item)
         _invalidate_read_cache()
         return item
 
     def abort(self, approval_id: str) -> Approval:
         """Abort path: pending -> ABORTED; executing -> ABORTED (explicit)."""
-        with self._lock:
+        with self._write():
             item = self._items[approval_id]
             if item.state in TERMINAL:
                 return item
-            item.state, item.decision, item.settled_at = ABORTED, "abort", self._clock()
-        self._append(item)
+            item = replace(item, state=ABORTED, decision="abort", settled_at=self._clock())
+            self._append(item)
         self._emit("approval.aborted", item)
         _invalidate_read_cache()
         return item
@@ -226,10 +252,10 @@ class ApprovalJournal:
         now = self._clock()
         n = 0
         swept: List[Approval] = []
-        with self._lock:
+        with self._write():
             for item in self._items.values():
                 if item.state == IN_PROGRESS and item.expires_at <= now:
-                    item.state, item.decision, item.settled_at = ABORTED, "abort", now
+                    item = replace(item, state=ABORTED, decision="abort", settled_at=now)
                     self._append(item)
                     swept.append(item)
                     n += 1
