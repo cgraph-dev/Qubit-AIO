@@ -194,6 +194,47 @@ def test_webhook_delete_keeps_recreated_subscription(tmp_path, monkeypatch, sett
     assert webhooks.list_subs(cfg)["subscriptions"] == []
 
 
+@pytest.mark.parametrize("operation", ["enabled", "rotate"])
+@pytest.mark.parametrize("settlement", ["form", "banner"])
+def test_webhook_toggle_and_rotation_keep_recreated_subscription(
+        tmp_path, monkeypatch, operation, settlement):
+    from voicebridge import dashboard_ops as ops, qubit_compat as compat, webhooks
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    url = "http://127.0.0.1:9999/hook"
+    sub_id = "fixture"
+    path = f"/api/webhooks/{sub_id}/{operation}"
+    method = "PUT" if operation == "enabled" else "POST"
+    body = {"enabled": False} if operation == "enabled" else {}
+    webhooks.add(cfg, sub_id, url, ["test"], "env:PROBE_HOOK", confirmed=True)
+
+    status, original = compat.dispatch(cfg, method, path, {}, body)
+    assert status == 409 and original["confirmation_id"]
+    approval = original["confirmation_id"]
+    webhooks.remove(cfg, sub_id, confirmed=True)
+    webhooks.add(cfg, sub_id, url + "/replacement", ["test"], "env:PROBE_HOOK", confirmed=True)
+
+    if settlement == "form":
+        status, response = compat.dispatch(cfg, method, path, {}, {**body, "confirmation_id": approval})
+        assert status == 409 and response["confirmation_id"] != approval, response
+    else:
+        response = ops.confirm_op(cfg, approval, actor="dashboard:user", session="dashboard")
+        assert response["state"] == "failed" and response["code"] == "WEBHOOK_SUBSCRIPTION_CHANGED", response
+    replacement = webhooks.show(cfg, sub_id)["subscription"]
+    assert replacement["enabled"] and replacement["secret"] == "env:<reference>"
+    assert not (webhooks._secret_dir(cfg) / "fixture.secret").exists()
+
+    status, fresh = compat.dispatch(cfg, method, path, {}, body)
+    assert status == 409 and fresh["confirmation_id"] != approval
+    result = ops.confirm_op(cfg, fresh["confirmation_id"], actor="dashboard:user", session="dashboard")
+    assert result["state"] == "executed", result
+    current = webhooks.show(cfg, sub_id)["subscription"]
+    if operation == "enabled":
+        assert current["enabled"] is False
+    else:
+        assert current["secret"] == "file:<reference>"
+
+
 def test_invalid_webhook_secret_cannot_enter_approval_journal(tmp_path, monkeypatch):
     from voicebridge import dashboard_ops as ops, qubit_compat as compat
 
