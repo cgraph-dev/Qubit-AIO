@@ -1,4 +1,25 @@
 {
+  "webhook_toggle_and_rotation_subscription_creation_2026_12_06": {
+    "fix": "fcb8acd7a",
+    "focused_pytest_passed": 43,
+    "baseline_failure": "Form and approval banner mutated replacement subscriptions for both enable and rotation.",
+    "disposable_authenticated_http": {
+      "stale_form": "HTTP 409 and replacement preserved",
+      "stale_banner": "WEBHOOK_SUBSCRIPTION_CHANGED and replacement preserved",
+      "fresh_approval": "HTTP 200 and independent store read confirmed the change",
+      "rotation": "No secret file after stale approval. Fresh approval created a 0600 fixture file."
+    },
+    "live": {
+      "dashboard_state": "READY",
+      "webhooks_page_http": 200,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": {
+      "item_18": "open",
+      "completed_rows": 23,
+      "total_rows": 30
+    }
+  },
   "webhook_delete_subscription_creation_2026_12_06": {
     "fix": "c4f2bc827",
     "focused_pytest_passed": 39,
