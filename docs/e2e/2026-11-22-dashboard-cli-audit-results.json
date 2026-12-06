@@ -1,4 +1,34 @@
 {
+  "named_profile_wheel_rehearsal_2026_12_06": {
+    "source": "ccf445ad0",
+    "wheel": "qubit_voicebridge-0.0.15-py3-none-any.whl",
+    "wheel_sha256": "c36c6a352960eb1a515bc967b87688c94a3620dcd723288bdd75c7ec45e8aabb",
+    "artifact_run": 47639242614,
+    "linux_named_profile": {
+      "python": "3.14.7",
+      "verdict": "PASS",
+      "profile": "release-fixture",
+      "cli_entrypoints_checked": 6,
+      "dashboard_bundled": true,
+      "health_state": "DEGRADED",
+      "model_files_written": 0,
+      "live_homes_unchanged": 2,
+      "elapsed_s": 42.54
+    },
+    "installed_token_lifecycle": "passed",
+    "hosted_ci": {
+      "manual_run": 47640901505,
+      "cancelled_after_owner_direction": true,
+      "macos_contract_passed_before_cancellation": true,
+      "macos_passed_tests": 23,
+      "macos_skipped_tests": 2
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_30": "open"
+    }
+  },
   "device_token_atomic_rotation_2026_12_06": {
     "fix": "6ba7dda1a",
     "focused_tests_passed": 46,

@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Release qualification cadence (2026-12-06).** Continue local checklist work and defer hosted CI until the checklist is complete, per owner direction. The current Linux wheel passed the named-profile install rehearsal and a separate installed device-token lifecycle probe. Item 30 still requires the remaining release and real upgrade checks. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Qubit Office standalone repo started (2026-12-03).** Public
 `cgraph-dev/Qubit-Office` (commit `bd00f2c`) is the full Habblaud baseline at
 `4ccce2537472`; CI is green. Next: Phase 1 configurable port + `/health` + `backend`
