@@ -405,3 +405,22 @@ def test_receipt_pruning_keeps_concurrent_appends(tmp_path, monkeypatch):
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     assert len(rows) == 40
     assert {row["detail"] for row in rows} == {f"new-{index}" for index in range(40)}
+
+
+def test_receipt_log_recovers_after_a_torn_record(tmp_path, monkeypatch):
+    from voicebridge import webhooks
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    monkeypatch.setattr(webhooks, "MAX_LOG_LINES", 3)
+    webhooks._receipt(cfg, "fixture", "FAILED", "first")
+    path = cfg.state_dir() / webhooks.LOG_NAME
+    with path.open("ab") as log:
+        log.write(b'{"detail":"\xff')
+
+    webhooks._receipt(cfg, "fixture", "FAILED", "second")
+    rows = webhooks.deliveries(cfg, "fixture")["deliveries"]
+    assert [row["detail"] for row in rows] == ["first", "second"]
+
+    webhooks._receipt(cfg, "fixture", "FAILED", "third")
+    rows = webhooks.deliveries(cfg, "fixture")["deliveries"]
+    assert [row["detail"] for row in rows] == ["second", "third"]

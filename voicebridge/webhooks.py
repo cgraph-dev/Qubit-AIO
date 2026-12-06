@@ -526,12 +526,12 @@ def deliveries(cfg: Any, sub_id: str = "", *, limit: int = 50
     rows: List[Dict[str, Any]] = []
     if path.exists():
         try:
-            lines = path.read_text(encoding="utf-8").splitlines()
+            lines = path.read_bytes().splitlines()
         except OSError:
             lines = []
         for line in lines[-MAX_LOG_LINES:]:
             try:
-                rec = json.loads(line)
+                rec = json.loads(line.decode("utf-8"))
             except ValueError:
                 continue
             if not isinstance(rec, dict):
@@ -704,17 +704,21 @@ def _receipt(cfg: Any, sub_id: str, verdict: str, detail: str, *,
     if subscription_created_at is not None:
         rec["subscription_created_at"] = subscription_created_at
     from filelock import FileLock
-    from utils import atomic_write_text
+    from utils import atomic_write_bytes
 
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with FileLock(f"{path}.lock"):
-            with path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(rec) + "\n")
-            lines = path.read_text(encoding="utf-8").splitlines()
+            with path.open("a+b") as fh:
+                if fh.tell():
+                    fh.seek(-1, os.SEEK_END)
+                    if fh.read(1) != b"\n":
+                        # Isolate a partial record from the next receipt.
+                        fh.write(b"\n")
+                fh.write((json.dumps(rec) + "\n").encode("utf-8"))
+            lines = path.read_bytes().splitlines()
             if len(lines) > MAX_LOG_LINES:
-                atomic_write_text(path, "\n".join(lines[-MAX_LOG_LINES:]) + "\n",
-                                  preserve_mode=True)
+                atomic_write_bytes(path, b"\n".join(lines[-MAX_LOG_LINES:]) + b"\n")
     except OSError:
         pass
 
