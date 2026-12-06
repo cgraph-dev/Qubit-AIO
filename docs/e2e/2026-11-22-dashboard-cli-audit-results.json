@@ -1,4 +1,27 @@
 {
+  "dashboard_legacy_html_links_2026_12_06": {
+    "fix": "d2ad7ad35",
+    "focused_tests_passed": 35,
+    "focused_tests_deselected": 2,
+    "local_chromium": {
+      "pages_opened": [
+        "models",
+        "config"
+      ],
+      "narrow_viewport_px": 390,
+      "query_and_fragment_retained": true,
+      "back_and_reload_opened_models": true
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "gateway_pid_unchanged": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_13": "open"
+    }
+  },
   "dashboard_alias_query_preservation_2026_12_06": {
     "fix": "9271d9055",
     "focused_tests_passed": 34,
