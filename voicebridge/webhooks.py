@@ -703,17 +703,18 @@ def _receipt(cfg: Any, sub_id: str, verdict: str, detail: str, *,
            "detail": _redact(detail)[:200]}
     if subscription_created_at is not None:
         rec["subscription_created_at"] = subscription_created_at
+    from filelock import FileLock
+    from utils import atomic_write_text
+
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "a", encoding="utf-8") as fh:
-            fh.write(json.dumps(rec) + "\n")
-        try:
+        with FileLock(f"{path}.lock"):
+            with path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(rec) + "\n")
             lines = path.read_text(encoding="utf-8").splitlines()
             if len(lines) > MAX_LOG_LINES:
-                path.write_text("\n".join(lines[-MAX_LOG_LINES:]) + "\n",
-                                encoding="utf-8")
-        except OSError:
-            pass
+                atomic_write_text(path, "\n".join(lines[-MAX_LOG_LINES:]) + "\n",
+                                  preserve_mode=True)
     except OSError:
         pass
 
