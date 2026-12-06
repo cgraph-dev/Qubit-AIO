@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Workspace rollback after rapid edits (2026-12-06).** A disposable registry kept five distinct snapshots and restored two independently selected revisions. Item 19 remains open for broader profile, agent and Operations acceptance. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Workspace registry concurrency (2026-12-06).** Separate local writers and CLI read-back verified concurrent project creation, rename and folder registration. Broader profile, agent and Operations acceptance remains open for item 19. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Hermes MCP credential rotation (2026-12-06).** Current local evidence covers revoked credentials, replacement read-back on cold start and sibling isolation. Item 25 still needs approved external provider and MCP test destinations. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)

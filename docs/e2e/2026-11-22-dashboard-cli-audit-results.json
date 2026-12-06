@@ -1,4 +1,26 @@
 {
+  "workspace_registry_rapid_edit_rollback_2026_12_06": {
+    "fix": "4ca7b562f",
+    "focused_tests_passed": 106,
+    "local_cli_read_back": {
+      "edits_in_one_fixture_second": 7,
+      "distinct_snapshots_retained": 5,
+      "snapshot_permissions": "0600",
+      "latest_restored": "Revision 5",
+      "selected_snapshot_restored": "Revision 2"
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "workbench_http": 200,
+      "agent_workspace_http": 200,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_19": "open"
+    }
+  },
   "workspace_registry_parallel_mutations_2026_12_06": {
     "fix": "98c7e302c",
     "focused_tests_passed": 105,
