@@ -1,4 +1,25 @@
 {
+  "webhook_receipt_concurrent_pruning_2026_12_06": {
+    "fix": "4acc48703",
+    "focused_tests_passed": 51,
+    "fixture": {
+      "processes": 4,
+      "retention_cap": 60,
+      "new_receipts": 60,
+      "verified_readback": 60
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "webhooks_http": 200,
+      "gateway_pid_unchanged": true
+    },
+    "github_ci_run": 47620668992,
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_18": "open"
+    }
+  },
   "webhook_retry_originating_subscription_2026_12_06": {
     "fix": "903e3bab2",
     "focused_pytest_passed": 50,
