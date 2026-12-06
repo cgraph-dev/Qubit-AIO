@@ -51,6 +51,9 @@ TS_TOLERANCE_S = 300.0
 MAX_FILE_BYTES = 1_000_000
 MAX_BODY_BYTES = 1_000_000
 MAX_LOG_LINES = 2000
+# A normal JSON receipt contains bounded fields, including a 200-character
+# detail. Reserve space for JSON's worst-case Unicode escapes.
+_RECEIPT_BYTES_PER_LINE = 4096
 
 CONFIRM_CODE = "WEBHOOK_CONFIRM_REQUIRED"
 ESTOP_CODE = "WEBHOOK_ESTOP"
@@ -519,6 +522,20 @@ def rotate_secret(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
                     "reference; the value is never returned"}
 
 
+def _receipt_tail(path: Path) -> tuple[list[bytes], bool]:
+    """Read the retained end of the JSONL log with a fixed memory bound."""
+    limit = (MAX_LOG_LINES + 1) * _RECEIPT_BYTES_PER_LINE
+    with path.open("rb") as log:
+        size = log.seek(0, os.SEEK_END)
+        if size <= limit:
+            log.seek(0)
+            return log.read(limit).splitlines(), False
+        # The extra byte tells us whether the window starts at a record boundary.
+        log.seek(size - limit - 1)
+        _, _, tail = log.read(limit + 1).partition(b"\n")
+    return tail.splitlines(), True
+
+
 def deliveries(cfg: Any, sub_id: str = "", *, limit: int = 50
                ) -> Dict[str, Any]:
     """Recent delivery receipts (redacted) for one or every subscription."""
@@ -526,7 +543,7 @@ def deliveries(cfg: Any, sub_id: str = "", *, limit: int = 50
     rows: List[Dict[str, Any]] = []
     if path.exists():
         try:
-            lines = path.read_bytes().splitlines()
+            lines, _ = _receipt_tail(path)
         except OSError:
             lines = []
         for line in lines[-MAX_LOG_LINES:]:
@@ -716,8 +733,8 @@ def _receipt(cfg: Any, sub_id: str, verdict: str, detail: str, *,
                         # Isolate a partial record from the next receipt.
                         fh.write(b"\n")
                 fh.write((json.dumps(rec) + "\n").encode("utf-8"))
-            lines = path.read_bytes().splitlines()
-            if len(lines) > MAX_LOG_LINES:
+            lines, truncated = _receipt_tail(path)
+            if truncated or len(lines) > MAX_LOG_LINES:
                 atomic_write_bytes(path, b"\n".join(lines[-MAX_LOG_LINES:]) + b"\n")
     except OSError:
         pass

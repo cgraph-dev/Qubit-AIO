@@ -424,3 +424,32 @@ def test_receipt_log_recovers_after_a_torn_record(tmp_path, monkeypatch):
     webhooks._receipt(cfg, "fixture", "FAILED", "third")
     rows = webhooks.deliveries(cfg, "fixture")["deliveries"]
     assert [row["detail"] for row in rows] == ["second", "third"]
+
+def test_receipt_tail_handles_an_oversized_log(tmp_path, monkeypatch):
+    from voicebridge import webhooks
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    monkeypatch.setattr(webhooks, "MAX_LOG_LINES", 3)
+    path = cfg.state_dir() / webhooks.LOG_NAME
+    path.parent.mkdir(parents=True, exist_ok=True)
+    records = [
+        {"subscription": "fixture", "detail": detail}
+        for detail in ("old", "first", "second")
+    ]
+    with path.open("wb") as log:
+        log.seek(64 * 1024 * 1024)
+        log.write(b"\n")
+        for record in records:
+            log.write((json.dumps(record) + "\n").encode("utf-8"))
+
+    def reject_full_read(self):
+        raise AssertionError(f"unexpected whole-file read for {self.name}")
+
+    monkeypatch.setattr(Path, "read_bytes", reject_full_read)
+    rows = webhooks.deliveries(cfg, "fixture")["deliveries"]
+    assert rows == records
+
+    webhooks._receipt(cfg, "fixture", "FAILED", "third")
+    rows = webhooks.deliveries(cfg, "fixture")["deliveries"]
+    assert [row["detail"] for row in rows] == ["first", "second", "third"]
+    assert path.stat().st_size < 4096
