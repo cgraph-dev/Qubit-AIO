@@ -4663,7 +4663,7 @@ def _webhook_error(exc: Exception) -> Tuple[int, Dict[str, Any]]:
     if code == "WEBHOOK_NOT_FOUND":
         return 404, {"ok": False, "code": code, "detail": detail}
     if code in ("WEBHOOK_DELIVERY_CHANGED", "WEBHOOK_DELETE_CONFLICT",
-                "WEBHOOK_SUBSCRIPTION_CHANGED"):
+                "WEBHOOK_SUBSCRIPTION_CHANGED", "WEBHOOK_RETRY_CHANGED"):
         return 409, {"ok": False, "code": code, "detail": detail}
     if code in ("WEBHOOK_BAD_INPUT", "WEBHOOK_BAD_URL", "WEBHOOK_EXISTS",
                 "WEBHOOK_STORE_CORRUPT"):
@@ -15063,7 +15063,8 @@ def webhooks_rotate(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
 
 def _webhook_deliver(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                      p: Dict[str, str], *, action: str,
-                     expected_target: str | None = None) -> Tuple[int, Dict[str, Any]]:
+                     expected_target: str | None = None,
+                     expected_failure: str | None = None) -> Tuple[int, Dict[str, Any]]:
     from . import webhooks as W
 
     sub_id = str(p.get("id", "") or b.get("id", "") or "")
@@ -15071,13 +15072,18 @@ def _webhook_deliver(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         "Retry the last failed delivery for", W.retry_delivery)
     try:
         target = expected_target if expected_target is not None else W.delivery_target(cfg, sub_id)
+        payload = {"id": sub_id, "target": target}
+        if action == "webhook_retry":
+            payload["failure"] = (expected_failure if expected_failure is not None
+                                  else W.retry_failure_target(cfg, sub_id))
         guard = _compat_confirm(
             cfg, action, f"{label} {_redact(sub_id)!r}?", q, b,
-            payload={"id": sub_id, "target": target}, match_payload=True)
+            payload=payload, match_payload=True)
         if guard is not None:
             return guard
+        kwargs = {"expected_failure": payload["failure"]} if action == "webhook_retry" else {}
         res = deliver(cfg, sub_id, requested_by="dashboard:user",
-                      confirmed=True, expected_target=target)
+                      confirmed=True, expected_target=target, **kwargs)
     except Exception as exc:
         return _webhook_error(exc)
     return _ok(ok=True, **res)
@@ -15106,9 +15112,11 @@ def webhooks_deliveries(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
 
 
 def webhooks_retry(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
-                   p: Dict[str, str], *, expected_target: str | None = None) -> Tuple[int, Dict[str, Any]]:
+                   p: Dict[str, str], *, expected_target: str | None = None,
+                   expected_failure: str | None = None) -> Tuple[int, Dict[str, Any]]:
     """POST /api/webhooks/{id}/retry -> confirmed re-delivery of a failure."""
-    return _webhook_deliver(cfg, q, b, p, action="webhook_retry", expected_target=expected_target)
+    return _webhook_deliver(cfg, q, b, p, action="webhook_retry",
+                            expected_target=expected_target, expected_failure=expected_failure)
 
 
 # Raw credentials stay in the originating form. The process key binds the

@@ -292,6 +292,44 @@ def test_webhook_delivery_requires_new_approval_after_edit(
         assert result["confirmation_id"] != staged["confirmation_id"]
 
 
+@pytest.mark.parametrize("settlement", ["form", "banner"])
+def test_webhook_retry_approval_rejects_a_newer_failure(tmp_path, monkeypatch, settlement):
+    from voicebridge import dashboard_ops as ops, qubit_compat as compat, webhooks
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    monkeypatch.setenv("FIXTURE_WEBHOOK", "disposable-fixture")
+    webhooks.add(cfg, "fixture", "http://127.0.0.1:9999/hook", ["test"],
+                 "env:FIXTURE_WEBHOOK", confirmed=True)
+    route = "/api/webhooks/fixture/retry"
+    webhooks._receipt(cfg, "fixture", "FAILED", "first failure")
+    status, original = compat.dispatch(cfg, "POST", route, {}, {})
+    assert status == 409 and original["confirmation_id"]
+    approval = original["confirmation_id"]
+
+    webhooks._receipt(cfg, "fixture", "FAILED", "second failure")
+    latest = webhooks.deliveries(cfg, "fixture")["deliveries"][-1]
+    sent = []
+    def record(*args, **kwargs):
+        sent.append(kwargs["event"])
+        return {"delivered": True}
+
+    monkeypatch.setattr(webhooks, "_deliver", record)
+    if settlement == "form":
+        status, response = compat.dispatch(cfg, "POST", route, {}, {"confirmation_id": approval})
+        assert status == 409 and response["confirmation_id"] != approval, response
+    else:
+        response = ops.confirm_op(cfg, approval, actor="dashboard:user", session="dashboard")
+        assert response["state"] == "failed" and response["code"] == "WEBHOOK_RETRY_CHANGED", response
+    assert sent == []
+
+    status, fresh = compat.dispatch(cfg, "POST", route, {}, {})
+    assert status == 409 and fresh["confirmation_id"] != approval
+    result = ops.confirm_op(cfg, fresh["confirmation_id"], actor="dashboard:user", session="dashboard")
+    assert result["state"] == "executed", result
+    assert result["receipt"]["results"][0]["result"]["retried_after_ts"] == latest["ts"]
+    assert sent == ["webhook.retry"]
+
+
 def test_webhook_signed_retry_respects_delivery_switches(tmp_path, monkeypatch):
     import hashlib
     import hmac
