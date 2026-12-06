@@ -1,4 +1,31 @@
 {
+  "agent_workspace_stale_preview_and_run_lookup_2026_12_06": {
+    "fix": "3606ec93b",
+    "baseline_regressions_reproduced": 2,
+    "focused_frontend_tests_passed": 9,
+    "canonical_workspace_and_run_read_tests_passed": 2,
+    "local_dashboard": {
+      "state": "READY",
+      "source_head": "3606ec93bdfb7084bce53ce786e9bd23bd614bdb",
+      "source_dirty": false,
+      "gateway_pid_unchanged": true
+    },
+    "chromium": {
+      "viewport_width": 390,
+      "network": "read-only loopback with controlled workspace response timing",
+      "checks": [
+        "refresh removed the selected file",
+        "late preview stayed hidden",
+        "edited run ID allowed the replacement lookup",
+        "late prior status could not replace the current result"
+      ]
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_13": "open"
+    }
+  },
   "dashboard_workbench_health_trailing_slash_2026_12_06": {
     "fix": "2e640c65f",
     "focused_tests_passed": 11,
