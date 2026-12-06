@@ -1148,6 +1148,13 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
                 if not isinstance(target, str) or not target:
                     return 409, {"ok": False, "code": "WEBHOOK_APPROVAL_INCOMPLETE",
                                  "detail": "Stage the delivery again to confirm its target."}
+                if action == "webhook_retry":
+                    failure = staged.get("failure")
+                    if not isinstance(failure, str) or not failure:
+                        return 409, {"ok": False, "code": "WEBHOOK_APPROVAL_INCOMPLETE",
+                                     "detail": "Stage the retry again to confirm the failed delivery."}
+                    return handler(cfg, {}, {"confirm": True}, {"id": sid},
+                                   expected_target=target, expected_failure=failure)
                 return handler(cfg, {}, {"confirm": True}, {"id": sid}, expected_target=target)
             return None
         return _run
