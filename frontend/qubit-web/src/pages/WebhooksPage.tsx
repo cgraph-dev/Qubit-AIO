@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -119,12 +119,19 @@ export default function WebhooksPage() {
   // Per-subscription operations (rotate/test/deliveries/retry). ``actionBusy``
   // keys the in-flight action as ``<name>:<action>`` so only that button spins.
   const [actionBusy, setActionBusy] = useState<string | null>(null);
-  const [deliveriesFor, setDeliveriesFor] = useState<string | null>(null);
-  const [deliveries, setDeliveries] = useState<WebhookDelivery[]>([]);
-  const [deliveriesLoading, setDeliveriesLoading] = useState(false);
-  const closeDeliveries = useCallback(() => setDeliveriesFor(null), []);
+  const [deliveryHistory, setDeliveryHistory] = useState<
+    | { name: string; state: "loading" }
+    | { name: string; state: "error" }
+    | { name: string; state: "loaded"; rows: WebhookDelivery[] }
+    | null
+  >(null);
+  const deliveryHistoryRequest = useRef(0);
+  const closeDeliveries = useCallback(() => {
+    deliveryHistoryRequest.current++;
+    setDeliveryHistory(null);
+  }, []);
   const deliveriesModalRef = useModalBehavior({
-    open: deliveriesFor !== null,
+    open: deliveryHistory !== null,
     onClose: closeDeliveries,
   });
 
@@ -434,22 +441,20 @@ export default function WebhooksPage() {
     [showToast],
   );
 
-  const openDeliveries = useCallback(
-    async (sub: WebhookRoute) => {
-      setDeliveriesFor(sub.name);
-      setDeliveries([]);
-      setDeliveriesLoading(true);
-      try {
-        const res = await api.getWebhookDeliveries(sub.name);
-        setDeliveries(res.deliveries);
-      } catch (e) {
-        showToast(`Could not load deliveries: ${e}`, "error");
-      } finally {
-        setDeliveriesLoading(false);
+  const openDeliveries = useCallback(async (name: string) => {
+    const request = ++deliveryHistoryRequest.current;
+    setDeliveryHistory({ name, state: "loading" });
+    try {
+      const { deliveries } = await api.getWebhookDeliveries(name);
+      if (request === deliveryHistoryRequest.current) {
+        setDeliveryHistory({ name, state: "loaded", rows: deliveries });
       }
-    },
-    [showToast],
-  );
+    } catch {
+      if (request === deliveryHistoryRequest.current) {
+        setDeliveryHistory({ name, state: "error" });
+      }
+    }
+  }, []);
 
   const webhookDelete = useConfirmDelete({
     onDelete: useCallback(
@@ -701,7 +706,7 @@ export default function WebhooksPage() {
       )}
 
       {/* Delivery receipts modal (redacted) */}
-      {deliveriesFor && (
+      {deliveryHistory && (
         <div
           ref={deliveriesModalRef}
           className="fixed inset-0 z-[100] flex items-center justify-center bg-background/85 p-4"
@@ -729,21 +734,31 @@ export default function WebhooksPage() {
                 id="webhook-deliveries-title"
                 className="font-mondwest text-display text-base tracking-wider"
               >
-                Deliveries — {deliveriesFor}
+                Deliveries — {deliveryHistory.name}
               </h2>
             </header>
             <div className="p-5 overflow-y-auto">
-              {deliveriesLoading ? (
-                <div className="flex items-center justify-center py-8">
-                  <Spinner className="text-xl text-primary" />
+              {deliveryHistory.state === "loading" ? (
+                <div role="status" className="flex items-center justify-center gap-2 py-8 text-sm">
+                  <Spinner aria-hidden="true" className="text-xl text-primary" />
+                  Loading delivery history…
                 </div>
-              ) : deliveries.length === 0 ? (
+              ) : deliveryHistory.state === "error" ? (
+                <div className="flex flex-col items-center gap-3 py-6 text-center">
+                  <p role="alert" className="text-sm text-destructive">
+                    Could not load delivery history.
+                  </p>
+                  <Button variant="secondary" onClick={() => openDeliveries(deliveryHistory.name)}>
+                    Reload history
+                  </Button>
+                </div>
+              ) : deliveryHistory.rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-8">
                   No delivery receipts on record.
                 </p>
               ) : (
                 <div className="flex flex-col gap-2">
-                  {deliveries.map((d, i) => (
+                  {deliveryHistory.rows.map((d, i) => (
                     <div
                       key={`${d.ts ?? "d"}-${i}`}
                       className="flex items-start gap-3 border border-border bg-background/40 px-3 py-2 text-xs"
@@ -965,7 +980,7 @@ export default function WebhooksPage() {
                   className="qm-webhook-icon-btn"
                   title="Delivery history"
                   aria-label="Delivery history"
-                  onClick={() => openDeliveries(sub)}
+                  onClick={() => openDeliveries(sub.name)}
                 >
                   <History />
                 </Button>

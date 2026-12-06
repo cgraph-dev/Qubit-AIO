@@ -156,6 +156,30 @@ describe("WebhooksPage per-subscription operations", () => {
     expect(apiMocks.getWebhookDeliveries).toHaveBeenCalledWith("hook");
     await waitFor(() => container.textContent?.includes("FAILED") ?? false);
   });
+
+  it("explains unreadable history and reloads the same subscription without retrying a delivery", async () => {
+    apiMocks.getWebhookDeliveries.mockRejectedValueOnce(
+      new Error("Webhook delivery history could not be read."),
+    );
+    await renderPage();
+    await waitFor(() => buttonByLabel("Delivery history") !== null);
+    await act(async () => buttonByLabel("Delivery history")?.click());
+
+    const dialog = container.querySelector('[role="dialog"]');
+    expect(dialog?.querySelector('[role="alert"]')?.textContent).toContain(
+      "Could not load delivery history.",
+    );
+    expect(dialog?.textContent).not.toContain("No delivery receipts on record.");
+    const reload = Array.from(dialog?.querySelectorAll<HTMLButtonElement>("button, sakuga-button") ?? [])
+      .find((button) => button.textContent?.trim() === "Reload history");
+    expect(reload).toBeDefined();
+    await act(async () => reload?.click());
+
+    expect(apiMocks.getWebhookDeliveries.mock.calls).toEqual([["hook"], ["hook"]]);
+    expect(apiMocks.retryWebhook).not.toHaveBeenCalled();
+    expect(dialog?.querySelector('[role="alert"]')).toBeNull();
+    expect(dialog?.textContent).toContain("webhook.test");
+  });
 });
 
 describe("WebhooksPage create validation", () => {
