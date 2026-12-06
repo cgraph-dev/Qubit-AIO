@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Dashboard route registration (2026-12-06).** The fixed browser route table now has a server registration check. Live HTTP and Chromium covered the added routes and sampled direct navigation. Item 13 still needs remaining route behavior and action verification. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Old dashboard HTML links (2026-12-06).** The live browser verified Models and Config direct links, Back, reload, query and fragment retention. Item 13 still needs wider route and action behavior checks. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Dashboard alias queries (2026-12-06).** Live HTTP verified the nine public aliases, their HTML and trailing-slash spellings, and unchanged query parameters. Item 13 still needs the remaining route and action behavior checks. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
