@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Plugin update recovery (2026-12-06).** Catalog-managed and custom Git updates now have current local HTTP evidence for failed publication, recovery with a fresh approval and independent revision read-back. Item 22 still needs approved OAuth and external pin verification. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Curated plugin failures (2026-12-06).** The catalog now reports a missing source directory against its exact curated revision, including when independent writers record failures together. Item 22 still needs approved OAuth and external pin verification. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Config approval execution records (2026-12-06).** Local HTTP checks covered simultaneous form and banner confirmation, separate execution records and refusal when the file is unavailable. Item 15 still needs live external-vault evidence. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
