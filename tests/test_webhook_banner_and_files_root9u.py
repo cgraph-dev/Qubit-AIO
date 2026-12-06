@@ -330,6 +330,30 @@ def test_webhook_retry_approval_rejects_a_newer_failure(tmp_path, monkeypatch, s
     assert sent == ["webhook.retry"]
 
 
+def test_webhook_retry_ignores_failures_from_removed_subscription(tmp_path, monkeypatch):
+    from voicebridge import qubit_compat as compat, webhooks
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    monkeypatch.setenv("FIXTURE_WEBHOOK", "disposable-fixture")
+    url = "http://127.0.0.1:9999/hook"
+    first = webhooks.add(cfg, "fixture", url, ["test"], "env:FIXTURE_WEBHOOK", confirmed=True)
+    webhooks._receipt(cfg, "fixture", "FAILED", "original subscription failure")
+    webhooks.remove(cfg, "fixture", confirmed=True)
+    webhooks.add(cfg, "fixture", url + "/replacement", ["test"], "env:FIXTURE_WEBHOOK", confirmed=True)
+    path = "/api/webhooks/fixture/retry"
+    code, response = compat.dispatch(cfg, "POST", path, {}, {})
+    assert code == 404 and response["code"] == "WEBHOOK_NOT_FOUND", response
+
+    webhooks._receipt(cfg, "fixture", "FAILED", "late completion from original subscription",
+                      subscription_created_at=first["subscription"]["created_at"])
+    code, response = compat.dispatch(cfg, "POST", path, {}, {})
+    assert code == 404 and response["code"] == "WEBHOOK_NOT_FOUND", response
+
+    webhooks._receipt(cfg, "fixture", "FAILED", "replacement subscription failure")
+    code, response = compat.dispatch(cfg, "POST", path, {}, {})
+    assert code == 409 and response["code"] == "CONFIRM_REQUIRED", response
+
+
 def test_webhook_signed_retry_respects_delivery_switches(tmp_path, monkeypatch):
     import hashlib
     import hmac
