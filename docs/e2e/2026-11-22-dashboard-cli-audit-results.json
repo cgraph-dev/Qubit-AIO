@@ -1,4 +1,26 @@
 {
+  "config_approval_parallel_execution_records_2026_12_06": {
+    "fix": "541d7e8f5",
+    "focused_tests_passed": 76,
+    "authenticated_loopback": {
+      "separate_dashboard_processes": 2,
+      "distinct_config_edits_retained": 2,
+      "execution_ids_retained": 2,
+      "form_and_banner_refused_unavailable_record": true,
+      "independent_yaml_read_back": true
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "config_http": 200,
+      "approvals_final_http": 200,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_15": "open"
+    }
+  },
   "config_approval_competing_responses_2026_12_06": {
     "fix": "f3f0c9c1b",
     "focused_tests_passed": 95,
