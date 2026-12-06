@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Agent Workspace refresh and run lookup (2026-12-06).** Late preview and lookup results are ignored. The live bundle passed Chromium with controlled workspace responses. Item 13 still needs remaining route and action behavior checks. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Legacy route trailing slash (2026-12-06).** Local HTTP verified the same destinations and query context for HTML links with an extra trailing slash. Item 13 still needs the remaining route and action behavior checks. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Dashboard route registration (2026-12-06).** The fixed browser route table now has a server registration check. Live HTTP and Chromium covered the added routes and sampled direct navigation. Item 13 still needs remaining route behavior and action verification. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
