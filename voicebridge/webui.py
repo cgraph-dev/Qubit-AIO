@@ -982,13 +982,10 @@ QUBIT_ROUTE_ALIASES = ({p: p for p in SPA_ROUTE_PATHS}
 
 
 def _normalize_route(path: str) -> str:
-    clean = path.split("?", 1)[0]
+    clean = path.split("?", 1)[0].rstrip("/")
     if clean.endswith(".html") and clean != "/index.html":
-        clean = clean[: -len(".html")]
-    if len(clean) > 1:
-        clean = clean.rstrip("/")
+        clean = clean.removesuffix(".html")
     return clean or "/"
-
 
 def qubit_alias_target(path: str) -> Optional[str]:
     """Return the root SPA route served for a normal dashboard path, or None.
@@ -4549,7 +4546,7 @@ class WebUIHandler(BaseHTTPRequestHandler):
             normalized = _normalize_route(path)
             # Strip the legacy suffix only for registered page links. A deep
             # link can legitimately contain a session ID ending in ".html".
-            legacy_html = path.endswith(".html") and normalized in QUBIT_ROUTE_ALIASES
+            legacy_html = path.rstrip("/").endswith(".html") and normalized in QUBIT_ROUTE_ALIASES
             if _alias != normalized or legacy_html:
                 self._redirect(_alias + separator + query)
             else:

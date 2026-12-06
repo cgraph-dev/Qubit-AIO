@@ -131,7 +131,8 @@ def test_known_dashboard_html_links_redirect_to_the_current_page(tmp_path):
     try:
         for route in ("/chat", "/models", "/docs", "/sessions", "/agent-workspace",
                       "/profiles/new", "/models/providers"):
-            assert _http_status_location(port, route + ".html" + query) == (302, route + query)
+            for suffix in (".html", ".html/"):
+                assert _http_status_location(port, route + suffix + query) == (302, route + query)
         # A session ID ending in .html is part of the deep link.
         status, location = _http_status_location(port, "/sessions/fixture.html" + query)
         assert status in (200, 404) and location is None
