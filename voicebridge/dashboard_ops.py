@@ -1124,6 +1124,10 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
                 body = {"confirm": True, "enabled": staged["enabled"]}
                 if action == "webhook_enable":
                     return HC.webhooks_enable(cfg, {}, body, {})
+                if not sid or "created_at" not in staged:
+                    return 409, {"ok": False, "code": "WEBHOOK_APPROVAL_INCOMPLETE",
+                                 "detail": "Stage the subscription toggle again to confirm its target."}
+                body["expected_created_at"] = staged["created_at"]
                 return HC.webhooks_enabled(cfg, {}, body, {"id": sid})
             if action == "webhook_delete":
                 if not sid or "created_at" not in staged:
@@ -1132,7 +1136,11 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
                 body = {"confirm": True, "expected_created_at": staged["created_at"]}
                 return HC.webhooks_delete(cfg, {}, body, {"id": sid})
             if action == "webhook_rotate":
-                return HC.webhooks_rotate(cfg, {}, {"confirm": True}, {"id": sid})
+                if not sid or "created_at" not in staged:
+                    return 409, {"ok": False, "code": "WEBHOOK_APPROVAL_INCOMPLETE",
+                                 "detail": "Stage the rotation again to confirm its target."}
+                body = {"confirm": True, "expected_created_at": staged["created_at"]}
+                return HC.webhooks_rotate(cfg, {}, body, {"id": sid})
             handler = {"webhook_test": HC.webhooks_test,
                        "webhook_retry": HC.webhooks_retry}.get(action)
             if handler is not None:

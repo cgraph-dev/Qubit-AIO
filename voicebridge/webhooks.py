@@ -62,6 +62,7 @@ BAD_SIGNATURE_CODE = "WEBHOOK_BAD_SIGNATURE"
 STALE_CODE = "WEBHOOK_STALE"
 DELIVERY_CHANGED_CODE = "WEBHOOK_DELIVERY_CHANGED"
 DELETE_CONFLICT_CODE = "WEBHOOK_DELETE_CONFLICT"
+SUBSCRIPTION_CHANGED_CODE = "WEBHOOK_SUBSCRIPTION_CHANGED"
 _UNSPECIFIED_CREATION = object()
 REPLAY_CODE = "WEBHOOK_REPLAY"
 AUTH_CODE = "WEBHOOK_AUTH_MISSING"
@@ -363,9 +364,17 @@ def set_enabled(cfg: Any, enabled: bool, *, requested_by: str = "cli:user",
     return {"state": "OK", "enabled": bool(enabled)}
 
 
+def require_subscription_creation(record: Dict[str, Any], expected_created_at: Any) -> None:
+    if (expected_created_at is not _UNSPECIFIED_CREATION
+            and record.get("created_at") != expected_created_at):
+        raise WebhookError(SUBSCRIPTION_CHANGED_CODE,
+                           "The subscription was replaced. Open it again to confirm the change.")
+
+
 def set_sub_enabled(cfg: Any, sub_id: str, enabled: bool, *,
                     requested_by: str = "cli:user",
-                    confirmed: bool = False) -> Dict[str, Any]:
+                    confirmed: bool = False,
+                    expected_created_at: Any = _UNSPECIFIED_CREATION) -> Dict[str, Any]:
     """Toggle one subscription (confirmed, audited)."""
     if not confirmed:
         raise WebhookError(CONFIRM_CODE,
@@ -374,6 +383,7 @@ def set_sub_enabled(cfg: Any, sub_id: str, enabled: bool, *,
     with _write_lock(cfg):
         state = _load(cfg)
         rec = _get(state, sub_id)
+        require_subscription_creation(rec, expected_created_at)
         rec["enabled"] = bool(enabled)
         _save(cfg, state)
     _audit("set_sub_enabled", requested_by,
@@ -463,7 +473,8 @@ def _deliver(cfg: Any, rec: Dict[str, Any], *, body: Dict[str, Any], event: str,
 
 
 def rotate_secret(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
-                  confirmed: bool = False) -> Dict[str, Any]:
+                  confirmed: bool = False,
+                  expected_created_at: Any = _UNSPECIFIED_CREATION) -> Dict[str, Any]:
     """Rotate a subscription's signing secret to a fresh ``file:`` reference.
 
     The new 32-byte secret is written 0600 into Qubit's own
@@ -477,6 +488,7 @@ def rotate_secret(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
     with _write_lock(cfg):
         state = _load(cfg)
         rec = _get(state, sub_id)
+        require_subscription_creation(rec, expected_created_at)
         directory = _secret_dir(cfg)
         path = directory / f"{rec['id']}.secret"
         try:
