@@ -58,6 +58,7 @@ _RECEIPT_BYTES_PER_LINE = 4096
 CONFIRM_CODE = "WEBHOOK_CONFIRM_REQUIRED"
 ESTOP_CODE = "WEBHOOK_ESTOP"
 NOT_FOUND_CODE = "WEBHOOK_NOT_FOUND"
+HISTORY_UNAVAILABLE_CODE = "WEBHOOK_HISTORY_UNAVAILABLE"
 EXISTS_CODE = "WEBHOOK_EXISTS"
 BAD_URL_CODE = "WEBHOOK_BAD_URL"
 BAD_INPUT_CODE = "WEBHOOK_BAD_INPUT"
@@ -541,21 +542,23 @@ def deliveries(cfg: Any, sub_id: str = "", *, limit: int = 50
     """Recent delivery receipts (redacted) for one or every subscription."""
     path = Path(cfg.state_dir()) / LOG_NAME
     rows: List[Dict[str, Any]] = []
-    if path.exists():
+    try:
+        lines, _ = _receipt_tail(path)
+    except FileNotFoundError:
+        lines = []
+    except OSError as exc:
+        raise WebhookError(HISTORY_UNAVAILABLE_CODE,
+                           "Webhook delivery history could not be read.") from exc
+    for line in lines[-MAX_LOG_LINES:]:
         try:
-            lines, _ = _receipt_tail(path)
-        except OSError:
-            lines = []
-        for line in lines[-MAX_LOG_LINES:]:
-            try:
-                rec = json.loads(line.decode("utf-8"))
-            except ValueError:
-                continue
-            if not isinstance(rec, dict):
-                continue
-            if sub_id and rec.get("subscription") != sub_id:
-                continue
-            rows.append(rec)
+            rec = json.loads(line.decode("utf-8"))
+        except ValueError:
+            continue
+        if not isinstance(rec, dict):
+            continue
+        if sub_id and rec.get("subscription") != sub_id:
+            continue
+        rows.append(rec)
     try:
         cap = max(1, min(int(limit or 50), 500))
     except (TypeError, ValueError):
