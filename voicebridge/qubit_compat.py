@@ -4662,7 +4662,8 @@ def _webhook_error(exc: Exception) -> Tuple[int, Dict[str, Any]]:
     detail = _redact(getattr(exc, "detail", None) or str(exc))[:300]
     if code == "WEBHOOK_NOT_FOUND":
         return 404, {"ok": False, "code": code, "detail": detail}
-    if code in ("WEBHOOK_DELIVERY_CHANGED", "WEBHOOK_DELETE_CONFLICT"):
+    if code in ("WEBHOOK_DELIVERY_CHANGED", "WEBHOOK_DELETE_CONFLICT",
+                "WEBHOOK_SUBSCRIPTION_CHANGED"):
         return 409, {"ok": False, "code": code, "detail": detail}
     if code in ("WEBHOOK_BAD_INPUT", "WEBHOOK_BAD_URL", "WEBHOOK_EXISTS",
                 "WEBHOOK_STORE_CORRUPT"):
@@ -14967,22 +14968,33 @@ def webhooks_enable(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                needs_restart=False)
 
 
+def _webhook_expected_creation(cfg: Any, sub_id: str, body: Dict[str, Any]) -> Any:
+    from . import webhooks as W
+
+    current = W.show(cfg, sub_id)["subscription"]
+    created_at = body.get("expected_created_at", current["created_at"])
+    W.require_subscription_creation(current, created_at)
+    return created_at
+
+
 def webhooks_enabled(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                      p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """PUT /api/webhooks/{id}/enabled -> confirmed, audited sub toggle."""
     from . import webhooks as W
     sub_id = str(p.get("id", "") or b.get("id", "") or "")
     enabled = bool(b.get("enabled", True))
-    guard = _compat_confirm(
-        cfg, "webhook_enabled",
-        f"toggling webhook subscription {_redact(sub_id)!r} requires explicit "
-        "confirmation: re-send with {\"confirm\": true}", q, b,
-        payload={"id": sub_id, "enabled": enabled}, match_payload=True)
-    if guard is not None:
-        return guard
     try:
+        created_at = _webhook_expected_creation(cfg, sub_id, b)
+        guard = _compat_confirm(
+            cfg, "webhook_enabled",
+            f"toggling webhook subscription {_redact(sub_id)!r} requires explicit "
+            "confirmation: re-send with {\"confirm\": true}", q, b,
+            payload={"id": sub_id, "created_at": created_at, "enabled": enabled}, match_payload=True)
+        if guard is not None:
+            return guard
         res = W.set_sub_enabled(cfg, sub_id, enabled,
-                                requested_by="dashboard:user", confirmed=True)
+                                requested_by="dashboard:user", confirmed=True,
+                                expected_created_at=created_at)
     except Exception as exc:
         return _webhook_error(exc)
     return _ok(ok=True, name=str(res.get("id", "")),
@@ -15033,16 +15045,17 @@ def webhooks_rotate(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     """
     from . import webhooks as W
     sub_id = str(p.get("id", "") or b.get("id", "") or "")
-    guard = _compat_confirm(
-        cfg, "webhook_rotate",
-        f"rotating the signing secret for {_redact(sub_id)!r} requires explicit "
-        "confirmation: re-POST with {\"confirm\": true}", q, b,
-        payload={"id": sub_id}, match_payload=True)
-    if guard is not None:
-        return guard
     try:
+        created_at = _webhook_expected_creation(cfg, sub_id, b)
+        guard = _compat_confirm(
+            cfg, "webhook_rotate",
+            f"rotating the signing secret for {_redact(sub_id)!r} requires explicit "
+            "confirmation: re-POST with {\"confirm\": true}", q, b,
+            payload={"id": sub_id, "created_at": created_at}, match_payload=True)
+        if guard is not None:
+            return guard
         res = W.rotate_secret(cfg, sub_id, requested_by="dashboard:user",
-                              confirmed=True)
+                              confirmed=True, expected_created_at=created_at)
     except Exception as exc:
         return _webhook_error(exc)
     return _ok(ok=True, **res)
