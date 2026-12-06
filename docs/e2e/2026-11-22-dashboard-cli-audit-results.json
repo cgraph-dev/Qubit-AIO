@@ -1,4 +1,38 @@
 {
+  "profile_description_draft_response_ownership_2026_12_06": {
+    "fix": "a303fcb30",
+    "focused_frontend_tests_passed": 1,
+    "focused_backend_tests_passed": 5,
+    "local_dashboard": {
+      "state": "READY",
+      "source_head": "a303fcb30bb4dfcd56534de0a5a8a036c1b2bcaa",
+      "source_dirty": false,
+      "gateway_pid_unchanged": true
+    },
+    "chromium": {
+      "viewport_width": 1024,
+      "mutation_authority": "disposable browser fixture with controlled response timing",
+      "baseline": {
+        "reopened_draft_preserved": false,
+        "newer_typed_draft_preserved": false,
+        "save_disabled_during_generation": false
+      },
+      "fixed": {
+        "reopened_draft_preserved": true,
+        "newer_typed_draft_preserved": true,
+        "save_and_generate_exclusive": true,
+        "generated_value_visible_on_card_and_separate_read": true,
+        "manual_value_visible_on_card_and_separate_read": true,
+        "regular_save_closed_editor": true
+      }
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_13": "open",
+      "item_19": "open"
+    }
+  },
   "agent_workspace_stale_preview_and_run_lookup_2026_12_06": {
     "fix": "3606ec93b",
     "baseline_regressions_reproduced": 2,
