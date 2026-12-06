@@ -1,4 +1,16 @@
 {
+  "dashboard_legacy_html_trailing_slash_2026_12_06": {
+    "fix": "2253f170f",
+    "focused_tests_passed": 3,
+    "live_redirects_checked": 4,
+    "local_dashboard": "READY",
+    "gateway_pid_unchanged": true,
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_13": "open"
+    }
+  },
   "dashboard_fixed_route_registration_2026_12_06": {
     "fix": "f3d02dafd",
     "focused_tests_passed": 36,
