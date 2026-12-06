@@ -1,4 +1,26 @@
 {
+  "config_approval_interrupted_write_recovery_2026_12_06": {
+    "fix": "a87312474",
+    "focused_tests_passed": 55,
+    "authenticated_loopback": {
+      "separate_dashboard_processes": 2,
+      "pending_approvals_after_restart": 2,
+      "exact_confirmation_http": 200,
+      "replay_http": 400,
+      "independent_named_config_agent_max_turns": 42
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "config_http": 200,
+      "approvals_final_http": 200,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_15": "open"
+    }
+  },
   "named_profile_wheel_rehearsal_2026_12_06": {
     "source": "ccf445ad0",
     "wheel": "qubit_voicebridge-0.0.15-py3-none-any.whl",
