@@ -1,4 +1,29 @@
 {
+  "hermes_mcp_oauth_rotation_recheck_2026_12_06": {
+    "source": "0fa1c04c0",
+    "focused_tests": {
+      "bridge_passed": 7,
+      "native_passed": 37
+    },
+    "local_mcp_fixture": {
+      "pkce_exchanges": 1,
+      "authorized_tool_calls": 3,
+      "revoked_credential_refused": true,
+      "replacement_credential_used_in_fresh_process": true,
+      "sibling_authenticated_sessions": 0,
+      "token_permissions": "0600",
+      "source_config_byte_exact": true
+    },
+    "local_provider_fixture": {
+      "historical_modules": 2,
+      "authenticated_requests": 2
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_25": "open"
+    }
+  },
   "dashboard_plugin_update_failure_recovery_2026_12_06": {
     "source": "c20da7166",
     "native_tests_passed": 18,
