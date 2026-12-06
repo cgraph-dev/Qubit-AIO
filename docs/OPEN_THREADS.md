@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Config import and draft preservation (2026-12-06).** Chromium verified separate import and Save approvals, with the remaining edits held in the form until explicitly saved. Item 15 still needs live external-vault evidence. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Profile SOUL and model drafts (2026-12-06).** The editor now preserves a newer draft after a delayed read or save. Ordinary writes, separate reads and the earlier description scenarios passed in Chromium with fixture responses. Remaining dashboard actions and profile lifecycle checks are tracked under items 13 and 19. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Profile description drafts (2026-12-06).** The description card and editor now handle late save and generation results independently. Chromium covered both races and a normal save with a fixture. Remaining dashboard actions and profile lifecycle checks are still tracked under items 13 and 19. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
