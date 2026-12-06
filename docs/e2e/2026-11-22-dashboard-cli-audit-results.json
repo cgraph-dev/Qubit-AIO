@@ -1,4 +1,33 @@
 {
+  "config_approval_competing_responses_2026_12_06": {
+    "fix": "f3f0c9c1b",
+    "focused_tests_passed": 95,
+    "authenticated_loopback": {
+      "confirm_first": {
+        "confirm_http": 200,
+        "cancel_http": 400,
+        "saved_max_turns": 42
+      },
+      "cancel_first": {
+        "cancel_http": 200,
+        "confirm_http": 400,
+        "preserved_max_turns": 42
+      },
+      "decisions_per_approval": 1,
+      "independent_yaml_read_back": true
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "config_http": 200,
+      "approvals_final_http": 200,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_15": "open"
+    }
+  },
   "config_approval_interrupted_write_recovery_2026_12_06": {
     "fix": "a87312474",
     "focused_tests_passed": 55,
