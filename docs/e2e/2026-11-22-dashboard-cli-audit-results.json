@@ -1,4 +1,23 @@
 {
+  "webhook_receipt_interrupted_write_recovery_2026_12_06": {
+    "fix": "9908950fb",
+    "focused_tests_passed": 52,
+    "separate_process_receipt_readback": {
+      "valid_receipts": 2,
+      "malformed_receipt_skipped": true
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "webhooks_http": 200,
+      "gateway_pid_unchanged": true
+    },
+    "github_ci_run": 47634461820,
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_18": "open"
+    }
+  },
   "webhook_receipt_concurrent_pruning_2026_12_06": {
     "fix": "4acc48703",
     "focused_tests_passed": 51,
