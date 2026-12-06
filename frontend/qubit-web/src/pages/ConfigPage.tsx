@@ -146,6 +146,26 @@ function configChanges(
   return changes;
 }
 
+function configChangesOutsideImport(
+  changes: Record<string, unknown>,
+  imported: Record<string, unknown>,
+): Record<string, unknown> {
+  const remaining = { ...changes };
+  for (const [key, value] of Object.entries(imported)) {
+    if (!Object.hasOwn(remaining, key)) continue;
+    const change = remaining[key];
+    if (isSettingsRecord(change) && isSettingsRecord(value)) {
+      const nested = configChangesOutsideImport(change, value);
+      if (Object.keys(nested).length) {
+        remaining[key] = nested;
+        continue;
+      }
+    }
+    delete remaining[key];
+  }
+  return remaining;
+}
+
 function changedFieldVersions(changes: Record<string, unknown>, draft: ConfigDraft) {
   const versions: Record<string, string> = Object.create(null);
   function collect(record: Record<string, unknown>, prefix: string) {
@@ -509,9 +529,11 @@ function ProfileSettings({ profile }: { profile: string }) {
   // "imported" toast always means the backend holds the values.
   const handleImport = (files: File[]) => {
     const file = files[0];
-    if (!file) return;
+    if (!file || !config) return;
+    const previousEdits = configChanges(config, savedConfig.current);
     const reader = new FileReader();
     reader.onload = async () => {
+      if (!mounted.current) return;
       let imported: Record<string, unknown>;
       try {
         imported = JSON.parse(reader.result as string) as Record<
@@ -537,9 +559,11 @@ function ProfileSettings({ profile }: { profile: string }) {
         try {
           const draft = await api.getConfigDraft(profile);
           const persisted = draft.config;
+          const unrelatedEdits = configChangesOutsideImport(previousEdits, imported);
+          const rebased = configChanges(unrelatedEdits, persisted, persisted);
           savedDraft.current = draft;
           savedConfig.current = persisted;
-          setConfig(persisted);
+          setConfig((current) => current ? configChanges(current, config, rebased) : rebased);
           showToast(t.config.configImported, "success");
         } catch {
           showToast("Settings imported. Could not refresh the saved values.", "error");
