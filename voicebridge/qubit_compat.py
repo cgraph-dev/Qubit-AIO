@@ -4662,7 +4662,7 @@ def _webhook_error(exc: Exception) -> Tuple[int, Dict[str, Any]]:
     detail = _redact(getattr(exc, "detail", None) or str(exc))[:300]
     if code == "WEBHOOK_NOT_FOUND":
         return 404, {"ok": False, "code": code, "detail": detail}
-    if code == "WEBHOOK_DELIVERY_CHANGED":
+    if code in ("WEBHOOK_DELIVERY_CHANGED", "WEBHOOK_DELETE_CONFLICT"):
         return 409, {"ok": False, "code": code, "detail": detail}
     if code in ("WEBHOOK_BAD_INPUT", "WEBHOOK_BAD_URL", "WEBHOOK_EXISTS",
                 "WEBHOOK_STORE_CORRUPT"):
@@ -4707,10 +4707,7 @@ def h_webhooks_mutate(fn_name: str, cfg: Any, q: Dict[str, str],
                         confirmed=True)
         elif fn_name == "remove":
             sub_id = str(p.get("id") or b.get("id") or "")
-            guard = _webhook_delete_confirmation(cfg, q, b, sub_id)
-            if guard is not None:
-                return guard
-            res = W.remove(cfg, sub_id, requested_by="dashboard:user", confirmed=True)
+            return _remove_dashboard_webhook(cfg, q, b, sub_id)
         elif fn_name == "test":
             res = W.test_plan(cfg, str(b.get("id") or p.get("id", "")))
         else:
@@ -14992,33 +14989,37 @@ def webhooks_enabled(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                enabled=bool(res.get("enabled")))
 
 
-def _webhook_delete_confirmation(cfg: Any, q: Dict[str, str], b: Dict[str, Any], sub_id: str):
-    return _compat_confirm(
-        cfg, "webhook_delete",
-        f"deleting webhook subscription {_redact(sub_id)!r} requires explicit confirmation",
-        q, b, payload={"id": sub_id}, match_payload=True,
-    )
+def _remove_dashboard_webhook(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                              sub_id: str) -> Tuple[int, Dict[str, Any]]:
+    from . import webhooks as W
+
+    try:
+        current = W.show(cfg, sub_id)["subscription"]
+        created_at = b.get("expected_created_at", current["created_at"])
+        if created_at != current["created_at"]:
+            raise W.WebhookError(W.DELETE_CONFLICT_CODE,
+                                 "The subscription was replaced. Open it again to delete.")
+        guard = _compat_confirm(
+            cfg, "webhook_delete",
+            f"deleting webhook subscription {_redact(sub_id)!r} requires explicit confirmation",
+            q, b, payload={"id": sub_id, "created_at": created_at}, match_payload=True,
+        )
+        if guard is not None:
+            return guard
+        result = W.remove(cfg, sub_id, requested_by="dashboard:user", confirmed=True,
+                          expected_created_at=created_at)
+    except Exception as exc:
+        return _webhook_error(exc)
+    return _ok(ok=True, result=result)
 
 
 def webhooks_delete(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                     p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
-    """DELETE /api/webhooks/{id} -> confirmed, audited subscription removal.
-
-    Uses the shared ``_compat_confirm`` contract: an unconfirmed request stages
-    a typed 409 carrying a REAL single-use ``confirmation_id`` on the shared
-    approvals journal (so the pending-approvals banner can settle it too), and
-    the same request re-issued with ``confirm``/``confirmation_id`` executes
-    the removal. A bodyless DELETE settles via the query form.
-    """
-    from . import webhooks as W
+    """DELETE /api/webhooks/{id} -> confirmed, audited subscription removal."""
     sub_id = str(p.get("id", "") or b.get("id", "") or "")
-    guard = _webhook_delete_confirmation(cfg, q, b, sub_id)
-    if guard is not None:
-        return guard
-    try:
-        W.remove(cfg, sub_id, requested_by="dashboard:user", confirmed=True)
-    except Exception as exc:
-        return _webhook_error(exc)
+    status, response = _remove_dashboard_webhook(cfg, q, b, sub_id)
+    if status != 200:
+        return status, response
     return _ok(ok=True, name=sub_id)
 
 
