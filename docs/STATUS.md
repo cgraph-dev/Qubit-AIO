@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Webhook deletion follows the approved subscription (2026-12-06).** A stale form or banner approval previously deleted a replacement registered under the same ID. The approval now carries the creation timestamp, and the store checks it under the deletion lock. Disposable authenticated HTTP preserved the replacement on both paths and removed it after a fresh approval. A separate process read back each result. Thirty-nine focused tests passed. VoiceBridge restarted and reported READY. The Webhooks page returned HTTP 200 and the gateway retained its PID. Item 18 remains open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **The Safety Team melodic mix (2026-12-06).** Three higher-step ACE-Step XL Base takes and a fresh MiniMax take were compared. One XL take used a locally composed chorus reference. The MiniMax take preserved the most lines in the transcription review. The 2:36 master retained its original pace of about 119 BPM. The 48 kHz WAV and MP3 decoded successfully. The four renders cost US$0.083369.
 
 **Signed channel replay across fresh processes (2026-12-06).** The first disposable HTTP process accepted a signed delivery and exited. A new process sharing its state rejected the same delivery ID with HTTP 409 and accepted a fresh delivery. A separate read found exactly two receipts. Twenty-four focused tests passed. Item 18 remains open for external provider and physical device checks. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)

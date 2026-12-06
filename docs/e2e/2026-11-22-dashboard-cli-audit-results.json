@@ -1,4 +1,25 @@
 {
+  "webhook_delete_subscription_creation_2026_12_06": {
+    "fix": "c4f2bc827",
+    "focused_pytest_passed": 39,
+    "baseline_failure": "Form and approval banner deleted the replacement at the same subscription ID.",
+    "disposable_authenticated_http": {
+      "stale_form": "HTTP 409 and replacement persisted",
+      "stale_banner": "WEBHOOK_DELETE_CONFLICT and replacement persisted",
+      "fresh_approval": "HTTP 200 and independent store read confirmed deletion"
+    },
+    "live": {
+      "dashboard_state": "READY",
+      "webhooks_page_http": 200,
+      "gateway_pid_unchanged": true
+    },
+    "github_ci_run": 47610919491,
+    "checklist": {
+      "item_18": "open",
+      "completed_rows": 23,
+      "total_rows": 30
+    }
+  },
   "signed_channel_fresh_process_replay_2026_12_06": {
     "revision": "df64796a4",
     "scope": "Two sequential OS processes on disposable loopback HTTP listeners sharing a disposable state root. The first exited before the second started.",
