@@ -1,4 +1,26 @@
 {
+  "curated_plugin_catalog_broken_pin_2026_12_06": {
+    "fix": "367a3a9b1",
+    "focused_tests_passed": 30,
+    "focused_tests_skipped": 1,
+    "skip_reason": "Vendored source-index JSON absent",
+    "local_fixture": {
+      "independent_writers": 2,
+      "affected_curated_pins_reported": 2,
+      "different_pin_unaffected": true,
+      "authenticated_catalog_http": 200
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "plugins_http": 200,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_22": "open"
+    }
+  },
   "config_approval_parallel_execution_records_2026_12_06": {
     "fix": "541d7e8f5",
     "focused_tests_passed": 76,
