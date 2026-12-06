@@ -61,6 +61,8 @@ BAD_INPUT_CODE = "WEBHOOK_BAD_INPUT"
 BAD_SIGNATURE_CODE = "WEBHOOK_BAD_SIGNATURE"
 STALE_CODE = "WEBHOOK_STALE"
 DELIVERY_CHANGED_CODE = "WEBHOOK_DELIVERY_CHANGED"
+DELETE_CONFLICT_CODE = "WEBHOOK_DELETE_CONFLICT"
+_UNSPECIFIED_CREATION = object()
 REPLAY_CODE = "WEBHOOK_REPLAY"
 AUTH_CODE = "WEBHOOK_AUTH_MISSING"
 TOO_LARGE_CODE = "WEBHOOK_TOO_LARGE"
@@ -328,7 +330,8 @@ def show(cfg: Any, sub_id: str) -> Dict[str, Any]:
 
 
 def remove(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
-           confirmed: bool = False) -> Dict[str, Any]:
+           confirmed: bool = False,
+           expected_created_at: Any = _UNSPECIFIED_CREATION) -> Dict[str, Any]:
     """Delete a subscription (confirmed, audited)."""
     if not confirmed:
         raise WebhookError(CONFIRM_CODE,
@@ -336,6 +339,10 @@ def remove(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
     with _write_lock(cfg):
         state = _load(cfg)
         rec = _get(state, sub_id)
+        if (expected_created_at is not _UNSPECIFIED_CREATION
+                and rec.get("created_at") != expected_created_at):
+            raise WebhookError(DELETE_CONFLICT_CODE,
+                               "The subscription was replaced. Open it again to delete.")
         del state["subscriptions"][rec["id"]]
         _save(cfg, state)
     _audit("remove", requested_by, {"id": rec["id"]})

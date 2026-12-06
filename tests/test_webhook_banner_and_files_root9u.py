@@ -162,6 +162,38 @@ def test_webhook_edit_replays_only_approved_fields_on_the_same_record(tmp_path, 
     assert status == 409 and result["code"] == "WEBHOOK_EDIT_CONFLICT", result
 
 
+@pytest.mark.parametrize("settlement", ["form", "banner"])
+def test_webhook_delete_keeps_recreated_subscription(tmp_path, monkeypatch, settlement):
+    from voicebridge import dashboard_ops as ops, qubit_compat as compat, webhooks
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    path = "/api/webhooks/fixture"
+    url = "http://127.0.0.1:9999/hook"
+    webhooks.add(cfg, "fixture", url, ["test"], "env:PROBE_HOOK", confirmed=True)
+
+    status, original = compat.dispatch(cfg, "DELETE", path, {}, {})
+    assert status == 409 and original["confirmation_id"]
+    approval = original["confirmation_id"]
+
+    webhooks.remove(cfg, "fixture", confirmed=True)
+    webhooks.add(cfg, "fixture", url + "/replacement", ["test"], "env:PROBE_HOOK", confirmed=True)
+
+    if settlement == "form":
+        status, response = compat.dispatch(cfg, "DELETE", path, {"confirmation_id": approval}, {})
+        assert status == 409, response
+        assert response["confirmation_id"] != approval
+    else:
+        response = ops.confirm_op(cfg, approval, actor="dashboard:user", session="dashboard")
+        assert response["state"] == "failed" and response["code"] == "WEBHOOK_DELETE_CONFLICT", response
+    assert webhooks.show(cfg, "fixture")["subscription"]["url"] == url + "/replacement"
+
+    status, new = compat.dispatch(cfg, "DELETE", path, {}, {})
+    assert status == 409 and new["confirmation_id"] != approval
+    status, response = compat.dispatch(cfg, "DELETE", path, {"confirmation_id": new["confirmation_id"]}, {})
+    assert status == 200, response
+    assert webhooks.list_subs(cfg)["subscriptions"] == []
+
+
 def test_invalid_webhook_secret_cannot_enter_approval_journal(tmp_path, monkeypatch):
     from voicebridge import dashboard_ops as ops, qubit_compat as compat
 
