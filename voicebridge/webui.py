@@ -933,6 +933,17 @@ SPA_ROUTE_PATHS = (
     "/cron", "/skills", "/plugins", "/mcp", "/channels", "/webhooks",
     "/pairing", "/profiles", "/config", "/env", "/system", "/docs",
     "/agents", "/voice-edit", "/qubit-tv", "/qubit-memory",
+    # Additional fixed client routes, including browser-handled aliases.
+    "/model", "/providers", "/model-providers", "/models/providers",
+    "/gateway", "/keys", "/profiles/new", "/guide", "/agent-workspace",
+    "/nodes", "/session-ops", "/worktrees", "/checkpoints", "/qubit-board-admin",
+    "/qubit-task-inbox", "/qubit-talk", "/qubit-scheduler", "/canvas",
+    "/admin/skills-review", "/admin/mcp-calls", "/admin/users",
+    "/qubit-taskflows", "/qubit-tasks", "/webchat", "/qubit-bot",
+    "/qubit-harness-router", "/open-viking", "/open-viking/retrieval",
+    "/open-viking/uploads", "/open-viking/agent-hub", "/open-viking/resources",
+    "/open-viking/context-store", "/computer", "/agent-cards", "/kitchen",
+    "/omniroute", "/sakuga-gallery",
     # Bundled fleet plugin tabs (real client routes; catch-all also serves
     # unknown SPA paths, but these are explicit so the allowlist cannot drift)
     "/achievements", "/kanban",
