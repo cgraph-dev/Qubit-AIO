@@ -1,4 +1,24 @@
 {
+  "dashboard_workbench_health_trailing_slash_2026_12_06": {
+    "fix": "2e640c65f",
+    "focused_tests_passed": 11,
+    "fixture": {
+      "health_status": 503,
+      "typed_state": "DEGRADED",
+      "with_and_without_trailing_slash": true,
+      "profile_query_preserved": true
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "get_and_head_checks_passed": 12,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_13": "open"
+    }
+  },
   "dashboard_standalone_entry_links_2026_12_06": {
     "fix": "047afcf25",
     "focused_tests": {
