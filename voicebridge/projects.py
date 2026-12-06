@@ -174,17 +174,6 @@ def _write_lock(cfg: Any):
         raise ProjectError(CORRUPT_CODE, f"project store write unavailable: {exc}") from exc
 
 
-def _save(cfg: Any, state: Dict[str, Any], *, restore_order: bool = False) -> None:
-    with _write_lock(cfg):
-        if not restore_order:
-            current_order = _load(cfg).get("workspace_order")
-            if current_order is not None:
-                state["workspace_order"] = current_order
-            else:
-                state.pop("workspace_order", None)
-        _write_store(cfg, state)
-
-
 def _write_store(cfg: Any, state: Dict[str, Any]) -> None:
     if "workspace_order" in state:
         state["workspace_order"] = _ordered_workspaces(state)
@@ -346,38 +335,39 @@ def create(cfg: Any, name: str, folders: List[str], *, slug: str = "",
     if not confirmed:
         raise ProjectError(CONFIRM_CODE,
                            "project create requires explicit --confirm")
-    state = _load(cfg)
-    if len(state["projects"]) >= MAX_PROJECTS:
-        raise ProjectError(EXISTS_CODE,
-                           f"project limit reached ({MAX_PROJECTS})")
-    clean_name = _check_name(name)
-    clean_slug = _check_slug(slug or slugify(clean_name))
-    if not clean_slug:
-        raise ProjectError(BAD_NAME_CODE,
-                           "project name yields an empty slug; pass --slug")
-    if clean_slug in state["projects"]:
-        raise ProjectError(EXISTS_CODE, f"project {clean_slug!r} exists")
-    if len(folders) > MAX_FOLDERS_PER_PROJECT:
-        raise ProjectError(BAD_FOLDER_CODE,
-                           f"at most {MAX_FOLDERS_PER_PROJECT} folders")
-    resolved = [_resolve_folder(f) for f in folders]
-    if primary:
-        clean_primary = _resolve_folder(primary)
-        if clean_primary not in resolved:
-            resolved.append(clean_primary)
-    else:
-        clean_primary = resolved[0] if resolved else None
-    rec = {"slug": clean_slug, "name": clean_name,
-           "description": _check_description(description),
-           "folders": resolved, "primary": clean_primary,
-           "archived": False, "board": None,
-           "created_at": _now(), "updated_at": _now(),
-           "updated_by": requested_by}
-    _backup(cfg)
-    state["projects"][clean_slug] = rec
-    if use:
-        state["active_slug"] = clean_slug
-    _save(cfg, state)
+    with _write_lock(cfg):
+        state = _load(cfg)
+        if len(state["projects"]) >= MAX_PROJECTS:
+            raise ProjectError(EXISTS_CODE,
+                               f"project limit reached ({MAX_PROJECTS})")
+        clean_name = _check_name(name)
+        clean_slug = _check_slug(slug or slugify(clean_name))
+        if not clean_slug:
+            raise ProjectError(BAD_NAME_CODE,
+                               "project name yields an empty slug; pass --slug")
+        if clean_slug in state["projects"]:
+            raise ProjectError(EXISTS_CODE, f"project {clean_slug!r} exists")
+        if len(folders) > MAX_FOLDERS_PER_PROJECT:
+            raise ProjectError(BAD_FOLDER_CODE,
+                               f"at most {MAX_FOLDERS_PER_PROJECT} folders")
+        resolved = [_resolve_folder(f) for f in folders]
+        if primary:
+            clean_primary = _resolve_folder(primary)
+            if clean_primary not in resolved:
+                resolved.append(clean_primary)
+        else:
+            clean_primary = resolved[0] if resolved else None
+        rec = {"slug": clean_slug, "name": clean_name,
+               "description": _check_description(description),
+               "folders": resolved, "primary": clean_primary,
+               "archived": False, "board": None,
+               "created_at": _now(), "updated_at": _now(),
+               "updated_by": requested_by}
+        _backup(cfg)
+        state["projects"][clean_slug] = rec
+        if use:
+            state["active_slug"] = clean_slug
+        _write_store(cfg, state)
     _audit("create", requested_by,
            {"slug": clean_slug, "folders": len(resolved),
             "use": bool(use)})
@@ -514,16 +504,17 @@ def active_project(cfg: Any) -> Dict[str, Any]:
 
 def _mutate(cfg: Any, slug: str, actor: str, op: str,
             fn) -> Dict[str, Any]:
-    state = _load(cfg)
-    rec = _get(state, _check_slug(slug))
-    if rec.get("archived", False):
-        raise ProjectError(ARCHIVED_CODE,
-                           f"project {rec['slug']!r} is archived; "
-                           f"restore it before `{op}`")
-    fn(state, rec)
-    _touch(rec, actor)
-    _backup(cfg)
-    _save(cfg, state)
+    with _write_lock(cfg):
+        state = _load(cfg)
+        rec = _get(state, _check_slug(slug))
+        if rec.get("archived", False):
+            raise ProjectError(ARCHIVED_CODE,
+                               f"project {rec['slug']!r} is archived; "
+                               f"restore it before `{op}`")
+        fn(state, rec)
+        _touch(rec, actor)
+        _backup(cfg)
+        _write_store(cfg, state)
     _audit(op, actor, {"slug": rec["slug"]})
     return {"state": "OK",
             "project": _public(rec, state.get("active_slug") == rec["slug"])}
@@ -624,17 +615,18 @@ def use(cfg: Any, slug: str, *, requested_by: str = "cli:user",
     if not confirmed:
         raise ProjectError(CONFIRM_CODE,
                            "project use requires explicit --confirm")
-    state = _load(cfg)
-    if clear:
-        state["active_slug"] = None
-    else:
-        rec = _get(state, _check_slug(slug))
-        if rec.get("archived", False):
-            raise ProjectError(ARCHIVED_CODE,
-                               f"project {rec['slug']!r} is archived")
-        state["active_slug"] = rec["slug"]
-    _backup(cfg)
-    _save(cfg, state)
+    with _write_lock(cfg):
+        state = _load(cfg)
+        if clear:
+            state["active_slug"] = None
+        else:
+            rec = _get(state, _check_slug(slug))
+            if rec.get("archived", False):
+                raise ProjectError(ARCHIVED_CODE,
+                                   f"project {rec['slug']!r} is archived")
+            state["active_slug"] = rec["slug"]
+        _backup(cfg)
+        _write_store(cfg, state)
     _audit("use", requested_by, {"active_slug": state["active_slug"]})
     return {"state": "OK", "active_slug": state["active_slug"]}
 
@@ -645,14 +637,15 @@ def archive(cfg: Any, slug: str, *, requested_by: str = "cli:user",
     if not confirmed:
         raise ProjectError(CONFIRM_CODE,
                            "project archive requires explicit --confirm")
-    state = _load(cfg)
-    rec = _get(state, _check_slug(slug))
-    rec["archived"] = True
-    _touch(rec, requested_by)
-    if state.get("active_slug") == rec["slug"]:
-        state["active_slug"] = None
-    _backup(cfg)
-    _save(cfg, state)
+    with _write_lock(cfg):
+        state = _load(cfg)
+        rec = _get(state, _check_slug(slug))
+        rec["archived"] = True
+        _touch(rec, requested_by)
+        if state.get("active_slug") == rec["slug"]:
+            state["active_slug"] = None
+        _backup(cfg)
+        _write_store(cfg, state)
     _audit("archive", requested_by, {"slug": rec["slug"]})
     return {"state": "OK",
             "project": _public(rec, False)}
@@ -664,15 +657,16 @@ def restore(cfg: Any, slug: str, *, requested_by: str = "cli:user",
     if not confirmed:
         raise ProjectError(CONFIRM_CODE,
                            "project restore requires explicit --confirm")
-    state = _load(cfg)
-    rec = _get(state, _check_slug(slug))
-    if not rec.get("archived", False):
-        raise ProjectError(ARCHIVED_CODE,
-                           f"project {rec['slug']!r} is not archived")
-    rec["archived"] = False
-    _touch(rec, requested_by)
-    _backup(cfg)
-    _save(cfg, state)
+    with _write_lock(cfg):
+        state = _load(cfg)
+        rec = _get(state, _check_slug(slug))
+        if not rec.get("archived", False):
+            raise ProjectError(ARCHIVED_CODE,
+                               f"project {rec['slug']!r} is not archived")
+        rec["archived"] = False
+        _touch(rec, requested_by)
+        _backup(cfg)
+        _write_store(cfg, state)
     _audit("restore", requested_by, {"slug": rec["slug"]})
     return {"state": "OK",
             "project": _public(rec, state.get("active_slug") == rec["slug"])}
@@ -837,34 +831,35 @@ def checkout(cfg: Any, slug: str, ref: str, *,
     if not clean_ref:
         raise ProjectError(BAD_NAME_CODE,
                            "project checkout requires a ref/branch/tag")
-    state = _load(cfg)
-    rec = _get(state, _check_slug(slug))
-    if rec.get("archived", False):
-        raise ProjectError(ARCHIVED_CODE,
-                           f"project {rec['slug']!r} is archived; restore it "
-                           f"before `checkout`")
-    folder = rec.get("primary") or (rec["folders"][0] if rec["folders"] else "")
-    if not folder:
-        raise ProjectError(BAD_FOLDER_CODE,
-                           f"project {rec['slug']!r} has no folder to check "
-                           f"out")
-    root = Path(folder)
-    if not _is_git_repo(root):
-        raise ProjectError(CHECKOUT_FAILED_CODE,
-                           f"{folder!r} is not a git repository")
-    co = _git(["-c", "core.hooksPath=/dev/null", "checkout", clean_ref],
-              cwd=root)
-    if co.returncode != 0:
-        raise ProjectError(CHECKOUT_FAILED_CODE,
-                           f"git checkout {clean_ref!r} failed: "
-                           + (co.stderr or co.stdout or "")[:300])
-    head = ""
-    rev = _git(["rev-parse", "HEAD"], cwd=root, timeout=15)
-    if rev.returncode == 0:
-        head = (rev.stdout or "").strip()[:64]
-    _touch(rec, requested_by)
-    _backup(cfg)
-    _save(cfg, state)
+    with _write_lock(cfg):
+        state = _load(cfg)
+        rec = _get(state, _check_slug(slug))
+        if rec.get("archived", False):
+            raise ProjectError(ARCHIVED_CODE,
+                               f"project {rec['slug']!r} is archived; restore it "
+                               f"before `checkout`")
+        folder = rec.get("primary") or (rec["folders"][0] if rec["folders"] else "")
+        if not folder:
+            raise ProjectError(BAD_FOLDER_CODE,
+                               f"project {rec['slug']!r} has no folder to check "
+                               f"out")
+        root = Path(folder)
+        if not _is_git_repo(root):
+            raise ProjectError(CHECKOUT_FAILED_CODE,
+                               f"{folder!r} is not a git repository")
+        co = _git(["-c", "core.hooksPath=/dev/null", "checkout", clean_ref],
+                  cwd=root)
+        if co.returncode != 0:
+            raise ProjectError(CHECKOUT_FAILED_CODE,
+                               f"git checkout {clean_ref!r} failed: "
+                               + (co.stderr or co.stdout or "")[:300])
+        head = ""
+        rev = _git(["rev-parse", "HEAD"], cwd=root, timeout=15)
+        if rev.returncode == 0:
+            head = (rev.stdout or "").strip()[:64]
+        _touch(rec, requested_by)
+        _backup(cfg)
+        _write_store(cfg, state)
     _audit("checkout", requested_by, {"slug": rec["slug"], "ref": clean_ref})
     return {"state": "OK", "ref": clean_ref, "head": head,
             "project": _public(rec, state.get("active_slug") == rec["slug"])}
@@ -877,27 +872,28 @@ def rollback(cfg: Any, *, requested_by: str = "cli:user",
     if not confirmed:
         raise ProjectError(CONFIRM_CODE,
                            "project rollback requires explicit --confirm")
-    if backup:
-        cand = Path(os.path.expanduser(backup))
-        try:
-            snap = json.loads(cand.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            raise ProjectError(ROLLBACK_CODE,
-                               f"backup unreadable: {exc}") from exc
-    else:
-        olds = _backups(cfg)
-        if not olds:
-            raise ProjectError(ROLLBACK_CODE, "no project backups exist")
-        try:
-            snap = json.loads(olds[-1].read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            raise ProjectError(ROLLBACK_CODE,
-                               f"backup unreadable: {exc}") from exc
-    if not isinstance(snap, dict) or snap.get("schema") != SCHEMA \
-            or not isinstance(snap.get("projects"), dict):
-        raise ProjectError(ROLLBACK_CODE, "backup has an unknown schema")
-    _backup(cfg)
-    _save(cfg, snap, restore_order=True)
+    with _write_lock(cfg):
+        if backup:
+            cand = Path(os.path.expanduser(backup))
+            try:
+                snap = json.loads(cand.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                raise ProjectError(ROLLBACK_CODE,
+                                   f"backup unreadable: {exc}") from exc
+        else:
+            olds = _backups(cfg)
+            if not olds:
+                raise ProjectError(ROLLBACK_CODE, "no project backups exist")
+            try:
+                snap = json.loads(olds[-1].read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                raise ProjectError(ROLLBACK_CODE,
+                                   f"backup unreadable: {exc}") from exc
+        if not isinstance(snap, dict) or snap.get("schema") != SCHEMA \
+                or not isinstance(snap.get("projects"), dict):
+            raise ProjectError(ROLLBACK_CODE, "backup has an unknown schema")
+        _backup(cfg)
+        _write_store(cfg, snap)
     _audit("rollback", requested_by, {})
     return {"state": "OK", "restored_projects": sorted(snap["projects"])}
 
