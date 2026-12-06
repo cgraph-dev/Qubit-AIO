@@ -590,3 +590,9 @@ def test_reconnect_tolerates_torn_tail_line(tmp_path):
     j2 = ApprovalJournal(path)
     assert j2.get(a.id).state == IN_PROGRESS
     assert j2.get("torn") is None
+    recovered = j2.create("config.write", "Save a recovered draft")
+    restarted = ApprovalJournal(path)
+    assert restarted.get(recovered.id) == recovered
+    assert restarted.respond(recovered.id, "approve").state == EXECUTING
+    restarted.finish(recovered.id)
+    assert ApprovalJournal(path).get(recovered.id).state == COMPLETE
