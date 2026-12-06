@@ -1,4 +1,29 @@
 {
+  "webhook_history_dialog_recovery_2026_12_06": {
+    "fix": "db5e67e6d",
+    "focused_frontend_tests_passed": 72,
+    "production_build": "passed",
+    "chromium": {
+      "viewport_widths_px": [
+        1280,
+        390
+      ],
+      "unreadable_log_alert": true,
+      "empty_state_hidden_on_error": true,
+      "failed_receipt_visible_after_reload": true
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "webhooks_http": 200,
+      "new_bundle_served": true,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_18": "open"
+    }
+  },
   "webhook_delivery_history_unavailable_2026_12_06": {
     "fix": "869abdf0c",
     "focused_tests_passed": 54,
