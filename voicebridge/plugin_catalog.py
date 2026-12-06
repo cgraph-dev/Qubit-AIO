@@ -139,14 +139,18 @@ def _known_bad_map(cfg: Any = None) -> Dict[str, str]:
 
 
 def _record_known_bad(cfg: Any, name: str, pin: str, reason: str) -> None:
+    from filelock import FileLock
+
+    _prepare_runtime_no_home()
+    from utils import atomic_json_write
+
     try:
         path = _known_bad_path(cfg)
-        memo = _known_bad_map(cfg)
-        memo[f"{name}\0{pin}"] = reason
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(path.suffix + ".tmp")
-        tmp.write_text(json.dumps(memo, indent=2, sort_keys=True))
-        tmp.replace(path)
+        with FileLock(f"{path}.lock"):
+            memo = _known_bad_map(cfg)
+            memo[f"{name}\0{pin}"] = reason
+            atomic_json_write(path, memo, sort_keys=True)
     except OSError:
         pass
 
@@ -469,6 +473,9 @@ def pinned_index_entries(query: str = "",
         entry = _valid_index_entry(raw)
         if entry is None:
             continue
+        if reason := bad.get(f"{entry['name']}\0{entry['pinned_ref']}"):
+            entry.update(install_state="BROKEN", install_code="PLUGIN_INDEX_KNOWN_BAD",
+                         install_note=reason)
         _stamp_installed(entry, installed)
         if query and not _entry_matches(entry, query):
             continue

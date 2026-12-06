@@ -333,6 +333,25 @@ def test_subdir_missing_install_teaches_the_catalog(tmp_path, monkeypatch):
     assert "missing" in row["install_note"]
 
 
+def test_curated_missing_pin_is_reported_without_marking_other_pins(tmp_path, monkeypatch):
+    from voicebridge import plugin_catalog as PC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    name = "qubit-media-studio"
+    row = next(row for row in PC.pinned_index_entries() if row["name"] == name)
+    assert row["curated"]
+    pin = row["pinned_ref"]
+    PC._record_known_bad(cfg, name, "0" * 40, "different pin is missing")
+    assert PC.pinned_index_block(name, PC._known_bad_map(cfg))["entries"][0]["install_state"] != "BROKEN"
+
+    PC._record_known_bad(cfg, name, pin, "directory missing at the current pin")
+    rows = PC.pinned_index_entries(known_bad=PC._known_bad_map(cfg))
+    row = next(row for row in rows if row["name"] == name)
+    assert row["install_state"] == "BROKEN"
+    assert row["install_code"] == "PLUGIN_INDEX_KNOWN_BAD"
+    assert row["install_note"] == "directory missing at the current pin"
+
+
 def test_index_rows_reflect_installed_state(tmp_path, monkeypatch):
     from voicebridge import plugin_catalog as PC
 
