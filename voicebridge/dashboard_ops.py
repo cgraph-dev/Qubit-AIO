@@ -1126,11 +1126,11 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
                     return HC.webhooks_enable(cfg, {}, body, {})
                 return HC.webhooks_enabled(cfg, {}, body, {"id": sid})
             if action == "webhook_delete":
-                if not sid:
+                if not sid or "created_at" not in staged:
                     return 409, {"ok": False, "code": "WEBHOOK_APPROVAL_INCOMPLETE",
                                  "detail": "Stage the webhook deletion again to confirm its target."}
-                return HC.webhooks_delete(cfg, {}, {"confirm": True, "id": sid},
-                                          {"id": sid})
+                body = {"confirm": True, "expected_created_at": staged["created_at"]}
+                return HC.webhooks_delete(cfg, {}, body, {"id": sid})
             if action == "webhook_rotate":
                 return HC.webhooks_rotate(cfg, {}, {"confirm": True}, {"id": sid})
             handler = {"webhook_test": HC.webhooks_test,
