@@ -77,28 +77,41 @@ def _registry_path(cfg: Any) -> Path:
     return Path(cfg.state_dir()) / "voice-registry.json"
 
 
-def _mark_executed(cfg: Any, confirmation_id: str) -> bool:
-    """Record a confirmation as executed; False if already executed."""
-    import json as _json
+class ExecutionRecordUnavailable(Exception):
+    code = "APPROVAL_EXECUTION_RECORD_UNAVAILABLE"
 
+    def __init__(self) -> None:
+        super().__init__("The approval execution record is unavailable. The change was not applied.")
+
+
+def _mark_executed(cfg: Any, confirmation_id: str) -> bool:
+    """Persist the execution claim. Return False for an existing claim."""
+    import json
+
+    from filelock import FileLock
+    from utils import atomic_json_write
+
+    path = _registry_path(cfg)
     try:
-        try:
-            raw = _json.loads(_registry_path(cfg).read_text(encoding="utf-8"))
-            executed = raw.get("executed", []) if isinstance(raw, dict) else []
-        except (OSError, ValueError):
-            executed = []
-        if confirmation_id in executed:
-            return False
-        executed.append(confirmation_id)
-        path = _registry_path(cfg)
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(_json.dumps({"executed": executed[-EXECUTED_KEEP:]}),
-                       encoding="utf-8")
-        tmp.replace(path)
-        return True
-    except OSError:
-        return True
+        with FileLock(f"{path}.lock"):
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                raw = {}
+            if not isinstance(raw, dict):
+                raise ExecutionRecordUnavailable()
+            executed = raw.get("executed", [])
+            if not isinstance(executed, list) or not all(isinstance(item, str) for item in executed):
+                raise ExecutionRecordUnavailable()
+            if confirmation_id in executed:
+                return False
+            executed.append(confirmation_id)
+            raw["executed"] = executed[-EXECUTED_KEEP:]
+            atomic_json_write(path, raw, mode=0o600, fsync_dir=True)
+            return True
+    except (OSError, ValueError) as exc:
+        raise ExecutionRecordUnavailable() from exc
 
 
 def _redact(text: str) -> str:
@@ -13477,6 +13490,8 @@ def execute(ctx, resolution: Resolution) -> Outcome:
 
 def confirm_pending(ctx, confirmation_id: Optional[str] = None) -> Outcome:
     """Consume one pending voice confirmation ("yes") exactly once."""
+    from .approvals import EXECUTING
+
     journal = _journal(ctx.cfg)
     pending = _pending_for(ctx, journal)
     target = None
@@ -13501,11 +13516,15 @@ def confirm_pending(ctx, confirmation_id: Optional[str] = None) -> Outcome:
             pass
         return Outcome(REFUSED, entry, "Emergency stop is latched.", {})
     try:
-        journal.respond(target.id, "approve")
+        settled = journal.respond_pending(target.id, "approve")
+        if settled is None or settled.state != EXECUTING:
+            return Outcome(FAILED, entry, "That confirmation is gone.", {})
+        if not _mark_executed(ctx.cfg, target.id):
+            return Outcome(FAILED, entry, "Already done.", {})
+    except ExecutionRecordUnavailable as exc:
+        return Outcome(FAILED, entry, str(exc), {"code": exc.code})
     except Exception as exc:
-        return Outcome(FAILED, entry, f"Could not settle: {exc}.", {})
-    if not _mark_executed(ctx.cfg, target.id):
-        return Outcome(FAILED, entry, "Already done.", {})
+        return Outcome(FAILED, entry, f"Could not settle: {_redact(str(exc))}.", {})
     meta = getattr(target, "meta", {}) or {}
     # Re-validate args from the journal record (never trust the new turn).
     saved = dict(meta.get("args", {})) if isinstance(meta.get("args", {}), dict) else {}
@@ -13535,6 +13554,8 @@ def confirm_pending(ctx, confirmation_id: Optional[str] = None) -> Outcome:
 
 def cancel_pending(ctx, confirmation_id: Optional[str] = None) -> Outcome:
     """Deny (cancel) pending voice confirmations for the session."""
+    from .approvals import DENIED
+
     journal = _journal(ctx.cfg)
     pending = _pending_for(ctx, journal)
     if confirmation_id:
@@ -13542,8 +13563,8 @@ def cancel_pending(ctx, confirmation_id: Optional[str] = None) -> Outcome:
     count = 0
     for item in pending:
         try:
-            journal.respond(item.id, "deny")
-            count += 1
+            denied = journal.respond_pending(item.id, "deny")
+            count += int(denied is not None and denied.state == DENIED)
         except Exception:
             pass
     _audit("cancelled", ctx.actor,

@@ -187,8 +187,12 @@ def _compat_confirm(cfg: Any, action: str, detail: str,
                     and str(target.capability) == "qubit." + str(action)
                     and (not match_payload or (target.meta or {}).get("payload") == payload)):
                 settled = journal.respond_pending(cid, "approve")
-                if settled is not None and settled.state == "executing" and VC._mark_executed(cfg, cid):
-                    return None
+                if settled is not None and settled.state == "executing":
+                    try:
+                        if VC._mark_executed(cfg, cid):
+                            return None
+                    except VC.ExecutionRecordUnavailable as exc:
+                        return 503, {"ok": False, "code": exc.code, "detail": str(exc)}
         except Exception:
             pass
     return _staged(detail, _stage_compat_confirm(cfg, action, detail, payload))
