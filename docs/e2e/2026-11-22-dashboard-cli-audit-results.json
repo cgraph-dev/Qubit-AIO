@@ -1,4 +1,27 @@
 {
+  "dashboard_alias_query_preservation_2026_12_06": {
+    "fix": "9271d9055",
+    "focused_tests_passed": 34,
+    "focused_tests_deselected": 2,
+    "local_dashboard": {
+      "state": "READY",
+      "public_aliases": 9,
+      "get_and_head_redirects_checked": 54,
+      "alias_spellings": [
+        "plain",
+        ".html",
+        "trailing slash"
+      ],
+      "raw_query_preserved": true,
+      "all_targets_served_dashboard_shell": true,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_13": "open"
+    }
+  },
   "workspace_registry_rapid_edit_rollback_2026_12_06": {
     "fix": "4ca7b562f",
     "focused_tests_passed": 106,
