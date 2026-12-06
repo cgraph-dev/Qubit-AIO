@@ -110,6 +110,21 @@ def test_public_alias_redirects_preserve_the_query(tmp_path):
         ui.stop()
 
 
+def test_known_dashboard_html_links_redirect_to_the_current_page(tmp_path):
+    ui, port = _start(tmp_path)
+    query = "?profile=work&filter=a%2Bb"
+    try:
+        for route in ("/chat", "/models", "/docs", "/sessions"):
+            assert _http_status_location(port, route + ".html" + query) == (302, route + query)
+        # A session ID ending in .html is part of the deep link.
+        status, location = _http_status_location(port, "/sessions/fixture.html" + query)
+        assert status in (200, 404) and location is None
+        status, location = _http_status_location(port, "/token-setup.html" + query)
+        assert (status, location) == (200, None)
+    finally:
+        ui.stop()
+
+
 def test_every_normal_route_serves_the_spa_shell(tmp_path):
     """Qubit rebrand: every normal dashboard route serves the root-served
     SPA shell (200); nothing redirects into an upstream-named prefix."""

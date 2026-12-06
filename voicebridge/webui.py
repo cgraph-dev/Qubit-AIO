@@ -4535,7 +4535,11 @@ class WebUIHandler(BaseHTTPRequestHandler):
         # redirect into an upstream-named prefix, ever.
         _alias = qubit_alias_target(path)
         if _alias is not None:
-            if _alias != _normalize_route(path):
+            normalized = _normalize_route(path)
+            # Strip the legacy suffix only for registered page links. A deep
+            # link can legitimately contain a session ID ending in ".html".
+            legacy_html = path.endswith(".html") and normalized in QUBIT_ROUTE_ALIASES
+            if _alias != normalized or legacy_html:
                 self._redirect(_alias + separator + query)
             else:
                 self._serve_qubit_index()
