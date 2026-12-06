@@ -1,4 +1,28 @@
 {
+  "device_token_atomic_rotation_2026_12_06": {
+    "fix": "6ba7dda1a",
+    "focused_tests_passed": 46,
+    "separate_processes": {
+      "successful_rotations": 1,
+      "duplicate_rotations_refused": 3,
+      "parallel_issuances_retained": 6,
+      "redacted_records_read_back": 8,
+      "retained_chat_scope": true,
+      "admin_scope_refused": true
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "devices_http": 200,
+      "pairing_http": 200,
+      "channels_http": 200,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_18": "open"
+    }
+  },
   "webhook_history_dialog_recovery_2026_12_06": {
     "fix": "db5e67e6d",
     "focused_frontend_tests_passed": 72,

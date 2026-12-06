@@ -1,5 +1,7 @@
 # OPEN_THREADS.md — durable handoff ledger
 
+**Device token concurrency (2026-12-06).** The disposable multi-process check covered concurrent issuance and rotation, redacted read-back and retained scope. Item 18 still needs explicit external channel targets and a physical paired-device run. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Webhooks history recovery (2026-12-06).** Browser coverage now includes an unreadable receipt log and reload after recovery. Keep item 18 open for the combined checklist acceptance, including real channel targets and physical device checks. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Historical Windows transition and remaining route parity (2026-12-03).** The combined current-install matrix passed 43 tests. The historical installer lives in a separate repository and needs a supported transition from that layout. The pinned source's database has passed the safe Linux import and rollback. Continue the compatibility routes that are still missing and broader behavioral acceptance. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
