@@ -1,4 +1,67 @@
 {
+  "dashboard_standalone_entry_links_2026_12_06": {
+    "fix": "047afcf25",
+    "focused_tests": {
+      "http_suite_passed": 10,
+      "last_focused_rerun_passed": 4,
+      "last_focused_rerun_deselected": 6
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "workbench_and_chat_get_head_redirects": 8,
+      "pairing_document_get_head_responses": 8,
+      "query_preserved": [
+        "profile",
+        "encoded value",
+        "repeated values",
+        "empty value"
+      ],
+      "independent_documents_checked": [
+        "Workbench short mount",
+        "Chat shell",
+        "pairing password form"
+      ],
+      "gateway_pid_unchanged": true,
+      "registered_destinations_get_head_responses": 150
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_13": "open"
+    },
+    "chromium": {
+      "viewports": [
+        1440,
+        390
+      ],
+      "destinations": [
+        "Workbench",
+        "Chat",
+        "Pairing"
+      ],
+      "query_and_fragment_preserved": true,
+      "requests": "read-only loopback",
+      "mobile_followup": [
+        "Back to Workbench",
+        "Forward to Chat",
+        "Chat reload",
+        "no horizontal overflow",
+        "Tab from pairing field to save control"
+      ]
+    },
+    "route_smoke_assertion": {
+      "initial_selection_passed": 69,
+      "initial_selection_failed": 1,
+      "baseline": "6d922c699",
+      "baseline_observed": {
+        "http": 404,
+        "code": "PROFILE_NOT_FOUND"
+      },
+      "test_fix": "a705611c6",
+      "targeted_rerun_passed": 1,
+      "final_combined_selection_passed": 70
+    }
+  },
   "dashboard_legacy_html_trailing_slash_2026_12_06": {
     "fix": "2253f170f",
     "focused_tests_passed": 3,
