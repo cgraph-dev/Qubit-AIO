@@ -1,4 +1,26 @@
 {
+  "workspace_registry_parallel_mutations_2026_12_06": {
+    "fix": "98c7e302c",
+    "focused_tests_passed": 105,
+    "local_cli_read_back": {
+      "independent_writes": 10,
+      "projects_retained": 4,
+      "folders_retained_in_updated_project": 7,
+      "rename_preserved": true,
+      "active_project_and_primary_preserved": true
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "workbench_http": 200,
+      "agent_workspace_http": 200,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_19": "open"
+    }
+  },
   "hermes_mcp_oauth_rotation_recheck_2026_12_06": {
     "source": "0fa1c04c0",
     "focused_tests": {
