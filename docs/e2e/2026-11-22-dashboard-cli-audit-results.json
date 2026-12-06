@@ -1,4 +1,25 @@
 {
+  "webhook_delivery_history_unavailable_2026_12_06": {
+    "fix": "869abdf0c",
+    "focused_tests_passed": 54,
+    "authenticated_loopback": {
+      "missing_log_http": 200,
+      "unreadable_log_http": 503,
+      "retry_with_unreadable_log_http": 503,
+      "pending_approvals": 0,
+      "recovered_receipt_http": 200
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "webhooks_http": 200,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_18": "open"
+    }
+  },
   "webhook_receipt_bounded_tail_2026_12_06": {
     "fix": "f268aca72",
     "focused_tests_passed": 53,
