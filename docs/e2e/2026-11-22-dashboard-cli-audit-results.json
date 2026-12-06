@@ -1,4 +1,23 @@
 {
+  "webhook_receipt_bounded_tail_2026_12_06": {
+    "fix": "f268aca72",
+    "focused_tests_passed": 53,
+    "sparse_fixture": {
+      "before_bytes": 268435504,
+      "after_bytes": 144,
+      "valid_receipts": 2
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "webhooks_http": 200,
+      "gateway_pid_unchanged": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_18": "open"
+    }
+  },
   "webhook_receipt_interrupted_write_recovery_2026_12_06": {
     "fix": "9908950fb",
     "focused_tests_passed": 52,
