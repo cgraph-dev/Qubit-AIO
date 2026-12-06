@@ -66,12 +66,12 @@ def _http(port, method, path, body=None, token="test-token"):
             return e.code, e.headers.get("Content-Type", ""), e.read()
 
 
-def _http_status_location(port, path):
+def _http_status_location(port, path, method="GET"):
     """Raw request that does NOT follow redirects."""
     import http.client
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
     try:
-        conn.request("GET", path)
+        conn.request(method, path)
         resp = conn.getresponse()
         try:
             loc = resp.getheader("Location")
@@ -138,6 +138,24 @@ def test_known_dashboard_html_links_redirect_to_the_current_page(tmp_path):
         assert status in (200, 404) and location is None
         status, location = _http_status_location(port, "/token-setup.html" + query)
         assert (status, location) == (200, None)
+    finally:
+        ui.stop()
+
+
+def test_standalone_entry_points_accept_legacy_links_with_query(tmp_path):
+    ui, port = _start(tmp_path)
+    query = "?profile=work&filter=a%2Bb&tag=one&tag=two&empty="
+    try:
+        for method in ("GET", "HEAD"):
+            for path, target in (("/index.html", "/chat"), ("/wb.html", "/wb")):
+                for suffix in ("", "/"):
+                    result = _http_status_location(port, path + suffix + query, method)
+                    assert result == (302, target + query), (method, path, suffix)
+        expected = _http(port, "GET", "/token-setup" + query, token=None)
+        assert expected[0] == 200 and b'<div id="root">' not in expected[2]
+        for path in ("/token-setup/", "/token-setup.html", "/token-setup.html/"):
+            assert _http(port, "GET", path + query, token=None) == expected
+            assert _http_status_location(port, path + query, "HEAD") == (200, None)
     finally:
         ui.stop()
 
