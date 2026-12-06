@@ -341,9 +341,10 @@ def test_all_agent_writes_reach_compat_not_bare_404(tmp_path, monkeypatch):
                        {"description": "x"})
         assert st not in (404,) and b"not found" not in raw, (st, raw[:200])
 
-        # PATCH /agent/... reaches the compat persona handler.
+        # PATCH reaches the rename handler, which reports a missing profile.
+        # Its typed 404 distinguishes this from an unmatched route.
         st, raw = _req(port, "PATCH", "/agent/api/profiles/ghost", {"name": "y"})
-        assert st not in (404,) and b"not found" not in raw, (st, raw[:200])
+        assert st == 404 and _json_body(raw)["code"] == "PROFILE_NOT_FOUND", (st, raw[:200])
 
         # DELETE /agent/... reaches the compat cron handler.
         st, raw = _req(port, "DELETE", "/agent/api/cron/jobs/999")
