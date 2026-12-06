@@ -250,7 +250,9 @@ def test_invalid_webhook_secret_cannot_enter_approval_journal(tmp_path, monkeypa
 
 @pytest.mark.parametrize("action", ["test", "retry"])
 @pytest.mark.parametrize("settlement", ["form", "banner"])
-def test_webhook_delivery_requires_new_approval_after_edit(tmp_path, monkeypatch, action, settlement):
+@pytest.mark.parametrize("change", ["url", "same_reference_rotation"])
+def test_webhook_delivery_requires_new_approval_after_edit(
+        tmp_path, monkeypatch, action, settlement, change):
     from voicebridge import dashboard_ops as ops, qubit_compat as compat, webhooks
 
     cfg = _cfg(tmp_path, monkeypatch)
@@ -259,6 +261,9 @@ def test_webhook_delivery_requires_new_approval_after_edit(tmp_path, monkeypatch
     if action == "retry":
         webhooks._receipt(cfg, "fixture", "FAILED", "fixture")
 
+    if change == "same_reference_rotation":
+        webhooks.rotate_secret(cfg, "fixture", confirmed=True)
+
     route = f"/api/webhooks/fixture/{action}"
     code, staged = compat.dispatch(cfg, "POST", route, {}, {})
     assert code == 409 and staged["confirmation_id"]
@@ -266,8 +271,11 @@ def test_webhook_delivery_requires_new_approval_after_edit(tmp_path, monkeypatch
     assert "127.0.0.1" not in str(approval.meta)
     assert "FIXTURE_WEBHOOK" not in str(approval.meta)
     current = webhooks.show(cfg, "fixture")["subscription"]
-    webhooks.update(cfg, "fixture", {"url": "http://127.0.0.1:9999/new"},
-                    expected_created_at=current["created_at"], confirmed=True)
+    if change == "same_reference_rotation":
+        webhooks.rotate_secret(cfg, "fixture", confirmed=True)
+    else:
+        webhooks.update(cfg, "fixture", {"url": "http://127.0.0.1:9999/new"},
+                        expected_created_at=current["created_at"], confirmed=True)
 
     def unexpected(*_args, **_kwargs):
         pytest.fail("a delivery was attempted with a stale approval")

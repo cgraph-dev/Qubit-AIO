@@ -427,10 +427,7 @@ def _secret_dir(cfg: Any) -> Path:
     return Path(cfg.state_dir()) / SECRET_DIR
 
 
-def _deliver(cfg: Any, rec: Dict[str, Any], *, body: Dict[str, Any], event: str,
-             requested_by: str, timeout_s: float = DELIVERY_TIMEOUT_S
-             ) -> Dict[str, Any]:
-    """Send one real HMAC-SHA256-signed delivery; record a redacted receipt."""
+def _delivery_key(rec: Dict[str, Any]) -> str:
     from .providers.credentials import resolve_key
 
     key, code = resolve_key("webhook", rec.get("secret_ref", ""))
@@ -438,6 +435,13 @@ def _deliver(cfg: Any, rec: Dict[str, Any], *, body: Dict[str, Any], event: str,
         raise WebhookError(AUTH_CODE,
                            "signing secret unresolvable (check the env:/file: "
                            "reference)")
+    return key
+
+
+def _deliver(cfg: Any, rec: Dict[str, Any], *, key: str, body: Dict[str, Any],
+             event: str, requested_by: str, timeout_s: float = DELIVERY_TIMEOUT_S
+             ) -> Dict[str, Any]:
+    """Send one real HMAC-SHA256-signed delivery; record a redacted receipt."""
     ts = _now()
     raw = json.dumps(body, sort_keys=True).encode("utf-8")
     signature = hmac.new(key.encode("utf-8"), f"{ts}.".encode() + raw,
@@ -553,6 +557,8 @@ def _require_delivery_enabled(state: Dict[str, Any], rec: Dict[str, Any]) -> Non
 
 def _delivery_target(rec: Dict[str, Any]) -> str:
     fields = [rec.get(field) for field in ("id", "created_at", "url", "secret_ref")]
+    if "secret_rotated_at" in rec:
+        fields.append(rec["secret_rotated_at"])
     return hashlib.sha256(json.dumps(fields, separators=(",", ":")).encode()).hexdigest()
 
 
@@ -580,10 +586,14 @@ def test_delivery(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
         raise WebhookError(CONFIRM_CODE,
                            "a test delivery sends a real signed request; "
                            "explicit --confirm required")
-    rec = _delivery_subscription(cfg, sub_id, expected_target)
+    # Resolve the key under the same lock used to replace a managed secret.
+    # The HTTP request runs after the lock is released.
+    with _write_lock(cfg):
+        rec = _delivery_subscription(cfg, sub_id, expected_target)
+        key = _delivery_key(rec)
     body = {"event": "webhook.test", "subscription": rec["id"],
             "test": True, "sent_at": _now()}
-    out = _deliver(cfg, rec, body=body, event="webhook.test",
+    out = _deliver(cfg, rec, key=key, body=body, event="webhook.test",
                    requested_by=requested_by, timeout_s=timeout_s)
     out["mode"] = "test"
     return out
@@ -604,16 +614,18 @@ def retry_delivery(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
         raise WebhookError(CONFIRM_CODE,
                            "retrying a delivery sends a real signed request; "
                            "explicit --confirm required")
-    rec = _delivery_subscription(cfg, sub_id, expected_target)
-    history = deliveries(cfg, rec["id"], limit=200).get("deliveries", [])
-    failed = [r for r in history if isinstance(r, dict)
-              and r.get("verdict") == "FAILED"]
-    if not failed:
-        raise WebhookError(NOT_FOUND_CODE,
-                           f"no failed delivery to retry for {rec['id']!r}")
+    with _write_lock(cfg):
+        rec = _delivery_subscription(cfg, sub_id, expected_target)
+        history = deliveries(cfg, rec["id"], limit=200).get("deliveries", [])
+        failed = [r for r in history if isinstance(r, dict)
+                  and r.get("verdict") == "FAILED"]
+        if not failed:
+            raise WebhookError(NOT_FOUND_CODE,
+                               f"no failed delivery to retry for {rec['id']!r}")
+        key = _delivery_key(rec)
     body = {"event": "webhook.retry", "subscription": rec["id"],
             "retry": True, "sent_at": _now()}
-    out = _deliver(cfg, rec, body=body, event="webhook.retry",
+    out = _deliver(cfg, rec, key=key, body=body, event="webhook.retry",
                    requested_by=requested_by, timeout_s=timeout_s)
     out["mode"] = "retry"
     out["retried_after_ts"] = failed[-1].get("ts")
