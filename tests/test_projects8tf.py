@@ -98,6 +98,44 @@ def test_use_and_clear_pointer(tmp_path, monkeypatch):
     assert _run(cfg, _Args("use", clear=True, confirm=True))[1]["active_slug"] is None
 
 
+def test_project_mutations_read_current_state_under_write_lock(tmp_path, monkeypatch):
+    from contextlib import contextmanager
+
+    from voicebridge import projects
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    (_, _), _, extra = _create(cfg, tmp_path, confirm=True)
+    in_write = False
+    load = projects._load
+    lock = projects._write_lock
+
+    @contextmanager
+    def track_write(config):
+        nonlocal in_write
+        with lock(config):
+            in_write = True
+            try:
+                yield
+            finally:
+                in_write = False
+
+    def read_current(config):
+        assert in_write, "read the project snapshot before acquiring the write lock"
+        return load(config)
+
+    monkeypatch.setattr(projects, "_write_lock", track_write)
+    monkeypatch.setattr(projects, "_load", read_current)
+    projects.rename(cfg, "site", "Updated site", confirmed=True)
+    projects.add_folder(cfg, "site", extra, confirmed=True)
+    projects.use(cfg, "site", confirmed=True)
+    projects.archive(cfg, "site", confirmed=True)
+    projects.restore(cfg, "site", confirmed=True)
+
+    result = load(cfg)["projects"]["site"]
+    assert result["name"] == "Updated site"
+    assert extra in result["folders"]
+
+
 def test_folder_lifecycle_and_primary_fallback(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path, monkeypatch)
     (rc, _), alpha, beta = _create(cfg, tmp_path, confirm=True)
