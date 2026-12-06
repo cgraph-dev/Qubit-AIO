@@ -467,7 +467,8 @@ def _deliver(cfg: Any, rec: Dict[str, Any], *, key: str, body: Dict[str, Any],
         err = str(exc)[:200]
     delivered = status is not None and 200 <= status < 300
     verdict = "DELIVERED" if delivered else "FAILED"
-    _receipt(cfg, rec["id"], verdict, f"status={status} {err}".strip())
+    _receipt(cfg, rec["id"], verdict, f"status={status} {err}".strip(),
+             subscription_created_at=rec.get("created_at"))
     _audit("delivery", requested_by,
            {"id": rec["id"], "event": event, "verdict": verdict,
             "status": status})
@@ -600,9 +601,21 @@ def test_delivery(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
     return out
 
 
-def _latest_failed_delivery(cfg: Any, sub_id: str) -> Dict[str, Any] | None:
-    history = deliveries(cfg, sub_id, limit=200)["deliveries"]
-    return next((row for row in reversed(history) if row.get("verdict") == "FAILED"), None)
+def _latest_failed_delivery(cfg: Any, sub: Dict[str, Any]) -> Dict[str, Any] | None:
+    history = deliveries(cfg, sub["id"], limit=200)["deliveries"]
+    created_at = sub.get("created_at")
+    for row in reversed(history):
+        if row.get("verdict") != "FAILED":
+            continue
+        if "subscription_created_at" in row:
+            if row["subscription_created_at"] == created_at:
+                return row
+        elif created_at is None or (
+                isinstance(row.get("ts"), (int, float)) and row["ts"] >= created_at):
+            # Older receipts predate subscription identity. A receipt from
+            # before the current subscription was created cannot belong to it.
+            return row
+    return None
 
 
 def _failure_fingerprint(receipt: Dict[str, Any]) -> str:
@@ -612,7 +625,7 @@ def _failure_fingerprint(receipt: Dict[str, Any]) -> str:
 
 def retry_failure_target(cfg: Any, sub_id: str) -> str:
     """Identify the failure a retry would use without exposing its receipt."""
-    failed = _latest_failed_delivery(cfg, sub_id)
+    failed = _latest_failed_delivery(cfg, _get(_load(cfg), sub_id))
     if failed is None:
         raise WebhookError(NOT_FOUND_CODE,
                            f"no failed delivery to retry for {sub_id!r}")
@@ -637,7 +650,7 @@ def retry_delivery(cfg: Any, sub_id: str, *, requested_by: str = "cli:user",
                            "explicit --confirm required")
     with _write_lock(cfg):
         rec = _delivery_subscription(cfg, sub_id, expected_target)
-        failed = _latest_failed_delivery(cfg, rec["id"])
+        failed = _latest_failed_delivery(cfg, rec)
         if expected_failure is not None and (
                 failed is None or _failure_fingerprint(failed) != expected_failure):
             raise WebhookError(RETRY_CHANGED_CODE,
@@ -683,10 +696,13 @@ def _nonce_seen(cfg: Any, nonce: str) -> bool:
     return seen
 
 
-def _receipt(cfg: Any, sub_id: str, verdict: str, detail: str) -> None:
+def _receipt(cfg: Any, sub_id: str, verdict: str, detail: str, *,
+             subscription_created_at: float | None = None) -> None:
     path = Path(cfg.state_dir()) / LOG_NAME
     rec = {"ts": _now(), "subscription": sub_id, "verdict": verdict,
            "detail": _redact(detail)[:200]}
+    if subscription_created_at is not None:
+        rec["subscription_created_at"] = subscription_created_at
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "a", encoding="utf-8") as fh:
