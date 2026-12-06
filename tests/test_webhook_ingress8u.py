@@ -384,3 +384,24 @@ def test_http_signed_channel_envelope_dispatches_once(tmp_path, monkeypatch, cap
         assert status == 503 and refused["code"] == IG.RECEIPT_UNAVAILABLE_CODE
     finally:
         ui.stop()
+
+def test_receipt_pruning_keeps_concurrent_appends(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from voicebridge import webhooks
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    monkeypatch.setattr(webhooks, "MAX_LOG_LINES", 40)
+    for index in range(40):
+        webhooks._receipt(cfg, "fixture", "FAILED", f"old-{index}")
+
+    def append(index):
+        webhooks._receipt(cfg, "fixture", "FAILED", f"new-{index}")
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(append, range(40)))
+
+    path = cfg.state_dir() / webhooks.LOG_NAME
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    assert len(rows) == 40
+    assert {row["detail"] for row in rows} == {f"new-{index}" for index in range(40)}
