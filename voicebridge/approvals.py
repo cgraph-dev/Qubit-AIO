@@ -18,6 +18,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from filelock import FileLock
+
 IN_PROGRESS = "in_progress"      # awaiting user response (respond available)
 EXECUTING = "executing"          # approved, target action running
 COMPLETE = "complete"
@@ -108,12 +110,18 @@ class ApprovalJournal:
 
     def _append(self, item: Approval) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        try:
-            os.write(fd, (json.dumps(asdict(item), separators=(",", ":")) + "\n").encode())
-            os.fsync(fd)
-        finally:
-            os.close(fd)
+        record = (json.dumps(asdict(item), separators=(",", ":")) + "\n").encode("utf-8")
+        with FileLock(f"{self.path}.lock"):
+            fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o600)
+            with os.fdopen(fd, "a+b") as journal:
+                if journal.tell():
+                    journal.seek(-1, os.SEEK_END)
+                    if journal.read(1) != b"\n":
+                        # Isolate a torn tail from the next durable transition.
+                        record = b"\n" + record
+                journal.write(record)
+                journal.flush()
+                os.fsync(journal.fileno())
 
     # ------------------------------------------------------------- operations
     def create(self, capability: str, summary: str, *,
