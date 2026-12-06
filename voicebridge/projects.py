@@ -130,26 +130,29 @@ def _load(cfg: Any) -> Dict[str, Any]:
 
 
 def _backup(cfg: Any) -> Optional[Path]:
+    from utils import atomic_write_bytes
+
     path = _store_path(cfg)
     if not path.exists():
         return None
     stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime())
-    dest = path.with_name(f"{STORE_NAME}.bak.{stamp}")
+    prefix = f"{STORE_NAME}.bak.{stamp}."
+    backups = _backups(cfg)
+    sequence = max((int(old.name.removeprefix(prefix)) for old in backups
+                    if old.name.startswith(prefix)
+                    and re.fullmatch(r"[0-9]{12}", old.name.removeprefix(prefix))),
+                   default=0) + 1
+    dest = path.with_name(f"{prefix}{sequence:012d}")
     try:
-        dest.write_bytes(path.read_bytes())
-        os.chmod(dest, 0o600)
+        atomic_write_bytes(dest, path.read_bytes(), mode=0o600)
     except OSError:
         return None
-    try:
-        olds = sorted(path.parent.glob(f"{STORE_NAME}.bak.*"),
-                      key=lambda p: p.name)
-        for stale in olds[:-BACKUP_KEEP]:
-            try:
-                stale.unlink()
-            except OSError:
-                pass
-    except OSError:
-        pass
+    backups.append(dest)
+    for stale in sorted(backups)[:-BACKUP_KEEP]:
+        try:
+            stale.unlink()
+        except OSError:
+            pass
     return dest
 
 

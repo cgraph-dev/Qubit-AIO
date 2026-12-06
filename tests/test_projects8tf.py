@@ -176,6 +176,30 @@ def test_rollback_restores_snapshot(tmp_path, monkeypatch):
     assert [p["slug"] for p in _run(cfg, _Args("list"))[1]["projects"]] == ["one"]
 
 
+def test_rapid_project_edits_retain_distinct_rollback_points(tmp_path, monkeypatch):
+    from voicebridge import projects
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    _create(cfg, tmp_path, name="Original", confirm=True)
+    monkeypatch.setattr(projects.time, "gmtime", lambda *args: (2027, 1, 15, 8, 0, 0, 4, 15, 0))
+    store = projects._store_path(cfg)
+    legacy = store.with_name("projects.json.bak.20270115T075959")
+    legacy.write_bytes(store.read_bytes())
+    for number in range(projects.BACKUP_KEEP + 2):
+        projects.rename(cfg, "original", f"Revision {number}", confirmed=True)
+
+    snapshots = projects._backups(cfg)
+    assert len(snapshots) == projects.BACKUP_KEEP
+    names = [json.loads(path.read_text())["projects"]["original"]["name"]
+             for path in snapshots]
+    assert names == [f"Revision {number}" for number in range(1, 6)]
+
+    projects.rollback(cfg, confirmed=True)
+    assert projects.show(cfg, "original")["project"]["name"] == "Revision 5"
+    projects.rollback(cfg, confirmed=True, backup=str(snapshots[1]))
+    assert projects.show(cfg, "original")["project"]["name"] == "Revision 2"
+
+
 def test_confirm_required_and_dry_run_preview(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path, monkeypatch)
     alpha = _work(tmp_path, "alpha")[0]
