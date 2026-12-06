@@ -951,7 +951,7 @@ SPA_ROUTE_PATHS = (
     "/reports", "/operations", "/devices", "/memory", "/qubit-approvals",
     "/qubit-boards", "/qubit-brand", "/qubit-chat", "/qubit-gateway",
     "/qubit-models", "/qubit-office",
-    "/qubit-runtime", "/qubit-hud", "/qubit-workbench",
+    "/qubit-runtime", "/qubit-hud", "/qubit-workbench", "/wb",
 )
 SPA_ROUTE_SET = frozenset(SPA_ROUTE_PATHS)
 # First path segment of every shell route, for SPA deep links such as
@@ -4411,7 +4411,7 @@ class WebUIHandler(BaseHTTPRequestHandler):
             path = "/api/health"
         elif self._serve_workbench_ui("GET"):
             return
-        if path in ("/", "/index.html"):
+        if path.rstrip("/") in ("", "/index.html"):
             # Ruling 3 → Option A: the root lands on the Qubit chat workspace.
             self._redirect("/chat" + separator + query)
             return
@@ -4571,7 +4571,7 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 self._file(fp, "text/html; charset=utf-8")
             else:
                 self._send(404, b"classic page not found")
-        elif path == "/token-setup" or path == "/token-setup.html":
+        elif path.rstrip("/") in ("/token-setup", "/token-setup.html"):
             # No-auth BY DESIGN: storing a token grants nothing by itself; the
             # API still rejects every request lacking the correct header.
             fp = self._frontend_file("token-setup.html")
