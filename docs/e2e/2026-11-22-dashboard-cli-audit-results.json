@@ -1,4 +1,38 @@
 {
+  "profile_soul_model_response_ownership_2026_12_06": {
+    "fix": "3e9add67c",
+    "focused_frontend_tests_passed": 1,
+    "focused_backend_tests_passed": 3,
+    "local_dashboard": {
+      "state": "READY",
+      "source_head": "3e9add67c3743ecae9fe101dfafb5c87b3c6723d",
+      "source_dirty": false,
+      "gateway_pid_unchanged": true
+    },
+    "chromium": {
+      "viewport_width": 1024,
+      "mutation_authority": "disposable browser fixture with controlled response timing",
+      "baseline": {
+        "typed_soul_draft_survived_initial_read": false,
+        "reopened_soul_draft_survived_prior_save": false,
+        "reopened_model_editor_survived_prior_save": false
+      },
+      "fixed": {
+        "typed_soul_draft_survived_initial_read": true,
+        "reopened_soul_draft_survived_prior_save": true,
+        "reopened_model_editor_survived_prior_save": true,
+        "ordinary_soul_and_model_saves_closed_their_editors": true,
+        "separate_reads_matched_all_submitted_values": true,
+        "description_draft_checks_repassed": true
+      }
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_13": "open",
+      "item_19": "open"
+    }
+  },
   "profile_description_draft_response_ownership_2026_12_06": {
     "fix": "a303fcb30",
     "focused_frontend_tests_passed": 1,
