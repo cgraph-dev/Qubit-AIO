@@ -326,9 +326,8 @@ export default function ProfilesPage() {
   const [descText, setDescText] = useState("");
   const [descSaving, setDescSaving] = useState(false);
   const [describing, setDescribing] = useState(false);
-  // Tracks the latest description request (save / auto-describe) so a late
-  // response can't overwrite state for a different, newly-opened editor.
-  const activeDescRequest = useRef<string | null>(null);
+  // A description response belongs to the exact draft it started from.
+  const descDraftVersion = useRef(0);
   // Counts in-flight save / auto-describe requests so the saving indicator
   // is only cleared when the last concurrent request settles.
   const descSavingCount = useRef(0);
@@ -507,7 +506,7 @@ export default function ProfilesPage() {
   // Closes whichever editor dialog is open (model / description / SOUL).
   const closeEditor = useCallback(() => {
     activeSoulRequest.current = null;
-    activeDescRequest.current = null;
+    descDraftVersion.current += 1;
     setEditingModelFor(null);
     setEditingDescFor(null);
     setEditingSoulFor(null);
@@ -521,6 +520,7 @@ export default function ProfilesPage() {
         closeEditor();
         return;
       }
+      descDraftVersion.current += 1;
       setEditingDescFor(null);
       setEditingModelFor(null);
       setEditingSoulFor(name);
@@ -560,7 +560,7 @@ export default function ProfilesPage() {
         closeEditor();
         return;
       }
-      activeDescRequest.current = p.name;
+      descDraftVersion.current += 1;
       setEditingSoulFor(null);
       setEditingModelFor(null);
       setEditingDescFor(p.name);
@@ -569,10 +569,15 @@ export default function ProfilesPage() {
     [closeEditor, editingDescFor],
   );
 
+  const changeDescText = (value: string) => {
+    descDraftVersion.current += 1;
+    setDescText(value);
+  };
+
   const handleSaveDesc = async (name: string) => {
+    const version = descDraftVersion.current;
     descSavingCount.current += 1;
     setDescSaving(true);
-    activeDescRequest.current = name;
     try {
       const res = await api.updateProfileDescription(name, descText, () => true);
       // The compat handler echoes the STORED field (``{ok, field:{value}}``),
@@ -592,12 +597,12 @@ export default function ProfilesPage() {
             : p,
         ),
       );
-      if (activeDescRequest.current === name) {
+      if (descDraftVersion.current === version) {
         showToast(`${L.descriptionSaved}: ${name}`, "success");
-        setEditingDescFor(null);
+        closeEditor();
       }
     } catch (e) {
-      if (activeDescRequest.current === name) {
+      if (descDraftVersion.current === version) {
         showToast(`${t.status.error}: ${e}`, "error");
       }
     } finally {
@@ -607,12 +612,12 @@ export default function ProfilesPage() {
   };
 
   const handleAutoDescribe = async (name: string) => {
+    const version = descDraftVersion.current;
     describingCount.current += 1;
     setDescribing(true);
-    activeDescRequest.current = name;
     try {
       const res = await api.describeProfileAuto(name);
-      const current = activeDescRequest.current === name;
+      const current = descDraftVersion.current === version;
       if (res.ok && res.description != null) {
         if (current) setDescText(res.description);
         setProfiles((prev) =>
@@ -631,7 +636,7 @@ export default function ProfilesPage() {
         showToast(`${L.describeFailed}: ${res.reason}`, "error");
       }
     } catch (e) {
-      if (activeDescRequest.current === name) {
+      if (descDraftVersion.current === version) {
         showToast(`${t.status.error}: ${e}`, "error");
       }
     } finally {
@@ -646,6 +651,7 @@ export default function ProfilesPage() {
         closeEditor();
         return;
       }
+      descDraftVersion.current += 1;
       setEditingSoulFor(null);
       setEditingDescFor(null);
       setEditingModelFor(p.name);
@@ -1304,7 +1310,7 @@ export default function ProfilesPage() {
                     <Button
                       variant="secondary"
                       className="gap-1.5"
-                      disabled={describing}
+                      disabled={describing || descSaving}
                       onClick={() => handleAutoDescribe(editorName)}
                     >
                       <Sparkles className="h-3.5 w-3.5" />
@@ -1318,14 +1324,14 @@ export default function ProfilesPage() {
                     rows={4}
                     placeholder={L.descriptionPlaceholder}
                     value={descText}
-                    onChange={(v) => setDescText(v)}
+                    onChange={changeDescText}
                   />
 
                   <div className="flex justify-end">
                     <Button
                       className="uppercase"
                       onClick={() => handleSaveDesc(editorName)}
-                      disabled={descSaving}
+                      disabled={descSaving || describing}
                     >
                       {descSaving ? t.common.saving : t.common.save}
                     </Button>
