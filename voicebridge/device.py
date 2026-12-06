@@ -20,6 +20,8 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from filelock import FileLock
+
 from . import distribution as dist
 
 ENROLL_FILE = "device.json"
@@ -35,6 +37,7 @@ TOKEN_DEFAULT_TTL_S = 3600.0
 TOKEN_MAX_TTL_S = 31_536_000.0
 TOKEN_MAX_ACTIVE = 256
 TOKEN_MAX_FILE_BYTES = 1_000_000
+TOKEN_ONCE_WARNING = "shown once: store it on the device; it is never stored or shown again"
 TOKEN_CONFIRM_CODE = "DEVICE_TOKEN_CONFIRM_REQUIRED"
 TOKEN_ESTOP_CODE = "DEVICE_TOKEN_ESTOP"
 TOKEN_NOT_FOUND_CODE = "DEVICE_TOKEN_NOT_FOUND"
@@ -167,6 +170,12 @@ def assert_device_compatible(cfg: Any, device_profile: Dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 def _tokens_path(cfg: Any) -> Path:
     return Path(cfg.state_dir()) / TOKEN_FILE
+
+
+def _token_store_lock(cfg: Any) -> FileLock:
+    path = _tokens_path(cfg)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return FileLock(f"{path}.lock")
 
 
 def _blank_tokens() -> Dict[str, Any]:
@@ -330,6 +339,24 @@ def status(cfg: Any) -> Dict[str, Any]:
     return inventory(cfg)
 
 
+def _new_token_record(device_id: str, scopes: List[str], label: str,
+                      ttl: float) -> tuple[str, Dict[str, Any]]:
+    token = secrets.token_urlsafe(32)
+    salt = secrets.token_bytes(16)
+    token_id = "dtok_" + secrets.token_hex(8)
+    now = time.time()
+    return token, {
+        "id": token_id, "device_id": device_id,
+        "label": (label or "").strip()[:64], "scopes": scopes,
+        "status": "pending",
+        "salt_b64": __import__("base64").b64encode(salt).decode("ascii"),
+        "verifier": _token_hash(salt, token),
+        "created_at": now, "approved_at": None,
+        "expires_at": now + ttl, "last_used_at": None, "uses": 0,
+        "rotated_from": "",
+    }
+
+
 def token_issue(cfg: Any, *, device_id: str, scopes: Any,
                 label: str = "", ttl_s: float = TOKEN_DEFAULT_TTL_S,
                 requested_by: str = "cli:user",
@@ -354,37 +381,27 @@ def token_issue(cfg: Any, *, device_id: str, scopes: Any,
         return {"state": "FAILED", "code": TOKEN_BAD_INPUT_CODE,
                 "detail": str(exc), "owner": "qubit-policy",
                 "rollback": "no token minted; nothing to roll back"}
-    state = _load_tokens(cfg)
-    active = [r for r in state["tokens"].values()
-              if r.get("status") in ("pending", "active")]
-    if len(active) >= TOKEN_MAX_ACTIVE:
-        return {"state": "FAILED", "code": TOKEN_BAD_INPUT_CODE,
-                "detail": f"active device-token limit reached "
-                          f"({TOKEN_MAX_ACTIVE})",
-                "owner": "qubit-policy",
-                "rollback": "no token minted; nothing to roll back"}
-    token = secrets.token_urlsafe(32)
-    salt = secrets.token_bytes(16)
-    token_id = "dtok_" + secrets.token_hex(8)
-    now = time.time()
-    rec = {"id": token_id, "device_id": clean_device,
-           "label": (label or "").strip()[:64], "scopes": clean_scopes,
-           "status": "pending",
-           "salt_b64": __import__("base64").b64encode(salt).decode("ascii"),
-           "verifier": _token_hash(salt, token),
-           "created_at": now, "approved_at": None,
-           "expires_at": now + ttl, "last_used_at": None, "uses": 0,
-           "rotated_from": ""}
-    state["tokens"][token_id] = rec
-    _save_tokens(cfg, state)
+    with _token_store_lock(cfg):
+        state = _load_tokens(cfg)
+        active = [r for r in state["tokens"].values()
+                  if r.get("status") in ("pending", "active")]
+        if len(active) >= TOKEN_MAX_ACTIVE:
+            return {"state": "FAILED", "code": TOKEN_BAD_INPUT_CODE,
+                    "detail": f"active device-token limit reached "
+                              f"({TOKEN_MAX_ACTIVE})",
+                    "owner": "qubit-policy",
+                    "rollback": "no token minted; nothing to roll back"}
+        token, rec = _new_token_record(clean_device, clean_scopes, label, ttl)
+        token_id = rec["id"]
+        state["tokens"][token_id] = rec
+        _save_tokens(cfg, state)
     _token_audit("issue", requested_by,
                  {"token_id": token_id, "device": clean_device,
                   "scopes": clean_scopes})
     return {"state": "OK", "token_id": token_id, "device_id": clean_device,
             "scopes": clean_scopes, "expires_at": rec["expires_at"],
             "token": token,
-            "warning": "shown once: store it on the device; it is never "
-                       "stored or shown again"}
+            "warning": TOKEN_ONCE_WARNING}
 
 
 def token_approve(cfg: Any, token_id: str, *, requested_by: str = "cli:user",
@@ -398,17 +415,18 @@ def token_approve(cfg: Any, token_id: str, *, requested_by: str = "cli:user",
                           "--confirm",
                 "owner": "qubit-policy",
                 "rollback": "token stays pending; nothing to roll back"}
-    state = _load_tokens(cfg)
-    rec = state["tokens"].get(str(token_id or "").strip())
-    if rec is None:
-        return {"state": "NOT_FOUND", "code": TOKEN_NOT_FOUND_CODE,
-                "detail": f"no device token {token_id!r}"}
-    if rec.get("status") == "revoked":
-        return {"state": "REFUSED", "code": TOKEN_REVOKED_CODE,
-                "detail": "device token is revoked"}
-    rec["status"] = "active"
-    rec["approved_at"] = time.time()
-    _save_tokens(cfg, state)
+    with _token_store_lock(cfg):
+        state = _load_tokens(cfg)
+        rec = state["tokens"].get(str(token_id or "").strip())
+        if rec is None:
+            return {"state": "NOT_FOUND", "code": TOKEN_NOT_FOUND_CODE,
+                    "detail": f"no device token {token_id!r}"}
+        if rec.get("status") == "revoked":
+            return {"state": "REFUSED", "code": TOKEN_REVOKED_CODE,
+                    "detail": "device token is revoked"}
+        rec["status"] = "active"
+        rec["approved_at"] = time.time()
+        _save_tokens(cfg, state)
     _token_audit("approve", requested_by, {"token_id": rec["id"]})
     return {"state": "OK", "token": _token_public(rec)}
 
@@ -423,40 +441,41 @@ def token_rotate(cfg: Any, token_id: str, *, requested_by: str = "cli:user",
                 "detail": "rotating a device token requires explicit --confirm",
                 "owner": "qubit-policy",
                 "rollback": "no new token minted; predecessor unchanged"}
-    state = _load_tokens(cfg)
-    old = state["tokens"].get(str(token_id or "").strip())
-    if old is None:
-        return {"state": "NOT_FOUND", "code": TOKEN_NOT_FOUND_CODE,
-                "detail": f"no device token {token_id!r}"}
-    if old.get("status") == "revoked":
-        return {"state": "REFUSED", "code": TOKEN_REVOKED_CODE,
-                "detail": "device token is revoked"}
-    issued = token_issue(
-        cfg, device_id=old.get("device_id", ""), scopes=old.get("scopes", []),
-        label=old.get("label", ""),
-        ttl_s=max(60.0, float(old.get("expires_at", 0)) - time.time()),
-        requested_by=requested_by, confirmed=True)
-    if issued.get("state") != "OK":
-        return issued
-    new_id = issued["token_id"]
-    state = _load_tokens(cfg)
-    new_rec = state["tokens"][new_id]
-    new_rec["status"] = "active"
-    new_rec["approved_at"] = time.time()
-    new_rec["rotated_from"] = old["id"]
-    old_rec = state["tokens"].get(old["id"])
-    if old_rec is None:
-        return {"state": "FAILED", "code": TOKEN_NOT_FOUND_CODE,
-                "detail": "device token disappeared during rotation"}
-    old_rec["status"] = "revoked"
-    _save_tokens(cfg, state)
+    with _token_store_lock(cfg):
+        state = _load_tokens(cfg)
+        old = state["tokens"].get(str(token_id or "").strip())
+        if old is None:
+            return {"state": "NOT_FOUND", "code": TOKEN_NOT_FOUND_CODE,
+                    "detail": f"no device token {token_id!r}"}
+        if old.get("status") == "revoked":
+            return {"state": "REFUSED", "code": TOKEN_REVOKED_CODE,
+                    "detail": "device token is revoked"}
+        try:
+            device_id = _check_device_id(old.get("device_id", ""))
+            scopes = _check_token_scopes(old.get("scopes", []))
+            ttl = max(60.0, min(float(old.get("expires_at", 0)) - time.time(),
+                                TOKEN_MAX_TTL_S))
+        except (DeviceNotEnrolledError, TypeError, ValueError) as exc:
+            return {"state": "FAILED", "code": TOKEN_BAD_INPUT_CODE,
+                    "detail": str(exc), "owner": "qubit-policy",
+                    "rollback": "no new token minted; predecessor unchanged"}
+        token, new_rec = _new_token_record(device_id, scopes, old.get("label", ""), ttl)
+        new_id = new_rec["id"]
+        new_rec["status"] = "active"
+        new_rec["approved_at"] = time.time()
+        new_rec["rotated_from"] = old["id"]
+        old["status"] = "revoked"
+        state["tokens"][new_id] = new_rec
+        _save_tokens(cfg, state)
+    _token_audit("issue", requested_by,
+                 {"token_id": new_id, "device": device_id, "scopes": scopes})
     _token_audit("rotate", requested_by,
                  {"old": old["id"], "new": new_id})
     return {"state": "OK", "rotated_from": old["id"],
             "token_id": new_id, "device_id": new_rec["device_id"],
             "scopes": list(new_rec["scopes"]),
-            "token": issued["token"],
-            "warning": issued["warning"]}
+            "token": token,
+            "warning": TOKEN_ONCE_WARNING}
 
 
 def token_revoke(cfg: Any, token_id: str, *, requested_by: str = "cli:user",
@@ -469,13 +488,14 @@ def token_revoke(cfg: Any, token_id: str, *, requested_by: str = "cli:user",
                 "detail": "revoking a device token requires explicit --confirm",
                 "owner": "qubit-policy",
                 "rollback": "token unchanged; nothing to roll back"}
-    state = _load_tokens(cfg)
-    rec = state["tokens"].get(str(token_id or "").strip())
-    if rec is None:
-        return {"state": "NOT_FOUND", "code": TOKEN_NOT_FOUND_CODE,
-                "detail": f"no device token {token_id!r}"}
-    rec["status"] = "revoked"
-    _save_tokens(cfg, state)
+    with _token_store_lock(cfg):
+        state = _load_tokens(cfg)
+        rec = state["tokens"].get(str(token_id or "").strip())
+        if rec is None:
+            return {"state": "NOT_FOUND", "code": TOKEN_NOT_FOUND_CODE,
+                    "detail": f"no device token {token_id!r}"}
+        rec["status"] = "revoked"
+        _save_tokens(cfg, state)
     _token_audit("revoke", requested_by, {"token_id": rec["id"]})
     return {"state": "OK", "revoked": rec["id"]}
 
@@ -501,23 +521,24 @@ def token_rename(cfg: Any, token_id: str, label: str, *,
                 "detail": "label must be a non-empty string",
                 "owner": "qubit-policy"}
     key = str(token_id or "").strip()
-    state = _load_tokens(cfg)
-    rec = state["tokens"].get(key)
-    if rec is None:
-        matches = [r for r in state["tokens"].values()
-                   if str(r.get("device_id") or "") == key]
-        if len(matches) == 1:
-            rec = matches[0]
-        elif len(matches) > 1:
-            return {"state": "FAILED", "code": TOKEN_BAD_INPUT_CODE,
-                    "detail": f"device_id {key!r} names multiple tokens; use "
-                              "a token id",
-                    "owner": "qubit-policy"}
-    if rec is None:
-        return {"state": "NOT_FOUND", "code": TOKEN_NOT_FOUND_CODE,
-                "detail": f"no device token {key!r}"}
-    rec["label"] = clean_label
-    _save_tokens(cfg, state)
+    with _token_store_lock(cfg):
+        state = _load_tokens(cfg)
+        rec = state["tokens"].get(key)
+        if rec is None:
+            matches = [r for r in state["tokens"].values()
+                       if str(r.get("device_id") or "") == key]
+            if len(matches) == 1:
+                rec = matches[0]
+            elif len(matches) > 1:
+                return {"state": "FAILED", "code": TOKEN_BAD_INPUT_CODE,
+                        "detail": f"device_id {key!r} names multiple tokens; use "
+                                  "a token id",
+                        "owner": "qubit-policy"}
+        if rec is None:
+            return {"state": "NOT_FOUND", "code": TOKEN_NOT_FOUND_CODE,
+                    "detail": f"no device token {key!r}"}
+        rec["label"] = clean_label
+        _save_tokens(cfg, state)
     _token_audit("rename", requested_by,
                  {"token_id": rec["id"], "label": clean_label})
     return {"state": "OK", "token": _token_public(rec)}
@@ -539,46 +560,47 @@ def token_verify(cfg: Any, token: str, *, required_scopes: Any = None,
     except DeviceNotEnrolledError as exc:
         return {"state": "REFUSED", "code": TOKEN_BAD_INPUT_CODE,
                 "detail": str(exc)}
-    state = _load_tokens(cfg)
-    now = time.time()
-    match = None
-    for rec in state["tokens"].values():
-        import base64 as _b64
+    with _token_store_lock(cfg):
+        state = _load_tokens(cfg)
+        now = time.time()
+        match = None
+        for rec in state["tokens"].values():
+            import base64 as _b64
 
-        try:
-            salt = _b64.b64decode(rec.get("salt_b64", ""))
-        except Exception:
-            continue
-        if hmac.compare_digest(_token_hash(salt, presented),
-                               str(rec.get("verifier", ""))):
-            match = rec
-            break
-    if match is None:
-        return {"state": "REFUSED", "code": TOKEN_BAD_CODE,
-                "detail": "unknown device token"}
-    if match.get("status") == "revoked":
-        return {"state": "REFUSED", "code": TOKEN_REVOKED_CODE,
-                "detail": "device token revoked"}
-    if match.get("status") != "active":
-        return {"state": "REFUSED", "code": TOKEN_PENDING_CODE,
-                "detail": "device token is not approved"}
-    if now > float(match.get("expires_at", 0)):
-        match["status"] = "revoked"
-        _save_tokens(cfg, state)
-        return {"state": "REFUSED", "code": TOKEN_EXPIRED_CODE,
-                "detail": "device token expired"}
-    granted = set(match.get("scopes", []))
-    missing = [s for s in needed if s not in granted]
-    if missing:
-        return {"state": "REFUSED", "code": TOKEN_BAD_INPUT_CODE,
-                "detail": "token lacks scope(s): " + ", ".join(missing)}
-    if touch:
-        match["uses"] = int(match.get("uses", 0)) + 1
-        match["last_used_at"] = now
-        _save_tokens(cfg, state)
-    return {"state": "OK", "token_id": match["id"],
-            "device_id": match.get("device_id", ""),
-            "scopes": sorted(granted)}
+            try:
+                salt = _b64.b64decode(rec.get("salt_b64", ""))
+            except Exception:
+                continue
+            if hmac.compare_digest(_token_hash(salt, presented),
+                                   str(rec.get("verifier", ""))):
+                match = rec
+                break
+        if match is None:
+            return {"state": "REFUSED", "code": TOKEN_BAD_CODE,
+                    "detail": "unknown device token"}
+        if match.get("status") == "revoked":
+            return {"state": "REFUSED", "code": TOKEN_REVOKED_CODE,
+                    "detail": "device token revoked"}
+        if match.get("status") != "active":
+            return {"state": "REFUSED", "code": TOKEN_PENDING_CODE,
+                    "detail": "device token is not approved"}
+        if now > float(match.get("expires_at", 0)):
+            match["status"] = "revoked"
+            _save_tokens(cfg, state)
+            return {"state": "REFUSED", "code": TOKEN_EXPIRED_CODE,
+                    "detail": "device token expired"}
+        granted = set(match.get("scopes", []))
+        missing = [s for s in needed if s not in granted]
+        if missing:
+            return {"state": "REFUSED", "code": TOKEN_BAD_INPUT_CODE,
+                    "detail": "token lacks scope(s): " + ", ".join(missing)}
+        if touch:
+            match["uses"] = int(match.get("uses", 0)) + 1
+            match["last_used_at"] = now
+            _save_tokens(cfg, state)
+        return {"state": "OK", "token_id": match["id"],
+                "device_id": match.get("device_id", ""),
+                "scopes": sorted(granted)}
 
 
 def refuse_estop(operation: str) -> Dict[str, Any]:

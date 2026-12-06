@@ -309,6 +309,45 @@ def test_device_token_rotate_and_revoke_are_audited(tmp_path, monkeypatch):
     assert tokens[rotated["token_id"]]["status"] == "revoked"
 
 
+def test_device_token_rotation_commits_once_with_concurrent_requests(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from voicebridge import device as Dev
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    issued = Dev.token_issue(cfg, device_id="fixture-device", scopes=["chat"],
+                             confirmed=True)
+    old_id = issued["token_id"]
+    assert Dev.token_approve(cfg, old_id, confirmed=True)["state"] == "OK"
+    writes = []
+    save = Dev._save_tokens
+
+    def track_save(config, state):
+        writes.append({key: record["status"] for key, record in state["tokens"].items()})
+        save(config, state)
+
+    monkeypatch.setattr(Dev, "_save_tokens", track_save)
+    ready = Barrier(2)
+
+    def rotate():
+        ready.wait(timeout=5)
+        return Dev.token_rotate(cfg, old_id, confirmed=True)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, second = pool.submit(rotate), pool.submit(rotate)
+        results = [first.result(timeout=10), second.result(timeout=10)]
+
+    assert sorted(result["state"] for result in results) == ["OK", "REFUSED"]
+    rotated = next(result for result in results if result["state"] == "OK")
+    refused = next(result for result in results if result["state"] == "REFUSED")
+    assert refused["code"] == Dev.TOKEN_REVOKED_CODE
+    assert writes == [{old_id: "revoked", rotated["token_id"]: "active"}]
+    assert Dev.token_verify(cfg, issued["token"])["code"] == Dev.TOKEN_REVOKED_CODE
+    assert Dev.token_verify(cfg, rotated["token"], required_scopes=["chat"])["state"] == "OK"
+    assert Dev.token_verify(cfg, rotated["token"], required_scopes=["admin"])["state"] == "REFUSED"
+
+
 def test_device_token_ops_refuse_without_confirm_and_under_estop(tmp_path,
                                                                 monkeypatch):
     from voicebridge import device as Dev
