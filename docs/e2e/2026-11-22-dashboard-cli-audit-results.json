@@ -1,4 +1,30 @@
 {
+  "dashboard_plugin_update_failure_recovery_2026_12_06": {
+    "source": "c20da7166",
+    "native_tests_passed": 18,
+    "native_warnings": 4,
+    "native_test_files": [
+      "qubit_runtime/tests/qubit_cli/test_plugin_update_transaction.py",
+      "qubit_runtime/tests/qubit_cli/test_plugin_update_recovery.py"
+    ],
+    "authenticated_loopback": {
+      "cases_passed": 2,
+      "installation_types": [
+        "catalog",
+        "custom_git"
+      ],
+      "invalid_manifest_http": 400,
+      "failed_approval_replay_http": 400,
+      "fresh_approval_http": 200,
+      "original_files_and_environment_preserved_after_failure": true,
+      "independent_git_and_metadata_read_back": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_22": "open"
+    }
+  },
   "curated_plugin_catalog_broken_pin_2026_12_06": {
     "fix": "367a3a9b1",
     "focused_tests_passed": 30,
