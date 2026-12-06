@@ -4660,6 +4660,8 @@ def _webhook_error(exc: Exception) -> Tuple[int, Dict[str, Any]]:
     """Map a canonical ``WebhookError`` to a typed HTTP envelope."""
     code = getattr(exc, "code", None) or type(exc).__name__
     detail = _redact(getattr(exc, "detail", None) or str(exc))[:300]
+    if code == "WEBHOOK_HISTORY_UNAVAILABLE":
+        return 503, {"ok": False, "code": code, "detail": detail}
     if code == "WEBHOOK_NOT_FOUND":
         return 404, {"ok": False, "code": code, "detail": detail}
     if code in ("WEBHOOK_DELIVERY_CHANGED", "WEBHOOK_DELETE_CONFLICT",
