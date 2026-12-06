@@ -98,8 +98,14 @@ export default function AgentWorkspacePage() {
   const [runStatus, setRunStatus] = useState<AgentRunStatus | null>(null);
   const [runState, setRunState] = useState<"idle" | "loading" | "error">("idle");
   const [runError, setRunError] = useState<string | null>(null);
+  const runRequest = useRef<AbortController | null>(null);
 
   const load = useCallback(() => {
+    fileRequest.current?.abort();
+    setOpenPath(null);
+    setOpenContent(null);
+    setOpenTruncated(false);
+    setOpening(false);
     setState("loading");
     setError(null);
     listWorkspaceFiles()
@@ -120,7 +126,10 @@ export default function AgentWorkspacePage() {
     load();
   }, [load]);
 
-  useEffect(() => () => fileRequest.current?.abort(), []);
+  useEffect(() => () => {
+    fileRequest.current?.abort();
+    runRequest.current?.abort();
+  }, []);
 
   const openFile = useCallback((path: string) => {
     fileRequest.current?.abort();
@@ -147,18 +156,31 @@ export default function AgentWorkspacePage() {
       });
   }, []);
 
+  const changeRunId = useCallback((value: string) => {
+    runRequest.current?.abort();
+    setRunId(value);
+    setRunState("idle");
+    setRunStatus(null);
+    setRunError(null);
+  }, []);
+
   const checkRun = useCallback(() => {
     const id = runId.trim();
     if (!id) return;
+    runRequest.current?.abort();
+    const request = new AbortController();
+    runRequest.current = request;
     setRunState("loading");
     setRunError(null);
     setRunStatus(null);
-    getAgentRunStatus(id)
+    getAgentRunStatus(id, request.signal)
       .then((res) => {
+        if (request.signal.aborted) return;
         setRunStatus(res);
         setRunState("idle");
       })
       .catch((err: unknown) => {
+        if (request.signal.aborted) return;
         setRunError(refusalOrError(err, "Run status failed."));
         setRunState("error");
         emitFx("error");
@@ -342,7 +364,7 @@ export default function AgentWorkspacePage() {
                   <Input
                     type="text"
                     value={runId}
-                    onChange={(value) => setRunId(value)}
+                    onChange={changeRunId}
                     placeholder="run id"
                     label="Run id"
                     className="settings-input"
