@@ -305,6 +305,30 @@ from concurrent.futures import ThreadPoolExecutor  # noqa: E402  (kept near use)
 
 # ------------------------------------------------- repair R3 boundary extras
 
+def test_concurrent_journals_accept_only_one_pending_response(tmp_path):
+    path = tmp_path / "approvals.jsonl"
+    original = ApprovalJournal(path)
+    approval = original.create("qubit.config.write", "Apply settings")
+    other = ApprovalJournal(path)
+    barrier = threading.Barrier(2)
+
+    def settle(journal, decision):
+        barrier.wait(timeout=5)
+        return journal.respond_pending(approval.id, decision)
+
+    with ThreadPoolExecutor(2) as pool:
+        confirm = pool.submit(settle, original, "approve")
+        cancel = pool.submit(settle, other, "deny")
+        responses = [confirm.result(timeout=10), cancel.result(timeout=10)]
+
+    winners = [item for item in responses if item is not None]
+    assert len(winners) == 1
+    assert original.get(approval.id) == other.get(approval.id) == winners[0]
+    assert ApprovalJournal(path).get(approval.id) == winners[0]
+    records = [json.loads(line) for line in path.read_text().splitlines()]
+    assert len(records) == 2  # creation and the sole response
+
+
 def test_worker_payload_sanitized_before_execution():
     g = WorkerGuard(_cfg("confirm"))
     seen = []

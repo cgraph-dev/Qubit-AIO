@@ -795,6 +795,7 @@ def cancel_compat_op(cfg: Any, confirmation_id: Optional[str] = None, *,
     audit semantics ``confirm_op`` uses to settle them.
     """
     from . import mcp_servers as MS
+    from .approvals import DENIED
 
     journal = _journal(cfg)
     try:
@@ -813,8 +814,8 @@ def cancel_compat_op(cfg: Any, confirmation_id: Optional[str] = None, *,
             if item.capability == MS.DASHBOARD_INVOKE_APPROVAL:
                 count += int(MS.cancel_dashboard_invocation(cfg, item.id, session))
             else:
-                journal.respond(item.id, "deny")
-                count += 1
+                denied = journal.respond_pending(item.id, "deny")
+                count += int(denied is not None and denied.state == DENIED)
         except Exception:
             pass
     if count:
@@ -1244,7 +1245,7 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
 def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
                         supplied: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """Settle one ``qubit.*`` journal entry once and run its real backend."""
-    from .approvals import ABORTED, COMPLETE, DENIED
+    from .approvals import EXECUTING
     from .mcp_servers import DASHBOARD_INVOKE_APPROVAL
 
     capability = str(getattr(item, "capability", "") or "")
@@ -1277,11 +1278,11 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
                 "detail": "Emergency stop is latched."}
     journal = _journal(cfg)
     try:
-        settled = journal.respond(item.id, "approve")
+        settled = journal.respond_pending(item.id, "approve")
     except Exception as exc:
         return {"state": "failed", "code": "SETTLE_ERROR",
                 "detail": _redact(str(exc))[:200]}
-    if settled.state in (ABORTED, COMPLETE, DENIED):
+    if settled is None or settled.state != EXECUTING:
         return {"state": "failed", "code": "NO_CONFIRMATION",
                 "detail": "That confirmation is gone."}
     if not _mark_executed(cfg, item.id):
