@@ -160,6 +160,26 @@ def test_standalone_entry_points_accept_legacy_links_with_query(tmp_path):
         ui.stop()
 
 
+def test_health_paths_share_status_and_payload_with_optional_slash(tmp_path, monkeypatch):
+    from voicebridge import qubit_compat
+
+    def health(cfg, query, body, path_params):
+        return 503, {"state": "DEGRADED", "profile": query.get("profile")}
+
+    monkeypatch.setattr(qubit_compat, "h_health", health)
+    ui, port = _start(tmp_path)
+    try:
+        for path in ("/api/health", "/wb/health", "/qubit-workbench/health"):
+            for suffix in ("", "/"):
+                target = path + suffix + "?profile=work"
+                status, content_type, body = _http(port, "GET", target, token=None)
+                assert status == 503 and content_type.startswith("application/json")
+                assert json.loads(body) == {"state": "DEGRADED", "profile": "work"}
+                assert _http(port, "HEAD", target, token=None) == (status, content_type, b"")
+    finally:
+        ui.stop()
+
+
 def test_every_normal_route_serves_the_spa_shell(tmp_path):
     """Qubit rebrand: every normal dashboard route serves the root-served
     SPA shell (200); nothing redirects into an upstream-named prefix."""
