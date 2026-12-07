@@ -118,8 +118,9 @@ def _upstream_clone() -> Path:
         if (candidate / ".git").exists():
             return candidate
     raise SystemExit(
-        "cannot locate the upstream clone (tried ~/.hermes/hermes-agent and "
-        "~/.hermes.pre-retirement/hermes-agent); every audit would measure nothing"
+        "cannot locate the upstream clone (tried ~/upstream/hermes-agent, "
+        "~/.hermes/hermes-agent and ~/.hermes.pre-retirement/hermes-agent). "
+        "Pass --upstream with the path to the reference checkout."
     )
 
 
@@ -559,10 +560,12 @@ def resolve(sym: str, our_defs: set[str], tree_defs: dict[str, set[str]]) -> str
 
 
 def main() -> int:
+    global _UPSTREAM_CLONE
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--json")
     ap.add_argument("--top", type=int, default=40)
+    ap.add_argument("--upstream", type=Path, help="path to the upstream Git checkout")
     ap.add_argument("--rev", default=HEAD,
                     help=f"upstream revision to audit against (default {HEAD})")
     ap.add_argument("--show-symbols", action="store_true",
@@ -570,6 +573,11 @@ def main() -> int:
                          "per file -- the JSON otherwise carries only counts, which "
                          "forces every reader to write a scratch twin to debug it")
     args = ap.parse_args()
+    if args.upstream is not None:
+        candidate = args.upstream.expanduser().resolve()
+        if not (candidate / ".git").exists():
+            ap.error(f"--upstream is not a Git checkout: {candidate}")
+        _UPSTREAM_CLONE = candidate
 
     # Every upstream .py file at the reference revision.
     files = [p for p in sh(["git", "-C", str(upstream_clone()), "ls-tree", "-r", "--name-only",
