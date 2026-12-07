@@ -15,58 +15,96 @@
   var fetchJSON = SDK.fetchJSON;
   var e = React.createElement;
 
-  function ApprovalsBanner() {
-    var st = hooks.useState([]);
-    var items = st[0], setItems = st[1];
-    var est = hooks.useState("");
-    var err = est[0], setErr = est[1];
-    var bst = hooks.useState(null);
-    var working = bst[0], setWorking = bst[1];
+  function useApprovals() {
+    var itemsState = hooks.useState([]);
+    var items = itemsState[0], setItems = itemsState[1];
+    var loadState = hooks.useState("");
+    var loadError = loadState[0], setLoadError = loadState[1];
+    var actionState = hooks.useState("");
+    var actionError = actionState[0], setActionError = actionState[1];
+    var workingState = hooks.useState([]);
+    var working = workingState[0], setWorking = workingState[1];
+    var active = hooks.useRef(false);
+    var inFlight = hooks.useRef(new Set());
+    var sequence = hooks.useRef(0);
+    var lastApplied = hooks.useRef(0);
+
+    function accept(sequenceNumber) {
+      if (!active.current || sequenceNumber < lastApplied.current) return false;
+      lastApplied.current = sequenceNumber;
+      return true;
+    }
 
     function refresh() {
+      if (!active.current || inFlight.current.size) return;
+      var sequenceNumber = ++sequence.current;
       fetchJSON("/api/ops/approvals").then(function (res) {
+        if (!accept(sequenceNumber)) return;
         setItems((res && res.approvals) || []);
-        setErr("");
+        setLoadError("");
       }).catch(function (ex) {
-        /* Poll failures stay quiet unless the operator opens the flow:
-         * a banner that errors loudly on every poll would spam the shell.
-         * The last error is kept for the next settle attempt. */
-        setErr(String((ex && ex.message) || ex));
+        if (accept(sequenceNumber)) setLoadError(String((ex && ex.message) || ex));
       });
     }
 
     hooks.useEffect(function () {
+      active.current = true;
       refresh();
-      var t = setInterval(refresh, 5000);
-      return function () { clearInterval(t); };
+      var timer = setInterval(refresh, 5000);
+      return function () {
+        active.current = false;
+        lastApplied.current = ++sequence.current;
+        clearInterval(timer);
+      };
     }, []);
 
     function settle(id, action) {
-      setWorking(id + ":" + action);
-      setErr("");
+      if (inFlight.current.has(id)) return;
+      inFlight.current.add(id);
+      // A snapshot requested before this action cannot describe its outcome.
+      lastApplied.current = ++sequence.current;
+      setWorking(Array.from(inFlight.current));
+      setActionError("");
       fetchJSON("/api/ops/" + action, {
         method: "POST",
         headers: {"Content-Type": "application/json"},
         body: JSON.stringify({confirmation_id: id}),
       }).then(function (res) {
-        if (res && res.ok) {
-          setItems(function (prev) {
-            return prev.filter(function (a) { return a.id !== id; });
-          });
-        } else {
-          setErr("[" + (res && (res.code || res.state)) + "] " +
-            ((res && res.detail) || (action + " failed")));
-          refresh();
+        if (!active.current) return;
+        if (!res || !res.ok) {
+          throw new Error((res && res.detail) || ("Could not " + action + " this confirmation."));
         }
-        setWorking(null);
+        setItems(function (prev) {
+          return prev.filter(function (row) { return row.id !== id; });
+        });
       }).catch(function (ex) {
-        setErr(String((ex && ex.message) || ex));
-        setWorking(null);
+        if (active.current) setActionError(String((ex && ex.message) || ex));
+      }).finally(function () {
+        inFlight.current.delete(id);
+        if (!active.current) return;
+        setWorking(Array.from(inFlight.current));
         refresh();
       });
     }
 
-    if (!items.length) return null;
+    return {items: items, working: working, loadError: loadError,
+      actionError: actionError, dismissActionError: function () { setActionError(""); },
+      settle: settle};
+  }
+
+  function approvalError(message, dismiss) {
+    return message ? e("div", {role: "alert", "data-state": "degraded",
+      style: {color: "#e5484d", margin: "6px 12px"}},
+      message, dismiss ? e("button", {type: "button", onClick: dismiss,
+        style: {marginLeft: 8}}, "Dismiss") : null) : null;
+  }
+
+  function ApprovalsBanner() {
+    var approvals = useApprovals();
+    var items = approvals.items;
+    var error = approvalError(approvals.actionError || (items.length ? approvals.loadError : ""),
+      approvals.actionError ? approvals.dismissActionError : null);
+    if (!items.length) return error;
     return e("div", {role: "region", "aria-label": "Pending confirmations",
       "data-state": "pending",
       style: {margin: "8px 12px 0", padding: "8px 12px",
@@ -77,68 +115,29 @@
       e("span", {style: {opacity: 0.8}},
         "same journal as CLI approvals and voice yes/no. "),
       items.slice(0, 5).map(function (a) {
-        var busy = working && working.indexOf(a.id) === 0;
+        var busy = approvals.working.includes(a.id);
         return e("div", {key: a.id, style: {marginTop: 6, display: "flex",
           gap: 8, alignItems: "center", flexWrap: "wrap"}},
           e("span", {style: {flex: "1 1 240px"}},
             e("code", null, String(a.capability || "").slice(0, 48)), " — ",
             String(a.summary || "").slice(0, 140)),
           e("button", {
-            onClick: function () { settle(a.id, "confirm"); },
+            onClick: function () { approvals.settle(a.id, "confirm"); },
             disabled: !!busy,
             "aria-label": "Confirm " + String(a.capability || a.id),
           }, busy ? "Working…" : "Confirm"),
           e("button", {
-            onClick: function () { settle(a.id, "cancel"); },
+            onClick: function () { approvals.settle(a.id, "cancel"); },
             disabled: !!busy,
             "aria-label": "Cancel " + String(a.capability || a.id),
           }, "Cancel"));
       }),
-      err ? e("div", {role: "alert", "data-state": "degraded",
-        style: {color: "#e5484d", marginTop: 6}}, err) : null);
+      error);
   }
 
   function ApprovalsPage() {
-    var st = hooks.useState([]);
-    var items = st[0], setItems = st[1];
-    var est = hooks.useState("");
-    var err = est[0], setErr = est[1];
-    var bst = hooks.useState(null);
-    var working = bst[0], setWorking = bst[1];
-
-    function refresh() {
-      fetchJSON("/api/ops/approvals").then(function (res) {
-        setItems((res && res.approvals) || []);
-        setErr("");
-      }).catch(function (ex) {
-        setErr(String((ex && ex.message) || ex));
-      });
-    }
-
-    hooks.useEffect(function () {
-      refresh();
-      var t = setInterval(refresh, 5000);
-      return function () { clearInterval(t); };
-    }, []);
-
-    function settle(id, action) {
-      setWorking(id + ":" + action);
-      setErr("");
-      fetchJSON("/api/ops/" + action, {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({confirmation_id: id}),
-      }).then(function () {
-        setItems(function (prev) {
-          return prev.filter(function (a) { return a.id !== id; });
-        });
-        setWorking(null);
-      }).catch(function (ex) {
-        setErr(String((ex && ex.message) || ex));
-        setWorking(null);
-        refresh();
-      });
-    }
+    var approvals = useApprovals();
+    var items = approvals.items;
 
     return e("div", {style: {padding: "16px 20px", maxWidth: 900}},
       e("h1", {style: {margin: "0 0 4px", fontSize: 20}}, "Approvals & Security"),
@@ -146,14 +145,14 @@
         "Pending confirmations on the shared journal — the same records CLI ",
         "`qubit approvals`, voice yes/no, and the operations console settle. ",
         "Confirm executes once with a redacted audit receipt."),
-      err ? e("div", {role: "alert", "data-state": "degraded",
-        style: {color: "#e5484d", marginBottom: 10}}, err) : null,
+      approvalError(approvals.actionError || approvals.loadError,
+        approvals.actionError ? approvals.dismissActionError : null),
       !items.length ? e("p", {"data-state": "empty", style: {opacity: 0.7}},
           "No pending confirmations.") :
         e("div", {role: "list", style: {border: "1px solid #2a3443",
           borderRadius: 8}},
           items.map(function (a) {
-            var busy = working && working.indexOf(a.id) === 0;
+            var busy = approvals.working.includes(a.id);
             return e("div", {key: a.id, role: "listitem",
               style: {display: "flex", gap: 10, alignItems: "center",
                 padding: "10px 12px", borderBottom: "1px solid #222c39",
@@ -164,11 +163,11 @@
                   String(a.summary || "").slice(0, 220))),
               e("button", {disabled: !!busy,
                 "aria-label": "Confirm " + String(a.capability || a.id),
-                onClick: function () { settle(a.id, "confirm"); }},
+                onClick: function () { approvals.settle(a.id, "confirm"); }},
                 busy ? "Working…" : "Confirm"),
               e("button", {disabled: !!busy,
                 "aria-label": "Cancel " + String(a.capability || a.id),
-                onClick: function () { settle(a.id, "cancel"); }}, "Cancel"));
+                onClick: function () { approvals.settle(a.id, "cancel"); }}, "Cancel"));
           })));
   }
 
