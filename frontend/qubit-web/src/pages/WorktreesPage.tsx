@@ -23,6 +23,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { useModalBehavior } from "@/hooks/useModalBehavior";
 import {
   createWorktree,
   listBranches,
@@ -99,6 +100,14 @@ export default function WorktreesPage() {
   const [busy, setBusy] = useState(false);
   const [resultText, setResultText] = useState("");
   const [errorText, setErrorText] = useState("");
+  const cancelPending = useCallback(() => {
+    if (!busy) setPending(null);
+  }, [busy]);
+  const confirmRef = useModalBehavior({
+    open: pending !== null,
+    onClose: cancelPending,
+    initialFocusSelector: '[aria-label="cancel-staged-op"]',
+  });
 
   const refresh = useCallback(async () => {
     setErrorText("");
@@ -134,9 +143,9 @@ export default function WorktreesPage() {
     }
   }, [refresh]);
 
-  const createDisabledReason =
+  const addDisabledReason =
     !newName.trim() || !newBranch.trim()
-      ? "Enter a worktree name and a new branch to enable create."
+      ? "Enter a worktree name and branch."
       : null;
 
   return (
@@ -179,43 +188,27 @@ export default function WorktreesPage() {
                     .join(" · ")
                 }
                 control={
-                  <>
-                    <Button
-                      variant="secondary"
-                      aria-label={`worktree-remove-${w.path}`}
-                      disabled={busy || (w.isMain ?? w.is_main)}
-                      title={
-                        (w.isMain ?? w.is_main)
-                          ? "The main worktree cannot be removed."
-                          : busy
-                            ? "Another worktree operation is running."
-                            : undefined
-                      }
-                      onClick={() =>
-                        setPending({
-                          title: "Remove worktree",
-                          detail: `Remove worktree at ${w.path}?`,
-                          run: () => removeWorktree(w.path, () => true, repoRoot || undefined),
-                        })
-                      }
-                    >
-                      Remove
-                    </Button>
-                    <Button
-                      aria-label={`worktree-restore-${w.path}`}
-                      disabled={busy}
-                      title={busy ? "Another worktree operation is running." : undefined}
-                      onClick={() =>
-                        setPending({
-                          title: "Restore worktree (local re-add)",
-                          detail: `Re-materialize ${w.path} with a confined local add? This is not an upstream snapshot restore (${WORKTREES_RESTORE_CODE}).`,
-                          run: () => restoreWorktree(w.path, w.branch ?? "", () => true),
-                        })
-                      }
-                    >
-                      Restore (local re-add)
-                    </Button>
-                  </>
+                  <Button
+                    variant="secondary"
+                    aria-label={`worktree-remove-${w.path}`}
+                    disabled={busy || (w.isMain ?? w.is_main)}
+                    title={
+                      (w.isMain ?? w.is_main)
+                        ? "The main worktree cannot be removed."
+                        : busy
+                          ? "Another worktree operation is running."
+                          : undefined
+                    }
+                    onClick={() =>
+                      setPending({
+                        title: "Remove worktree",
+                        detail: `Remove worktree at ${w.path}?`,
+                        run: () => removeWorktree(w.path, () => true, repoRoot || undefined),
+                      })
+                    }
+                  >
+                    Remove
+                  </Button>
                 }
               />
             ))
@@ -259,7 +252,7 @@ export default function WorktreesPage() {
       <section className="settings-section" aria-label="worktree-create">
         <div className="settings-section__header">
           <div className="settings-section__copy">
-            <h2 className="settings-section__heading">Create worktree</h2>
+            <h2 className="settings-section__heading">Create or restore a worktree</h2>
           </div>
         </div>
         <div className="settings-group">
@@ -279,7 +272,7 @@ export default function WorktreesPage() {
           />
           <SettingsRow
             title="Branch"
-            description="New branch to create and check out."
+            description="Use a new branch for Create or an existing local branch for Restore."
             control={
               <Input
                 label="Worktree branch"
@@ -296,8 +289,8 @@ export default function WorktreesPage() {
             control={
               <Button
                 aria-label="worktree-create-submit"
-                disabled={busy || !newName.trim() || !newBranch.trim()}
-                title={busy ? "Another worktree operation is running." : createDisabledReason ?? undefined}
+                disabled={busy || Boolean(addDisabledReason)}
+                title={busy ? "Another worktree operation is running." : addDisabledReason ?? undefined}
                 onClick={() =>
                   setPending({
                     title: "Create worktree",
@@ -307,6 +300,27 @@ export default function WorktreesPage() {
                 }
               >
                 Create
+              </Button>
+            }
+          />
+          <SettingsRow
+            title="Restore worktree"
+            description="Re-add a checkout of an existing branch."
+            control={
+              <Button
+                variant="secondary"
+                aria-label="worktree-restore-submit"
+                disabled={busy || Boolean(addDisabledReason)}
+                title={busy ? "Another worktree operation is running." : addDisabledReason ?? undefined}
+                onClick={() =>
+                  setPending({
+                    title: "Restore worktree (local re-add)",
+                    detail: `Re-add .worktrees/${newName.trim()} on the existing branch ${newBranch.trim()}?`,
+                    run: () => restoreWorktree(newName.trim(), newBranch.trim(), () => true, repoRoot || undefined),
+                  })
+                }
+              >
+                Restore (local re-add)
               </Button>
             }
           />
@@ -342,7 +356,7 @@ export default function WorktreesPage() {
                   setPending({
                     title: "Prune worktrees",
                     detail: `Run a local worktree prune (${WORKTREES_PRUNE_CODE})?`,
-                    run: () => pruneWorktrees(() => true),
+                    run: () => pruneWorktrees(() => true, repoRoot || undefined),
                   })
                 }
               >
@@ -366,6 +380,7 @@ export default function WorktreesPage() {
 
       {pending && (
         <div
+          ref={confirmRef}
           role="dialog"
           aria-modal="true"
           aria-label="staged-op-confirm"
@@ -383,7 +398,12 @@ export default function WorktreesPage() {
               >
                 Confirm
               </Button>
-              <Button variant="secondary" aria-label="cancel-staged-op" onClick={() => setPending(null)}>
+              <Button
+                variant="secondary"
+                aria-label="cancel-staged-op"
+                disabled={busy}
+                onClick={cancelPending}
+              >
                 Cancel
               </Button>
             </div>

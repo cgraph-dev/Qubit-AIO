@@ -140,6 +140,43 @@ describe("WorktreesPage", () => {
     expect(document.querySelector('[aria-label="op-result"]')?.textContent).toMatch("/repo/wt2");
   });
 
+  it("re-adds a missing worktree by name on an existing branch only after confirmation", async () => {
+    apiMocks.fetchJSON.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/git/worktrees") return { root: "/repo", worktrees: [] };
+      if (url === "/api/git/branches") return { branches: [{ name: "existing" }] };
+      if (url === "/api/qubit/worktrees/restore") {
+        expect(JSON.parse(String(init?.body))).toEqual({
+          name: "restored",
+          branch: "existing",
+          repoRoot: "/repo",
+        });
+        throw new ConfirmRequiredError("confirm restore", "stage-restore-1", async () => ({
+          state: "OK",
+          code: "WORKTREES_RESTORE_LOCAL_READD",
+          path: "/repo/.worktrees/restored",
+        }));
+      }
+      throw new Error(`unexpected GET: ${url}`);
+    });
+    await renderPage();
+    await act(async () => {
+      await setInput("worktree-new-name", "restored");
+      await setInput("worktree-new-branch", "existing");
+      click("worktree-restore-submit");
+    });
+    const stagedDialog = () => document.querySelector('[aria-label="staged-op-confirm"]');
+    await waitFor(() => stagedDialog() !== null);
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+    });
+    expect(stagedDialog()).toBeNull();
+    expect(apiMocks.fetchJSON.mock.calls.some(([url]) => url === "/api/qubit/worktrees/restore")).toBe(false);
+    await act(async () => { click("worktree-restore-submit"); });
+    await act(async () => { click("confirm-staged-op"); });
+    await waitFor(() => document.querySelector('[aria-label="op-result"]') !== null);
+    expect(document.querySelector('[aria-label="op-result"]')?.textContent).toContain("WORKTREES_RESTORE_LOCAL_READD");
+  });
+
   it("stages prune behind confirm, then settles", async () => {
     apiMocks.fetchJSON.mockImplementation(async (url: string) => {
       if (url === "/api/git/worktrees") {

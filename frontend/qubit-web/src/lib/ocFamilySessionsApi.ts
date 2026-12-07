@@ -430,13 +430,14 @@ export function removeWorktree(
 export const WORKTREES_RESTORE_CODE = "WORKTREES_RESTORE_LOCAL_READD";
 
 export function restoreWorktree(
-  path: string,
+  name: string,
   branch: string,
   confirm?: FamilyConfirm,
+  repoRoot?: string,
 ): Promise<FamilyResult> {
   return postConfirm<FamilyResult>(
     "/api/qubit/worktrees/restore",
-    { path, branch },
+    { name, branch, repoRoot },
     confirm,
   );
 }
@@ -446,10 +447,11 @@ export const WORKTREES_PRUNE_CODE = "WORKTREES_GC_LOCAL_PRUNE";
 
 export function pruneWorktrees(
   confirm?: FamilyConfirm,
+  repoRoot?: string,
 ): Promise<FamilyResult> {
   return postConfirm<FamilyResult>(
     "/api/qubit/worktrees/prune",
-    {},
+    { repoRoot },
     confirm,
   );
 }
