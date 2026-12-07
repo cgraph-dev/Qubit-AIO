@@ -410,7 +410,7 @@ function ProfileSkillsPage({ selectedProfile }: { selectedProfile: string }) {
                 <PanelItem
                   icon={Package}
                   label={`${t.skills.all} (${skills.length})`}
-                  active={view === "skills" && !isSearching}
+                  active={view === "skills" && !isSearching && activeCategory === null}
                   onClick={() => {
                     setView("skills");
                     setActiveCategory(null);
@@ -438,11 +438,11 @@ function ProfileSkillsPage({ selectedProfile }: { selectedProfile: string }) {
               </div>
 
               {view === "skills" && !isSearching && (
-                  <div className="hidden sm:flex flex-col border-t border-border">
+                  <div className="flex min-w-0 flex-col border-t border-border">
                     <div className="px-3 pt-2 pb-1 font-mondwest text-display text-xs tracking-[0.12em] text-text-tertiary">
                       {t.skills.categories}
                     </div>
-                    <div className="flex flex-col p-2 pt-1 gap-px max-h-[calc(100vh-340px)] overflow-y-auto">
+                    <div className="flex gap-1 overflow-x-auto p-2 pt-1 sm:max-h-[calc(100vh-340px)] sm:flex-col sm:gap-px sm:overflow-x-hidden sm:overflow-y-auto">
                       {allCategories.length === 0 && (
                         <p
                           data-state="empty"
@@ -458,10 +458,11 @@ function ProfileSkillsPage({ selectedProfile }: { selectedProfile: string }) {
                           <ListItem
                             key={key}
                             active={isActive}
+                            aria-pressed={isActive}
                             onClick={() =>
                               setActiveCategory(isActive ? null : key)
                             }
-                            className="rounded-none px-2 py-1 text-xs"
+                            className="shrink-0 rounded-none px-2 py-1 text-xs"
                           >
                             <span className="flex-1 truncate">{name}</span>
                             <span
