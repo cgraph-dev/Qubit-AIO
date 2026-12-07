@@ -174,6 +174,12 @@ class Harness:
         self.page.goto(self.base + path, wait_until="networkidle", timeout=45000)
         self.page.wait_for_timeout(wait_ms)
 
+    def input_with_placeholder(self, placeholder: str | re.Pattern[str]) -> Any:
+        # Sakuga's host and its shadow input can both expose the placeholder.
+        return self.page.get_by_placeholder(placeholder).and_(
+            self.page.locator("input, textarea")
+        ).first
+
     def mark(self) -> int:
         return len(self.traffic)
 
@@ -603,7 +609,7 @@ def audit_skills(h: Harness) -> None:
     h.goto(P)
 
     def search():
-        inp = h.page.get_by_placeholder("Search...").first
+        inp = h.input_with_placeholder("Search...")
         inp.fill("voice")
         h.page.wait_for_timeout(400)
         txt = h.page.locator("body").inner_text()
@@ -752,7 +758,7 @@ def audit_plugins(h: Harness) -> None:
     h.goto(P)
 
     def catalog_search():
-        inp = h.page.get_by_placeholder(re.compile("Search the catalog", re.I)).first
+        inp = h.input_with_placeholder(re.compile("Search the catalog", re.I))
         inp.fill("kanban")
         h.page.wait_for_timeout(1200)
         return {"dom_changed": True, "state": "catalog filtered by query"}
@@ -838,7 +844,7 @@ def audit_plugins(h: Harness) -> None:
           confirmed=True)
 
     def pinned_search():
-        inp = h.page.get_by_placeholder(re.compile("Search the pinned index", re.I)).first
+        inp = h.input_with_placeholder(re.compile("Search the pinned index", re.I))
         inp.fill("github")
         h.page.wait_for_timeout(700)
         return {"dom_changed": True, "state": "pinned index filtered"}
@@ -1168,7 +1174,7 @@ def audit_profiles(h: Harness) -> None:
     def create_delete():
         h.click(r"^CREATE$")
         h.page.wait_for_timeout(700)
-        name = h.page.locator("#profile-name")
+        name = h.page.locator("input#profile-name, #profile-name input")
         dialog = h.page.locator('[role="dialog"]').first
         if name.count() == 0:
             h.close_overlays()
@@ -1332,7 +1338,7 @@ def audit_config(h: Harness) -> None:
     h.goto(P)
 
     def search():
-        inp = h.page.get_by_placeholder("Search...").first
+        inp = h.input_with_placeholder("Search...")
         inp.fill("cache")
         h.page.wait_for_timeout(600)
         return {"dom_changed": True, "state": "config fields filtered by search"}
@@ -1516,7 +1522,7 @@ def audit_env(h: Harness) -> None:
           client_only=True)
 
     def custom_key_validation():
-        inp = h.page.get_by_placeholder(re.compile("MY_SERVICE_API_KEY", re.I)).first
+        inp = h.input_with_placeholder(re.compile("MY_SERVICE_API_KEY", re.I))
         inp.fill("1bad")
         h.page.wait_for_timeout(300)
         invalid = h.page.get_by_text(
@@ -1533,7 +1539,7 @@ def audit_env(h: Harness) -> None:
           client_only=True)
 
     def custom_key_add_cancel():
-        inp = h.page.get_by_placeholder(re.compile("MY_SERVICE_API_KEY", re.I)).first
+        inp = h.input_with_placeholder(re.compile("MY_SERVICE_API_KEY", re.I))
         inp.fill(TEMP_ENV_KEY)
         h.page.wait_for_timeout(200)
         add = h.btn(r"^Add$")
