@@ -49,7 +49,7 @@ interface StagedOp {
   title: string;
   detail: string;
   run: () => Promise<unknown>;
-  readBack?: () => Promise<void>;
+  readBack?: () => Promise<unknown>;
 }
 
 function formatResult(value: unknown): string {
@@ -97,9 +97,13 @@ export default function SessionOpsPage() {
     if (id === sessionId) return;
     ++suggestionsRead.current;
     setSessionId(id);
+    setBranchTarget("");
+    setCheckpointId("");
     setSuggestions([]);
     setSuggestionText("");
     setSuggestionsError("");
+    setCompanionQuestion("");
+    setCompanionInfo(null);
     setResultText("");
     setErrorText("");
   };
@@ -118,6 +122,12 @@ export default function SessionOpsPage() {
         setSuggestionsError(refusalOrError(e, "Could not load session suggestions."));
       }
     }
+  }, []);
+
+  const refreshCompanion = useCallback(async (id: string) => {
+    const state = await companionState(id);
+    setCompanionInfo(state);
+    return state;
   }, []);
 
   const refreshPicker = useCallback(async () => {
@@ -166,7 +176,7 @@ export default function SessionOpsPage() {
   }, []);
 
   const stage = useCallback(
-    (title: string, detail: string, run: () => Promise<unknown>, readBack?: () => Promise<void>) => {
+    (title: string, detail: string, run: () => Promise<unknown>, readBack?: () => Promise<unknown>) => {
       setPending({ title, detail, run, readBack });
     },
     [],
@@ -175,12 +185,13 @@ export default function SessionOpsPage() {
   const needSession = !sessionId;
 
   const runDirect = useCallback(
-    async (fn: () => Promise<unknown>) => {
+    async (fn: () => Promise<unknown>, readBack?: () => Promise<unknown>) => {
       setBusy(true);
       setErrorText("");
       setResultText("");
       try {
         setResultText(formatResult(await fn()));
+        await readBack?.();
       } catch (e) {
         setErrorText(refusalOrError(e, `Operation failed: ${e}`));
       } finally {
@@ -329,7 +340,11 @@ export default function SessionOpsPage() {
               stage(
                 "Compact session",
                 `Compact session ${sessionId}? Older turns are summarized.`,
-                () => compactSession(sessionId, () => true),
+                async () => {
+                  const result = await compactSession(sessionId, () => true);
+                  if (result.checkpoint?.id) setCheckpointId(result.checkpoint.id);
+                  return result;
+                },
               )
             }
           >
@@ -421,12 +436,13 @@ export default function SessionOpsPage() {
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <Button variant="secondary"
             aria-label="session-op-compaction-branch"
-            disabled={needSession || busy}
+            disabled={needSession || busy || !checkpointId.trim()}
             onClick={() =>
               stage(
                 "Compaction branch",
-                `Branch a compaction of session ${sessionId}?`,
-                () => compactionBranch(sessionId, () => true),
+                `Create a new session from checkpoint ${checkpointId.trim()} of session ${sessionId}?`,
+                () => compactionBranch(sessionId, checkpointId.trim(), () => true),
+                refreshPicker,
               )
             }
           >
@@ -648,20 +664,19 @@ export default function SessionOpsPage() {
           <Button variant="secondary"
             aria-label="session-op-companion-ask"
             disabled={needSession || busy || !companionQuestion.trim()}
-            onClick={() => void runDirect(() => companionAsk(sessionId, companionQuestion.trim()))}
+            onClick={() =>
+              void runDirect(
+                () => companionAsk(sessionId, companionQuestion.trim()),
+                () => refreshCompanion(sessionId),
+              )
+            }
           >
             Companion ask
           </Button>
           <Button variant="secondary"
             aria-label="session-op-companion-state"
             disabled={needSession || busy}
-            onClick={() =>
-              runDirect(async () => {
-                const st = await companionState(sessionId);
-                setCompanionInfo(st);
-                return st;
-              })
-            }
+            onClick={() => void runDirect(() => refreshCompanion(sessionId))}
           >
             Companion state
           </Button>
@@ -673,6 +688,7 @@ export default function SessionOpsPage() {
                 "Companion reset",
                 `Reset the companion of session ${sessionId}? The parent session is untouched.`,
                 () => companionReset(sessionId, () => true),
+                () => refreshCompanion(sessionId),
               )
             }
           >

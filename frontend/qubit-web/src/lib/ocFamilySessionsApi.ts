@@ -67,6 +67,10 @@ export interface FamilyResult {
   [key: string]: unknown;
 }
 
+export interface SessionCompactionResult extends FamilyResult {
+  checkpoint?: { id: string };
+}
+
 export interface SessionPickerRow {
   id: string;
   title?: string;
@@ -205,8 +209,8 @@ export function rewindSession(
 export function compactSession(
   sessionId: string,
   confirm?: FamilyConfirm,
-): Promise<FamilyResult> {
-  return postConfirm<FamilyResult>(
+): Promise<SessionCompactionResult> {
+  return postConfirm<SessionCompactionResult>(
     "/api/qubit/session-ops/compact",
     { session_id: sessionId },
     confirm,
@@ -238,11 +242,12 @@ export function branchSwitchSession(
 
 export function compactionBranch(
   sessionId: string,
+  checkpointId: string,
   confirm?: FamilyConfirm,
 ): Promise<FamilyResult> {
   return postConfirm<FamilyResult>(
     "/api/qubit/session-ops/compaction-branch",
-    { session_id: sessionId },
+    { session_id: sessionId, checkpoint_id: checkpointId },
     confirm,
   );
 }
