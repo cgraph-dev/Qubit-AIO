@@ -2822,29 +2822,24 @@ def audit_system(h: Harness) -> None:
            hooks_cancel, client_only=True)
 
     def prune_cancel():
-        btn = h.page.get_by_role("button", name=re.compile("^Prune$", re.I))
-        if btn.count() == 0:
+        h.page.get_by_role("heading", name="Checkpoints", exact=True).wait_for(timeout=8000)
+        button = h.page.get_by_role("button", name="Prune", exact=True).and_(h.page.locator("button"))
+        if button.count() == 0:
             return {"disposition": "E2E_SKIP",
                     "state": "no checkpoint Prune control",
                     "detail": "Prune button not rendered"}
-        if not btn.first.is_enabled():
+        if not button.first.is_enabled():
             return {"disposition": "E2E_SKIP",
                     "state": "checkpoint Prune disabled (nothing to prune)",
                     "detail": "Prune correctly disabled by the backend"}
-        btn.first.click()
-        h.page.wait_for_timeout(700)
-        if not h.confirm_present() and \
-                h.page.locator('[role="dialog"]').count() == 0:
-            h.close_overlays()
-            return {"disposition": "E2E_SKIP",
-                    "state": "prune opened no confirmation",
-                    "detail": "Prune confirmation did not appear"}
-        cancel = h.btn(r"^Cancel$")
-        if cancel.count():
-            h.click_loc(cancel)
-        else:
-            h.close_overlays()
-        h.page.wait_for_timeout(400)
+        mark = h.mark()
+        button.first.click()
+        dialog = h.page.get_by_role("alertdialog", name="Prune checkpoints")
+        dialog.get_by_role("button", name="Cancel", exact=True).click()
+        dialog.wait_for(state="hidden")
+        if any(r["method"] == "POST" and r["path"].endswith("/api/ops/checkpoints/prune")
+               for r in h.since(mark)):
+            return {"disposition": "E2E_FAIL", "detail": "Cancel issued a prune request"}
         return {"dom_changed": True,
                 "state": "checkpoint-prune confirmation opened then "
                          "cancelled (no prune)"}
