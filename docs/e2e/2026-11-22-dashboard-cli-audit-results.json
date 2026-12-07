@@ -1,4 +1,54 @@
 {
+  "dashboard_worktree_restore_and_session_groups_2026_12_07": {
+    "date": "2026-12-07",
+    "checklist_row": 13,
+    "implementation": {
+      "worktrees": "dc63dfef0",
+      "session_groups": "cdd7a0e93"
+    },
+    "scope": "Real Chromium on the production bundle at 390 CSS pixels. Git and session groups used disposable loopback listeners and independent state reads.",
+    "worktrees": {
+      "baseline": "Restore was tied to the row for an existing checkout and the API used the destination as the repository root.",
+      "fix": "The shared worktree form supports Restore by managed name and existing branch. It passes the selected repository separately. The confirmation dialog manages keyboard focus.",
+      "browser_and_git": [
+        "Create and remove through the real endpoints",
+        "Enter opened Restore and focused Cancel",
+        "Escape closed the dialog, restored focus and issued no write",
+        "Restore and Prune each settled the exact staged ID with the same operation parameters",
+        "Restore re-added the same commit, branch and content and remained visible after reload",
+        "Prune removed only the stale registration and preserved the restored checkout"
+      ]
+    },
+    "session_groups": {
+      "baseline": "A created group was present in the independent API read and absent from the browser list until manual refresh.",
+      "browser_and_http": [
+        "Create, rename and delete updated the rendered list automatically",
+        "Separate authenticated GET verified the saved group, rename and deletion",
+        "A late pre-rename snapshot could not overwrite the refreshed group",
+        "An injected 503 left the last group list visible and a successful retry cleared the error"
+      ]
+    },
+    "checks": {
+      "typescript_build": true,
+      "production_vite_build": true,
+      "frontend_tests_passed": 16,
+      "focused_worktree_backend_tests_passed": 4,
+      "backend_deselected": 2
+    },
+    "deployment": {
+      "health": "READY",
+      "served_chunks": [
+        "WorktreesPage-DuFA8-1U.js",
+        "SessionOpsPage-DOF-zpwO.js"
+      ],
+      "both_service_pids_unchanged": true
+    },
+    "row_status": "open",
+    "remaining": [
+      "Other Session Ops actions and fixture-dependent skips from the 14-page audit",
+      "Unverified actions and independent read-back in remaining dashboard families"
+    ]
+  },
   "dashboard_worktrees_checkpoints_taskflows_acceptance_2026_12_07": {
     "date": "2026-12-07",
     "checklist_row": 13,
