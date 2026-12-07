@@ -1,4 +1,30 @@
 {
+  "approval_poll_and_settlement_feedback_2026_12_07": {
+    "fix": "af12c558a",
+    "focused_frontend_tests_passed": 9,
+    "focused_backend_tests_passed": 6,
+    "baseline": [
+      "An earlier poll restored a confirmed row in both surfaces.",
+      "A successful poll hid the settlement error in both surfaces."
+    ],
+    "local_dashboard": {
+      "state": "READY",
+      "served_plugin_matches_checkout": true
+    },
+    "chromium": {
+      "mode": "deployed plugin with disposable Approvals responses",
+      "stale_poll_ignored": true,
+      "settlement_error_survived_refresh": true,
+      "dismiss_cleared_error": true,
+      "exact_confirmation_ids_verified": true,
+      "independent_pending_count": 0
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_15": "open"
+    }
+  },
   "keys_existing_draft_revision_refresh_2026_12_07": {
     "fix": "d70e74226",
     "focused_frontend_tests_passed": 6,
