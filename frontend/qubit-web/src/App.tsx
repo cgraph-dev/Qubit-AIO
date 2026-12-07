@@ -87,6 +87,7 @@ import { Q5TGatewayFrame } from "@/components/Q5TGatewayFrame";
 import { SidebarStatusStrip, gatewayLine } from "@/components/SidebarStatusStrip";
 import { useBelowBreakpoint } from "@nous-research/ui/hooks/use-below-breakpoint";
 import { useSidebarStatus } from "@/hooks/useSidebarStatus";
+import { useModalBehavior } from "@/hooks/useModalBehavior";
 import { AuthWidget } from "@/components/AuthWidget";
 import { PageHeaderProvider } from "@/contexts/PageHeaderProvider";
 import { ProfileProvider } from "@/contexts/ProfileProvider";
@@ -821,7 +822,11 @@ export default function App() {
   const isDocsRoute = pathname === "/docs" || pathname === "/docs/";
   // Both chat routes render the one persistent ChatPage host.
   const isChatRoute = isChatPath(pathname);
-  const chromeRef = useRef<HTMLElement>(null);
+  const chromeRef = useModalBehavior<HTMLElement>({
+    open: isMobile && mobileOpen,
+    onClose: closeMobile,
+    initialFocusSelector: "[data-mobile-nav-close]",
+  });
 
   // GSAP: the nav stack settles in once on first paint.
   useEffect(() => {
@@ -919,20 +924,6 @@ export default function App() {
   const layoutVariant = theme.layoutVariant ?? "standard";
 
   useEffect(() => {
-    if (!mobileOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [mobileOpen]);
-
-  useEffect(() => {
     const mql = window.matchMedia("(min-width: 1024px)");
     const onChange = (e: MediaQueryListEvent) => {
       if (e.matches) setMobileOpen(false);
@@ -1005,6 +996,8 @@ export default function App() {
         <button
           type="button"
           aria-label={t.app.closeNavigation}
+          aria-hidden="true"
+          tabIndex={-1}
           onClick={closeMobile}
           className="lg:hidden fixed inset-0 z-40 block bg-black/70 p-0"
         />
@@ -1025,6 +1018,8 @@ export default function App() {
             id="app-sidebar"
             ref={chromeRef}
             data-collapsed={isDesktopCollapsed}
+            role={isMobile && mobileOpen ? "dialog" : undefined}
+            aria-modal={isMobile && mobileOpen ? true : undefined}
             aria-label={t.app.navigation}
             aria-hidden={isMobile && !mobileOpen ? true : undefined}
             inert={isMobile && !mobileOpen ? true : undefined}
@@ -1101,6 +1096,8 @@ export default function App() {
               <Button
                 variant="secondary"
                 onClick={closeMobile}
+                data-mobile-nav-close=""
+                tabIndex={0}
                 aria-label={t.app.closeNavigation}
                 className="lg:hidden text-text-secondary hover:text-midground"
               >
