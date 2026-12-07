@@ -1,4 +1,173 @@
 {
+  "dashboard_controls_inventory_and_mobile_focus_2026_12_07": {
+    "date": "2026-12-07",
+    "checklist_item": 13,
+    "commits": {
+      "modal_focus": "08bc26857",
+      "audit_input_selectors": "4ef93f3c1",
+      "typecheck_fixture": "4b57efcf1"
+    },
+    "inventories": {
+      "command": "python scripts/route_ownership_matrix.py --out /tmp/qubit-route-ownership.json",
+      "current_handler_rows": 694,
+      "ownership_violations_reported": 0,
+      "sidebar_destinations_observed": 63,
+      "all_observed_sidebar_destinations_sampled_directly": true
+    },
+    "entry_probe": {
+      "viewports_css_pixels": [
+        390,
+        1440
+      ],
+      "scope": "Authenticated disposable loopback dashboard. Entry navigation and browser response observations only. External browser requests were blocked. Qubit Office was excluded.",
+      "initial_document_samples": 154,
+      "initial_document_http_200": 154,
+      "initial_uncaught_page_errors": 0,
+      "initial_document_horizontal_overflow": 0,
+      "follow_up_entry_and_reload_samples": 8,
+      "follow_up_routes": [
+        "/achievements",
+        "/kanban",
+        "/qubit-chat",
+        "/wb/session/audit"
+      ],
+      "query": "Repeated, escaped and empty query values survived the follow-up navigations and reloads. The Gateway alias deliberately chose the gateway anchor. One initial Workbench query snapshot differed and both viewport reruns passed.",
+      "limit": "Some initial observations were taken while route content was still loading. Entry observations do not verify page actions."
+    },
+    "control_audit": {
+      "command": "python scripts/controls_e2e_audit.py --base http://127.0.0.1:<scratch-port> --out /tmp/qubit-controls.json --allow-live-mutations",
+      "scope": "Existing harness with the pre-repair selectors. The fixture used its own profile, state, config, cache and user home.",
+      "counts": {
+        "total": 96,
+        "E2E_FAIL": 11,
+        "E2E_PASS": 55,
+        "E2E_SKIP": 27,
+        "E2E_GATED": 3
+      },
+      "counts_by_page": {
+        "/skills": {
+          "E2E_FAIL": 2,
+          "E2E_PASS": 6,
+          "E2E_SKIP": 1
+        },
+        "/plugins": {
+          "E2E_FAIL": 4,
+          "E2E_PASS": 4,
+          "E2E_SKIP": 1
+        },
+        "/mcp": {
+          "E2E_PASS": 2,
+          "E2E_SKIP": 4
+        },
+        "/models": {
+          "E2E_PASS": 7,
+          "E2E_GATED": 1
+        },
+        "/profiles": {
+          "E2E_PASS": 1,
+          "E2E_FAIL": 1,
+          "E2E_SKIP": 3
+        },
+        "/config": {
+          "E2E_PASS": 2,
+          "E2E_FAIL": 1,
+          "E2E_SKIP": 3
+        },
+        "/env": {
+          "E2E_PASS": 3,
+          "E2E_FAIL": 2,
+          "E2E_SKIP": 1
+        },
+        "/sessions": {
+          "E2E_PASS": 9,
+          "E2E_SKIP": 3,
+          "E2E_FAIL": 1
+        },
+        "/files": {
+          "E2E_SKIP": 2,
+          "E2E_GATED": 1,
+          "E2E_PASS": 1
+        },
+        "/logs": {
+          "E2E_PASS": 4,
+          "E2E_SKIP": 4
+        },
+        "/channels": {
+          "E2E_PASS": 4,
+          "E2E_GATED": 1
+        },
+        "/webhooks": {
+          "E2E_PASS": 2,
+          "E2E_SKIP": 1
+        },
+        "/pairing": {
+          "E2E_PASS": 1,
+          "E2E_SKIP": 3
+        },
+        "/system": {
+          "E2E_PASS": 9,
+          "E2E_SKIP": 1
+        }
+      },
+      "failures": {
+        "skills_search": "exception: Locator.fill: Error: Element is not an <input>, <textarea> or [contenteditable] element",
+        "skills_category_filter": "exception: Locator.click: Timeout 4000ms exceeded.",
+        "plugins_catalog_search": "exception: Locator.fill: Error: Element is not an <input>, <textarea> or [contenteditable] element",
+        "plugins_catalog_source_filter": "exception: Locator.click: Timeout 30000ms exceeded.",
+        "plugins_pinned_search": "exception: Locator.fill: Error: Element is not an <input>, <textarea> or [contenteditable] element",
+        "plugins_memory_provider_select": "exception: Locator.click: Timeout 30000ms exceeded.",
+        "profiles_create_delete": "exception: Locator.fill: Error: Element is not an <input>, <textarea> or [contenteditable] element",
+        "config_search": "exception: Locator.fill: Error: Element is not an <input>, <textarea> or [contenteditable] element",
+        "env_custom_key_validation": "exception: Locator.fill: Error: Element is not an <input>, <textarea> or [contenteditable] element",
+        "env_custom_key_add_cancel": "exception: Locator.fill: Error: Element is not an <input>, <textarea> or [contenteditable] element",
+        "sessions_delete_cancel": "exception: Locator.click: Timeout 30000ms exceeded."
+      },
+      "verified_updated_selectors": [
+        "Skills search",
+        "Plugin catalog search",
+        "Pinned index search",
+        "Config search",
+        "Custom key name",
+        "Profile creation name"
+      ],
+      "selector_limit": "The six rechecks verified typing and input values in Chromium. They did not reclassify the full actions or claim independent read-back of their writes."
+    },
+    "mobile_keyboard": {
+      "baseline": {
+        "opening_moved_focus_inside": false,
+        "tab_stayed_inside": false,
+        "escape_restored_opener": false
+      },
+      "verified_in_isolated_and_live_builds": true,
+      "checks": [
+        "open with Enter",
+        "focus enters modal navigation",
+        "90 Tab and 90 Shift+Tab presses stay inside",
+        "Escape closes and restores opener focus",
+        "keyboard selection of Logs closes the menu",
+        "Back returns to Config",
+        "resize removes the modal state",
+        "desktop collapse remains interactive"
+      ]
+    },
+    "focused_checks": {
+      "typescript_build": true,
+      "vite_production_build": true,
+      "frontend_passed": 14,
+      "audit_backend_passed": 19,
+      "audit_backend_deselected": 1
+    },
+    "live_deploy": {
+      "build_source": "4ef93f3c1f2e",
+      "health": "READY",
+      "gateway_and_voicebridge_pids_unchanged": true
+    },
+    "open": [
+      "Remaining settings and sessions audit selectors and fixture preparation",
+      "Supported write actions and independent read-back outside the existing 14-page harness",
+      "Loading, retry, timeout and error behavior across the remaining families"
+    ]
+  },
   "continuation_prompt_row_reconciliation_controls_2026_12_07": {
     "source": "Numbered by top-level checkbox order in qubit-vscode-continuation-prompt.md. Completion uses the demonstrated scope of the continuation audit.",
     "previous_reconciliation": "continuation_prompt_row_reconciliation_cli_2026_12_04",

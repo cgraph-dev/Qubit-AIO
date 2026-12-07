@@ -62,7 +62,7 @@ empty shell with a typed not-configured state). Next: Phase 2 Qubit adapter v1
 
 | Item | Acceptance still due |
 |---|---|
-| 13 | Finish the action-by-action browser audit against the route and control inventory. Live GET and HEAD already cover 75 destinations. Item 13 still requires the remaining keyboard, viewport, state and independent write read-backs. |
+| 13 | The 14-page audit recorded 55 passes, 3 gates, 11 failures and 27 skips before selector changes. Six updated input selectors and mobile navigation focus passed in Chromium. Continue the remaining selector and fixture checks, supported actions outside the existing harness, and independent write, loading, error and retry read-backs. |
 | 15 | Run against an approved real external vault. The dashboard and CLI verified persistence for all 853 editable Config fields in two profiles. Credential read, rotation and masking have fixture evidence. The installed 1Password CLI reported zero configured accounts. |
 | 18 | Use an explicit channel send and receive target and a physical paired device. Complete the real service lifecycle acceptance for shared and dedicated ownership. |
 | 22 | Run OAuth with an approved test provider or account and resolve the frozen Media Studio pin disposition. The other four curated pins and their plugin manifests resolve. |
