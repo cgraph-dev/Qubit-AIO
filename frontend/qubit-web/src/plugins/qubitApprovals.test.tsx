@@ -68,7 +68,7 @@ describe.each(["page", "banner"] as const)("Approvals %s", (surface) => {
 
   it("keeps a settlement failure visible after the next successful poll", async () => {
     vi.useFakeTimers();
-    const fetchJSON = vi.fn((url: string) => url.endsWith("/confirm")
+    const fetchJSON = vi.fn((url: string): Promise<{ approvals: (typeof record)[] }> => url.endsWith("/confirm")
       ? Promise.reject(new Error("Confirmation already settled"))
       : Promise.resolve({ approvals: [] }));
     fetchJSON.mockResolvedValueOnce({ approvals: [record] });
