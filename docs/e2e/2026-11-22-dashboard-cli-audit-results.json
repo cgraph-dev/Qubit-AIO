@@ -1,4 +1,31 @@
 {
+  "keys_custom_draft_recovery_refresh_2026_12_07": {
+    "fix": "541065d55",
+    "focused_frontend_tests_passed": 5,
+    "focused_backend_tests_passed": 2,
+    "named_profile_http_collision_probe": {
+      "status": 409,
+      "code": "ENV_EDIT_CONFLICT",
+      "other_writer_value_preserved": true
+    },
+    "local_dashboard": {
+      "state": "READY",
+      "source_head": "541065d55bc614dd48eb4cd2d5be06472b1930ef",
+      "source_dirty": false,
+      "gateway_pid_unchanged": true
+    },
+    "chromium": {
+      "mode": "deployed bundle with disposable Keys responses",
+      "recovered_read_failures": 1,
+      "draft_preserved_and_masked": true,
+      "separate_saves_and_status_reads_matched": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_15": "open"
+    }
+  },
   "config_import_preserves_unsaved_drafts_2026_12_06": {
     "fix": "dc92f76d7",
     "focused_frontend_tests_passed": 4,
