@@ -1,4 +1,51 @@
 {
+  "dashboard_session_ops_suggestion_and_transcript_acceptance_2026_12_07": {
+    "date": "2026-12-07",
+    "checklist_row": 13,
+    "implementation": "c4c41df15",
+    "scope": "Real Chromium at 390 CSS pixels on disposable authenticated loopback profiles. Synthetic sessions and independent read-only SQLite checks. The live dashboard was used only for health and asset read-back.",
+    "original_findings": {
+      "suggestion_add_required_manual_list_reload": true,
+      "resolved_backend_status_still_displayed_resolve": true,
+      "previous_session_suggestion_visible_after_switch": true,
+      "cleanup_empty_family_route_status": 400,
+      "cleanup_empty_family_route_code": "FAMILY_MUTATION_NO_PARAMS"
+    },
+    "suggestion_acceptance": {
+      "keyboard_confirm_dialog_cancel_restored_focus_and_sent_no_write": true,
+      "add_auto_refreshed_and_sqlite_matched": true,
+      "resolve_auto_refreshed_and_removed_resolve_control": true,
+      "peer_session_untouched": true,
+      "late_first_session_list_ignored": true
+    },
+    "goals": "Setting and clearing a goal changed only the selected session's SQLite metadata.",
+    "transcript": {
+      "fork_copied_content_and_refreshed_picker": true,
+      "source_untouched": true,
+      "rewind_archived_selected_user_message_and_following_rows_in_fork": true,
+      "reset_cleared_active_messages_in_separate_fork": true,
+      "empty_cleanup_uses_canonical_profile_scoped_delete": true,
+      "cleanup_removed_ended_empty_fixture_refreshed_picker_and_preserved_populated_sessions": true,
+      "tested_writes_reused_exact_confirmation_ids_and_operation_parameters": true
+    },
+    "checks": {
+      "typescript_build": true,
+      "production_vite_build": true,
+      "frontend_tests_passed": 11,
+      "backend_tests_passed": 3,
+      "backend_deselected": 4
+    },
+    "deployment": {
+      "health": "READY",
+      "served_chunk": "SessionOpsPage-CFHggFEg.js",
+      "both_service_pids_unchanged": true
+    },
+    "row_status": "open",
+    "remaining": [
+      "Session Ops branch-switch, compaction and companions",
+      "Other dashboard actions and fixture-dependent skips"
+    ]
+  },
   "dashboard_worktree_restore_and_session_groups_2026_12_07": {
     "date": "2026-12-07",
     "checklist_row": 13,
