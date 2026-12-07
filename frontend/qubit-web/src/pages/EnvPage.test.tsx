@@ -12,6 +12,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { ProfileContext } from "@/contexts/profile-context";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { typeIntoSakuga } from "@qubit/shared/sakuga";
+import "./sakuga-test-dom";
 
 const apiMocks = vi.hoisted(() => ({
   getEnvVars: vi.fn(),
@@ -172,5 +174,44 @@ describe("EnvPage tab family (drift A22)", () => {
     expect(container.textContent).toContain("Clear");
     expect(container.textContent).toContain("---");
     expect(container.textContent).toContain("Set");
+  });
+
+  it.each([false, true])("preserves a custom draft through recovery refresh (name claimed: %s)", async (nameClaimed) => {
+    const stored = {
+      is_set: true, redacted_value: null, description: "", custom: true,
+      category: "custom", is_password: true, tools: [], revision: "first-revision",
+    };
+    apiMocks.getEnvVars
+      .mockResolvedValueOnce({ AUDIT_SAVED_KEY: stored })
+      .mockRejectedValueOnce(new Error("Read-back unavailable"))
+      .mockResolvedValue({
+        AUDIT_SAVED_KEY: { ...stored, revision: "next-revision" },
+        ...(nameClaimed ? { AUDIT_DRAFT_KEY: { ...stored, revision: "other-writer" } } : {}),
+      });
+    await renderEnv();
+    const click = async (label: string) => {
+      const button = Array.from(container.querySelectorAll<HTMLElement>("#section-custom sakuga-button, #section-custom button"))
+        .find((element) => element.textContent?.trim() === label)!;
+      await act(async () => button.click());
+    };
+    const input = (label: string) => container.querySelector(`[aria-label="${label}"]`);
+
+    await click("Replace");
+    await act(async () => typeIntoSakuga(input("AUDIT_SAVED_KEY"), "fixture-replacement"));
+    await act(async () => typeIntoSakuga(input("Variable name"), "AUDIT_DRAFT_KEY"));
+    await click("Add");
+    await act(async () => typeIntoSakuga(input("AUDIT_DRAFT_KEY"), "fixture-unsaved"));
+    const savedRow = input("AUDIT_SAVED_KEY")!.parentElement!;
+    const saveStored = Array.from(savedRow.querySelectorAll<HTMLElement>("sakuga-button, button"))
+      .find((element) => element.textContent?.trim() === "Save")!;
+    await act(async () => saveStored.click());
+    await waitFor(() => apiMocks.getEnvVars.mock.calls.length === 3);
+    expect(apiMocks.setEnvVar).toHaveBeenCalledWith("AUDIT_SAVED_KEY", "fixture-replacement", "current", "first-revision");
+    expect(input("AUDIT_DRAFT_KEY")).not.toBeNull();
+    if (nameClaimed) apiMocks.setEnvVar.mockRejectedValueOnce(new Error("Key changed"));
+    else apiMocks.getEnvVars.mockResolvedValueOnce({ AUDIT_DRAFT_KEY: stored });
+    await click("Save");
+    expect(apiMocks.setEnvVar).toHaveBeenLastCalledWith("AUDIT_DRAFT_KEY", "fixture-unsaved", "current", "");
+    expect(Boolean(input("AUDIT_DRAFT_KEY"))).toBe(nameClaimed);
   });
 });

@@ -567,6 +567,7 @@ export default function EnvPage() {
 function ProfileKeys({ profile }: { profile: string }) {
   const [vars, setVars] = useState<Record<string, EnvVarInfo> | null>(null);
   const [edits, setEdits] = useState<Record<string, string>>({});
+  const [newKeys, setNewKeys] = useState<string[]>([]);
   const [saving, setSaving] = useState<string | null>(null);
   const mutationInFlight = useRef(false);
   const pendingClearRevision = useRef("");
@@ -619,16 +620,13 @@ function ProfileKeys({ profile }: { profile: string }) {
     mutationInFlight.current = true;
     setSaving(key);
     try {
-      await api.setEnvVar(key, value, profile, vars?.[key]?.revision ?? "");
+      const revision = newKeys.includes(key) ? "" : (vars?.[key]?.revision ?? "");
+      await api.setEnvVar(key, value, profile, revision);
       const saved = (await api.getEnvVars(profile, true).catch(() => undefined))?.[key];
       if (saved) {
         setVars((prev) => ({ ...prev, [key]: saved }));
       }
-      setEdits((prev) => {
-        const n = { ...prev };
-        delete n[key];
-        return n;
-      });
+      cancelEdit(key);
       if (saved) {
         showToast(`${key} ${t.common.save.toLowerCase()}d`, "success");
         emitFx("success");
@@ -689,6 +687,7 @@ function ProfileKeys({ profile }: { profile: string }) {
   };
 
   const cancelEdit = (key: string) => {
+    setNewKeys((prev) => prev.filter((name) => name !== key));
     setEdits((prev) => {
       const n = { ...prev };
       delete n[key];
@@ -696,29 +695,12 @@ function ProfileKeys({ profile }: { profile: string }) {
     });
   };
 
-  // Add a custom key: register an unset row in local state and open it for
-  // editing. The value isn't persisted until the user types one and saves
-  // (reusing the normal handleSave → PUT /api/env path); on save the backend
-  // surfaces it back as a custom row, so the new entry is durable.
+  // Keep new drafts separate from the server roster, which can refresh
+  // before the user saves them.
   const handleAddKey = (key: string) => {
-    setVars((prev) =>
-      prev && prev[key]
-        ? prev
-        : {
-            ...(prev ?? {}),
-            [key]: {
-              is_set: false,
-              redacted_value: null,
-              description: "",
-              url: null,
-              category: "custom",
-              is_password: true,
-              tools: [],
-              advanced: false,
-              custom: true,
-            },
-          },
-    );
+    if (!vars || !Object.hasOwn(vars, key)) {
+      setNewKeys((prev) => [...prev, key]);
+    }
     setEdits((prev) => ({ ...prev, [key]: "" }));
   };
 
@@ -788,27 +770,33 @@ function ProfileKeys({ profile }: { profile: string }) {
       };
     });
 
-    // Custom keys: user-added vars the backend flagged as not in any catalog.
-    // Sorted alphabetically; an in-flight (just-added, unsaved) row carries the
-    // custom category locally so it shows here immediately. The server projects
-    // persisted user references back under `category:"references"` (with
-    // `custom:true`) — accept both or an added key vanishes on reload.
-    const customEntries = Object.entries(vars)
-      .filter(
-        ([, info]) =>
-          (info.category === "custom" ||
-            info.category === "references" ||
-            info.custom === true) &&
-          !info.channel_managed,
-      )
-      .sort(([a], [b]) => a.localeCompare(b));
+    const customEntries = Object.entries(vars).filter(
+      ([, info]) =>
+        (info.category === "custom" || info.category === "references" || info.custom === true) &&
+        !info.channel_managed,
+    );
+    for (const key of newKeys) {
+      if (Object.hasOwn(vars, key)) continue;
+      customEntries.push([key, {
+        is_set: false,
+        redacted_value: null,
+        description: "",
+        url: null,
+        category: "custom",
+        is_password: true,
+        tools: [],
+        advanced: false,
+        custom: true,
+      }]);
+    }
+    customEntries.sort(([a], [b]) => a.localeCompare(b));
 
     return {
       providerGroups: groups,
       nonProviderGrouped: nonProvider,
       customEntries,
     };
-  }, [vars, showAdvanced, t]);
+  }, [vars, newKeys, showAdvanced, t]);
 
   if (loadError) return <div role="alert" className="p-6">
     <p>{loadError}</p><Button onClick={() => setLoadAttempt((n) => n + 1)}>Retry</Button>
