@@ -1,4 +1,22 @@
 {
+  "frozen_audit_explicit_reference_checkout_2026_12_07": {
+    "date": "2026-12-07",
+    "implementation": "00f7e2422",
+    "scope": "Source audit against the exact frozen revision. The reference clone was outside the default locations.",
+    "command": ".venv/bin/python scripts/frozen_target_progress.py --upstream <pinned-checkout> --json <output>",
+    "frozen_revision": "088f657ecf77674c7b8e2ededf4e3576d82e042c",
+    "measured": {
+      "absent_files": 0,
+      "missing_production_symbols": 0,
+      "short_test_files": 4,
+      "short_test_symbols": 12
+    },
+    "checks": {
+      "invalid_checkout_exit_code": 2,
+      "cached_output_matches_current_run": true,
+      "python_compile": true
+    }
+  },
   "dashboard_session_ops_picker_recovery_2026_12_07": {
     "date": "2026-12-07",
     "checklist_row": 13,

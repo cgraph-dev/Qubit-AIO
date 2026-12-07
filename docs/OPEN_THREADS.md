@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Frozen source audit (2026-12-07).** Use `--upstream` to point the audit at the pinned Git checkout when it lives outside the default directories. A fresh read found four short test files and zero missing production symbols. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Session Ops picker recovery (2026-12-07).** Refresh preserves the last list on error and ignores older snapshots. A disposable browser check recovered from HTTP 503 with separate HTTP read-back. Item 13 remains open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Session Ops draft scope (2026-12-07).** The goal and rewind drafts now clear when switching to another session. The disposable Chromium run and transcript read-back are recorded. Item 13 still needs the remaining route and action audit. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)

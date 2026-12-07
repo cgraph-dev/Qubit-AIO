@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Frozen source audit with an explicit reference checkout (2026-12-07).** The audit accepts `--upstream` and resolves the declared pin in the supplied Git checkout. A fresh run measured zero absent files and zero missing production symbols. Four test files account for the 12 remaining symbols. An invalid checkout returned exit 2, and the cached output matched the fresh measurement. This measures source coverage. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Session Ops picker recovery (2026-12-07).** A failed refresh retains the last session list and shows the error. A superseded read cannot replace a newer result. Chromium at 390 pixels verified HTTP 503 and recovery. A separate Sessions GET confirmed the title of a newly persisted row that appeared after Refresh. Five focused tests, TypeScript and the isolated production build passed. Item 13 remains open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Session Ops draft scope (2026-12-07).** Switching sessions clears the goal draft and rewind message ID. Chromium at 390 pixels verified both fields and their disabled write controls after switching. Reselecting the same session preserved both drafts. Independent SQLite reads found 12 transcript messages in each fixture session after the switch. Four focused tests and TypeScript passed. The browser served a separate production bundle. Item 13 remains open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
