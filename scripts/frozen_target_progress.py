@@ -112,10 +112,10 @@ def is_test_path(p: str) -> bool:
     return p.startswith("tests/") or "/tests/" in p
 
 
-def run_audit() -> dict:
+def run_audit(upstream: Path | None = None) -> dict:
     """Run the completeness audit against FROZEN_REV and return its JSON."""
     with tempfile.NamedTemporaryFile(
-        mode="r", suffix=".json", delete=False, dir=str(REPO)
+        mode="r", suffix=".json", delete=False
     ) as tf:
         out_path = tf.name
     cmd = [
@@ -125,16 +125,19 @@ def run_audit() -> dict:
         "--show-symbols",             # needed to split behind_head by path
         "--json", out_path,
     ]
+    if upstream is not None:
+        cmd.extend(["--upstream", str(upstream.expanduser().resolve())])
     print(f"# running audit --rev {FROZEN_REV} (this takes a few minutes)...",
           file=sys.stderr)
-    proc = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True)
-    if proc.returncode != 0:
-        print(proc.stdout[-2000:], file=sys.stderr)
-        print(proc.stderr[-2000:], file=sys.stderr)
-        raise SystemExit(f"REFUSING: audit exited {proc.returncode}")
-    data = json.loads(Path(out_path).read_text())
-    Path(out_path).unlink(missing_ok=True)
-    return data
+    try:
+        proc = subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True)
+        if proc.returncode != 0:
+            print(proc.stdout[-2000:], file=sys.stderr)
+            print(proc.stderr[-2000:], file=sys.stderr)
+            raise SystemExit(f"REFUSING: audit exited {proc.returncode}")
+        return json.loads(Path(out_path).read_text())
+    finally:
+        Path(out_path).unlink(missing_ok=True)
 
 
 def load_cache() -> dict:
@@ -195,6 +198,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--json", help="write the measured numbers here")
+    ap.add_argument("--upstream", type=Path, help="path to the upstream Git checkout")
     ap.add_argument("--no-rerun", action="store_true",
                     help="reuse the last measurement instead of re-running the audit")
     args = ap.parse_args()
@@ -202,7 +206,7 @@ def main() -> int:
     if args.no_rerun:
         data = load_cache()
     else:
-        data = run_audit()
+        data = run_audit(args.upstream)
         CACHE.write_text(json.dumps(data, indent=2))
 
     assert data.get("rev") == FROZEN_REV, (
