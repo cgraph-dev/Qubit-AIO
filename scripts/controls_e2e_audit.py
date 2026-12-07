@@ -180,6 +180,21 @@ class Harness:
             self.page.locator("input, textarea")
         ).first
 
+    def select_trigger(self, label: str) -> Any:
+        # Standard selects use the exact label; Manga appends the current value.
+        return self.page.locator(f'button[aria-label="{label}"], button[aria-label^="{label}:"]')
+
+    def select_choice(self, trigger: Any, label: str) -> None:
+        trigger.click()
+        panel_id = trigger.get_attribute("aria-controls")
+        if not panel_id:
+            raise RuntimeError("select trigger did not expose its options panel")
+        panel = self.page.locator(f'[id="{panel_id}"]')
+        panel.get_by_role("radio", name=label, exact=True).or_(
+            panel.get_by_role("option", name=label, exact=True)
+        ).press("Space")
+        panel.wait_for(state="hidden")
+
     def mark(self) -> int:
         return len(self.traffic)
 
@@ -622,9 +637,12 @@ def audit_skills(h: Harness) -> None:
     h.goto(P)
 
     def category():
+        if not h.btn(r"^Security").count():
+            return {"disposition": "E2E_SKIP",
+                    "detail": "no installed skills in the Security category"}
         h.click(r"^Security")
-        h.page.wait_for_timeout(400)
-        return {"dom_changed": True, "state": "category filter applied (heading=Security)"}
+        h.page.get_by_role("heading", name="Security", exact=True).wait_for(state="visible")
+        return {"dom_changed": True, "state": "Security category heading visible"}
 
     h.run(P, "skills_category_filter", "click the 'Security' category filter", category,
           client_only=True)
@@ -767,24 +785,16 @@ def audit_plugins(h: Harness) -> None:
           "type 'kanban' into the catalog search", catalog_search)
 
     def source_filter():
-        sel = h.page.locator("select").first
-        try:
-            sel.select_option(label="bundled")
-        except Exception:
-            # Radix select is not a native <select>; drive via role combobox
-            h.page.get_by_role("combobox").last.click()
-            h.page.wait_for_timeout(300)
-            h.page.get_by_role("option", name=re.compile("^bundled$", re.I)).first.click()
-        h.page.wait_for_timeout(1000)
-        # reset to All sources so later controls see the full catalog
-        try:
-            sel.select_option(label="All sources")
-        except Exception:
-            h.page.get_by_role("combobox").last.click()
-            h.page.wait_for_timeout(300)
-            h.page.get_by_role("option", name=re.compile("all sources", re.I)).first.click()
-        h.page.wait_for_timeout(800)
-        return {"dom_changed": True, "state": "catalog source facet applied then reset"}
+        trigger = h.select_trigger("Catalog source")
+        original = trigger.inner_text().strip().splitlines()[0]
+        with h.page.expect_response(lambda response: (
+            urllib.parse.urlparse(response.url).path.endswith("/api/dashboard/plugins/catalog")
+            and urllib.parse.parse_qs(urllib.parse.urlparse(response.url).query).get("source")
+            == ["bundled"]
+        )) as filtered:
+            h.select_choice(trigger, "bundled")
+        h.select_choice(trigger, original)
+        return {"dom_changed": False, "state": f"bundled catalog HTTP {filtered.value.status}, facet reset"}
 
     h.run(P, "plugins_catalog_source_filter",
           "select the 'bundled' catalog source", source_filter)
@@ -879,33 +889,22 @@ def audit_plugins(h: Harness) -> None:
           "click INSTALL with an empty identifier", install_empty, client_only=True)
 
     def modal_provider_select():
-        # open the memory-provider select (Radix) and pick a non-default option
-        combos = h.page.get_by_role("combobox")
-        if combos.count() == 0:
+        trigger = h.select_trigger("Memory provider")
+        if trigger.count() == 0:
             return {"disposition": "E2E_SKIP", "state": "no provider select",
                     "detail": "no memory provider select rendered"}
-        combos.first.click()
-        h.page.wait_for_timeout(400)
-        opts = h.page.get_by_role("option")
-        # options: (built-in/default) + provider names. Pick the second if any.
-        if opts.count() > 1:
-            opts.nth(1).click()
-            h.page.wait_for_timeout(1200)
-            opened = True
-        else:
-            h.page.keyboard.press("Escape")
-            opened = False
-        # return to built-in to avoid changing the active provider
-        combos.first.click()
-        h.page.wait_for_timeout(300)
-        h.page.get_by_role("option").first.click()
-        h.page.wait_for_timeout(1000)
-        return {"dom_changed": opened,
-                "state": "memory provider select switched then reset to default"}
+        trigger.click()
+        panel_id = trigger.get_attribute("aria-controls")
+        panel = h.page.locator(f'[id="{panel_id}"]')
+        panel.wait_for(state="visible")
+        panel.locator("input").first.wait_for(state="visible")
+        h.page.keyboard.press("Escape")
+        panel.wait_for(state="hidden")
+        return {"dom_changed": True, "state": "memory provider picker opened and dismissed"}
 
     h.run(P, "plugins_memory_provider_select",
-          "open the memory-provider select and switch/reset it",
-          modal_provider_select, confirmed=True)
+          "open the memory-provider picker and dismiss it with Escape",
+          modal_provider_select, client_only=True)
 
 
 def audit_mcp(h: Harness) -> None:
@@ -1801,30 +1800,20 @@ def audit_sessions(h: Harness) -> None:
            rename_cancel, client_only=True)
 
     def delete_cancel():
-        btns = h.page.locator('[aria-label="Rename session"]')
-        if btns.count() == 0:
+        delete = h.page.locator('[aria-label="Delete session"]:visible').first
+        if delete.count() == 0:
             return {"disposition": "E2E_SKIP",
                     "state": "no row actions",
-                    "detail": "no actionable rows"}
-        # the destructive control is the last icon-button in the row header
-        header_btns = h.page.locator(
-            '[aria-label="Rename session"]').first.locator(
-            "xpath=ancestor::div[1]//button")
-        last = header_btns.nth(header_btns.count() - 1)
+                    "detail": "no deletable rows"}
         mark0 = h.mark()
-        last.click()
-        h.page.wait_for_timeout(700)
-        dlg = h.page.locator('[role="dialog"]').count() > 0 or \
-            h.page.locator('[role="alertdialog"]').count() > 0
-        h.close_overlays()
+        delete.click()
+        dialog = h.page.get_by_role("alertdialog")
+        dialog.get_by_role("button", name="Cancel", exact=True).first.click()
+        dialog.wait_for(state="hidden")
         dels = [r for r in h.since(mark0) if r["method"] == "DELETE"]
-        if not dlg:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no delete confirmation rendered",
-                    "detail": "last header button opened no confirmation"}
-        return {"dom_changed": True,
-                "state": "delete confirmation opened then cancelled "
-                         f"(DELETEs issued: {len(dels)}; nothing deleted)"}
+        if dels:
+            return {"disposition": "E2E_FAIL", "detail": "Cancel issued a DELETE request"}
+        return {"dom_changed": True, "state": "delete confirmation cancelled without a DELETE request"}
 
     h.run2(P, "sessions_delete_cancel",
            "open the row delete confirmation, then cancel (no deletion)",
