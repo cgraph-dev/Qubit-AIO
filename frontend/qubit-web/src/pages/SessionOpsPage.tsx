@@ -15,6 +15,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useModalBehavior } from "@/hooks/useModalBehavior";
 import {
   addSuggestion,
   branchSwitchSession,
@@ -74,12 +75,50 @@ export default function SessionOpsPage() {
   const [goals, setGoals] = useState("");
   const [suggestions, setSuggestions] = useState<SuggestionRow[]>([]);
   const [suggestionText, setSuggestionText] = useState("");
+  const [suggestionsError, setSuggestionsError] = useState("");
+  const suggestionsRead = useRef(0);
   const [groups, setGroups] = useState<SessionGroupRow[]>([]);
   const [groupsError, setGroupsError] = useState("");
   const groupsRead = useRef(0);
   const [groupName, setGroupName] = useState("");
   const [companionQuestion, setCompanionQuestion] = useState("");
   const [companionInfo, setCompanionInfo] = useState<CompanionStateResponse | null>(null);
+
+  const cancelPending = useCallback(() => {
+    if (!busy) setPending(null);
+  }, [busy]);
+  const confirmRef = useModalBehavior({
+    open: pending !== null,
+    onClose: cancelPending,
+    initialFocusSelector: '[aria-label="cancel-staged-op"]',
+  });
+
+  const selectSession = (id: string) => {
+    if (id === sessionId) return;
+    ++suggestionsRead.current;
+    setSessionId(id);
+    setSuggestions([]);
+    setSuggestionText("");
+    setSuggestionsError("");
+    setResultText("");
+    setErrorText("");
+  };
+
+  const refreshSuggestions = useCallback(async (id: string) => {
+    const request = ++suggestionsRead.current;
+    setSuggestionsError("");
+    try {
+      const response = await listSuggestions(id);
+      if (!Array.isArray(response.suggestions)) {
+        throw new Error(response.detail || "Could not load session suggestions.");
+      }
+      if (request === suggestionsRead.current) setSuggestions(response.suggestions);
+    } catch (e) {
+      if (request === suggestionsRead.current) {
+        setSuggestionsError(refusalOrError(e, "Could not load session suggestions."));
+      }
+    }
+  }, []);
 
   const refreshPicker = useCallback(async () => {
     try {
@@ -226,7 +265,8 @@ export default function SessionOpsPage() {
             <div className="settings-row__control">
               <Button variant="secondary"
                 aria-label="session-picker-use"
-                onClick={() => setSessionId(pickerInput.trim())}
+                disabled={busy}
+                onClick={() => selectSession(pickerInput.trim())}
               >
                 Use session
               </Button>
@@ -246,8 +286,9 @@ export default function SessionOpsPage() {
                   <li key={s.id}>
                     <Button variant="secondary"
                       aria-label={`pick-session-${s.id}`}
+                      disabled={busy}
                       onClick={() => {
-                        setSessionId(s.id);
+                        selectSession(s.id);
                         setPickerInput(s.id);
                       }}
                     >
@@ -302,6 +343,7 @@ export default function SessionOpsPage() {
                 "Cleanup empty sessions",
                 "Delete sessions with no messages?",
                 () => cleanupEmptySessions(() => true),
+                refreshPicker,
               )
             }
           >
@@ -323,7 +365,7 @@ export default function SessionOpsPage() {
             onClick={() =>
               stage(
                 "Rewind to message",
-                `Rewind session ${sessionId} to message ${messageId.trim()}? Later messages are dropped.`,
+                `Remove message ${messageId.trim()} and all later messages from the active transcript of session ${sessionId}?`,
                 () => rewindSession(sessionId, messageId.trim(), () => true),
               )
             }
@@ -344,6 +386,7 @@ export default function SessionOpsPage() {
                 "Fork session",
                 `Copy session ${sessionId} into NEW session? The source is untouched.`,
                 () => forkSession(sessionId, () => true),
+                refreshPicker,
               )
             }
           >
@@ -462,13 +505,7 @@ export default function SessionOpsPage() {
           <Button variant="secondary"
             aria-label="session-op-suggestions-list"
             disabled={needSession || busy}
-            onClick={() =>
-              runDirect(async () => {
-                const res = await listSuggestions(sessionId);
-                setSuggestions(res.suggestions);
-                return res;
-              })
-            }
+            onClick={() => void refreshSuggestions(sessionId)}
           >
             List suggestions
           </Button>
@@ -488,35 +525,41 @@ export default function SessionOpsPage() {
                 "Add suggestion",
                 `Add suggestion to session ${sessionId}?`,
                 () => addSuggestion(sessionId, suggestionText.trim(), () => true),
+                () => refreshSuggestions(sessionId),
               )
             }
           >
             Add suggestion
           </Button>
         </div>
-        <ul className="mt-2 flex flex-col gap-1">
-          {suggestions.map((s) => (
-            <li key={s.id} className="flex items-center gap-2 text-sm">
-              <span>
-                {s.text} {s.resolved ? "(resolved)" : ""}
-              </span>
-              {!s.resolved && (
-                <Button variant="secondary"
-                  aria-label={`suggestion-resolve-${s.id}`}
-                  disabled={needSession || busy}
-                  onClick={() =>
-                    stage(
-                      "Resolve suggestion",
-                      `Mark suggestion ${s.id} resolved?`,
-                      () => resolveSuggestion(sessionId, s.id, () => true),
-                    )
-                  }
-                >
-                  Resolve
-                </Button>
-              )}
-            </li>
-          ))}
+        {suggestionsError && <p role="alert" className="text-sm text-destructive">{suggestionsError}</p>}
+        <ul className="mt-2 flex flex-col gap-1" aria-label="Session suggestions">
+          {suggestions.map((s) => {
+            const resolved = s.status === "resolved" || s.resolved === true;
+            return (
+              <li key={s.id} className="flex items-center gap-2 text-sm">
+                <span>
+                  {s.text} {resolved ? "(resolved)" : ""}
+                </span>
+                {!resolved && (
+                  <Button variant="secondary"
+                    aria-label={`suggestion-resolve-${s.id}`}
+                    disabled={needSession || busy}
+                    onClick={() =>
+                      stage(
+                        "Resolve suggestion",
+                        `Mark suggestion ${s.id} resolved?`,
+                        () => resolveSuggestion(sessionId, s.id, () => true),
+                        () => refreshSuggestions(sessionId),
+                      )
+                    }
+                  >
+                    Resolve
+                  </Button>
+                )}
+              </li>
+            );
+          })}
         </ul>
 
         </div>
@@ -660,12 +703,13 @@ export default function SessionOpsPage() {
 
       {pending && (
         <div
+          ref={confirmRef}
           role="dialog"
           aria-modal="true"
           aria-label="staged-op-confirm"
           className="fixed inset-0 z-30 flex items-center justify-center bg-black/40"
         >
-          <div className="settings-group bg-white p-4" role="document">
+          <div className="settings-group bg-card p-4 text-card-foreground" role="document">
             <h2 className="settings-section__heading">{pending.title}</h2>
             <p className="mt-1 text-sm">{pending.detail}</p>
             <div className="mt-3 flex gap-2">
@@ -678,7 +722,8 @@ export default function SessionOpsPage() {
               </Button>
               <Button variant="secondary"
                 aria-label="cancel-staged-op"
-                onClick={() => setPending(null)}
+                disabled={busy}
+                onClick={cancelPending}
               >
                 Cancel
               </Button>

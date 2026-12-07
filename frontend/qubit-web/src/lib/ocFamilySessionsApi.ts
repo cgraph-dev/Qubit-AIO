@@ -54,7 +54,7 @@
  * restore call for them, and the Checkpoints page must not render one.
  */
 
-import { fetchJSON, runMutationWithConfirm } from "@/lib/api";
+import { api, fetchJSON, runMutationWithConfirm } from "@/lib/api";
 
 /** Human-confirm callback threaded into `runMutationWithConfirm`. */
 export type FamilyConfirm = (
@@ -82,11 +82,13 @@ export interface SessionPickerResponse {
 export interface SuggestionRow {
   id: string;
   text: string;
+  status?: string;
   resolved?: boolean;
 }
 
 export interface SuggestionListResponse {
   suggestions: SuggestionRow[];
+  detail?: string;
 }
 
 export interface SessionGroupRow {
@@ -260,11 +262,7 @@ export function compactionRestore(
 export function cleanupEmptySessions(
   confirm?: FamilyConfirm,
 ): Promise<FamilyResult> {
-  return postConfirm<FamilyResult>(
-    "/api/qubit/session-ops/cleanup-empty",
-    {},
-    confirm,
-  );
+  return runMutationWithConfirm(() => api.deleteEmptySessions(), confirm);
 }
 
 export function setSessionGoals(
