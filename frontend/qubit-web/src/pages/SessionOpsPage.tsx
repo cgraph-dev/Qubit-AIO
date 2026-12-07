@@ -62,6 +62,8 @@ function formatResult(value: unknown): string {
 
 export default function SessionOpsPage() {
   const [sessions, setSessions] = useState<{ id: string; title?: string }[]>([]);
+  const [pickerError, setPickerError] = useState("");
+  const pickerRead = useRef(0);
   const [pickerInput, setPickerInput] = useState("");
   const [sessionId, setSessionId] = useState("");
   const [pending, setPending] = useState<StagedOp | null>(null);
@@ -133,11 +135,17 @@ export default function SessionOpsPage() {
   }, []);
 
   const refreshPicker = useCallback(async () => {
+    const request = ++pickerRead.current;
+    setPickerError("");
     try {
       const res = await listPickerSessions();
-      setSessions(res.sessions.map((s) => ({ id: s.id, title: s.title })));
-    } catch {
-      setSessions([]);
+      if (request === pickerRead.current) {
+        setSessions(res.sessions.map((s) => ({ id: s.id, title: s.title })));
+      }
+    } catch (e) {
+      if (request === pickerRead.current) {
+        setPickerError(refusalOrError(e, "Could not load recent sessions."));
+      }
     }
   }, []);
 
@@ -294,6 +302,7 @@ export default function SessionOpsPage() {
           <div className="settings-row settings-row--stacked">
             <div className="settings-row__text">
               <span className="settings-row__title">Recent sessions</span>
+              {pickerError && <p role="alert" className="text-sm text-destructive">{pickerError}</p>}
               <ul className="mt-1 flex max-h-40 flex-col gap-1 overflow-auto">
                 {sessions.map((s) => (
                   <li key={s.id}>
