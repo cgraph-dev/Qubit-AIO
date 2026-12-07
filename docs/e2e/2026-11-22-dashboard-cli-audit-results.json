@@ -1,4 +1,50 @@
 {
+  "dashboard_session_ops_lineage_and_companion_2026_12_07": {
+    "date": "2026-12-07",
+    "checklist_row": 13,
+    "implementation": "1b8c6c242",
+    "scope": "Real Chromium at 390 CSS pixels on a disposable authenticated dashboard. Compaction and companion used deterministic responses in place of model execution. The HTTP routes, approval broker, checkpoint registry and transcript persistence were real.",
+    "baseline": {
+      "compaction_branch_requested_no_checkpoint_id": true,
+      "companion_ask_did_not_refresh_state": true,
+      "companion_card_survived_session_switch": true
+    },
+    "compaction_lineage": {
+      "cancel_sent_no_write_and_preserved_transcript": true,
+      "compact_reduced_active_rows_from_12_to_4_and_retained_archived_rows": true,
+      "returned_checkpoint_prefilled_the_field": true,
+      "branch_submitted_exact_checkpoint_and_refreshed_picker": true,
+      "sqlite_verified_branch_copied_all_original_messages": true,
+      "branch_switch_restored_transcript_without_mutating_the_branch": true,
+      "checkpoint_restore_recovered_transcript_after_second_compaction": true,
+      "peer_transcript_unchanged": true
+    },
+    "companion": {
+      "ask_refreshed_the_card_and_saved_a_separate_transcript": true,
+      "session_switch_cleared_prior_card_and_question": true,
+      "keyboard_cancel_sent_no_reset": true,
+      "reset_refreshed_the_card_and_cleared_only_companion_messages": true,
+      "separate_http_and_sqlite_checks_agreed": true
+    },
+    "approval": "Confirmed writes replayed the exact staged ID and the same operation parameters.",
+    "checks": {
+      "typescript_build": true,
+      "production_vite_build": true,
+      "frontend_tests_passed": 11,
+      "backend_tests_passed": 7,
+      "backend_deselected": 2
+    },
+    "deployment": {
+      "health": "READY",
+      "served_chunk": "SessionOpsPage-RkSyqA67.js",
+      "both_service_pids_unchanged": true
+    },
+    "row_status": "open",
+    "remaining": [
+      "External model execution was outside the disposable Session Ops run",
+      "Other dashboard families and fixture-dependent skips"
+    ]
+  },
   "dashboard_session_ops_suggestion_and_transcript_acceptance_2026_12_07": {
     "date": "2026-12-07",
     "checklist_row": 13,
