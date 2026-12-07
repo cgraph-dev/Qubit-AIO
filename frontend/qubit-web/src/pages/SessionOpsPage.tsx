@@ -14,7 +14,7 @@
  *   Checkpoints page offers verify, never restore.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   addSuggestion,
   branchSwitchSession,
@@ -48,6 +48,7 @@ interface StagedOp {
   title: string;
   detail: string;
   run: () => Promise<unknown>;
+  readBack?: () => Promise<void>;
 }
 
 function formatResult(value: unknown): string {
@@ -74,6 +75,8 @@ export default function SessionOpsPage() {
   const [suggestions, setSuggestions] = useState<SuggestionRow[]>([]);
   const [suggestionText, setSuggestionText] = useState("");
   const [groups, setGroups] = useState<SessionGroupRow[]>([]);
+  const [groupsError, setGroupsError] = useState("");
+  const groupsRead = useRef(0);
   const [groupName, setGroupName] = useState("");
   const [companionQuestion, setCompanionQuestion] = useState("");
   const [companionInfo, setCompanionInfo] = useState<CompanionStateResponse | null>(null);
@@ -88,11 +91,15 @@ export default function SessionOpsPage() {
   }, []);
 
   const refreshGroups = useCallback(async () => {
+    const request = ++groupsRead.current;
+    setGroupsError("");
     try {
       const res = await listSessionGroups();
-      setGroups(res?.groups ?? []);
-    } catch {
-      setGroups([]);
+      if (request === groupsRead.current) setGroups(res?.groups ?? []);
+    } catch (e) {
+      if (request === groupsRead.current) {
+        setGroupsError(refusalOrError(e, "Could not load session groups."));
+      }
     }
   }, []);
 
@@ -110,6 +117,7 @@ export default function SessionOpsPage() {
       // button press settles without a second prompt.
       const out = await op.run();
       setResultText(formatResult(out));
+      await op.readBack?.();
     } catch (e) {
       setErrorText(refusalOrError(e, `Operation failed: ${e}`));
     } finally {
@@ -119,8 +127,8 @@ export default function SessionOpsPage() {
   }, []);
 
   const stage = useCallback(
-    (title: string, detail: string, run: () => Promise<unknown>) => {
-      setPending({ title, detail, run });
+    (title: string, detail: string, run: () => Promise<unknown>, readBack?: () => Promise<void>) => {
+      setPending({ title, detail, run, readBack });
     },
     [],
   );
@@ -527,8 +535,11 @@ export default function SessionOpsPage() {
             aria-label="session-op-groups-create"
             disabled={busy || !groupName.trim()}
             onClick={() =>
-              stage("Create group", `Create group ${groupName.trim()}?`, () =>
-                createSessionGroup(groupName.trim(), () => true),
+              stage(
+                "Create group",
+                `Create group ${groupName.trim()}?`,
+                () => createSessionGroup(groupName.trim(), () => true),
+                refreshGroups,
               )
             }
           >
@@ -542,6 +553,7 @@ export default function SessionOpsPage() {
             Refresh groups
           </Button>
         </div>
+        {groupsError && <p role="alert" className="text-sm text-destructive">{groupsError}</p>}
         <ul className="mt-2 flex flex-col gap-1">
           {groups.map((g) => (
             <li key={g.id} className="flex items-center gap-2 text-sm">
@@ -550,8 +562,11 @@ export default function SessionOpsPage() {
                 aria-label={`group-rename-${g.id}`}
                 disabled={busy || !groupName.trim()}
                 onClick={() =>
-                  stage("Rename group", `Rename group ${g.name}?`, () =>
-                    renameSessionGroup(g.id, groupName.trim(), () => true),
+                    stage(
+                      "Rename group",
+                      `Rename group ${g.name} to ${groupName.trim()}?`,
+                      () => renameSessionGroup(g.id, groupName.trim(), () => true),
+                      refreshGroups,
                   )
                 }
               >
@@ -561,8 +576,11 @@ export default function SessionOpsPage() {
                 aria-label={`group-delete-${g.id}`}
                 disabled={busy}
                 onClick={() =>
-                  stage("Delete group", `Delete group ${g.name}?`, () =>
-                    deleteSessionGroup(g.id, () => true),
+                    stage(
+                      "Delete group",
+                      `Delete group ${g.name}?`,
+                      () => deleteSessionGroup(g.id, () => true),
+                      refreshGroups,
                   )
                 }
               >
