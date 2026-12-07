@@ -1,4 +1,18 @@
 {
+  "dashboard_session_ops_picker_recovery_2026_12_07": {
+    "date": "2026-12-07",
+    "checklist_row": 13,
+    "implementation": "658f13d95",
+    "browser": "Chromium at 390 CSS pixels retained the existing picker rows and showed the HTTP 503 detail. After removing the fixture failure, Refresh cleared the alert and displayed a newly persisted session.",
+    "read_back": "An independent authenticated Sessions GET showed the new fixture with its stored title alongside the previous rows.",
+    "checks": {
+      "session_ops_focused_tests_passed": 5,
+      "old_deferred_response_ignored": true,
+      "typescript_build": true,
+      "isolated_production_bundle": true
+    },
+    "row_status": "open"
+  },
   "dashboard_session_ops_draft_scope_2026_12_07": {
     "date": "2026-12-07",
     "checklist_row": 13,
