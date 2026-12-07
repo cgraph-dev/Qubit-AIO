@@ -1,4 +1,28 @@
 {
+  "dashboard_checkpoint_prune_settlement_2026_12_07": {
+    "date": "2026-12-07",
+    "checklist_row": 13,
+    "implementation": "8411523a4",
+    "baseline": "Chromium clicked Delete on the prune confirmation, received the initial 409, sent no settlement and left the stale archive present.",
+    "browser": "Chromium at 390 CSS pixels cancelled without a POST and preserved both fixture hashes. A separate dialog confirmation sent the initial request and then replayed the exact journal ID, receiving HTTP 200. The refreshed checkpoint panel reported one entry.",
+    "read_back": "The stale archive was absent from disk. The fresh archive retained its SHA-256 digest and an independent authenticated list returned exactly its 28-byte entry.",
+    "checks": {
+      "checkpoint_backend_tests_passed": 3,
+      "harness_tests_passed": 19,
+      "focused_cancel_probe": "E2E_PASS",
+      "typescript_build": true,
+      "production_build": true
+    },
+    "deployment": {
+      "health": "READY",
+      "served_chunk_matches_build": [
+        "SessionOpsPage-B05WT6fK.js",
+        "SystemPage-O137rvSl.js"
+      ],
+      "both_service_pids_unchanged": true
+    },
+    "row_status": "open"
+  },
   "frozen_audit_explicit_reference_checkout_2026_12_07": {
     "date": "2026-12-07",
     "implementation": "00f7e2422",
