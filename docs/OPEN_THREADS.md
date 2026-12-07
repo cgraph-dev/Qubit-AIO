@@ -58,6 +58,17 @@ empty shell with a typed not-configured state). Next: Phase 2 Qubit adapter v1
 
 # OPEN_THREADS.md — durable handoff ledger
 
+**Continuation checklist reaches 24 of 30 (2026-12-07).** Item 19 has evidence for the core profile, workspace, board, agent, Operations and Achievements paths. The current pass includes nested board controls, exact approval IDs, independent read-back and 133 focused checks. Qubit Office remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
+| Item | Acceptance still due |
+|---|---|
+| 13 | Finish the action-by-action browser audit against the route and control inventory. Live GET and HEAD already cover 75 destinations. Item 13 still requires the remaining keyboard, viewport, state and independent write read-backs. |
+| 15 | Run against an approved real external vault. The dashboard and CLI verified persistence for all 853 editable Config fields in two profiles. Credential read, rotation and masking have fixture evidence. The installed 1Password CLI reported zero configured accounts. |
+| 18 | Use an explicit channel send and receive target and a physical paired device. Complete the real service lifecycle acceptance for shared and dedicated ownership. |
+| 22 | Run OAuth with an approved test provider or account and resolve the frozen Media Studio pin disposition. The other four curated pins and their plugin manifests resolve. |
+| 25 | Run approved real Hermes-compatible provider calls and authenticate to an approved remote MCP endpoint. Local checks already exercise provider calls, PKCE, revocation and replacement credentials. |
+| 30 | Finish real old-install upgrade and rollback, remaining load and disk growth checks, and native macOS and Windows qualification. Hosted CI is deferred by the owner. |
+
 **Device token concurrency (2026-12-06).** The disposable multi-process check covered concurrent issuance and rotation, redacted read-back and retained scope. Item 18 still needs explicit external channel targets and a physical paired-device run. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Webhooks history recovery (2026-12-06).** Browser coverage now includes an unreadable receipt log and reload after recovery. Keep item 18 open for the combined checklist acceptance, including real channel targets and physical device checks. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)

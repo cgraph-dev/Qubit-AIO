@@ -1,4 +1,253 @@
 {
+  "continuation_prompt_row_reconciliation_controls_2026_12_07": {
+    "source": "Numbered by top-level checkbox order in qubit-vscode-continuation-prompt.md. Completion uses the demonstrated scope of the continuation audit.",
+    "previous_reconciliation": "continuation_prompt_row_reconciliation_cli_2026_12_04",
+    "completed_rows": 24,
+    "open_rows": 6,
+    "total_rows": 30,
+    "open_row_numbers": [
+      13,
+      15,
+      18,
+      22,
+      25,
+      30
+    ],
+    "newly_completed": [
+      19
+    ],
+    "rows": [
+      {
+        "number": 1,
+        "title": "Linux packaged wheel",
+        "status": "complete"
+      },
+      {
+        "number": 2,
+        "title": "Installed chat and streaming",
+        "status": "complete"
+      },
+      {
+        "number": 3,
+        "title": "Restart, populated-state upgrade, rollback and backup",
+        "status": "complete"
+      },
+      {
+        "number": 4,
+        "title": "Authorization and data handling",
+        "status": "complete"
+      },
+      {
+        "number": 5,
+        "title": "Gateway readiness and process recovery",
+        "status": "complete"
+      },
+      {
+        "number": 6,
+        "title": "Structured artifact and CI evidence",
+        "status": "complete"
+      },
+      {
+        "number": 7,
+        "title": "Deployed Chat and Workbench lifecycle",
+        "status": "complete"
+      },
+      {
+        "number": 8,
+        "title": "Named gateway ownership and emergency stop",
+        "status": "complete"
+      },
+      {
+        "number": 9,
+        "title": "Named chat images, per-turn settings and retry",
+        "status": "complete"
+      },
+      {
+        "number": 10,
+        "title": "Session history and maintenance",
+        "status": "complete"
+      },
+      {
+        "number": 11,
+        "title": "Provider-aware model picker",
+        "status": "complete"
+      },
+      {
+        "number": 12,
+        "title": "Terminal model handoff and fallback",
+        "status": "complete"
+      },
+      {
+        "number": 13,
+        "title": "Dashboard route and action audit",
+        "status": "open"
+      },
+      {
+        "number": 14,
+        "title": "Seven dashboard defect rechecks",
+        "status": "complete"
+      },
+      {
+        "number": 15,
+        "title": "Config, Keys and Approvals",
+        "status": "open"
+      },
+      {
+        "number": 16,
+        "title": "Logs, Files, Reports and Analytics",
+        "status": "complete"
+      },
+      {
+        "number": 17,
+        "title": "Cron and scheduler lifecycle",
+        "status": "complete"
+      },
+      {
+        "number": 18,
+        "title": "System, Gateway, Channels, Webhooks, Pairing and Devices",
+        "status": "open"
+      },
+      {
+        "number": 19,
+        "title": "Profiles, workspace, boards, agents, operations and achievements",
+        "status": "complete",
+        "evidence": "profile_workspace_board_operations_acceptance_2026_12_07"
+      },
+      {
+        "number": 20,
+        "title": "MCP and toolsets",
+        "status": "complete"
+      },
+      {
+        "number": 21,
+        "title": "Named-profile MCP policy and schema behavior",
+        "status": "complete"
+      },
+      {
+        "number": 22,
+        "title": "Plugins and Markdown skills",
+        "status": "open"
+      },
+      {
+        "number": 23,
+        "title": "OpenViking, Obsidian and Graft",
+        "status": "complete"
+      },
+      {
+        "number": 24,
+        "title": "Expanded CLI behavior",
+        "status": "complete"
+      },
+      {
+        "number": 25,
+        "title": "Hermes compatibility",
+        "status": "open"
+      },
+      {
+        "number": 26,
+        "title": "OpenClaw compatibility",
+        "status": "complete"
+      },
+      {
+        "number": 27,
+        "title": "OpenJarvis compatibility",
+        "status": "complete"
+      },
+      {
+        "number": 28,
+        "title": "PicoClaw compatibility",
+        "status": "complete"
+      },
+      {
+        "number": 29,
+        "title": "Portable Agent Plugins",
+        "status": "complete"
+      },
+      {
+        "number": 30,
+        "title": "Cross-platform and release engineering",
+        "status": "open"
+      }
+    ],
+    "date": "2026-12-07",
+    "remaining_acceptance": {
+      "13": "Finish the action-by-action browser audit against the route and control inventory. Live GET and HEAD already cover 75 destinations. Item 13 still requires the remaining keyboard, viewport, state and independent write read-backs.",
+      "15": "Run against an approved real external vault. The dashboard and CLI verified persistence for all 853 editable Config fields in two profiles. Credential read, rotation and masking have fixture evidence. The installed 1Password CLI reported zero configured accounts.",
+      "18": "Use an explicit channel send and receive target and a physical paired device. Complete the real service lifecycle acceptance for shared and dedicated ownership.",
+      "22": "Run OAuth with an approved test provider or account and resolve the frozen Media Studio pin disposition. The other four curated pins and their plugin manifests resolve.",
+      "25": "Run approved real Hermes-compatible provider calls and authenticate to an approved remote MCP endpoint. Local checks already exercise provider calls, PKCE, revocation and replacement credentials.",
+      "30": "Finish real old-install upgrade and rollback, remaining load and disk growth checks, and native macOS and Windows qualification. Hosted CI is deferred by the owner."
+    }
+  },
+  "profile_workspace_board_operations_acceptance_2026_12_07": {
+    "date": "2026-12-07",
+    "source": "34c159b171a6",
+    "checklist_row": 19,
+    "status": "complete",
+    "scope": "Continuation checklist acceptance for the core dashboard and owning runtime stores. Tests used disposable homes and loopback. Qubit Office is deferred by owner direction. The real shared and dedicated service lifecycle remains in item 18.",
+    "current_focused_tests": {
+      "backend_and_live_board_browser": 83,
+      "nested_board_backend": 25,
+      "frontend": 25
+    },
+    "browser": {
+      "viewport_css_pixels": 390,
+      "bundle": "d70e74226968",
+      "served_board_plugin": "current checkout",
+      "approval_ids_matched": true,
+      "cancel_preserved_card": true,
+      "edit_and_assignment_persisted": true,
+      "block_and_unblock_persisted": true,
+      "sqlite_read_only_readback": true,
+      "reload_kept_edited_title": true,
+      "tab_creation_and_rename": true,
+      "note_widget_added_on_selected_tab": true,
+      "independent_widget_operation_readback": true
+    },
+    "supporting_evidence": {
+      "profile_create_edit_activate_archive_cleanup_isolation": [
+        "profile_lifecycle_2026_12_05"
+      ],
+      "service_owner_and_guest": [
+        "current_named_gateway_authority_approval_stop_and_adoption",
+        "named_gateway_host_service_ownership_2026_12_05"
+      ],
+      "workspace_registry_checkpoint_and_independent_state": [
+        "workbench_named_workspace_registry_2026_12_05",
+        "workbench_confirmed_checkpoint_restore_2026_12_05",
+        "workspace_registry_rapid_edit_rollback_2026_12_06"
+      ],
+      "board_and_agent_actions": [
+        "kanban_named_profile_board_lifecycle_2026_12_05",
+        "operations_named_profile_kanban_transitions_2026_12_05",
+        "agents_profile_roster_and_model_approval_2026_12_05",
+        "agent_workspace_profile_files_and_runs_2026_12_05"
+      ],
+      "nested_operations_and_achievements_ids_and_readback": [
+        "operations_keyboard_catalog_2026_12_05",
+        "operations_receipts_across_restart_2026_12_05",
+        "achievements_profile_scans_and_reset_2026_12_05"
+      ]
+    },
+    "live_services": "VoiceBridge and gateway remained active. No restart was needed for this audit."
+  },
+  "curated_plugin_external_pin_recheck_2026_12_07": {
+    "date": "2026-12-07",
+    "checklist_row": 22,
+    "method": "Read-only GitHub commit and exact-SHA source directory requests for all curated entries.",
+    "exact_sha_and_plugin_manifest_confirmed": [
+      "qubit-telegram-business",
+      "plugin-llm-example",
+      "plugin-llm-async-example",
+      "qubit-plugin-chrome-profiles"
+    ],
+    "media_studio": {
+      "sha": "e8d59971d2b7901405b39dac7b03bdd616272d0d",
+      "http_status": 404,
+      "upstream_seed_removal": "https://github.com/NousResearch/hermes-agent/issues/86154"
+    },
+    "status": "open"
+  },
   "approval_poll_and_settlement_feedback_2026_12_07": {
     "fix": "af12c558a",
     "focused_frontend_tests_passed": 9,
