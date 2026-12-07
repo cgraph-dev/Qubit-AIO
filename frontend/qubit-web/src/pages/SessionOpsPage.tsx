@@ -97,8 +97,10 @@ export default function SessionOpsPage() {
     if (id === sessionId) return;
     ++suggestionsRead.current;
     setSessionId(id);
+    setMessageId("");
     setBranchTarget("");
     setCheckpointId("");
+    setGoals("");
     setSuggestions([]);
     setSuggestionText("");
     setSuggestionsError("");
