@@ -1,4 +1,18 @@
 {
+  "dashboard_session_ops_draft_scope_2026_12_07": {
+    "date": "2026-12-07",
+    "checklist_row": 13,
+    "implementation": "b25694070",
+    "baseline": "The focused regression reproduced a goal draft remaining visible after switching to a second session.",
+    "browser": "Chromium at 390 CSS pixels on a disposable authenticated dashboard retained both drafts when reselecting the same session. Switching to a second session cleared the goal and rewind message ID, and both write controls became disabled.",
+    "read_back": "Independent SQLite reads found 12 transcript messages in each fixture session after the switch.",
+    "checks": {
+      "session_ops_focused_tests_passed": 4,
+      "typescript_build": true,
+      "isolated_production_bundle": true
+    },
+    "row_status": "open"
+  },
   "dashboard_session_ops_lineage_and_companion_2026_12_07": {
     "date": "2026-12-07",
     "checklist_row": 13,

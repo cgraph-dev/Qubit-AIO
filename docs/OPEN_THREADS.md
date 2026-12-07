@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Session Ops draft scope (2026-12-07).** The goal and rewind drafts now clear when switching to another session. The disposable Chromium run and transcript read-back are recorded. Item 13 still needs the remaining route and action audit. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Approvals poll and settlement feedback (2026-12-07).** Older snapshots cannot replace newer rows, and settlement errors survive refresh. A Chromium fixture verified both cases on the served plugin. Item 15 still needs live external-vault evidence. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Keys replacement revisions across refresh (2026-12-07).** A draft retains its opening revision even when the roster has refreshed. Chromium verified the conflict and a new save after reopening. Item 15 still needs live external-vault evidence. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
