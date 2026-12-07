@@ -91,8 +91,9 @@ function SettingsRow({
 
 export default function WorktreesPage() {
   const [worktrees, setWorktrees] = useState<WorktreeRow[]>([]);
+  const [repoRoot, setRepoRoot] = useState("");
   const [branches, setBranches] = useState<BranchEntry[]>([]);
-  const [newPath, setNewPath] = useState("");
+  const [newName, setNewName] = useState("");
   const [newBranch, setNewBranch] = useState("");
   const [pending, setPending] = useState<StagedOp | null>(null);
   const [busy, setBusy] = useState(false);
@@ -100,9 +101,11 @@ export default function WorktreesPage() {
   const [errorText, setErrorText] = useState("");
 
   const refresh = useCallback(async () => {
+    setErrorText("");
     try {
       const [wt, br] = await Promise.all([listWorktrees(), listBranches()]);
       setWorktrees(wt?.worktrees ?? []);
+      setRepoRoot(wt?.root ?? "");
       setBranches(br?.branches ?? []);
     } catch (e) {
       setErrorText(refusalOrError(e, "Could not load worktrees."));
@@ -132,8 +135,8 @@ export default function WorktreesPage() {
   }, [refresh]);
 
   const createDisabledReason =
-    !newPath.trim() || !newBranch.trim()
-      ? "Enter both a path and a branch to enable create."
+    !newName.trim() || !newBranch.trim()
+      ? "Enter a worktree name and a new branch to enable create."
       : null;
 
   return (
@@ -171,7 +174,7 @@ export default function WorktreesPage() {
                 key={w.path}
                 title={w.branch || w.path}
                 description={
-                  [w.path, w.commit ? `commit: ${w.commit}` : "", w.is_main ? "(main)" : ""]
+                  [w.path, w.commit ? `commit: ${w.commit}` : "", (w.isMain ?? w.is_main) ? "(main)" : ""]
                     .filter(Boolean)
                     .join(" · ")
                 }
@@ -180,9 +183,9 @@ export default function WorktreesPage() {
                     <Button
                       variant="secondary"
                       aria-label={`worktree-remove-${w.path}`}
-                      disabled={busy || w.is_main}
+                      disabled={busy || (w.isMain ?? w.is_main)}
                       title={
-                        w.is_main
+                        (w.isMain ?? w.is_main)
                           ? "The main worktree cannot be removed."
                           : busy
                             ? "Another worktree operation is running."
@@ -192,7 +195,7 @@ export default function WorktreesPage() {
                         setPending({
                           title: "Remove worktree",
                           detail: `Remove worktree at ${w.path}?`,
-                          run: () => removeWorktree(w.path, () => true),
+                          run: () => removeWorktree(w.path, () => true, repoRoot || undefined),
                         })
                       }
                     >
@@ -261,22 +264,22 @@ export default function WorktreesPage() {
         </div>
         <div className="settings-group">
           <SettingsRow
-            title="Path"
-            description="Filesystem path for the new worktree."
+            title="Worktree name"
+            description="Creates a folder under the repository’s .worktrees directory."
             control={
               <Input
-                label="Worktree path"
-                aria-label="worktree-new-path"
+                label="Worktree name"
+                aria-label="worktree-new-name"
                 className="qsk-field"
-                placeholder="path"
-                value={newPath}
-                onChange={setNewPath}
+                placeholder="worktree name"
+                value={newName}
+                onChange={setNewName}
               />
             }
           />
           <SettingsRow
             title="Branch"
-            description="Branch to check out in the worktree."
+            description="New branch to create and check out."
             control={
               <Input
                 label="Worktree branch"
@@ -293,13 +296,13 @@ export default function WorktreesPage() {
             control={
               <Button
                 aria-label="worktree-create-submit"
-                disabled={busy || !newPath.trim() || !newBranch.trim()}
+                disabled={busy || !newName.trim() || !newBranch.trim()}
                 title={busy ? "Another worktree operation is running." : createDisabledReason ?? undefined}
                 onClick={() =>
                   setPending({
                     title: "Create worktree",
-                    detail: `Create worktree at ${newPath.trim()} on ${newBranch.trim()}?`,
-                    run: () => createWorktree(newPath.trim(), newBranch.trim(), () => true),
+                    detail: `Create .worktrees/${newName.trim()} on a new branch, ${newBranch.trim()}?`,
+                    run: () => createWorktree(newName.trim(), newBranch.trim(), () => true, repoRoot || undefined),
                   })
                 }
               >

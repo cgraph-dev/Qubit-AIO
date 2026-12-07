@@ -45,6 +45,7 @@ export default function CheckpointsPage() {
   const [errorText, setErrorText] = useState("");
 
   const refresh = useCallback(async () => {
+    setErrorText("");
     try {
       const res = await listCheckpointJournal();
       setJournal(res?.sessions ?? []);
