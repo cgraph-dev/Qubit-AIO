@@ -152,6 +152,7 @@ export default function TaskflowsPage() {
   const [errorText, setErrorText] = useState("");
 
   const refresh = useCallback(async () => {
+    setErrorText("");
     try {
       setFlows(await listFlows());
     } catch (e) {

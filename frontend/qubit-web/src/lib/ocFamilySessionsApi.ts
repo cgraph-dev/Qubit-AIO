@@ -109,10 +109,12 @@ export interface WorktreeRow {
   path: string;
   branch?: string;
   commit?: string;
+  isMain?: boolean;
   is_main?: boolean;
 }
 
 export interface WorktreeListResponse {
+  root?: string;
   worktrees: WorktreeRow[];
 }
 
@@ -400,13 +402,14 @@ export function listBranches(): Promise<BranchListResponse> {
 }
 
 export function createWorktree(
-  path: string,
+  name: string,
   branch: string,
   confirm?: FamilyConfirm,
+  repoRoot?: string,
 ): Promise<FamilyResult> {
   return postConfirm<FamilyResult>(
     "/api/qubit/worktrees/create",
-    { path, branch },
+    { name, branch, repoRoot },
     confirm,
   );
 }
@@ -414,10 +417,11 @@ export function createWorktree(
 export function removeWorktree(
   path: string,
   confirm?: FamilyConfirm,
+  repoRoot?: string,
 ): Promise<FamilyResult> {
   return postConfirm<FamilyResult>(
     "/api/qubit/worktrees/remove",
-    { path },
+    { worktreePath: path, repoRoot },
     confirm,
   );
 }

@@ -55,7 +55,10 @@ beforeEach(() => {
   apiMocks.fetchJSON.mockReset();
   apiMocks.fetchJSON.mockImplementation(async (url: string) => {
     if (url === "/api/git/worktrees") {
-      return { worktrees: [{ path: "/repo/wt1", branch: "b1" }] };
+      return {
+        root: "/repo",
+        worktrees: [{ path: "/repo", branch: "main", isMain: true }, { path: "/repo/wt1", branch: "b1" }],
+      };
     }
     // Branches come back as OBJECTS from /api/git/branches (verified live:
     // `{name, checkedOut, isDefault, isRemote, worktreePath}`), not bare
@@ -97,6 +100,8 @@ describe("WorktreesPage", () => {
     await waitFor(() => document.querySelector('[aria-label="worktree-remove-/repo/wt1"]') !== null);
     const list = document.querySelector('[aria-label="worktree-list"]')?.textContent ?? "";
     expect(list).toMatch("/repo/wt1");
+    const mainRemove = document.querySelector('[aria-label="worktree-remove-/repo"]');
+    expect(mainRemove?.hasAttribute("disabled")).toBe(true);
     const branches = document.querySelector('[aria-label="worktree-branches"]')?.textContent ?? "";
     expect(branches).toMatch("main");
   });
@@ -104,11 +109,12 @@ describe("WorktreesPage", () => {
   it("stages create behind confirm, then settles", async () => {
     apiMocks.fetchJSON.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === "/api/git/worktrees") {
-        return { worktrees: [] as unknown[] };
+        return { root: "/repo", worktrees: [] as unknown[] };
       }
       if (url === "/api/git/branches") return { branches: ["main"] };
       if (url === "/api/qubit/worktrees/create") {
         expect(init?.method).toBe("POST");
+        expect(JSON.parse(String(init?.body))).toEqual({ name: "wt2", branch: "b2", repoRoot: "/repo" });
         throw new ConfirmRequiredError("confirm create", "stage-create-1", async () => ({
           ok: true,
           path: "/repo/wt2",
@@ -119,7 +125,7 @@ describe("WorktreesPage", () => {
     await renderPage();
     await waitFor(() => document.querySelector('[aria-label="worktree-create-submit"]') !== null);
     await act(async () => {
-      await setInput("worktree-new-path", "/repo/wt2");
+      await setInput("worktree-new-name", "wt2");
       await setInput("worktree-new-branch", "b2");
     });
     await act(async () => {
