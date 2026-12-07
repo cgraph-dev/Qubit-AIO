@@ -129,4 +129,37 @@ describe("SessionOpsPage", () => {
       ),
     ).toBe(false);
   });
+
+  it("clears the goal and rewind drafts only when the selected session changes", async () => {
+    apiMocks.fetchJSON.mockImplementation(async (url: string) => {
+      if (url.startsWith("/api/sessions")) {
+        return { sessions: [{ id: "s1" }, { id: "s2" }], total: 2 };
+      }
+      if (url === "/api/qubit/session-ops/groups") return { groups: [] };
+      throw new Error(`unexpected GET: ${url}`);
+    });
+    await renderPage();
+    await act(async () => click("pick-session-s1"));
+
+    const goal = container.querySelector('[aria-label="session-goals-input"]')
+      ?.shadowRoot?.querySelector("input");
+    const message = container.querySelector('[aria-label="rewind-message-id"]')
+      ?.shadowRoot?.querySelector("input");
+    if (!goal || !message) throw new Error("Session draft fields are missing");
+    await act(async () => {
+      goal.value = "Complete s1's task";
+      message.value = "17";
+      goal.dispatchEvent(new Event("input"));
+      message.dispatchEvent(new Event("input"));
+    });
+
+    await act(async () => click("pick-session-s1"));
+    expect(goal.value).toBe("Complete s1's task");
+    expect(message.value).toBe("17");
+
+    await act(async () => click("pick-session-s2"));
+    expect(goal.value).toBe("");
+    expect(message.value).toBe("");
+    expect(container.querySelector('[aria-label="session-picker-selected"]')?.textContent).toBe("s2");
+  });
 });
