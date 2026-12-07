@@ -1,4 +1,69 @@
 {
+  "dashboard_worktrees_checkpoints_taskflows_acceptance_2026_12_07": {
+    "date": "2026-12-07",
+    "checklist_row": 13,
+    "implementation": "78aec471d",
+    "scope": "Real Chromium against isolated authenticated loopback dashboards. All writes targeted a disposable Git repository, transcript or Cron store. Mobile operations ran at 390 CSS pixels. Transcript drift was verified at 1440 pixels.",
+    "recovery": {
+      "routes": [
+        "/worktrees",
+        "/checkpoints",
+        "/qubit-taskflows"
+      ],
+      "injected_first_read_status": 503,
+      "original_error_survived_successful_retry": true,
+      "updated_retry_status": 200,
+      "updated_error_cleared_on_all_three_pages": true
+    },
+    "worktrees": {
+      "original_create_status_after_confirmation": 400,
+      "original_reason": "The gateway treated the proposed destination path as the repository root.",
+      "repair": "Creation sends the managed name and repository root. Removal sends the target worktree path separately from the root. The main worktree is identified using the live list's isMain field.",
+      "cancel_sent_no_write": true,
+      "creation_stage_status": 409,
+      "creation_settled_status": 200,
+      "created_under_registered_dot_worktrees": true,
+      "git_and_file_readback_confirmed_add_and_remove": true,
+      "main_worktree_remove_disabled": true
+    },
+    "checkpoints": {
+      "cancel_left_manifests_unchanged": true,
+      "create_staged_409_then_200": true,
+      "independent_manifest_read": true,
+      "transcript_messages": 1,
+      "workspace_files_in_this_fixture": 0,
+      "verify_initial_transcript": "OK",
+      "separate_process_transcript_change": "DRIFT",
+      "verify_left_manifest_byte_identical": true
+    },
+    "taskflows": {
+      "cancel_sent_no_write": true,
+      "create_staged_409_then_200": true,
+      "independent_cron_read_verified_create_disable_and_delete": true,
+      "triggered_jobs": 0
+    },
+    "focused_verification": {
+      "typescript_build": true,
+      "production_vite_build": true,
+      "frontend_tests_passed": 14,
+      "worktree_backend_passed": 4,
+      "worktree_backend_deselected": 2
+    },
+    "deployment": {
+      "health": "READY",
+      "live_chunks_match_build": [
+        "WorktreesPage-Ca6dT4Bb.js",
+        "CheckpointsPage-BbWy1ICo.js",
+        "TaskflowsPage-D1-EO9U2.js"
+      ],
+      "both_service_pids_unchanged": true
+    },
+    "row_status": "open",
+    "remaining": [
+      "Worktrees restore browser action and other controls outside the original harness",
+      "Remaining individual action and error-state read-backs"
+    ]
+  },
   "dashboard_seeded_controls_and_mobile_skills_2026_12_07": {
     "date": "2026-12-07",
     "checklist_row": 13,

@@ -62,7 +62,7 @@ empty shell with a typed not-configured state). Next: Phase 2 Qubit adapter v1
 
 | Item | Acceptance still due |
 |---|---|
-| 13 | The seeded 96-control audit recorded 63 passes, three gates and 27 skips. Focused Chromium reruns cleared its three failures. Mobile Skills changes, plugin catalog recovery and session archive and restore have independent read-back. Reconcile the remaining skips and cover dashboard actions beyond the 14-page harness. |
+| 13 | The seeded 96-control audit has focused rechecks for all three failures. Worktrees create and remove, Checkpoints create and verify, and Taskflows create, disable and delete now have isolated browser and independent read-back evidence outside that harness. Continue with Worktrees restore, the other unverified actions and remaining fixture-dependent skips. |
 | 15 | Run against an approved real external vault. The dashboard and CLI verified persistence for all 853 editable Config fields in two profiles. Credential read, rotation and masking have fixture evidence. The installed 1Password CLI reported zero configured accounts. |
 | 18 | Use an explicit channel send and receive target and a physical paired device. Complete the real service lifecycle acceptance for shared and dedicated ownership. |
 | 22 | Run OAuth with an approved test provider or account and resolve the frozen Media Studio pin disposition. The other four curated pins and their plugin manifests resolve. |
