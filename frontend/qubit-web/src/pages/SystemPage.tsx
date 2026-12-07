@@ -35,7 +35,7 @@ import { QubitConsoleModal } from "@/components/QubitConsoleModal";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { cn, themedBody } from "@/lib/utils";
 import { formatEpochTimestamp, formatProductVersion } from "@/lib/format";
-import { api, ConfirmRequiredError } from "@/lib/api";
+import { api, ConfirmRequiredError, runMutationWithConfirm } from "@/lib/api";
 import { parsePolicyRefusal, policyRefusalMessage, refusalOrError } from "@/lib/policy-refusal";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import type {
@@ -760,14 +760,15 @@ function ProfileSystemPage({ profile }: { profile: string }) {
   const checkpointsPrune = useConfirmDelete({
     onDelete: useCallback(async () => {
       try {
-        const res = await api.pruneCheckpoints();
+        const res = await runMutationWithConfirm(api.pruneCheckpoints, () => true);
         setActiveAction(res.name);
-        showToast("Checkpoint prune started", "success");
+        showToast("Checkpoint prune finished", "success");
+        loadAll();
       } catch (e) {
         showToast(refusalOrError(e, `Prune failed: ${e}`), "error");
         throw e;
       }
-    }, [showToast]),
+    }, [loadAll, showToast]),
   });
 
   // ── Hooks ──────────────────────────────────────────────────────────
@@ -893,7 +894,7 @@ function ProfileSystemPage({ profile }: { profile: string }) {
         onCancel={checkpointsPrune.cancel}
         onConfirm={checkpointsPrune.confirm}
         title="Prune checkpoints"
-        description="Delete the rollback checkpoint shadow store? Existing /rollback points will be lost."
+        description="Remove old rollback checkpoints and checkpoints for unavailable workspaces?"
         loading={checkpointsPrune.isDeleting}
       />
       <ConfirmDialog
