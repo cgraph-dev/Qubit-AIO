@@ -1,4 +1,29 @@
 {
+  "keys_existing_draft_revision_refresh_2026_12_07": {
+    "fix": "d70e74226",
+    "focused_frontend_tests_passed": 6,
+    "focused_backend_tests_passed": 2,
+    "baseline": "A stale replacement submitted the revision that the recovery refresh obtained from the other writer.",
+    "local_dashboard": {
+      "state": "READY",
+      "source_head": "d70e74226968b1264d837d2899556079116122fd",
+      "source_dirty": false,
+      "gateway_pid_unchanged": true
+    },
+    "chromium": {
+      "mode": "deployed bundle with disposable Keys responses",
+      "recovered_read_failures": 1,
+      "conflict_submitted_opening_revision": true,
+      "conflicting_draft_stayed_masked": true,
+      "separate_read_preserved_other_writer_revision": true,
+      "reopened_edit_saved_against_reviewed_revision": true
+    },
+    "checklist": {
+      "completed_rows": 23,
+      "total_rows": 30,
+      "item_15": "open"
+    }
+  },
   "keys_custom_draft_recovery_refresh_2026_12_07": {
     "fix": "541065d55",
     "focused_frontend_tests_passed": 5,
