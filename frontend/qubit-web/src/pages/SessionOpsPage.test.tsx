@@ -162,4 +162,34 @@ describe("SessionOpsPage", () => {
     expect(message.value).toBe("");
     expect(container.querySelector('[aria-label="session-picker-selected"]')?.textContent).toBe("s2");
   });
+
+  it("keeps the recent sessions on a failed refresh and ignores a superseded response", async () => {
+    const sessions = (id: string) => ({ sessions: [{ id }], total: 1 });
+    let publishStale!: (data: ReturnType<typeof sessions>) => void;
+    const stale = new Promise<ReturnType<typeof sessions>>((resolve) => {
+      publishStale = resolve;
+    });
+    const pickerRead = vi.fn()
+      .mockResolvedValueOnce(sessions("first"))
+      .mockRejectedValueOnce(new Error("Service unavailable"))
+      .mockReturnValueOnce(stale)
+      .mockResolvedValueOnce(sessions("latest"));
+    apiMocks.fetchJSON.mockImplementation(async (url: string) => {
+      if (url.startsWith("/api/sessions")) return pickerRead();
+      if (url === "/api/qubit/session-ops/groups") return { groups: [] };
+      throw new Error(`unexpected GET: ${url}`);
+    });
+
+    await renderPage();
+    await act(async () => click("session-picker-refresh"));
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("Could not load recent sessions.");
+    expect(container.querySelector('[aria-label="pick-session-first"]')).not.toBeNull();
+
+    await act(async () => click("session-picker-refresh"));
+    await act(async () => click("session-picker-refresh"));
+    await act(async () => publishStale(sessions("stale")));
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.querySelector('[aria-label="pick-session-latest"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="pick-session-stale"]')).toBeNull();
+  });
 });
