@@ -93,6 +93,14 @@ const CATEGORY_META_ICONS: Record<string, typeof KeyRound> = {
 /*  EnvVarRow — single key edit row                                    */
 /* ------------------------------------------------------------------ */
 
+interface KeyDraft {
+  value: string;
+  // Keep the revision from the moment the editor opened.
+  revision: string;
+}
+
+type KeyDrafts = Record<string, KeyDraft>;
+
 function EnvVarRow({
   varKey,
   info,
@@ -107,8 +115,8 @@ function EnvVarRow({
 }: {
   varKey: string;
   info: EnvVarInfo;
-  edits: Record<string, string>;
-  setEdits: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  edits: KeyDrafts;
+  setEdits: React.Dispatch<React.SetStateAction<KeyDrafts>>;
   saving: string | null;
   onSave: (key: string) => void;
   onClear: (key: string) => void;
@@ -117,7 +125,10 @@ function EnvVarRow({
   compact?: boolean;
 }) {
   const { t } = useI18n();
-  const isEditing = edits[varKey] !== undefined;
+  const draft = edits[varKey];
+  const isEditing = draft !== undefined;
+  const startEdit = () =>
+    setEdits((prev) => ({ ...prev, [varKey]: { value: "", revision: info.revision ?? "" } }));
   const canClear = info.is_set || (info.custom && info.category === "references");
   // Qubit never serves secret values (SECRET_NEVER_SERVED), so there is no
   // Reveal affordance; only the redacted placeholder / reference name shows.
@@ -149,7 +160,7 @@ function EnvVarRow({
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => setEdits((prev) => ({ ...prev, [varKey]: "" }))}
+            onClick={startEdit}
           >
             {t.common.set}
           </Button>
@@ -184,7 +195,7 @@ function EnvVarRow({
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => setEdits((prev) => ({ ...prev, [varKey]: "" }))}
+            onClick={startEdit}
           >
             {t.common.set}
           </Button>
@@ -240,7 +251,7 @@ function EnvVarRow({
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => setEdits((prev) => ({ ...prev, [varKey]: "" }))}
+            onClick={startEdit}
           >
             {info.is_set ? t.common.replace : t.common.set}
           </Button>
@@ -263,10 +274,13 @@ function EnvVarRow({
           <Input
             type={info.is_password ? "password" : "text"}
             label={varKey}
-            value={edits[varKey]}
+            value={draft?.value ?? ""}
             disabled={saving === varKey}
             onChange={(value) =>
-              setEdits((prev) => ({ ...prev, [varKey]: value }))
+              setEdits((prev) => {
+                const current = prev[varKey];
+                return current ? { ...prev, [varKey]: { ...current, value } } : prev;
+              })
             }
             placeholder={
               info.is_set
@@ -281,7 +295,7 @@ function EnvVarRow({
           <Button
             size="sm"
             onClick={() => onSave(varKey)}
-            disabled={saving !== null || !edits[varKey]}
+            disabled={saving !== null || !draft?.value}
           >
             {saving === varKey ? "..." : t.common.save}
           </Button>
@@ -314,8 +328,8 @@ function ProviderGroupCard({
   clearDialogOpen = false,
 }: {
   group: ProviderGroup;
-  edits: Record<string, string>;
-  setEdits: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  edits: KeyDrafts;
+  setEdits: React.Dispatch<React.SetStateAction<KeyDrafts>>;
   saving: string | null;
   onSave: (key: string) => void;
   onClear: (key: string) => void;
@@ -465,8 +479,8 @@ function CustomKeysCard({
   clearDialogOpen = false,
 }: {
   entries: [string, EnvVarInfo][];
-  edits: Record<string, string>;
-  setEdits: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  edits: KeyDrafts;
+  setEdits: React.Dispatch<React.SetStateAction<KeyDrafts>>;
   saving: string | null;
   onSave: (key: string) => void;
   onClear: (key: string) => void;
@@ -566,7 +580,7 @@ export default function EnvPage() {
 
 function ProfileKeys({ profile }: { profile: string }) {
   const [vars, setVars] = useState<Record<string, EnvVarInfo> | null>(null);
-  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [edits, setEdits] = useState<KeyDrafts>({});
   const [newKeys, setNewKeys] = useState<string[]>([]);
   const [saving, setSaving] = useState<string | null>(null);
   const mutationInFlight = useRef(false);
@@ -615,13 +629,12 @@ function ProfileKeys({ profile }: { profile: string }) {
   };
 
   const handleSave = async (key: string) => {
-    const value = edits[key];
-    if (!value || mutationInFlight.current) return;
+    const draft = edits[key];
+    if (!draft?.value || mutationInFlight.current) return;
     mutationInFlight.current = true;
     setSaving(key);
     try {
-      const revision = newKeys.includes(key) ? "" : (vars?.[key]?.revision ?? "");
-      await api.setEnvVar(key, value, profile, revision);
+      await api.setEnvVar(key, draft.value, profile, draft.revision);
       const saved = (await api.getEnvVars(profile, true).catch(() => undefined))?.[key];
       if (saved) {
         setVars((prev) => ({ ...prev, [key]: saved }));
@@ -701,7 +714,7 @@ function ProfileKeys({ profile }: { profile: string }) {
     if (!vars || !Object.hasOwn(vars, key)) {
       setNewKeys((prev) => [...prev, key]);
     }
-    setEdits((prev) => ({ ...prev, [key]: "" }));
+    setEdits((prev) => ({ ...prev, [key]: { value: "", revision: vars?.[key]?.revision ?? "" } }));
   };
 
   /* ---- Build provider groups ---- */
@@ -962,8 +975,8 @@ function EnvCategoryCard({
     totalEntries: number;
     unsetEntries: [string, EnvVarInfo][];
   };
-  edits: Record<string, string>;
-  setEdits: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  edits: KeyDrafts;
+  setEdits: React.Dispatch<React.SetStateAction<KeyDrafts>>;
   saving: string | null;
   onSave: (key: string) => void;
   onClear: (key: string) => void;

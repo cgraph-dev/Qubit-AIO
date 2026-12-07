@@ -176,30 +176,40 @@ describe("EnvPage tab family (drift A22)", () => {
     expect(container.textContent).toContain("Set");
   });
 
-  it.each([false, true])("preserves a custom draft through recovery refresh (name claimed: %s)", async (nameClaimed) => {
+  it.each(["new", "claimed", "rotated"])("keeps the original revision across recovery refresh (%s key)", async (scenario) => {
     const stored = {
       is_set: true, redacted_value: null, description: "", custom: true,
       category: "custom", is_password: true, tools: [], revision: "first-revision",
     };
+    const existing = { ...stored, revision: "draft-revision" };
     apiMocks.getEnvVars
-      .mockResolvedValueOnce({ AUDIT_SAVED_KEY: stored })
+      .mockResolvedValueOnce({
+        AUDIT_SAVED_KEY: stored,
+        ...(scenario === "rotated" ? { AUDIT_DRAFT_KEY: existing } : {}),
+      })
       .mockRejectedValueOnce(new Error("Read-back unavailable"))
       .mockResolvedValue({
         AUDIT_SAVED_KEY: { ...stored, revision: "next-revision" },
-        ...(nameClaimed ? { AUDIT_DRAFT_KEY: { ...stored, revision: "other-writer" } } : {}),
+        ...(scenario !== "new" ? { AUDIT_DRAFT_KEY: { ...stored, revision: "other-writer" } } : {}),
       });
     await renderEnv();
-    const click = async (label: string) => {
-      const button = Array.from(container.querySelectorAll<HTMLElement>("#section-custom sakuga-button, #section-custom button"))
+    const click = async (label: string, key?: string) => {
+      const section = container.querySelector("#section-custom")!;
+      const row = key ? Array.from(section.querySelectorAll("div.grid.gap-2.border"))
+        .find((element) => element.textContent?.includes(key))! : section;
+      const button = Array.from(row.querySelectorAll<HTMLElement>("sakuga-button, button"))
         .find((element) => element.textContent?.trim() === label)!;
       await act(async () => button.click());
     };
     const input = (label: string) => container.querySelector(`[aria-label="${label}"]`);
 
-    await click("Replace");
+    await click("Replace", "AUDIT_SAVED_KEY");
     await act(async () => typeIntoSakuga(input("AUDIT_SAVED_KEY"), "fixture-replacement"));
-    await act(async () => typeIntoSakuga(input("Variable name"), "AUDIT_DRAFT_KEY"));
-    await click("Add");
+    if (scenario === "rotated") await click("Replace", "AUDIT_DRAFT_KEY");
+    else {
+      await act(async () => typeIntoSakuga(input("Variable name"), "AUDIT_DRAFT_KEY"));
+      await click("Add");
+    }
     await act(async () => typeIntoSakuga(input("AUDIT_DRAFT_KEY"), "fixture-unsaved"));
     const savedRow = input("AUDIT_SAVED_KEY")!.parentElement!;
     const saveStored = Array.from(savedRow.querySelectorAll<HTMLElement>("sakuga-button, button"))
@@ -208,10 +218,12 @@ describe("EnvPage tab family (drift A22)", () => {
     await waitFor(() => apiMocks.getEnvVars.mock.calls.length === 3);
     expect(apiMocks.setEnvVar).toHaveBeenCalledWith("AUDIT_SAVED_KEY", "fixture-replacement", "current", "first-revision");
     expect(input("AUDIT_DRAFT_KEY")).not.toBeNull();
-    if (nameClaimed) apiMocks.setEnvVar.mockRejectedValueOnce(new Error("Key changed"));
+    if (scenario !== "new") apiMocks.setEnvVar.mockRejectedValueOnce(new Error("Key changed"));
     else apiMocks.getEnvVars.mockResolvedValueOnce({ AUDIT_DRAFT_KEY: stored });
     await click("Save");
-    expect(apiMocks.setEnvVar).toHaveBeenLastCalledWith("AUDIT_DRAFT_KEY", "fixture-unsaved", "current", "");
-    expect(Boolean(input("AUDIT_DRAFT_KEY"))).toBe(nameClaimed);
+    expect(apiMocks.setEnvVar).toHaveBeenLastCalledWith(
+      "AUDIT_DRAFT_KEY", "fixture-unsaved", "current", scenario === "rotated" ? "draft-revision" : "",
+    );
+    expect(Boolean(input("AUDIT_DRAFT_KEY"))).toBe(scenario !== "new");
   });
 });
