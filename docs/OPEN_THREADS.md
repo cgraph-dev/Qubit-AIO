@@ -62,7 +62,7 @@ empty shell with a typed not-configured state). Next: Phase 2 Qubit adapter v1
 
 | Item | Acceptance still due |
 |---|---|
-| 13 | Worktrees has browser and Git read-back. Session Ops group, suggestion, goal, fork, rewind, reset and empty-cleanup actions have browser and independent read-back evidence. Continue Session Ops branch-switch, compaction and companion controls, other dashboard families and the remaining fixture-dependent skips. |
+| 13 | Worktrees and Session Ops have browser and independent read-back evidence, including compaction, branch switching, checkpoint restore and companions with deterministic model responses. Continue the other dashboard families and remaining fixture-dependent skips. |
 | 15 | Run against an approved real external vault. The dashboard and CLI verified persistence for all 853 editable Config fields in two profiles. Credential read, rotation and masking have fixture evidence. The installed 1Password CLI reported zero configured accounts. |
 | 18 | Use an explicit channel send and receive target and a physical paired device. Complete the real service lifecycle acceptance for shared and dedicated ownership. |
 | 22 | Run OAuth with an approved test provider or account and resolve the frozen Media Studio pin disposition. The other four curated pins and their plugin manifests resolve. |
