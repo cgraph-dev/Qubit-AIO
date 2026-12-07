@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { firstFocusable, trapTabKey } from "@/lib/focus-trap";
 
-type ModalLayer = { focus: () => void; element: HTMLDivElement };
+type ModalLayer = { focus: () => void; element: HTMLElement };
 const layers: ModalLayer[] = [];
 let scrollLock: { overflow: string; opener: HTMLElement | null } | null = null;
 
@@ -32,7 +32,7 @@ function unlockDocument() {
  * element that already owns focus inside the dialog (an `autoFocus` input) is
  * left alone so opening never steals the caret from the field the user needs.
  */
-export function useModalBehavior({
+export function useModalBehavior<T extends HTMLElement = HTMLDivElement>({
   open,
   onClose,
   initialFocusSelector,
@@ -41,7 +41,7 @@ export function useModalBehavior({
   onClose: () => void;
   initialFocusSelector?: string;
 }) {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<T>(null);
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
