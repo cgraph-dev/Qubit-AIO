@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Agent Computer Browser status (2026-12-08).** The Browser panel reads the local browser connection independently of desktop control. Chromium verified connect, disconnect, refresh recovery, and keyboard navigation into Qubit Chat. Five frontend tests, thirty-two backend tests, TypeScript and the isolated production build passed. Item 13 remains open at 24 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Agent Computer desktop actions (2026-12-08).** The desktop panel settles presentation and picture-in-picture approvals in place. Chromium verified Escape cancellation, one-time confirmation, persisted presentation read-back, refresh recovery, and a real PiP refusal reported inside a broker receipt. Fourteen frontend tests, thirty-two backend tests, TypeScript and the isolated production build passed. Item 13 remains open at 24 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Agent Computer Files (2026-12-08).** The Files panel keeps shortened previews read-only, returns to the root from a top-level folder, and binds approval to the reviewed folder or write. Chromium verified cancellation, duplicate-folder feedback and independent file read-back. Five frontend tests, ten backend tests, TypeScript and the isolated production build passed. Item 13 remains open at 24 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
