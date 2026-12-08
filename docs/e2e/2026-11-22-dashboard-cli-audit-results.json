@@ -1,4 +1,23 @@
 {
+  "dashboard_agent_computer_desktop_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "06425667f",
+    "baseline": "Desktop actions staged without a way to confirm or cancel in the panel. The PiP broker returned HTTP 200 with a refusal in its nested desktop receipt.",
+    "browser": "Chromium at 390 CSS pixels drove /computer Terminal against an isolated production build and the actual desktop operation broker.",
+    "approval": "Escape cancelled the exact staged ID without creating a descriptor. Confirm used the second staged ID. A replay was refused and did not change the descriptor bytes.",
+    "read_back": "The UI showed document mode after confirm, matching independent presentation HTTP and screen-layout.json reads. Confirmed PiP displayed the nested no-surface refusal. A controlled presentation-read failure showed an error and Refresh recovered the persisted mode.",
+    "fixture_scope": "A disposable default profile with no attached desktop surface. Presentation settings were persisted. Physical display, app launch and successful PiP were outside this pass.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/ComputerWorkspacePage.test.tsx src/pages/AgentCardsPage.test.tsx",
+      "frontend_passed": 14,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest -q tests/test_desktop_browser_ops8u.py tests/test_desktop_parity8u.py",
+      "backend_passed": 32,
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_agent_computer_files_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
