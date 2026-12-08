@@ -31,6 +31,8 @@ const TASKS = {
       title: "Weekly review",
       updated_at: 1791076256.4,
     },
+    { id: "opencode:done", title: "Completed digest", state: "ok", source: "opencode" },
+    { id: "opencode:working", title: "Running digest", state: "running", source: "opencode" },
   ],
 };
 
@@ -140,6 +142,17 @@ describe("AgentCardsPage", () => {
     await waitFor(() => (container.textContent ?? "").includes("run 4"));
   });
 
+  it("counts successful ledger rows as finished", async () => {
+    await renderAgentCards();
+    const activityCard = (title: string) => container.querySelector(`[aria-label="Open task: ${title}"]`);
+    await act(async () => clickByText("Finished").click());
+    expect(activityCard("Completed digest")).not.toBeNull();
+    expect(activityCard("Running digest")).toBeNull();
+    await act(async () => clickByText("In progress").click());
+    expect(activityCard("Completed digest")).toBeNull();
+    expect(activityCard("Running digest")).not.toBeNull();
+  });
+
   it("keeps the rich card lookup honest at 404", async () => {
     stubFetch((url) => {
       if (url.includes("tasks-list")) return jsonResponse(TASKS);
@@ -154,9 +167,8 @@ describe("AgentCardsPage", () => {
     });
     await renderAgentCards();
     await act(async () => clickByText("Weekly review").click());
-    await waitFor(() =>
-      (container.textContent ?? "").includes("read-only"),
-    );
+    await waitFor(() => (container.textContent ?? "").includes("No rich card is stored for this task id."));
+    expect(container.textContent).not.toContain("no card matching");
   });
 
   it("wires delegation to the real confirm-gated harness submit", async () => {

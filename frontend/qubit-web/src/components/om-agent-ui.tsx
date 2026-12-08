@@ -251,13 +251,11 @@ export function AgentActivityScreen({
 }) {
   const [filter, setFilter] = useState("All");
   const visible = tasks
-    .filter(
-      (task) =>
-        filter === "All" ||
-        (filter === "In progress"
-          ? !["succeeded", "failed", "cancelled"].includes(task.state)
-          : ["succeeded", "failed", "cancelled"].includes(task.state)),
-    )
+    .filter((task) => {
+      if (filter === "All") return true;
+      const finished = ["ok", "succeeded", "completed", "failed", "cancelled"].includes(task.state.toLowerCase());
+      return filter === "Finished" ? finished : !finished;
+    })
     .slice()
     .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
 
@@ -439,23 +437,31 @@ export function TaskDetail({
   const [cardError, setCardError] = useState("");
   const [card, setCard] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
+  const cardRead = useRef(0);
 
   const loadCard = useCallback(() => {
     if (!task?.id) return;
+    const request = ++cardRead.current;
     setBusy(true);
+    setCard(null);
     setCardError("");
     getAgentCard(task.id)
       .then((payload) => {
+        if (request !== cardRead.current) return;
         const inner = asRecord(payload);
-        setCard(inner.card ? asRecord(inner.card) : inner);
+        setCard(record(inner.card) ?? record(inner.artifact) ?? (inner.id ? inner : null));
       })
-      .catch((e) => setCardError(refusalOrError(e, "Card lookup failed.")))
-      .finally(() => setBusy(false));
+      .catch((e) => {
+        if (request === cardRead.current) setCardError(refusalOrError(e, "Card lookup failed."));
+      })
+      .finally(() => {
+        if (request === cardRead.current) setBusy(false);
+      });
   }, [task?.id]);
 
   useEffect(() => {
-    setCard(null);
     loadCard();
+    return () => { ++cardRead.current; };
   }, [loadCard]);
 
   if (!task) {
@@ -516,7 +522,7 @@ export function TaskDetail({
         <ArtifactCard
           artifact={{
             id: String(card.id ?? task.id),
-            title: String(card.title ?? task.title),
+            title: String(card.title ?? card.path ?? task.title),
             kind: String(card.kind ?? "card"),
             summary: String(card.summary ?? ""),
             data: asRecord(card.data),

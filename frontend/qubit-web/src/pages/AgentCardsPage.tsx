@@ -29,7 +29,6 @@ import {
   TaskDetail,
   useAgentSurface,
 } from "@/components/om-agent-ui";
-import type { AgentTaskRow } from "@/lib/agentSurfaceApi";
 import { cn } from "@/lib/utils";
 import { Button } from "@/sakuga/ui";
 
@@ -45,8 +44,9 @@ const TABS: ReadonlyArray<{ id: CardTab; label: string }> = [
 
 export default function AgentCardsPage() {
   const [tab, setTab] = useState<CardTab>("activity");
-  const [selected, setSelected] = useState<AgentTaskRow | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const surface = useAgentSurface();
+  const selected = surface.tasks.find((task) => task.id === selectedId);
 
   return (
     <main
@@ -94,14 +94,14 @@ export default function AgentCardsPage() {
                 loading={surface.loading}
                 error={surface.error}
                 onReload={surface.reload}
-                onOpen={(task) => setSelected(task)}
+                onOpen={(task) => setSelectedId(task.id)}
                 context={surface.context}
               />
             </div>
             <aside className="w-full shrink-0 lg:w-[360px]">
               <div className="rounded-[23px] border border-border bg-card p-5">
                 {selected ? (
-                  <TaskDetail task={selected} onClose={() => setSelected(null)} />
+                  <TaskDetail key={selected.id} task={selected} onClose={() => setSelectedId(null)} />
                 ) : (
                   <div className="flex flex-col gap-3">
                     <p className="text-[15px] font-semibold">Task detail</p>
@@ -115,7 +115,7 @@ export default function AgentCardsPage() {
                           <Button
                             variant="secondary"
                             aria-label={`Inspect task: ${task.title || task.id}`}
-                            onClick={() => setSelected(task)}
+                            onClick={() => setSelectedId(task.id)}
                             className="w-full truncate rounded-[10px] px-2 py-2 text-left text-[13px] hover:bg-[color:var(--background-base)]"
                           >
                             {task.title || task.id}
