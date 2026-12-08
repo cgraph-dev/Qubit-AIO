@@ -120,8 +120,8 @@ beforeEach(() => {
   taskMocks.getTaskIdeas.mockResolvedValue([
     { id: "s-1", prompt: "File the weekly report", title: "Re-run Weekly review", session: "", reason: "failed run", kind: "agent" },
   ]);
-  taskMocks.cancelTask.mockResolvedValue({ ok: true });
-  taskMocks.retryTask.mockResolvedValue({ ok: true });
+  taskMocks.cancelTask.mockResolvedValue({ state: "OK", cancelled: true });
+  taskMocks.retryTask.mockResolvedValue({ state: "OK" });
   taskMocks.acceptIdea.mockResolvedValue({ state: "OK", taskId: "chat-9" });
   taskMocks.dismissIdea.mockResolvedValue({ state: "OK", dismissed: true });
   vi.stubGlobal(
@@ -176,6 +176,38 @@ describe("TaskInboxPage", () => {
       expect.objectContaining({ receiptId: "rc-9" }),
       expect.any(Function),
     );
+  });
+
+  it("reports an idle session cancellation as unavailable", async () => {
+    taskMocks.cancelTask.mockResolvedValue({
+      state: "UNAVAILABLE",
+      cancelled: false,
+      result: { code: "NO_ACTIVE_TURN", detail: "No in-flight chat turn for this session." },
+    });
+    await renderPage();
+    await setNativeValue(container.querySelector("#task-inbox-session"), "idle-session");
+    await act(async () => buttonByText("Cancel")!.click());
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("No in-flight chat turn");
+    expect(taskMocks.getTaskLedger).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a dismissed idea out of the list after an older reload finishes", async () => {
+    await renderPage();
+    const olderIdeas = await taskMocks.getTaskIdeas.mock.results[0].value;
+    let release!: () => void;
+    const delayedRead = new Promise((resolve) => {
+      release = () => resolve(olderIdeas);
+    });
+    taskMocks.getTaskIdeas.mockReturnValueOnce(delayedRead).mockResolvedValue([]);
+    await act(async () => buttonByText("Reload")!.click());
+    expect(taskMocks.getTaskIdeas).toHaveBeenCalledTimes(2);
+    await act(async () => buttonByText("Dismiss")!.click());
+    expect(taskMocks.dismissIdea).toHaveBeenCalledWith("s-1", expect.any(Function));
+    await act(async () => release());
+
+    expect(container.textContent).not.toContain("Re-run Weekly review");
+    expect(container.querySelector('[data-testid="suggestions-empty"]')).not.toBeNull();
   });
 
   it("mirrors the upstream workboard shell: toolbar, health strip, columns", async () => {
