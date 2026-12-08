@@ -74,6 +74,7 @@ export function writeComputerFile(
         },
       ),
     confirm,
+    true,
   );
 }
 
@@ -93,5 +94,6 @@ export function mkdirComputer(
         },
       ),
     confirm,
+    true,
   );
 }

@@ -42,6 +42,8 @@ import {
   Terminal,
 } from "lucide-react";
 
+import { ConfirmDialog } from "@nous-research/ui/ui/components/confirm-dialog";
+import { ConfirmRequiredError } from "@/lib/api";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { Button, Tabs, Textarea } from "@/sakuga/ui";
 
@@ -481,9 +483,7 @@ function normalizeRoster(payload: unknown): WorkspaceRow[] {
  * Upstream `ComputerFiles`. Ported onto the REAL agent-workspace roster:
  *   GET  /api/qubit/agent-workspace/list   (roster)
  *   GET  /api/qubit/agent-workspace/get    (single-file read)
- * The upstream per-computer file manager (`/api/computer/files*`) is not
- * served by Qubit; new-file/save/mkdir/import controls are therefore absent
- * rather than dead, and that absence is stated.
+ * The separate computer file manager uses the confined canvas host.
  */
 function ComputerFiles() {
   const [rows, setRows] = useState<WorkspaceRow[]>([]);
@@ -544,20 +544,43 @@ function ComputerFiles() {
   const [wsBusy, setWsBusy] = useState(false);
   const [editPath, setEditPath] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
+  const [readOnly, setReadOnly] = useState(false);
+  const [directoryTruncated, setDirectoryTruncated] = useState(false);
+  const directoryRead = useRef(0);
+  const [fileApproval, setFileApproval] = useState<{
+    title: string;
+    path: string;
+    settle: (approved: boolean) => void;
+  } | null>(null);
+  const askFileApproval = (title: string, path: string) =>
+    new Promise<boolean>((settle) => setFileApproval({ title, path, settle }));
+  const settleFileApproval = (approved: boolean) => {
+    fileApproval?.settle(approved);
+    setFileApproval(null);
+  };
   const [newName, setNewName] = useState("");
   const [newFolder, setNewFolder] = useState("");
 
   const loadWs = useCallback(() => {
+    const read = ++directoryRead.current;
     setWsLoading(true);
     setWsError("");
+    setWsDir([]);
+    setDirectoryTruncated(false);
     listComputerFiles(wsPath)
       .then((res) => {
+        if (read !== directoryRead.current) return;
         setWsDir(res.entries ?? []);
+        setDirectoryTruncated(res.truncated === true);
       })
-      .catch((e) =>
-        setWsError(refusalOrError(e, "Computer workspace list failed.")),
-      )
-      .finally(() => setWsLoading(false));
+      .catch((e) => {
+        if (read === directoryRead.current) {
+          setWsError(refusalOrError(e, "Computer workspace list failed."));
+        }
+      })
+      .finally(() => {
+        if (read === directoryRead.current) setWsLoading(false);
+      });
   }, [wsPath]);
 
   useEffect(() => {
@@ -572,22 +595,26 @@ function ComputerFiles() {
       .then((res) => {
         setEditPath(res.path);
         setEditText(res.content);
+        setReadOnly(res.truncated === true);
       })
       .catch((e) => setWsError(refusalOrError(e, "Computer file open failed.")))
       .finally(() => setWsBusy(false));
   }
 
   function saveWs() {
-    if (editPath === null || wsBusy) return;
+    if (editPath === null || readOnly || wsBusy) return;
     setWsBusy(true);
     setWsError("");
     setWsNotice("");
-    writeComputerFile(editPath, editText)
+    writeComputerFile(editPath, editText, () => askFileApproval("Save this file?", editPath))
       .then(() => {
         setWsNotice(`Saved ${editPath}.`);
         loadWs();
       })
-      .catch((e) => setWsError(refusalOrError(e, "Computer file save failed.")))
+      .catch((e) => {
+        if (e instanceof ConfirmRequiredError) setWsNotice("Save cancelled.");
+        else setWsError(refusalOrError(e, "Computer file save failed."));
+      })
       .finally(() => setWsBusy(false));
   }
 
@@ -598,15 +625,16 @@ function ComputerFiles() {
     setWsBusy(true);
     setWsError("");
     setWsNotice("");
-    mkdirComputer(path)
-      .then(() => {
+    mkdirComputer(path, () => askFileApproval("Create this folder?", path))
+      .then(({ created }) => {
         setNewFolder("");
-        setWsNotice(`Created folder ${path}.`);
+        setWsNotice(created ? `Created folder ${path}.` : `Folder ${path} already exists.`);
         loadWs();
       })
-      .catch((e) =>
-        setWsError(refusalOrError(e, "Computer folder create failed.")),
-      )
+      .catch((e) => {
+        if (e instanceof ConfirmRequiredError) setWsNotice("Folder creation cancelled.");
+        else setWsError(refusalOrError(e, "Computer folder create failed."));
+      })
       .finally(() => setWsBusy(false));
   }
 
@@ -616,6 +644,7 @@ function ComputerFiles() {
     const path = wsPath ? `${wsPath}/${name}` : name;
     setEditPath(path);
     setEditText("");
+    setReadOnly(false);
     setNewName("");
     setWsNotice("");
     setWsError("");
@@ -674,7 +703,7 @@ function ComputerFiles() {
             <div key={i} className="h-[34px] animate-pulse rounded bg-secondary" />
           ))}
         </OmCard>
-      ) : rows.length === 0 ? (
+      ) : error && !rows.length ? null : rows.length === 0 ? (
         <OmEmpty
           icon={Folder}
           title="No workspace files reported"
@@ -729,7 +758,7 @@ function ComputerFiles() {
 
       <OmCard className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[14px] font-semibold">Computer file mutations</p>
+          <p className="text-[14px] font-semibold">Computer files</p>
           <div className="flex items-center gap-2">
             {wsLoading ? <Spinner /> : null}
             <OmButton small icon={RefreshCw} onClick={loadWs} disabled={wsLoading}>
@@ -743,7 +772,7 @@ function ComputerFiles() {
         </p>
         <OmErrorNotice error={wsError} />
         {wsNotice ? (
-          <p className="text-[12px]" style={{ color: "#248258" }}>
+          <p className="text-[12px]" role="status">
             {wsNotice}
           </p>
         ) : null}
@@ -752,8 +781,8 @@ function ComputerFiles() {
           <OmButton
             small
             icon={ArrowLeft}
-            disabled={!wsPath}
-            onClick={() => setWsPath(wsPath.slice(0, wsPath.lastIndexOf("/")))}
+            disabled={!wsPath || wsBusy}
+            onClick={() => setWsPath(wsPath.split("/").slice(0, -1).join("/"))}
             ariaLabel="Up one folder"
           >
             Up
@@ -763,7 +792,8 @@ function ComputerFiles() {
           </p>
         </div>
 
-        {wsDir.length === 0 ? (
+        {directoryTruncated ? <p role="status">Only part of this folder is shown.</p> : null}
+        {wsLoading || (wsError && !wsDir.length) ? null : wsDir.length === 0 ? (
           <OmEmpty
             icon={Folder}
             title="Folder is empty"
@@ -809,14 +839,16 @@ function ComputerFiles() {
         {editPath !== null ? (
           <div className="flex flex-col gap-2 border-t border-border pt-3">
             <p className="font-mono text-[12px]">{editPath}</p>
+            {readOnly ? <p role="status">Preview shortened by the server. Editing is unavailable for this file.</p> : null}
             <Textarea
               label={`Contents of ${editPath}`}
+              disabled={readOnly || wsBusy}
               rows={10}
               value={editText}
               onChange={(v) => setEditText(v)}
             />
             <div className="flex flex-wrap gap-2">
-              <OmButton primary busy={wsBusy} onClick={saveWs}>
+              <OmButton primary busy={wsBusy} disabled={readOnly || wsBusy} onClick={saveWs}>
                 Save file
               </OmButton>
               <OmButton
@@ -869,6 +901,13 @@ function ComputerFiles() {
           </div>
         )}
       </OmCard>
+      <ConfirmDialog
+        open={fileApproval !== null}
+        title={fileApproval?.title ?? "Confirm file change"}
+        description={fileApproval ? `/${fileApproval.path}` : undefined}
+        onCancel={() => settleFileApproval(false)}
+        onConfirm={() => settleFileApproval(true)}
+      />
     </div>
   );
 }

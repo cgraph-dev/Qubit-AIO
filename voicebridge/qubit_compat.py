@@ -21237,6 +21237,7 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     bind_payload = (
         family == "nodes" and entry["action"] in ("rename", "dispatch")
         or family == "harness" and entry["action"] == "task_submit"
+        or family == "computer" and entry["action"] in ("files/write", "files/mkdir")
         or family == "bot" and entry["action"] in ("ideas-edit", "ideas-dismiss", "ideas-accept", "watches-set")
     )
     if scoped_devices:
