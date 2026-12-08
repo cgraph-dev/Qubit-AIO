@@ -73,6 +73,38 @@ describe("CheckpointsPage", () => {
     expect(restoreButtons).toHaveLength(0);
   });
 
+  it.each(["result", "error"])("ignores an older refresh %s after the latest journal loads", async (late) => {
+    await renderPage();
+    const journal = document.querySelector('[aria-label="checkpoint-journal"]')!;
+    await waitFor(() => journal.textContent?.includes("s1") === true);
+    type Journal = { sessions: { session: string; files: number; bytes: number }[]; total_bytes: number };
+    const reads: { resolve: (value: Journal) => void; reject: (error: Error) => void }[] = [];
+    apiMocks.fetchJSON.mockImplementation(
+      () => new Promise<Journal>((resolve, reject) => reads.push({ resolve, reject })),
+    );
+    const response = (session: string, bytes: number): Journal => ({
+      sessions: [{ session, files: 1, bytes }],
+      total_bytes: bytes,
+    });
+
+    await act(async () => click("checkpoints-refresh"));
+    await act(async () => click("checkpoints-refresh"));
+    expect(reads).toHaveLength(2);
+    await act(async () => reads[1].resolve(response("new-checkpoint", 24)));
+    await act(async () => {
+      if (late === "result") {
+        reads[0].resolve(response("old-checkpoint", 99));
+      } else {
+        reads[0].reject(new Error("superseded journal request failed"));
+      }
+    });
+
+    expect(journal.textContent).toContain("new-checkpoint");
+    expect(journal.textContent).toContain("24 bytes");
+    expect(journal.textContent).not.toContain("old-checkpoint");
+    expect(document.querySelector('[aria-label="op-error"]')).toBeNull();
+  });
+
   it("verifies a journal checkpoint directly (no confirm gate)", async () => {
     apiMocks.fetchJSON.mockImplementation(async (url: string) => {
       if (url === "/api/ops/checkpoints") {
