@@ -20,7 +20,7 @@
  *   that refusal lives on `/qubit-task-inbox`.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DISABLED_FLOW_ACTIONS,
   HOOK_CATALOG,
@@ -150,18 +150,26 @@ export default function TaskflowsPage() {
   const [busy, setBusy] = useState(false);
   const [resultText, setResultText] = useState("");
   const [errorText, setErrorText] = useState("");
+  const refreshVersion = useRef(0);
 
   const refresh = useCallback(async () => {
+    const version = ++refreshVersion.current;
     setErrorText("");
     try {
-      setFlows(await listFlows());
+      const nextFlows = await listFlows();
+      if (version !== refreshVersion.current) return;
+      setFlows(nextFlows);
     } catch (e) {
+      if (version !== refreshVersion.current) return;
       setErrorText(refusalOrError(e, `Load failed: ${e}`));
     }
     try {
-      setHookStates(await listHookStates());
+      const nextHooks = await listHookStates();
+      if (version === refreshVersion.current) setHookStates(nextHooks);
     } catch (e) {
-      setErrorText(refusalOrError(e, `Hooks load failed: ${e}`));
+      if (version === refreshVersion.current) {
+        setErrorText(refusalOrError(e, `Hooks load failed: ${e}`));
+      }
     }
   }, []);
 
