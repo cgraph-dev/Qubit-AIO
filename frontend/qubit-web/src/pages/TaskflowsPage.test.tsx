@@ -178,6 +178,19 @@ describe("TaskflowsPage", () => {
     expect(disableOn.disabled).toBe(false);
   });
 
+  it("cancels a staged trigger with Escape before sending a write", async () => {
+    await renderPage();
+    await waitFor(() => document.querySelector('[aria-label="flow-trigger-7"]') !== null);
+    apiMocks.fetchJSON.mockClear();
+    await act(async () => click("flow-trigger-7"));
+    expect(document.querySelector('[aria-label="staged-op-confirm"]')).not.toBeNull();
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+    });
+    expect(document.querySelector('[aria-label="staged-op-confirm"]')).toBeNull();
+    expect(apiMocks.fetchJSON).not.toHaveBeenCalled();
+  });
+
   it("deletes assert staged-then-settle", async () => {
     apiMocks.fetchJSON.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === "/api/cron/jobs") return [STANDING_JOB];
