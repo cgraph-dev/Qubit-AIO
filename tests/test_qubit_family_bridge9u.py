@@ -736,6 +736,52 @@ def test_bot_harness_wired_rows_live(tmp_path, monkeypatch):
                                        "team-board", "workflow-achievements"}
 
 
+def test_bot_idea_accept_uses_saved_prompt_and_partial_edits(tmp_path, monkeypatch):
+    from voicebridge import orchestrator, qubit_compat as HC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    launched = []
+
+    def launch(prompt, *, cfg):
+        launched.append(prompt)
+        return "fixture-worker"
+
+    monkeypatch.setattr(orchestrator, "launch_task", launch)
+    idea = "hook-off:command-logger"
+
+    def settle(action, fields):
+        path = "/api/qubit/bot/ideas-" + action
+        body = {"idea": idea, **fields}
+        status, staged = HC.dispatch(cfg, "POST", path, {}, body)
+        assert status == 409, staged
+        return HC.dispatch(cfg, "POST", path, {}, {
+            **body, "confirmation_id": staged["confirmation_id"],
+        })
+
+    accept_path = "/api/qubit/bot/ideas-accept"
+    previous = {"idea": idea, "expected_prompt": "First draft"}
+    assert settle("edit", {"prompt": previous["expected_prompt"]})[0] == 200
+    status, original_stage = HC.dispatch(cfg, "POST", accept_path, {}, previous)
+    assert status == 409, original_stage
+    assert settle("edit", {"prompt": "Run the reviewed fixture prompt"})[0] == 200
+    assert settle("edit", {"title": "Reviewed fixture"})[0] == 200
+    status, listing = HC.dispatch(cfg, "GET", "/api/qubit/bot/ideas-list", {}, {})
+    assert status == 200
+    row, = [row for row in listing["suggestions"] if row["id"] == idea]
+    assert row["title"] == "Reviewed fixture"
+    assert row["prompt"] == "Run the reviewed fixture prompt"
+    status, changed = HC.dispatch(cfg, "POST", accept_path, {}, {
+        **previous, "confirmation_id": original_stage["confirmation_id"],
+    })
+    assert status == 400 and changed["code"] == "BOT_IDEA_PROMPT_CHANGED", changed
+    assert launched == []
+    status, accepted = settle("accept", {"expected_prompt": row["prompt"]})
+    assert status == 200 and accepted["taskId"] == "fixture-worker", accepted
+    status, duplicate = settle("accept", {"expected_prompt": row["prompt"]})
+    assert status == 400 and duplicate["code"] == "BOT_IDEA_RESOLVED", duplicate
+    assert launched == ["Run the reviewed fixture prompt"]
+
+
 def test_bot_console_sidecar_round_trips(tmp_path, monkeypatch):
     """Goals set→list; ideas dismiss/edit→list; cards miss typed 404."""
     from voicebridge import qubit_compat as HC

@@ -138,21 +138,31 @@ def _gw_bot_ideas_accept(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
         raise _gateway_error("BOT_IDEA_BAD_PARAMS",
                              "ideas-accept needs an idea id "
                              "(send it as 'idea', 'ideaId' or 'id')")
-    if idea in set(_overlay(cfg)["dismissed"]):
+    overlay = _overlay(cfg)
+    if idea in set(overlay["dismissed"]):
         raise _gateway_error("BOT_IDEA_DISMISSED",
                              f"idea {idea!r} was dismissed; relaunch its "
                              "prompt via tasks-launch explicitly")
+    if idea in _accepted_ids(cfg):
+        raise _gateway_error("BOT_IDEA_RESOLVED", f"idea {idea!r} is already resolved")
     match = _idea_find(cfg, idea)
     if match is None:
         raise _gateway_error("BOT_IDEA_NOT_FOUND",
                              f"no open suggestion {idea!r} in the derived "
                              "idea inbox; nothing was launched")
+    edit = overlay["edits"].get(idea)
+    if isinstance(edit, dict):
+        match = {**match, **{k: edit[k] for k in ("title", "prompt", "reason") if k in edit}}
     prompt = _suggestion_text(match) or str(
         params.get("prompt", "") or "").strip()
     if not prompt:
         raise _gateway_error("BOT_IDEA_BAD_PARAMS",
                              f"suggestion {idea!r} carries no prompt text; "
                              "nothing was launched")
+    expected_prompt = params.get("expected_prompt")
+    if expected_prompt is not None and str(expected_prompt).strip() != prompt:
+        raise _gateway_error("BOT_IDEA_PROMPT_CHANGED",
+                             "The idea prompt changed. Refresh Ideas and review it again.")
     try:
         session_key = ORCH.launch_task(prompt, cfg=cfg)
     except ORCH.TaskLaunchDenied as exc:
@@ -844,7 +854,8 @@ def _gw_bot_ideas_edit(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
         raise _gateway_error("BOT_IDEA_BAD_PARAMS",
                              "idea overlay is full; dismiss stale ideas "
                              "first")
-    edits[idea] = patch
+    previous = edits.get(idea)
+    edits[idea] = {**(previous if isinstance(previous, dict) else {}), **patch}
     overlay["edits"] = edits
     _save_overlay(cfg, overlay)
     return {"state": "OK", "idea": idea, "edit": patch,

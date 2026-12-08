@@ -195,7 +195,7 @@ async function ideasMutation(
       body: JSON.stringify(body),
     });
   const result = confirm
-    ? await runMutationWithConfirm(run, confirm)
+    ? await runMutationWithConfirm(run, confirm, true)
     : await run();
   return unwrap(result);
 }
@@ -203,9 +203,10 @@ async function ideasMutation(
 /** Accept an idea: launches a real delegated worker with the idea prompt. */
 export async function acceptAgentIdea(
   ideaId: string,
+  expectedPrompt: string,
   confirm?: (detail: string) => boolean | Promise<boolean>,
 ): Promise<Record<string, unknown>> {
-  return ideasMutation("ideas-accept", { idea: ideaId }, confirm);
+  return ideasMutation("ideas-accept", { idea: ideaId, expected_prompt: expectedPrompt }, confirm);
 }
 
 /** Dismiss an idea (removes it from the inbox; the record is kept). */

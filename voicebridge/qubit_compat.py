@@ -21234,7 +21234,10 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     params = _qubit_family_params(entry, q, b, pid)
     scope = cfg
     scoped_devices = family == "devices"
-    scoped_node_action = family == "nodes" and entry["action"] in ("rename", "dispatch")
+    bind_payload = (
+        family == "nodes" and entry["action"] in ("rename", "dispatch")
+        or family == "bot" and entry["action"] in ("ideas-edit", "ideas-dismiss", "ideas-accept")
+    )
     if scoped_devices:
         try:
             scope = _pairing_profile_config(cfg, q, b)
@@ -21260,7 +21263,7 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                     if isinstance(v, (str, int, float, bool)) or v is None}
             if scoped_devices:
                 safe = _device_confirmation_payload(scope, entry["action"], params)
-            elif scoped_node_action:
+            elif bind_payload:
                 safe = {k: v for k, v in safe.items()
                         if k not in ("confirm", "confirmed", "confirmation_id", "confirmationId")}
             # An empty CALLER body cannot be replayed: `_confirm_compat_one`
@@ -21290,7 +21293,7 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                 cfg, f"family.{family}.{entry['action']}",
                 f"family {family}/{entry['action']} requires explicit "
                 "confirmation: re-POST with {\"confirm\": true}",
-                q, b, payload=safe, match_payload=scoped_devices or scoped_node_action)
+                q, b, payload=safe, match_payload=scoped_devices or bind_payload)
             if guard is not None:
                 return guard
         params["confirmed"] = True

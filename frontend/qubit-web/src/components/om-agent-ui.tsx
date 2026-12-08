@@ -39,7 +39,7 @@ import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { Button } from "@/sakuga/ui";
 import { ConfirmDialog } from "@nous-research/ui/ui/components/confirm-dialog";
 
-import { api } from "@/lib/api";
+import { api, ConfirmRequiredError } from "@/lib/api";
 import type { CronJob } from "@/lib/api";
 import { setBotWatch } from "@/lib/ocFamilyBotApi";
 import {
@@ -1143,6 +1143,7 @@ export function IdeasScreen() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [notice, setNotice] = useState("");
+  const ideasRead = useRef(0);
   const [confirm, setConfirm] = useState<{
     title: string;
     detail: string;
@@ -1150,15 +1151,21 @@ export function IdeasScreen() {
   } | null>(null);
 
   const load = useCallback(() => {
+    const request = ++ideasRead.current;
     setLoading(true);
     setError("");
     listAgentIdeas()
       .then((res) => {
+        if (request !== ideasRead.current) return;
         setIdeas(res.ideas);
         setAuthority(res.authority);
       })
-      .catch((e) => setError(refusalOrError(e, "Ideas failed.")))
-      .finally(() => setLoading(false));
+      .catch((e) => {
+        if (request === ideasRead.current) setError(refusalOrError(e, "Ideas failed."));
+      })
+      .finally(() => {
+        if (request === ideasRead.current) setLoading(false);
+      });
   }, []);
 
   useEffect(() => {
@@ -1188,7 +1195,7 @@ export function IdeasScreen() {
       try {
         const out =
           action === "accept"
-            ? await acceptAgentIdea(idea.id, (detail) =>
+            ? await acceptAgentIdea(idea.id, idea.prompt || idea.title, (detail) =>
                 askConfirm(
                   `Accept “${idea.title}”`,
                   `${detail}\n\nAccepting launches a real delegated worker ` +
@@ -1207,7 +1214,8 @@ export function IdeasScreen() {
         );
         load();
       } catch (e) {
-        setError(refusalOrError(e, `${verb} failed.`));
+        if (e instanceof ConfirmRequiredError) setNotice(`${verb} cancelled.`);
+        else setError(refusalOrError(e, `${verb} failed.`));
       } finally {
         setBusyId("");
       }
@@ -1222,14 +1230,18 @@ export function IdeasScreen() {
     ) => {
       setBusyId(idea.id);
       setError("");
+      setNotice("");
       try {
         await editAgentIdea(idea.id, patch, (detail) =>
           askConfirm(`Edit “${idea.title}”`, detail),
         );
         setNotice(`Saved edits to “${patch.title || idea.title}”.`);
         load();
+        return true;
       } catch (e) {
-        setError(refusalOrError(e, "Edit failed."));
+        if (e instanceof ConfirmRequiredError) setNotice("Edit cancelled.");
+        else setError(refusalOrError(e, "Edit failed."));
+        return false;
       } finally {
         setBusyId("");
       }
@@ -1258,13 +1270,13 @@ export function IdeasScreen() {
         <IdeaCard
           key={idea.id}
           idea={idea}
-          busy={busyId === idea.id}
+          busy={Boolean(busyId)}
           onAccept={(i) => void decide(i, "accept")}
           onDismiss={(i) => void decide(i, "dismiss")}
-          onEdit={(i, patch) => void saveEdit(i, patch)}
+          onEdit={saveEdit}
         />
       ))}
-      {!loading && !ideas.length ? (
+      {!loading && !error && !ideas.length ? (
         <div className="flex flex-col items-center gap-[13px] py-10 text-center">
           <OmIconBox size={55}>
             <Lightbulb size={24} />
@@ -1280,23 +1292,13 @@ export function IdeasScreen() {
           </p>
         </div>
       ) : null}
-      {confirm ? (
-        <div
-          data-testid="idea-confirm"
-          className="rounded-md border border-border bg-card p-3 text-sm"
-        >
-          <p className="font-medium">{confirm.title}</p>
-          <p className="mt-1 whitespace-pre-wrap text-muted-foreground">
-            {confirm.detail}
-          </p>
-          <div className="mt-2 flex items-center gap-2">
-            <OmButton primary onClick={() => settleConfirm(true)}>
-              Confirm
-            </OmButton>
-            <OmButton onClick={() => settleConfirm(false)}>Cancel</OmButton>
-          </div>
-        </div>
-      ) : null}
+      <ConfirmDialog
+        open={confirm !== null}
+        title={confirm?.title ?? "Confirm idea action"}
+        description={confirm?.detail}
+        onConfirm={() => settleConfirm(true)}
+        onCancel={() => settleConfirm(false)}
+      />
     </div>
   );
 }
@@ -1315,7 +1317,7 @@ function IdeaCard({
   onEdit: (
     idea: AgentIdeaRow,
     patch: { title?: string; reason?: string; prompt?: string },
-  ) => void;
+  ) => Promise<boolean>;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -1402,14 +1404,13 @@ function IdeaCard({
                 <OmButton
                   primary
                   disabled={busy}
-                  onClick={() => {
-                    onEdit(idea, { title, prompt });
-                    setEditing(false);
+                  onClick={async () => {
+                    if (await onEdit(idea, { title, prompt })) setEditing(false);
                   }}
                 >
                   {busy ? "Saving…" : "Save"}
                 </OmButton>
-                <OmButton onClick={() => setEditing(false)}>Cancel</OmButton>
+                <OmButton disabled={busy} onClick={() => setEditing(false)}>Cancel</OmButton>
               </>
             ) : (
               <>
@@ -1420,7 +1421,11 @@ function IdeaCard({
                 >
                   {busy ? "Starting…" : "Start this"}
                 </OmButton>
-                <OmButton disabled={busy} onClick={() => setEditing(true)}>
+                <OmButton disabled={busy} onClick={() => {
+                  setTitle(idea.title);
+                  setPrompt(idea.prompt ?? "");
+                  setEditing(true);
+                }}>
                   Edit
                 </OmButton>
                 <OmButton disabled={busy} onClick={() => onDismiss(idea)}>
