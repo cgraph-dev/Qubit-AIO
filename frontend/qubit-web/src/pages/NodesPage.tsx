@@ -22,9 +22,11 @@
  * ONLY when a control is passed — a control-free row never renders an empty
  * wrapper.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
+import { ConfirmRequiredError } from "@/lib/api";
+import { useModalBehavior } from "@/hooks/useModalBehavior";
 
 import { Button, Input, emitFx } from "@/sakuga/ui";
 
@@ -40,6 +42,7 @@ import {
   revokeNode,
   type ConfirmPrompt,
   type NodeDetail,
+  type NodeMutationResponse,
   type NodeRow,
 } from "@/lib/ocFamilyAgentsApi";
 import { refusalOrError } from "@/lib/policy-refusal";
@@ -71,9 +74,12 @@ export default function NodesPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  const detailRequest = useRef(0);
+  const describedNode = useRef<string | null>(null);
+  const cancelledOpener = useRef<HTMLElement | null>(null);
 
-  const [enrollId, setEnrollId] = useState("");
-  const [enrollLabel, setEnrollLabel] = useState("");
+  const [enrollName, setEnrollName] = useState("");
+  const [enrollEndpoint, setEnrollEndpoint] = useState("");
   const [dispatchTask, setDispatchTask] = useState("");
   const [renameName, setRenameName] = useState("");
 
@@ -106,16 +112,41 @@ export default function NodesPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (busy === null && cancelledOpener.current) {
+      cancelledOpener.current.focus();
+      cancelledOpener.current = null;
+    }
+  }, [busy]);
+
   const mutate = useCallback(
-    async (label: string, key: string, fn: (confirm: ConfirmPrompt) => Promise<unknown>) => {
+    async (label: string, key: string, fn: (confirm: ConfirmPrompt) => Promise<NodeMutationResponse>) => {
+      const opener = document.activeElement;
       setBusy(key);
       setNotice(null);
       try {
-        await fn(confirmPrompt);
+        const result = await fn(confirmPrompt);
+        if (result.ok === false || (result.ok !== true && result.state !== "OK")) {
+          setNotice(result.detail || `${label} failed.`);
+          emitFx("error");
+          return;
+        }
+        if (result.removed && describedNode.current === result.removed) {
+          ++detailRequest.current;
+          describedNode.current = null;
+          setSelectedId(null);
+        }
         setNotice(`${label} completed.`);
         emitFx(/revoke|remove/i.test(label) ? "warning" : "success");
         load();
       } catch (err: unknown) {
+        if (err instanceof ConfirmRequiredError) {
+          if (opener instanceof HTMLElement) cancelledOpener.current = opener;
+          if (key === "enroll" || key.startsWith("remove:")) {
+            setNotice(`${label} cancelled.`);
+            return;
+          }
+        }
         setNotice(refusalOrError(err, `${label} failed.`));
         emitFx("error");
       } finally {
@@ -126,28 +157,39 @@ export default function NodesPage() {
   );
 
   const describe = useCallback((nodeId: string) => {
+    const request = ++detailRequest.current;
+    describedNode.current = nodeId;
     setSelectedId(nodeId);
     setDetail(null);
     setDetailError(null);
     setCapabilities(null);
     describeNode(nodeId)
-      .then((res) => setDetail(res.node))
+      .then((res) => {
+        if (request === detailRequest.current) {
+          if (res.node) setDetail(res.node);
+          else setDetailError("The node is no longer available.");
+        }
+      })
       .catch((err: unknown) => {
+        if (request !== detailRequest.current) return;
         setDetailError(refusalOrError(err, "Node describe failed."));
         emitFx("error");
       });
   }, []);
 
   const refreshCapabilities = useCallback((nodeId: string) => {
+    const request = detailRequest.current;
     setBusy(`caps:${nodeId}`);
     setNotice(null);
     refreshNodeCapabilities(nodeId)
       .then((res) => {
+        if (request !== detailRequest.current) return;
         setCapabilities(res.capabilities ?? []);
         emitFx("success");
       })
       .catch((err: unknown) => {
-        setNotice(refusalOrError(err, "Capability refresh failed."));
+        if (request !== detailRequest.current) return;
+        setNotice(refusalOrError(err, err instanceof Error ? err.message : "Capability refresh failed."));
         emitFx("error");
       })
       .finally(() => setBusy(null));
@@ -161,6 +203,12 @@ export default function NodesPage() {
     },
     [pendingConfirm],
   );
+  const cancelConfirm = useCallback(() => settleConfirm(false), [settleConfirm]);
+  const confirmRef = useModalBehavior({
+    open: pendingConfirm !== null,
+    onClose: cancelConfirm,
+    initialFocusSelector: '[aria-label="Cancel"]',
+  });
 
   const manageReason = (n: NodeRow) =>
     n.manage_reason ?? "This node cannot be managed from the dashboard.";
@@ -196,31 +244,30 @@ export default function NodesPage() {
         <SettingsSection
           ariaLabel="Enroll node form"
           title="Add a node"
-          description="Enroll a new node by id; enrollment is confirm-gated."
+          description="Enroll a node with a name and its HTTP or HTTPS endpoint."
         >
           <SettingsRow
             stacked
             title="Enroll node"
-            description="Add a node by id with an optional label."
             control={
               <>
                 <div className="qsk-field">
                   <Input
                     type="text"
-                    value={enrollId}
-                    onChange={(value) => setEnrollId(value)}
-                    placeholder="node id"
-                    label="Enroll node id"
+                    value={enrollName}
+                    onChange={setEnrollName}
+                    placeholder="node name"
+                    label="Node name"
                     className="settings-input"
                   />
                 </div>
                 <div className="qsk-field">
                   <Input
                     type="text"
-                    value={enrollLabel}
-                    onChange={(value) => setEnrollLabel(value)}
-                    placeholder="label (optional)"
-                    label="Enroll node label"
+                    value={enrollEndpoint}
+                    onChange={setEnrollEndpoint}
+                    placeholder="https://node.example"
+                    label="Node endpoint"
                     className="settings-input"
                   />
                 </div>
@@ -230,12 +277,12 @@ export default function NodesPage() {
                   onClick={() =>
                     mutate("Enroll", "enroll", (confirm) =>
                       enrollNode(
-                        { node_id: enrollId.trim(), label: enrollLabel.trim() || undefined },
+                        { name: enrollName.trim(), endpoint: enrollEndpoint.trim() },
                         confirm,
                       ),
                     )
                   }
-                  disabled={busy === "enroll" || !enrollId.trim()}
+                  disabled={busy !== null || !enrollName.trim() || !enrollEndpoint.trim()}
                   aria-label="Enroll node"
                 >
                   {busy === "enroll" ? <Spinner /> : "enroll"}
@@ -293,7 +340,7 @@ export default function NodesPage() {
                       </Button>
                       {n.manageable ? (
                         <>
-                          <Button variant="secondary"
+                          {n.state?.toLowerCase() === "pending" ? <Button variant="secondary"
                             type="button"
                             className="btn btn--ghost btn--sm"
                             onClick={() =>
@@ -301,11 +348,11 @@ export default function NodesPage() {
                                 approveNode(n.id, confirm),
                               )
                             }
-                            disabled={busy === `approve:${n.id}`}
+                            disabled={busy !== null}
                             aria-label={`Approve node ${n.id}`}
                           >
                             {busy === `approve:${n.id}` ? <Spinner /> : "approve"}
-                          </Button>
+                          </Button> : null}
                           <Button variant="secondary"
                             type="button"
                             className="btn btn--ghost btn--sm"
@@ -314,7 +361,7 @@ export default function NodesPage() {
                                 revokeNode(n.id, confirm),
                               )
                             }
-                            disabled={busy === `revoke:${n.id}`}
+                            disabled={busy !== null}
                             aria-label={`Revoke node ${n.id}`}
                           >
                             {busy === `revoke:${n.id}` ? <Spinner /> : "revoke"}
@@ -327,7 +374,7 @@ export default function NodesPage() {
                                 removeNode(n.id, confirm),
                               )
                             }
-                            disabled={busy === `remove:${n.id}`}
+                            disabled={busy !== null}
                             aria-label={`Remove node ${n.id}`}
                           >
                             {busy === `remove:${n.id}` ? <Spinner /> : "remove"}
@@ -386,7 +433,7 @@ export default function NodesPage() {
                   type="button"
                   className="btn btn--ghost btn--sm"
                   onClick={() => refreshCapabilities(selectedId)}
-                  disabled={busy === `caps:${selectedId}`}
+                  disabled={busy !== null}
                   aria-label={`Refresh capabilities for ${selectedId}`}
                 >
                   {busy === `caps:${selectedId}` ? <Spinner /> : "refresh capabilities"}
@@ -429,7 +476,7 @@ export default function NodesPage() {
                         dispatchNode({ node_id: selectedId, task: dispatchTask.trim() }, confirm),
                       )
                     }
-                    disabled={busy === `dispatch:${selectedId}` || !dispatchTask.trim()}
+                    disabled={busy !== null || !dispatchTask.trim()}
                     aria-label={`Dispatch to ${selectedId}`}
                   >
                     {busy === `dispatch:${selectedId}` ? <Spinner /> : "dispatch"}
@@ -462,7 +509,7 @@ export default function NodesPage() {
                         renameNode({ node_id: selectedId, name: renameName.trim() }, confirm),
                       )
                     }
-                    disabled={busy === `rename:${selectedId}` || !renameName.trim()}
+                    disabled={busy !== null || !renameName.trim()}
                     aria-label={`Rename node ${selectedId}`}
                   >
                     {busy === `rename:${selectedId}` ? <Spinner /> : "rename"}
@@ -488,7 +535,9 @@ export default function NodesPage() {
 
         {pendingConfirm ? (
           <div
+            ref={confirmRef}
             role="dialog"
+            tabIndex={-1}
             aria-modal="true"
             aria-label="Confirm node action"
             className="settings-group"
@@ -503,14 +552,16 @@ export default function NodesPage() {
                     className="btn btn--ghost btn--sm"
                     onClick={() => settleConfirm(true)}
                     aria-label="Confirm"
+                    tabIndex={0}
                   >
                     Confirm
                   </Button>
                   <Button variant="secondary"
                     type="button"
                     className="btn btn--ghost btn--sm"
-                    onClick={() => settleConfirm(false)}
+                    onClick={cancelConfirm}
                     aria-label="Cancel"
+                    tabIndex={0}
                   >
                     Cancel
                   </Button>

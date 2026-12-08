@@ -576,7 +576,11 @@ def _sys_migrations_memory_apply(cfg: Any,
 def _sys_node_list(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
     from ... import node_host as NH
 
-    return NH.list_nodes(cfg)
+    result = NH.list_nodes(cfg)
+    return {**result, "nodes": [
+        {**node, "manageable": node.get("state") == "ENROLLED"}
+        for node in result["nodes"]
+    ]}
 
 
 def _sys_node_describe(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
