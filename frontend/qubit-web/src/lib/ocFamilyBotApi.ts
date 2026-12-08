@@ -941,17 +941,7 @@ export async function setBotWatch(
   input: { title: string; url?: string; condition?: string; value?: string; intervalMinutes?: number },
   confirm?: ConfirmPrompt,
 ): Promise<unknown> {
-  return mutate(
-    "watches-set",
-    {
-      title: input.title,
-      url: input.url ?? undefined,
-      condition: input.condition ?? undefined,
-      value: input.value ?? undefined,
-      intervalMinutes: input.intervalMinutes ?? undefined,
-    },
-    confirm,
-  );
+  return runMutationWithConfirm(() => post("watches-set", { ...input }), confirm, true);
 }
 
 /** Read the durable alert inbox (read-only; alerts link to their task). */

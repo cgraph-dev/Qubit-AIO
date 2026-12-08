@@ -1692,13 +1692,13 @@ export const api = {
       confirm,
       true,
     ),
-  pauseCronJob: (id: string, profile = "default") =>
+  pauseCronJob: (id: string, profile = "default", confirm?: (detail: string) => boolean | Promise<boolean>) =>
     runMutationWithConfirm(() =>
       fetchJSON<CronJob>(
         `/api/cron/jobs/${encodeURIComponent(id)}/pause?profile=${encodeURIComponent(profile)}`,
         { method: "POST" },
       ),
-      undefined,
+      confirm,
       true,
     ),
   updateCronJob: (
@@ -1721,13 +1721,13 @@ export const api = {
       confirm,
       true,
     ),
-  resumeCronJob: (id: string, profile = "default") =>
+  resumeCronJob: (id: string, profile = "default", confirm?: (detail: string) => boolean | Promise<boolean>) =>
     runMutationWithConfirm(() =>
       fetchJSON<CronJob>(
         `/api/cron/jobs/${encodeURIComponent(id)}/resume?profile=${encodeURIComponent(profile)}`,
         { method: "POST" },
       ),
-      undefined,
+      confirm,
       true,
     ),
   triggerCronJob: (id: string, profile = "default") =>

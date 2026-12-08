@@ -8,7 +8,7 @@ transport or a store:
 
 - ``bot.tasks_launch`` / ``bot.ideas_accept`` -> ``orchestrator.launch_task``
   (the durable delegated worker headless path voice dispatch uses).
-- ``bot.watches_set`` -> ``schedules.create_job`` (the canonical cron store
+- ``bot.watches_set`` -> ``cron_bridge.create`` (the canonical cron store
   the Schedules pages and voice read; alerts surface through ``cron.runs``,
   which ``bot/alerts-list`` already reads).
 - ``harness.task_submit`` -> ``sessions.create`` + ``conversations.turn``
@@ -191,14 +191,14 @@ def _gw_bot_ideas_accept(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
 
 def _gw_bot_watches_set(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
     """Record a recurring watch as a canonical cron schedule."""
-    from . import schedules as SCH
+    from . import cron_bridge as CB
 
     title = str(params.get("title", "") or "").strip()
-    if not title:
+    if not title or len(title) > 160:
         raise _gateway_error("BOT_WATCH_BAD_PARAMS",
-                             "watches-set needs a title")
+                             "watches-set needs a title (1..160 chars)")
     try:
-        interval = int(params.get("intervalMinutes", 0) or 0)
+        interval = int(str(params.get("intervalMinutes", "")))
     except (TypeError, ValueError):
         interval = 0
     if interval < 1 or interval > 7 * 24 * 60:
@@ -209,18 +209,18 @@ def _gw_bot_watches_set(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
     url = str(params.get("url", "") or "").strip()
     condition = str(params.get("condition", "") or "").strip()
     value = str(params.get("value", "") or "").strip()
-    task_text = "Watch %s: %s%s" % (
+    task_text = "Page watch: %s: %s%s" % (
         url or title,
         condition or "check for changes",
         f" (alert when: {value})" if value else "")
-    job = SCH.create(cfg, title, task_text, f"every {interval} minutes",
-                     requested_by=str(params.get("requested_by", "")
-                                      or "dashboard:user"),
-                     confirmed=True)
-    if isinstance(job, dict):
-        job["watch"] = {"url": url, "condition": condition, "value": value,
-                        "intervalMinutes": interval}
-    return job if isinstance(job, dict) else {"result": job}
+    profile = str(params.get("profile") or "default").strip() or "default"
+    with CB.profile_scope(cfg, profile):
+        job = CB.create(cfg, name=title, prompt=task_text, schedule=f"every {interval}m")
+    return {"state": "OK", "job": job, "watch": {
+        "url": url, "condition": condition, "value": value,
+        "intervalMinutes": interval,
+    }}
+
 
 
 def _gw_harness_task_submit(cfg: Any, params: Dict[str, Any]
