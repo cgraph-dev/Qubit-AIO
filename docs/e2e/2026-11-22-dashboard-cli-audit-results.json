@@ -1,4 +1,27 @@
 {
+  "dashboard_agent_cards_goals_watches_notifications_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": [
+      "a707db323",
+      "b95a8d68d"
+    ],
+    "baseline": "The watch create handler wrote a SQLite schedule but the browser listed the native Scheduler store and presented unrelated jobs as watches. Notifications read only legacy schedule receipts.",
+    "browser": "Chromium at 390 CSS pixels drove /agent-cards using an isolated production bundle and real goal, approval, Scheduler and receipt handlers.",
+    "goals": "A stored goal rendered the description returned by an independent goals API read. A regular Scheduler job was excluded from Page watches. A fractional interval was rejected in the form.",
+    "watch_controls": "Escape cancelled exact approvals for creation, pause and removal. Creation preserved the draft on decline, then persisted the watch in the native cron store. Pause, resume, queue-check and removal agreed with direct cron reads and jobs.json. The unrelated job stayed enabled.",
+    "notifications": "An injected HTTP 503 showed an actionable error with no empty-state claim. Refresh recovered to real ledger reads. With an empty ledger it showed the empty state. With retained and native receipts it showed both in order; independent requests selected each job.",
+    "fixture_scope": "A disposable default profile with a seeded goal and Scheduler job. The watch was queued without executing a network check. Native and legacy receipt fixtures were written locally without running an agent. Older watch schedules were not migrated from SQLite.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/AgentCardsPage.test.tsx",
+      "frontend_passed": 9,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest -q tests/test_qubit_family_bridge9u.py tests/test_cron_banner_settle9u.py -k 'test_bot_inbox_console_rows_live or test_bot_harness_wired_rows_live or test_bot_idea_accept_uses_saved_prompt_and_partial_edits or cron_profile_scope_and_exact_approval_replay'",
+      "backend_passed": 4,
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_agent_cards_ideas_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
