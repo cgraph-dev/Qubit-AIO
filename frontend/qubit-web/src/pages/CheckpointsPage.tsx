@@ -8,6 +8,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useModalBehavior } from "@/hooks/useModalBehavior";
 import {
   createCheckpoint,
   listCheckpointJournal,
@@ -44,6 +45,14 @@ export default function CheckpointsPage() {
   const [resultText, setResultText] = useState("");
   const [errorText, setErrorText] = useState("");
   const journalRead = useRef(0);
+  const cancelPending = useCallback(() => {
+    if (!busy) setPending(null);
+  }, [busy]);
+  const confirmRef = useModalBehavior({
+    open: pending !== null,
+    onClose: cancelPending,
+    initialFocusSelector: '[aria-label="cancel-staged-op"]',
+  });
 
   const refresh = useCallback(async () => {
     const request = ++journalRead.current;
@@ -293,8 +302,8 @@ export default function CheckpointsPage() {
         <div className="settings-section__copy">
           <h2 className="settings-section__heading">Prune journal</h2>
           <p className="settings-section__desc">
-            Delete the rollback checkpoint shadow store? Existing rollback
-            points will be lost.
+            Permanently remove expired rollback checkpoints and checkpoints
+            for missing workspaces.
           </p>
         </div>
         <div className="settings-group">
@@ -318,7 +327,7 @@ export default function CheckpointsPage() {
                 onClick={() =>
                   setPending({
                     title: "Prune checkpoints",
-                    detail: "Delete the rollback checkpoint shadow store?",
+                    detail: "Permanently remove expired checkpoints and checkpoints for missing workspaces?",
                     run: () => pruneCheckpointJournal(() => true),
                   })
                 }
@@ -369,7 +378,9 @@ export default function CheckpointsPage() {
 
       {pending && (
         <div
+          ref={confirmRef}
           role="dialog"
+          tabIndex={-1}
           aria-modal="true"
           aria-label="staged-op-confirm"
           className="fixed inset-0 flex items-center justify-center bg-black/40"
@@ -381,6 +392,7 @@ export default function CheckpointsPage() {
               <Button variant="secondary"
                 type="button"
                 aria-label="confirm-staged-op"
+                tabIndex={0}
                 disabled={busy}
                 title={busy ? "The operation is already running." : undefined}
                 className="btn btn--sm"
@@ -391,8 +403,10 @@ export default function CheckpointsPage() {
               <Button variant="secondary"
                 type="button"
                 aria-label="cancel-staged-op"
+                tabIndex={0}
+                disabled={busy}
                 className="btn btn--sm btn--ghost"
-                onClick={() => setPending(null)}
+                onClick={cancelPending}
               >
                 Cancel
               </Button>
