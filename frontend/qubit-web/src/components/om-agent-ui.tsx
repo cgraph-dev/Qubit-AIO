@@ -1498,7 +1498,7 @@ export function GoalsScreen() {
             ) : null}
           </OmCard>
         ))}
-        {!loading && !goals.length ? (
+        {!loading && !error && !goals.length ? (
           <p className="py-[10px] text-[13px] text-muted-foreground">
             Big plans start with one small step. No goals are recorded yet.
           </p>
@@ -1542,11 +1542,16 @@ export function NotificationsSheet({ onClose }: { onClose?: () => void }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <p className="text-[15px] font-semibold">Notifications</p>
-        {onClose ? (
-          <OmButton small icon={X} onClick={onClose}>
-            Close
+        <div className="flex items-center gap-2">
+          <OmButton small icon={RefreshCw} onClick={load} disabled={loading}>
+            Refresh
           </OmButton>
-        ) : null}
+          {onClose ? (
+            <OmButton small icon={X} onClick={onClose}>
+              Close
+            </OmButton>
+          ) : null}
+        </div>
       </div>
       <OmErrorNotice error={error} />
       {loading ? <Spinner /> : null}
@@ -1565,7 +1570,7 @@ export function NotificationsSheet({ onClose }: { onClose?: () => void }) {
           ) : null}
         </OmCard>
       ))}
-      {!loading && !runs.length ? (
+      {!loading && !error && !runs.length ? (
         <div className="flex flex-col items-center gap-[13px] py-10 text-center">
           <OmIconBox size={55}>
             <Bell size={24} />
@@ -1582,24 +1587,15 @@ export function NotificationsSheet({ onClose }: { onClose?: () => void }) {
   );
 }
 
-/**
- * Upstream `MonitorCard`, backed by the REAL watches backend.
- *
- * The existing bridge row `bot.watches-set`
- * (``family_bot_harness._gw_bot_watches_set`` -> ``schedules.create_job``, the
- * canonical cron store) creates a watch; the existing schedule list
- * (``GET /api/cron/jobs``) lists them and the existing per-job controls
- * (``POST /api/cron/jobs/:id/pause|resume|delete``) pause/enable/stop them.
- * No new store, route or gateway is added — this only calls what the bridge
- * already serves. Upstream's field semantics are kept where they apply:
- * title 1..160, ``intervalMinutes`` 1..10080, and an http(s) URL.
- */
+// Watches share the Scheduler's store and use the owning profile on every action.
 function PageWatches() {
   const [watches, setWatches] = useState<CronJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [confirmDetail, setConfirmDetail] = useState("");
+  const latestRead = useRef(0);
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [intervalMinutes, setIntervalMinutes] = useState("15");
@@ -1607,13 +1603,22 @@ function PageWatches() {
   const confirmResolverRef = useRef<((ok: boolean) => void) | null>(null);
 
   const load = useCallback(() => {
+    const request = ++latestRead.current;
     setLoading(true);
     setError("");
     api
       .getCronJobs()
-      .then((jobs) => setWatches(asArray(jobs) as CronJob[]))
-      .catch((e) => setError(refusalOrError(e, "Watches failed to load.")))
-      .finally(() => setLoading(false));
+      .then((jobs) => {
+        if (request === latestRead.current) {
+          setWatches(jobs.filter((job) => job.prompt?.startsWith("Page watch: ")));
+        }
+      })
+      .catch((e) => {
+        if (request === latestRead.current) setError(refusalOrError(e, "Watches failed to load."));
+      })
+      .finally(() => {
+        if (request === latestRead.current) setLoading(false);
+      });
   }, []);
 
   useEffect(() => {
@@ -1623,7 +1628,7 @@ function PageWatches() {
   const askConfirm = useCallback((detail: string) => {
     return new Promise<boolean>((resolve) => {
       confirmResolverRef.current = resolve;
-      setNotice(detail);
+      setConfirmDetail(detail);
       setConfirmOpen(true);
     });
   }, []);
@@ -1638,8 +1643,12 @@ function PageWatches() {
   const submit = useCallback(async () => {
     const cleanTitle = title.trim();
     if (busy || !cleanTitle) return;
-    const interval = Number.parseInt(intervalMinutes, 10);
-    if (!Number.isFinite(interval) || interval < 1 || interval > 10080) {
+    if (cleanTitle.length > 160) {
+      setError("Watch title must be 160 characters or fewer.");
+      return;
+    }
+    const interval = Number(intervalMinutes);
+    if (!Number.isInteger(interval) || interval < 1 || interval > 10080) {
       setError("Interval must be between 1 and 10080 minutes.");
       return;
     }
@@ -1650,6 +1659,7 @@ function PageWatches() {
     }
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       await setBotWatch(
         { title: cleanTitle, url: cleanUrl || undefined, intervalMinutes: interval },
@@ -1658,27 +1668,34 @@ function PageWatches() {
       setTitle("");
       setUrl("");
       setIntervalMinutes("15");
-      setNotice("");
+      setNotice("Watch saved.");
       load();
     } catch (e) {
-      setError(refusalOrError(e, "Watch save failed."));
+      if (e instanceof ConfirmRequiredError) setNotice("Watch creation cancelled.");
+      else setError(refusalOrError(e, "Watch save failed."));
     } finally {
       setBusy(false);
     }
   }, [askConfirm, busy, intervalMinutes, load, title, url]);
 
   const control = useCallback(
-    async (job: CronJob, action: "pause" | "enable" | "stop") => {
+    async (job: CronJob, action: "pause" | "resume" | "stop" | "check") => {
       if (busy) return;
       setBusy(true);
       setError("");
+      setNotice("");
+      const profile = job.profile || job.profile_name || "default";
+      const confirm = (detail: string) => askConfirm(`${job.name || job.id} (${profile}). ${detail}`);
       try {
-        if (action === "pause") await api.pauseCronJob(job.id);
-        else if (action === "enable") await api.resumeCronJob(job.id);
-        else await api.deleteCronJob(job.id, undefined, (detail) => askConfirm(detail));
+        if (action === "pause") await api.pauseCronJob(job.id, profile, confirm);
+        else if (action === "resume") await api.resumeCronJob(job.id, profile, confirm);
+        else if (action === "check") await api.triggerCronJob(job.id, profile);
+        else await api.deleteCronJob(job.id, profile, confirm);
+        if (action === "check") setNotice("Check queued.");
         load();
       } catch (e) {
-        setError(refusalOrError(e, "Watch control failed."));
+        if (e instanceof ConfirmRequiredError) setNotice("Watch change cancelled.");
+        else setError(refusalOrError(e, "Watch control failed."));
       } finally {
         setBusy(false);
       }
@@ -1693,11 +1710,10 @@ function PageWatches() {
         <OmChip tone="green">live</OmChip>
       </div>
       <p className="text-[13px] text-muted-foreground">
-        Watches poll a public page and alert on change. They are stored as
-        schedules in the canonical cron store, so the Scheduler page shows the
-        same list.
+        Watches schedule recurring checks. You can also manage their schedules in Scheduler.
       </p>
       <OmErrorNotice error={error} />
+      {notice ? <p role="status" className="text-[13px]">{notice}</p> : null}
       <div className="flex flex-col gap-2">
         <OmField label="Title" value={title} onChange={setTitle} placeholder="Watch name" />
         <OmField label="URL" value={url} onChange={setUrl} placeholder="https://example.com/pricing" />
@@ -1709,11 +1725,11 @@ function PageWatches() {
           ariaLabel="Check interval in minutes"
         />
         <div className="flex flex-wrap items-center gap-2">
-          <OmButton small primary busy={busy} onClick={() => void submit()}>
+          <OmButton small primary busy={busy} disabled={busy || loading} onClick={() => void submit()}>
             Create watch
           </OmButton>
-          <OmButton small busy={loading} onClick={load}>
-            Refresh
+          <OmButton small busy={loading} disabled={busy || loading} onClick={load}>
+            Refresh watches
           </OmButton>
         </div>
       </div>
@@ -1721,9 +1737,9 @@ function PageWatches() {
       {!loading && watches.length ? (
         <div className="flex flex-col gap-2">
           {watches.map((job) => (
-            <div key={job.id} className="flex flex-col gap-2 border border-border/60 p-3" style={{ borderRadius: 14 }}>
+            <div key={`${job.profile || job.profile_name || "default"}:${job.id}`} className="flex flex-col gap-2 border border-border/60 p-3" style={{ borderRadius: 14 }}>
               <div className="flex items-center justify-between gap-3">
-                <p className="min-w-0 flex-1 truncate text-[14px] font-semibold">{job.name}</p>
+                <p className="min-w-0 flex-1 truncate text-[14px] font-semibold">{job.name}{job.profile && job.profile !== "default" ? ` (${job.profile})` : ""}</p>
                 <OmChip tone={job.enabled ? "green" : "orange"}>
                   {job.enabled ? "active" : "paused"}
                 </OmChip>
@@ -1737,11 +1753,11 @@ function PageWatches() {
                     Pause
                   </OmButton>
                 ) : (
-                  <OmButton small icon={Play} disabled={busy} onClick={() => void control(job, "enable")}>
+                  <OmButton small icon={Play} disabled={busy} onClick={() => void control(job, "resume")}>
                     Resume
                   </OmButton>
                 )}
-                <OmButton small icon={RefreshCw} disabled={busy} onClick={() => void api.triggerCronJob(job.id).then(load).catch((e) => setError(refusalOrError(e, "Check now failed.")))}>
+                <OmButton small icon={RefreshCw} disabled={busy} onClick={() => void control(job, "check")}>
                   Check now
                 </OmButton>
                 <OmButton small danger disabled={busy} onClick={() => void control(job, "stop")}>
@@ -1752,7 +1768,7 @@ function PageWatches() {
           ))}
         </div>
       ) : null}
-      {!loading && !watches.length ? (
+      {!loading && !error && !watches.length ? (
         <p className="text-[13px] text-muted-foreground">
           No watches yet. Create one above to start tracking a page.
         </p>
@@ -1762,7 +1778,7 @@ function PageWatches() {
         onCancel={() => settleConfirm(false)}
         onConfirm={() => settleConfirm(true)}
         title="Confirm watch change"
-        description={notice || "The backend staged this change for confirmation."}
+        description={confirmDetail || "The backend staged this change for confirmation."}
       />
     </OmCard>
   );
