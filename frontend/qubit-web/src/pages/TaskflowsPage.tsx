@@ -21,6 +21,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useModalBehavior } from "@/hooks/useModalBehavior";
 import {
   DISABLED_FLOW_ACTIONS,
   HOOK_CATALOG,
@@ -151,6 +152,14 @@ export default function TaskflowsPage() {
   const [resultText, setResultText] = useState("");
   const [errorText, setErrorText] = useState("");
   const refreshVersion = useRef(0);
+  const cancelPending = useCallback(() => {
+    if (!busy) setPending(null);
+  }, [busy]);
+  const confirmRef = useModalBehavior({
+    open: pending !== null,
+    onClose: cancelPending,
+    initialFocusSelector: '[aria-label="cancel-staged-op"]',
+  });
 
   const refresh = useCallback(async () => {
     const version = ++refreshVersion.current;
@@ -484,7 +493,9 @@ export default function TaskflowsPage() {
 
       {pending && (
         <div
+          ref={confirmRef}
           role="dialog"
+          tabIndex={-1}
           aria-modal="true"
           aria-label="staged-op-confirm"
           className="fixed inset-0 z-[100] flex items-center justify-center bg-background/85 p-4"
@@ -493,10 +504,10 @@ export default function TaskflowsPage() {
             <h2 className="text-sm font-semibold">{pending.title}</h2>
             <p className="mt-1 text-sm">{pending.detail}</p>
             <div className="mt-3 flex gap-2">
-              <Button aria-label="confirm-staged-op" disabled={busy} onClick={() => void settle(pending)}>
+              <Button aria-label="confirm-staged-op" tabIndex={0} disabled={busy} onClick={() => void settle(pending)}>
                 Confirm
               </Button>
-              <Button variant="secondary" aria-label="cancel-staged-op" disabled={busy} onClick={() => setPending(null)}>
+              <Button variant="secondary" aria-label="cancel-staged-op" tabIndex={0} disabled={busy} onClick={cancelPending}>
                 Cancel
               </Button>
             </div>
