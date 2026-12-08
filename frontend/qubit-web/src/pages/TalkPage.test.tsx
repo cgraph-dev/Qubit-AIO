@@ -118,7 +118,7 @@ function text(): string {
 
 function clickByLabel(label: string) {
   const el = container!.querySelector(
-    `[aria-label="${label}"]`,
+    `button[aria-label="${label}"], sakuga-button[aria-label="${label}"]`,
   ) as HTMLElement | null;
   expect(el, `control ${label}`).not.toBeNull();
   act(() => {
@@ -145,6 +145,20 @@ describe("TalkPage", () => {
     expect(talkMocks.getVoicewake).toHaveBeenCalled();
     expect(text()).toContain("local-stt-tts");
     expect(text()).toContain("speech-out-default");
+  });
+
+  it("keeps the newer mode after a delayed response", async () => {
+    let resolveOlder!: (value: { state: string; effectiveMode: string }) => void;
+    talkMocks.getTalkMode.mockReturnValueOnce(new Promise((resolve) => {
+      resolveOlder = resolve;
+    }));
+    renderPage();
+    await flush();
+    clickByLabel("Read talk mode");
+    await flush();
+    await act(async () => resolveOlder({ state: "OK", effectiveMode: "stale-mode" }));
+    expect(text()).toContain("Mode local-stt-tts");
+    expect(text()).not.toContain("stale-mode");
   });
 
   it("renders the realtime session/client rows disabled with reasons", async () => {
@@ -196,6 +210,45 @@ describe("TalkPage", () => {
     const [input] = talkMocks.steerTalkClient.mock.calls[0];
     expect(input).toMatchObject({ sessionKey: "sess-1", text: "hold that thought" });
     expect(text()).toContain("talk.client.steer settled");
+  });
+
+  it("reports a refused write without reporting success", async () => {
+    talkMocks.steerTalkClient.mockResolvedValue({
+      state: "UNAVAILABLE", detail: "The session could not be updated.",
+    });
+    renderPage();
+    await flush();
+    await setInput("Session key", "sess-1");
+    await setInput("Steer text", "hold that thought");
+    await flush();
+    clickByLabel("Send talk steer");
+    await flush();
+    expect(text()).toContain("The session could not be updated.");
+    expect(text()).not.toContain("talk.client.steer settled");
+  });
+
+  it("rejects tool arguments that are valid JSON but not an object", async () => {
+    renderPage();
+    await flush();
+    await setInput("Tool name", "fixture-tool");
+    await setInput("Tool args JSON", "[]");
+    await flush();
+    clickByLabel("Run talk tool call");
+    await flush();
+    expect(text()).toContain("Tool args must be a JSON object.");
+    expect(talkMocks.callTalkTool).not.toHaveBeenCalled();
+  });
+
+  it("reports a speech response with no playable audio", async () => {
+    renderPage();
+    await flush();
+    await setInput("Speak text", "Hello");
+    await flush();
+    clickByLabel("Speak text");
+    await flush();
+    expect(text()).toContain("The speech backend returned no audio.");
+    expect(text()).not.toContain("talk.speak settled");
+    expect(container!.querySelector("audio")).toBeNull();
   });
 
   it("mirrors the upstream talk layout: status strip plus Talk options panel", async () => {
