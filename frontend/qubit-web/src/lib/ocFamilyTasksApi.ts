@@ -211,6 +211,7 @@ export function normalizeBackgroundTaskDetail(payload: unknown): BackgroundTaskD
   if (!payload || typeof payload !== "object") return null;
   const env = payload as Record<string, unknown>;
   const inner = (env.result ?? env) as Record<string, unknown>;
+  if (inner.code === "TASK_NOT_FOUND" || inner.state === "NOT_FOUND") return null;
   const row = (inner.task ?? inner) as Record<string, unknown>;
   if (!row || typeof row !== "object") return null;
   const task = normalizeBackgroundTask(row);
