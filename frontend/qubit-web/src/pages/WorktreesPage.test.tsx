@@ -106,6 +106,38 @@ describe("WorktreesPage", () => {
     expect(branches).toMatch("main");
   });
 
+  it.each(["result", "error"])("ignores an older worktree refresh %s", async (late) => {
+    const snapshot = (name: string) => ({
+      root: "/repo",
+      worktrees: [{ path: `/repo/${name}`, branch: name }],
+    });
+    const reads: { resolve: (value: ReturnType<typeof snapshot>) => void; reject: (error: Error) => void }[] = [];
+    apiMocks.fetchJSON.mockImplementation(async (url: string) => {
+      if (url === "/api/git/worktrees") {
+        return new Promise<ReturnType<typeof snapshot>>((resolve, reject) => reads.push({ resolve, reject }));
+      }
+      if (url === "/api/git/branches") return { branches: [{ name: `branch-${reads.length}` }] };
+      throw new Error(`unexpected GET: ${url}`);
+    });
+
+    await renderPage();
+    await act(async () => click("worktrees-refresh"));
+    expect(reads).toHaveLength(2);
+    await act(async () => reads[1].resolve(snapshot("latest")));
+    await act(async () => {
+      if (late === "result") reads[0].resolve(snapshot("stale"));
+      else reads[0].reject(new Error("superseded worktree request failed"));
+    });
+
+    const list = document.querySelector('[aria-label="worktree-list"]')?.textContent;
+    const branches = document.querySelector('[aria-label="worktree-branches"]')?.textContent;
+    expect(list).toContain("/repo/latest");
+    expect(list).not.toContain("/repo/stale");
+    expect(branches).toContain("branch-2");
+    expect(branches).not.toContain("branch-1");
+    expect(document.querySelector('[aria-label="op-error"]')).toBeNull();
+  });
+
   it("stages create behind confirm, then settles", async () => {
     apiMocks.fetchJSON.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === "/api/git/worktrees") {

@@ -112,6 +112,43 @@ describe("TaskflowsPage", () => {
     expect(apiMocks.fetchJSON.mock.calls.some((c) => String(c[0]) === "/api/cron/jobs")).toBe(true);
   });
 
+  it.each([
+    ["/api/cron/jobs", "result"],
+    ["/api/qubit/flows/hooks", "result"],
+    ["/api/qubit/flows/hooks", "error"],
+  ])("ignores a superseded %s %s", async (delayedRoute, late) => {
+    const jobs = (name: string) => [{ ...STANDING_JOB, name }];
+    const hooks = (enabled: boolean) => ({ hooks: [{ name: "session-memory", enabled }] });
+    let release!: () => void;
+    let reject!: (error: Error) => void;
+    const delayed = new Promise<void>((resolve, fail) => {
+      release = resolve;
+      reject = fail;
+    });
+    let calls = 0;
+    apiMocks.fetchJSON.mockImplementation(async (url: string) => {
+      const isDelayed = url === delayedRoute && ++calls === 1;
+      if (isDelayed) await delayed;
+      const name = isDelayed ? "stale" : "latest";
+      if (url === "/api/cron/jobs") return jobs(`${name}-job`);
+      if (url === "/api/qubit/flows/hooks") return hooks(!isDelayed);
+      throw new Error(`unexpected GET: ${url}`);
+    });
+
+    await renderPage();
+    expect(calls).toBe(1);
+    await act(async () => click("taskflows-refresh"));
+    await act(async () => {
+      if (late === "result") release();
+      else reject(new Error("superseded hook request failed"));
+    });
+
+    expect(document.querySelector('[aria-label="standing-orders"]')?.textContent).toContain("latest-job");
+    expect(document.querySelector('[aria-label="hook-state-session-memory"]')?.textContent).toBe("enabled");
+    expect(document.querySelector('[aria-label="op-error"]')).toBeNull();
+    expect(calls).toBe(2);
+  });
+
   it("states the durable-flows-only scope and links the task inbox", async () => {
     await renderPage();
     await waitFor(() => document.querySelector('[aria-label="taskflows-scope-notice"]') !== null);

@@ -21,7 +21,7 @@
  * A row with no control never renders an empty `.settings-row__control`.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useModalBehavior } from "@/hooks/useModalBehavior";
 import {
@@ -100,6 +100,7 @@ export default function WorktreesPage() {
   const [busy, setBusy] = useState(false);
   const [resultText, setResultText] = useState("");
   const [errorText, setErrorText] = useState("");
+  const refreshVersion = useRef(0);
   const cancelPending = useCallback(() => {
     if (!busy) setPending(null);
   }, [busy]);
@@ -110,14 +111,18 @@ export default function WorktreesPage() {
   });
 
   const refresh = useCallback(async () => {
+    const version = ++refreshVersion.current;
     setErrorText("");
     try {
       const [wt, br] = await Promise.all([listWorktrees(), listBranches()]);
+      if (version !== refreshVersion.current) return;
       setWorktrees(wt?.worktrees ?? []);
       setRepoRoot(wt?.root ?? "");
       setBranches(br?.branches ?? []);
     } catch (e) {
-      setErrorText(refusalOrError(e, "Could not load worktrees."));
+      if (version === refreshVersion.current) {
+        setErrorText(refusalOrError(e, "Could not load worktrees."));
+      }
     }
   }, []);
 
