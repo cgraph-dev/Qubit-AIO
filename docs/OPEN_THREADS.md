@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Agent Cards delegation (2026-12-08).** Delegation has browser and canonical transcript evidence in a disposable default profile. Live provider inference and named-profile delegation remain unverified. Item 13 remains open for other dashboard controls. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Agent Cards Apps and navigation (2026-12-08).** Desktop and narrow browser checks cover both shortcuts, search, panel history, keyboard focus and the roster retry. Mail and Calendar had no verified standalone destinations in this panel. The Computer and Files destination controls have independent scope. Item 13 remains open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Agent Cards Goals and Notifications (2026-12-08).** Goal reads, watch controls and receipt rendering have browser and independent-store evidence. The watch fixture queued a check. External execution and delivery remain unverified, and older SQLite watches have no automatic migration. Continue the item 13 control inventory. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)

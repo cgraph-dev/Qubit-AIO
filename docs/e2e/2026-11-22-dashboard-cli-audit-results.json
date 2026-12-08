@@ -1,4 +1,23 @@
 {
+  "dashboard_agent_cards_delegation_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "518926199",
+    "baseline": "The four delegation modes submitted the same prompt. The form used a browser confirmation and interpreted failed nested turns as successful delegation.",
+    "browser": "Chromium at 390 CSS pixels drove Agent Cards against an isolated production bundle and real delegation, approval and session-store handlers.",
+    "approval": "Plan and Document showed the instructions included in the proposed prompt. Escape cancelled the exact staged ID, kept the draft and started no turn. A changed prompt and a replay were refused. The exact approved request ran one turn.",
+    "read_back": "A failed turn displayed the fixture's failure and retained the draft and session link. A successful turn returned a reply and session link, cleared the draft, and agreed with independent transcript read-back.",
+    "fixture_scope": "A disposable default profile used the real session store and a deterministic chat transport replacement. Live provider inference and named-profile delegation were outside this pass.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/AgentCardsPage.test.tsx",
+      "frontend_passed": 9,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest -q tests/test_qubit_family_bridge9u.py -k 'bot_harness_wired_rows_live or harness_roster_catalog_task_rows_live or harness_starter'",
+      "backend_passed": 2,
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_agent_cards_apps_and_navigation_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
