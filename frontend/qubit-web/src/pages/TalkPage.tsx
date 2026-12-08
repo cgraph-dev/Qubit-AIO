@@ -21,7 +21,7 @@
  * READ-ONLY here (`voicewake.get`); this page performs zero writes to wake
  * state — the live-tuned wake chain is untouchable from here.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button, Input, SakugaLoading, emitFx } from "@/sakuga/ui";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
@@ -39,6 +39,7 @@ import {
   type TalkCatalogResponse,
   type TalkConfigResponse,
   type TalkModeResponse,
+  type TalkMutationResponse,
   type VoicewakeStatus,
 } from "@/lib/ocFamilyTalkApi";
 import { refusalOrError } from "@/lib/policy-refusal";
@@ -78,20 +79,26 @@ export default function TalkPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const talkRead = useRef(0);
+  const wakeRead = useRef(0);
 
   const load = useCallback(async () => {
+    const request = ++talkRead.current;
     setModeState("loading");
     setModeError(null);
     try {
       const res = await getTalkMode(requestedMode.trim() || undefined);
+      if (request !== talkRead.current) return;
       setMode(res);
       setModeState("ready");
     } catch (e) {
+      if (request !== talkRead.current) return;
       setModeError(errText(e, "Talk mode failed to load"));
       setModeState("error");
     }
     try {
       const [cat, cfg] = await Promise.all([getTalkCatalog(), getTalkConfig()]);
+      if (request !== talkRead.current) return;
       setCatalog(cat);
       setConfig(cfg);
     } catch {
@@ -100,13 +107,16 @@ export default function TalkPage() {
   }, [requestedMode]);
 
   const loadWake = useCallback(async () => {
+    const request = ++wakeRead.current;
     setWakeState("loading");
     setWakeError(null);
     try {
       const res = await getVoicewake();
+      if (request !== wakeRead.current) return;
       setWake(res);
       setWakeState("ready");
     } catch (e) {
+      if (request !== wakeRead.current) return;
       setWakeError(errText(e, "Wake status failed to load"));
       setWakeState("error");
     }
@@ -117,14 +127,18 @@ export default function TalkPage() {
     void loadWake();
   }, [load, loadWake]);
 
-  const runWrite = async (verb: string, fn: () => Promise<unknown>) => {
+  const runWrite = async (verb: string, fn: () => Promise<TalkMutationResponse>) => {
     setBusy(verb);
     setNotice(null);
     setError(null);
     try {
       const res = await fn();
-      const detail = (res as { detail?: unknown }).detail;
-      setNotice(`${verb} settled ✓${asText(detail) ? ` — ${asText(detail)}` : ""}`);
+      if (res.state !== "OK" || res.ok === false) {
+        setError(res.detail || `${verb} failed`);
+        emitFx("error");
+        return;
+      }
+      setNotice(`${verb} settled ✓${res.detail ? ` — ${res.detail}` : ""}`);
       emitFx("success");
     } catch (e) {
       setError(errText(e, `${verb} failed`));
@@ -155,13 +169,15 @@ export default function TalkPage() {
     );
 
   const handleToolCall = () => {
-    let args: Record<string, unknown> = {};
+    let args: Record<string, unknown>;
     try {
       const parsed: unknown = JSON.parse(toolArgs.trim() || "{}");
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        args = parsed as Record<string, unknown>;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new TypeError("Tool arguments are not an object");
       }
+      args = parsed as Record<string, unknown>;
     } catch {
+      setNotice(null);
       setError("Tool args must be a JSON object.");
       return;
     }
@@ -184,7 +200,12 @@ export default function TalkPage() {
     setSpeakUrl(null);
     try {
       const res = await speakTalk(speakText.trim(), CONFIRM_YES);
-      if (res.data_url) setSpeakUrl(res.data_url);
+      if (res.state !== "OK" || !res.data_url) {
+        setError(asText(res.detail) || "The speech backend returned no audio.");
+        emitFx("error");
+        return;
+      }
+      setSpeakUrl(res.data_url);
       setNotice(`talk.speak settled ✓${res.provider ? ` via ${res.provider}` : ""}`);
       emitFx("success");
     } catch (e) {
@@ -293,7 +314,7 @@ export default function TalkPage() {
           <div className="settings-row">
             <div className="settings-row__text">
               <div className="settings-row__title">Requested mode</div>
-              <p className="settings-row__desc">Optional override, applied on read.</p>
+              <p className="settings-row__desc">Optional mode to include in the status request.</p>
             </div>
             <div className="settings-row__control">
               <Input
