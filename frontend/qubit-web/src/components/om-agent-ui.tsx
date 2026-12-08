@@ -21,14 +21,13 @@
  * geometry is the upstream one and the palette is Qubit's dark theme.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import {
   Bell,
-  CalendarDays,
   FileText,
   Globe2,
   Lightbulb,
   ListChecks,
-  Mail,
   Pause,
   Play,
   RefreshCw,
@@ -89,12 +88,14 @@ import {
 export interface AgentUiContext {
   roster: AgentRosterRow[];
   rosterError: string;
+  rosterLoading: boolean;
   refreshRoster: () => Promise<void>;
 }
 
 export const EMPTY_AGENT_UI: AgentUiContext = {
   roster: [],
   rosterError: "",
+  rosterLoading: false,
   refreshRoster: async () => {},
 };
 
@@ -108,38 +109,29 @@ export function statusLabel(value: string): string {
 
 export function AgentStatus({
   context,
-  onOpenRun,
 }: {
   context: AgentUiContext;
   onOpenRun?: (runId: string) => void;
 }) {
   const worker = context.roster.find((row) => row.kind === "worker");
   const running = worker?.enabled === true && worker.state === "OK";
-  if (running && !context.rosterError) return null;
+  if (running && !context.rosterError && !context.rosterLoading) return null;
   return (
     <div className="flex flex-col gap-2">
+      {context.rosterLoading ? <p role="status" className="text-[13px]">Loading agent roster…</p> : null}
       <OmErrorNotice
-        error={
-          context.rosterError
-            ? `Agent updates unavailable. ${context.rosterError}`
-            : ""
-        }
+        error={context.rosterError ? `Agent roster unavailable. ${context.rosterError}` : ""}
       />
       {context.rosterError ? (
-        <OmButton
-          small
-          onClick={() => void context.refreshRoster().catch(() => {})}
-        >
-          Reconnect agent
+        <OmButton small onClick={() => void context.refreshRoster()}>
+          Retry roster
         </OmButton>
       ) : null}
-      {!context.roster.length && !context.rosterError ? <Spinner /> : null}
-      {context.roster.length && !running ? (
-        <p className="text-[11px] text-muted-foreground">
-          Worker is offline. Saved work will continue when it reconnects.
+      {worker && !context.rosterLoading && !context.rosterError ? (
+        <p className="text-[13px] text-muted-foreground">
+          {worker.enabled ? "Worker is unavailable." : "Worker is disabled."}
         </p>
       ) : null}
-      {onOpenRun && context.roster.length ? null : null}
     </div>
   );
 }
@@ -1788,50 +1780,31 @@ function PageWatches() {
 
 export function AppsScreen({ context }: { context: AgentUiContext }) {
   const [query, setQuery] = useState("");
+  const [search] = useSearchParams();
+  const profile = search.get("profile");
+  const profileQuery = profile ? `?${new URLSearchParams({ profile })}` : "";
+  const queryText = query.trim().toLowerCase();
   const shortcuts = [
-    { title: "Mail", detail: "Read messages and prepare replies", icon: Mail },
-    {
-      title: "Calendar",
-      detail: "Events and reviewed invitations",
-      icon: CalendarDays,
-    },
-    {
-      title: "Agent computer",
-      detail: "Persistent browser sessions",
-      icon: Globe2,
-    },
-    { title: "Files", detail: "PDFs, forms and filled copies", icon: FileText },
-  ];
+    { title: "Agent computer", detail: "Manage computer workspaces", icon: Globe2, to: "/computer" },
+    { title: "Files", detail: "Browse workspace files", icon: FileText, to: "/files" },
+  ].filter((item) => `${item.title} ${item.detail}`.toLowerCase().includes(queryText));
+
   return (
     <div className="flex flex-col gap-5">
-      <AgentStatus context={context} />
       <OmField
         label="Search apps"
         value={query}
         onChange={setQuery}
-        placeholder="Search connectors"
+        placeholder="Search apps"
       />
-      <p className="text-[15px] font-semibold">On your computer</p>
       <div className="flex flex-col">
-        {shortcuts
-          .filter((item) =>
-            `${item.title} ${item.detail}`
-              .toLowerCase()
-              .includes(query.toLowerCase()),
-          )
-          .map((item) => (
-            <OmLinkRow
-              key={item.title}
-              icon={item.icon}
-              title={item.title}
-              detail={item.detail}
-              disabled
-              disabledReason="Connector surfaces are owned by their own console pages."
-            />
-          ))}
+        {shortcuts.map((item) => (
+          <OmLinkRow key={item.to} {...item} to={item.to + profileQuery} />
+        ))}
+        {!shortcuts.length ? <p role="status" className="text-[13px]">No apps match your search.</p> : null}
       </div>
       <p className="text-[15px] font-semibold">Agent roster</p>
-      <OmErrorNotice error={context.rosterError} />
+      <AgentStatus context={context} />
       {context.roster.map((row) => (
         <OmCard key={row.id} className="flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -1847,7 +1820,7 @@ export function AppsScreen({ context }: { context: AgentUiContext }) {
           </OmChip>
         </OmCard>
       ))}
-      {!context.roster.length ? (
+      {!context.rosterLoading && !context.rosterError && !context.roster.length ? (
         <p className="text-[13px] text-muted-foreground">
           The harness reported no agents.
         </p>
@@ -1896,13 +1869,20 @@ export function useAgentSurface() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [rosterError, setRosterError] = useState("");
+  const [rosterLoading, setRosterLoading] = useState(true);
+  const rosterRequest = useRef(0);
 
   const refreshRoster = useCallback(async () => {
+    const request = ++rosterRequest.current;
+    setRosterLoading(true);
+    setRosterError("");
     try {
-      setRoster(await listAgentRoster());
-      setRosterError("");
+      const currentRoster = await listAgentRoster();
+      if (request === rosterRequest.current) setRoster(currentRoster);
     } catch (e) {
-      setRosterError(refusalOrError(e, "Agent roster failed."));
+      if (request === rosterRequest.current) setRosterError(refusalOrError(e, "Agent roster failed."));
+    } finally {
+      if (request === rosterRequest.current) setRosterLoading(false);
     }
   }, []);
 
@@ -1920,6 +1900,6 @@ export function useAgentSurface() {
     reload();
   }, [reload]);
 
-  const context: AgentUiContext = { roster, rosterError, refreshRoster };
+  const context: AgentUiContext = { roster, rosterError, rosterLoading, refreshRoster };
   return { tasks, context, loading, error, reload };
 }

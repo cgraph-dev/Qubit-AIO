@@ -13,11 +13,11 @@
  *   GET  /api/qubit/bot/cards-get?card=..   200/404 rich card by id
  *   GET  /api/qubit/harness/harnesses       200  agent roster
  *
- * Task mutation, delegation, monitor polling and notification inbox have no
- * Qubit backend and render as honest, stated gaps (complete cards, truthful
- * empty states — never a dead button, never a fabricated success).
+ * Delegation, idea actions and watch schedules use their backend approval and
+ * persistence handlers. Notifications show execution receipts.
  */
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
+import { useSearchParams } from "react-router";
 
 import {
   AgentActivityScreen,
@@ -43,7 +43,38 @@ const TABS: ReadonlyArray<{ id: CardTab; label: string }> = [
 ];
 
 export default function AgentCardsPage() {
-  const [tab, setTab] = useState<CardTab>("activity");
+  const [search, setSearch] = useSearchParams();
+  const tab = TABS.find((item) => item.id === search.get("panel"))?.id ?? "activity";
+  const setTab = (next: CardTab) => {
+    if (next === tab) return;
+    const updated = new URLSearchParams(search);
+    if (next === "activity") updated.delete("panel");
+    else updated.set("panel", next);
+    setSearch(updated);
+  };
+  const handleTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = TABS.findIndex((item) => item.id === tab);
+    let next;
+    switch (event.key) {
+      case "ArrowLeft":
+        next = (index - 1 + TABS.length) % TABS.length;
+        break;
+      case "ArrowRight":
+        next = (index + 1) % TABS.length;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = TABS.length - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+    setTab(TABS[next].id);
+  };
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const surface = useAgentSurface();
   const selected = surface.tasks.find((task) => task.id === selectedId);
@@ -64,28 +95,36 @@ export default function AgentCardsPage() {
           </div>
         </div>
         <div
-          className="settings-section__actions"
+          className="settings-section__actions min-w-0 flex-wrap"
           role="tablist"
           aria-label="Agent card panels"
+          onKeyDown={handleTabKey}
         >
           {TABS.map((item) => (
-            <Button
+            <button
               key={item.id}
+              id={`agent-cards-tab-${item.id}`}
               type="button"
               role="tab"
-              variant={tab === item.id ? "primary" : "secondary"}
+              tabIndex={tab === item.id ? 0 : -1}
               aria-selected={tab === item.id}
+              aria-controls="agent-cards-panel"
               aria-label={`Show ${item.label} panel`}
               onClick={() => setTab(item.id)}
               className={cn("btn btn--ghost btn--sm", tab === item.id && "active")}
             >
               {item.label}
-            </Button>
+            </button>
           ))}
         </div>
       </section>
 
-      <section aria-label="Agent card panel" className="settings-section">
+      <section
+        id="agent-cards-panel"
+        role="tabpanel"
+        aria-labelledby={`agent-cards-tab-${tab}`}
+        className="settings-section"
+      >
         {tab === "activity" ? (
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
             <div className="min-w-0 flex-1">
