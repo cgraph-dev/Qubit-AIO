@@ -127,6 +127,9 @@ export interface NodeMutationResponse {
   state?: string;
   detail?: string;
   removed?: string;
+  renamed?: boolean;
+  previousNodeId?: string;
+  node?: NodeDetail;
 }
 
 /** List enrolled nodes (nodes.list). */
@@ -259,6 +262,7 @@ export function renameNode(
         body: JSON.stringify(input),
       }),
     confirm,
+    true,
   );
 }
 

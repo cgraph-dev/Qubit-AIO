@@ -136,13 +136,22 @@ export default function NodesPage() {
           describedNode.current = null;
           setSelectedId(null);
         }
+        if (result.renamed && result.node && describedNode.current === result.previousNodeId) {
+          ++detailRequest.current;
+          describedNode.current = result.node.id;
+          setSelectedId(result.node.id);
+          setDetail(result.node);
+          setDetailError(null);
+          setCapabilities(null);
+          setRenameName("");
+        }
         setNotice(`${label} completed.`);
         emitFx(/revoke|remove/i.test(label) ? "warning" : "success");
         load();
       } catch (err: unknown) {
         if (err instanceof ConfirmRequiredError) {
           if (opener instanceof HTMLElement) cancelledOpener.current = opener;
-          if (key === "enroll" || key.startsWith("remove:")) {
+          if (key === "enroll" || key.startsWith("remove:") || key.startsWith("rename:")) {
             setNotice(`${label} cancelled.`);
             return;
           }
@@ -488,7 +497,7 @@ export default function NodesPage() {
             <SettingsRow
               stacked
               title="Rename"
-              description="Renaming a node may require re-enrollment before it accepts new work."
+              description="Renaming re-enrolls the node with a new ID and keeps its endpoint and capabilities."
               control={
                 <>
                   <div className="qsk-field">

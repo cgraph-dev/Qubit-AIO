@@ -1409,8 +1409,8 @@ PINNED_SURFACE_DISPOSITIONS: Dict[str, Dict[str, Any]] = {
         "status": "SAFE_EQUIVALENT",
         "code": "NODE_RENAME_LOCAL_REENROLL",
         "evidence": "voicebridge/gateway/qubit_handlers/talk_node.py",
-        "qubit_counterpart": "voicebridge.node_host.revoke + voicebridge.node_host.enroll",
-        "basis": "upstream renames a paired node label in place; Qubit's node host records a label only at enroll time and has no in-place rename primitive, so this confirmation-gated handler revokes and re-enrolls the same endpoint/capabilities under the new label (a new node id)",
+        "qubit_counterpart": "voicebridge.node_host.enroll",
+        "basis": "The confirmed action replaces the enrollment in one registry write. The replacement keeps the same endpoint and capabilities and gets a new node ID.",
     },
     "node.runnerInventory.update": {
         "status": "OPERATOR_ONLY",

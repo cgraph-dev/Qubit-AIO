@@ -34,7 +34,7 @@ Each pinned method resolves honestly:
   family — OPERATOR_ONLY: they require a live provider realtime/relay transport
   Qubit does not run.
 * ``node.rename`` — SAFE_EQUIVALENT: the node host records a label only at
-  enroll time, so this revokes and re-enrolls the same endpoint/capabilities
+  enroll time, so this re-enrolls the same endpoint/capabilities in one write
   under the new label (a new node id).
 * ``node.event`` / ``node.invoke.progress`` / ``node.invoke.result`` /
   ``node.pending.*`` / ``node.pluginTools.update`` /
@@ -271,13 +271,7 @@ def _talk_client_tool_call(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
 
 # ------------------------------------------------------- node: rename
 def _node_rename(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
-    """Re-register an enrolled node under a new label.
-
-    ``voicebridge.node_host`` records a label only at enroll time and exposes no
-    in-place rename, so the canonical revoke + enroll primitives are used with
-    an explicit confirmation; the node keeps its endpoint and capabilities but
-    receives a new node id.
-    """
+    """Replace an enrollment with a new label and ID in one registry write."""
     node_id = _talk_require(params, "nodeId", "node_id", "id")
     name = _talk_str(params, "name", "label", "displayName", "display_name")
     if not name:
@@ -305,28 +299,19 @@ def _node_rename(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
                 "node_id": node_id,
                 "detail": "enrolled node has no endpoint to re-register",
                 "qubit_counterpart": _NODE_LOCAL_COUNTERPART}
-    revoked = NH.revoke(cfg, node_id, confirmed=True, source="cli",
-                        requested_by="gateway")
-    if not isinstance(revoked, dict) or revoked.get("state") != "OK":
-        return {**({} if not isinstance(revoked, dict) else revoked),
-                "code": NODE_RENAME_LOCAL_REENROLL,
-                "node_id": node_id,
-                "detail": "could not re-register the node; nothing renamed",
-                "qubit_counterpart": _NODE_LOCAL_COUNTERPART}
     enrolled = NH.enroll(
         cfg, name=name, endpoint=endpoint,
         capabilities=record.get("capabilities"),
-        confirmed=True, source="cli", requested_by="gateway")
+        confirmed=True, source="cli", requested_by="gateway",
+        replace_node_id=node_id)
+    renamed = enrolled.get("state") == "OK"
     return {**enrolled,
             "code": NODE_RENAME_LOCAL_REENROLL,
-            "renamed": bool(isinstance(enrolled, dict)
-                            and enrolled.get("state") == "OK"),
+            "renamed": renamed,
             "previousNodeId": node_id,
-            "detail": ("Qubit's node host records the label at enroll time; "
-                       "the node was re-registered under the new label with a "
-                       "new node id"),
-            "qubit_counterpart": ("voicebridge.node_host.revoke + "
-                                  "voicebridge.node_host.enroll"),
+            "detail": ("Node re-enrolled under the new label and ID."
+                       if renamed else enrolled.get("detail", "Node rename failed.")),
+            "qubit_counterpart": "voicebridge.node_host.enroll",
             "authority": "voicebridge.node_host"}
 
 
