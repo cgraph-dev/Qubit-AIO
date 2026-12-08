@@ -1,4 +1,24 @@
 {
+  "dashboard_scheduler_speech_and_power_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "80df9deb7",
+    "baseline": "The backend reported OK while discarding an attempt to disable the shipped profile. The page reported success for a separate HTTP 200 refusal fixture.",
+    "browser": "Chromium at 390 CSS pixels drove /qubit-scheduler on an isolated production bundle with the real WebUI handlers.",
+    "speech_profiles": "The built-in profile showed its protection reason and its registry stayed byte-identical. Enabling or disabling the custom profile changed its stored record and a separate GET /api/qubit/talk/catalog agreed.",
+    "persona_and_provider": "The persona button required a session and persisted one speech_out override in the session registry. The provider change was visible on a separate GET /api/config and preserved the custom speech profile.",
+    "power": "An injected HTTP 503 appeared as an error. Refresh recovered and both displayed power snapshots matched separate authenticated read-backs.",
+    "fixture_scope": "Settings persistence and status reads in a disposable profile. No speech synthesis or physical audio device was exercised.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/SchedulerMediaPage.test.tsx src/lib/ocFamilyTalkApi.test.ts",
+      "frontend_passed": 21,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest --import-mode=importlib -o 'pythonpath=qubit_runtime tests' -q tests/test_openclaw_family_scheduler_media9u.py",
+      "backend_passed": 15,
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_scheduler_native_cron_toggle_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
