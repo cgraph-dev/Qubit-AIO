@@ -26,6 +26,7 @@
  * never a fake success and never a dead button.
  */
 import { ConfirmRequiredError, fetchJSON, runMutationWithConfirm } from "@/lib/api";
+import { parsePolicyRefusal } from "@/lib/policy-refusal";
 
 /* --------------------------------------------------------------- envelopes */
 
@@ -291,9 +292,15 @@ export async function listAgentAlerts(): Promise<AgentRunRow[]> {
 /* --------------------------------------------------------------- rich cards */
 
 export async function getAgentCard(cardId: string): Promise<unknown> {
-  return fetchJSON<unknown>(
-    `/api/qubit/bot/cards-get?card=${encodeURIComponent(cardId)}`,
-  );
+  try {
+    return await fetchJSON<unknown>(
+      `/api/qubit/bot/cards-get?card=${encodeURIComponent(cardId)}`,
+    );
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("404:") &&
+        parsePolicyRefusal(error)?.code === "BOT_CARD_NOT_FOUND") return null;
+    throw error;
+  }
 }
 
 /* --------------------------------------------------------- computer status */
