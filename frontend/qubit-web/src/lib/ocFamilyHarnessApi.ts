@@ -465,16 +465,42 @@ export interface HarnessTaskSubmit {
   harness: string;
 }
 
-/**
- * Submit one task onto the selected harness (the per-task harness switch).
- * Confirm-gated; the bridge dispatches through `agent.session` and records
- * the task in the ledger.
- */
+interface HarnessTaskResult {
+  session: string;
+  harness: string;
+  turn: { ok: true; reply?: string };
+}
+
+export class HarnessTaskFailedError extends Error {
+  readonly session: string;
+
+  constructor(session: string, detail: string) {
+    super(detail);
+    this.name = "HarnessTaskFailedError";
+    this.session = session;
+  }
+}
+
+/** Submit an approved turn in a new session and verify its reported outcome. */
 export async function submitHarnessTask(
   submit: HarnessTaskSubmit,
   confirm?: ConfirmPrompt,
-): Promise<unknown> {
-  return mutate("task_submit", { prompt: submit.prompt, harness: submit.harness }, confirm);
+): Promise<HarnessTaskResult> {
+  const result = await runMutationWithConfirm(
+    () => post("task_submit", { prompt: submit.prompt, harness: submit.harness }),
+    confirm,
+    true,
+  ) as Partial<Omit<HarnessTaskResult, "turn">> & {
+    turn?: { ok?: boolean; detail?: string; reply?: string };
+  };
+  if (!result?.session) throw new Error("Delegation did not return a session. Check Sessions before submitting again.");
+  if (result.turn?.ok !== true) {
+    throw new HarnessTaskFailedError(
+      result.session,
+      result.turn?.detail || "The session was created, but the turn did not report success.",
+    );
+  }
+  return { session: result.session, harness: result.harness || submit.harness, turn: { ...result.turn, ok: true } };
 }
 
 /** Cancel a live task by receipt/task id or session (confirm-gated). */

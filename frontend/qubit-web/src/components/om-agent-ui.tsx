@@ -21,7 +21,7 @@
  * geometry is the upstream one and the palette is Qubit's dark theme.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import {
   Bell,
   FileText,
@@ -67,7 +67,7 @@ import {
   type AgentRunRow,
   type AgentTaskRow,
 } from "@/lib/agentSurfaceApi";
-import { submitHarnessTask } from "@/lib/ocFamilyHarnessApi";
+import { HarnessTaskFailedError, submitHarnessTask } from "@/lib/ocFamilyHarnessApi";
 import { refusalOrError } from "@/lib/policy-refusal";
 
 import {
@@ -1011,73 +1011,55 @@ const OM_CARD_RADIUS = 23;
 
 /* ------------------------------------------------------------- DelegateSheet */
 
-/**
- * Which harness a delegate-kind dispatches to. The submit route takes a real
- * harness name; `qubit-worker` is the default worker lane and was verified live
- * (`POST /api/qubit/harness/task_submit` -> 200, opens a session, runs a turn).
- */
-const KIND_HARNESS: Record<"plan" | "document" | "finance" | "agent", string> = {
-  plan: "qubit-worker",
-  document: "qubit-worker",
-  finance: "qubit-worker",
-  agent: "qubit-worker",
+const DELEGATION_PREFIX = {
+  plan: "Make a plan for this outcome.",
+  document: "Draft a document for this outcome.",
+  finance: "Analyze this from a financial perspective.",
+  agent: "",
 };
 
-/**
- * Upstream `DelegateSheet`. Wired to the harness bridge's `task_submit`.
- *
- * This used to be a stated gap: the form rendered complete and the submit was
- * permanently disabled with "Delegation from the dashboard has no Qubit
- * backend." That claim was FALSE. `POST /api/qubit/harness/task_submit` is a
- * live confirm-gated mutation; it opens a canonical session and runs one real
- * agent turn (verified: 409 CONFIRM_REQUIRED -> re-POST with {confirm:true} ->
- * 200 with `turn.reply`). The route registry marked it NEEDS-BRIDGE from when
- * the bridge genuinely did not exist, and nothing re-probed it afterwards.
- *
- * The submit is therefore enabled and real. It keeps the repo's confirm
- * convention: stage, then settle with `confirm: true`, showing the operator the
- * stage result rather than silently re-issuing a mutation.
- */
 export function DelegateSheet({ onClose }: { onClose?: () => void }) {
   const [prompt, setPrompt] = useState("");
-  const [kind, setKind] = useState<"plan" | "document" | "finance" | "agent">(
-    "plan",
-  );
+  const [kind, setKind] = useState<keyof typeof DELEGATION_PREFIX>("plan");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<string>("");
-  const [failure, setFailure] = useState<string>("");
+  const [result, setResult] = useState("");
+  const [failure, setFailure] = useState("");
+  const [session, setSession] = useState("");
+  const [review, setReview] = useState<{
+    text: string;
+    settle: (approved: boolean) => void;
+  } | null>(null);
 
   const ready = prompt.trim().length > 0 && !busy;
-
   const submit = async () => {
     if (!ready) return;
+    const text = [DELEGATION_PREFIX[kind], prompt.trim()].filter(Boolean).join("\n\n");
     setBusy(true);
     setFailure("");
     setResult("");
+    setSession("");
     try {
-      // `submitHarnessTask` runs the repo's confirm flow for us: it POSTs, and
-      // on 409 CONFIRM_REQUIRED calls back for consent, then settles. The
-      // callback below is that consent step, so the operator always sees the
-      // confirmation path rather than a silent mutation.
-      const raw = (await submitHarnessTask(
-        { prompt: prompt.trim(), harness: KIND_HARNESS[kind] },
-        (detail) => window.confirm(detail),
-      )) as {
-        session?: string;
-        harness?: string;
-        turn?: { reply?: string };
-      };
-      const reply = raw?.turn?.reply;
-      setResult(
-        reply
-          ? `Delegated to ${raw?.harness ?? KIND_HARNESS[kind]} (session ${raw?.session ?? "…"}): ${reply}`
-          : `Delegated (session ${raw?.session ?? "…"}).`,
+      const completed = await submitHarnessTask(
+        { prompt: text, harness: "qubit-worker" },
+        () => new Promise<boolean>((settle) => setReview({ text, settle })),
       );
+      setSession(completed.session);
+      setResult(completed.turn.reply || "The delegated turn completed.");
+      setPrompt("");
     } catch (err) {
-      setFailure(refusalOrError(err, "Delegation failed."));
+      if (err instanceof ConfirmRequiredError) setResult("Delegation cancelled.");
+      else {
+        if (err instanceof HarnessTaskFailedError) setSession(err.session);
+        setFailure(refusalOrError(err, err instanceof Error ? err.message : "Delegation failed."));
+      }
     } finally {
       setBusy(false);
     }
+  };
+
+  const settleReview = (approved: boolean) => {
+    review?.settle(approved);
+    setReview(null);
   };
 
   return (
@@ -1088,6 +1070,7 @@ export function DelegateSheet({ onClose }: { onClose?: () => void }) {
             key={item}
             small
             primary={kind === item}
+            disabled={busy}
             onClick={() => setKind(item)}
           >
             {item === "agent" ? "General task" : statusLabel(item)}
@@ -1097,22 +1080,28 @@ export function DelegateSheet({ onClose }: { onClose?: () => void }) {
       <OmField
         label="What would you like done?"
         value={prompt}
+        disabled={busy}
         onChange={setPrompt}
         multiline
         placeholder="Make a practical plan for my week"
       />
       <OmErrorNotice error={failure} />
       {result ? (
-        <p data-testid="delegate-result" className="text-[13px] text-foreground">
+        <p role="status" data-testid="delegate-result" className="whitespace-pre-wrap text-[13px] text-foreground">
           {result}
         </p>
+      ) : null}
+      {session ? (
+        <Link className="self-start text-sm underline" to={`/qubit-chat?${new URLSearchParams({ resume: session })}`}>
+          Open delegation session
+        </Link>
       ) : null}
       <div className="flex items-center gap-2">
         <OmButton primary disabled={!ready} onClick={() => void submit()}>
           {busy ? "Delegating…" : "Delegate task"}
         </OmButton>
         {onClose ? (
-          <OmButton small onClick={onClose}>
+          <OmButton small disabled={busy} onClick={onClose}>
             Close
           </OmButton>
         ) : null}
@@ -1122,6 +1111,13 @@ export function DelegateSheet({ onClose }: { onClose?: () => void }) {
         asks for confirmation first, then settles it — nothing is dispatched
         until you see the confirmation path complete.
       </p>
+      <ConfirmDialog
+        open={review !== null}
+        title="Delegate this task?"
+        description={review?.text}
+        onCancel={() => settleReview(false)}
+        onConfirm={() => settleReview(true)}
+      />
     </div>
   );
 }
