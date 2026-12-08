@@ -1,4 +1,38 @@
 {
+  "dashboard_taskflows_keyboard_and_action_readback_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "5eb31a8e9",
+    "baseline": "On an isolated production build of 9dbcafb42, Escape left the Taskflows hook confirmation open.",
+    "browser": "Chromium at 390 CSS pixels drove /qubit-taskflows on a fresh isolated production bundle served by WebUI. For a hook enable and a job trigger, initial focus landed on Cancel, Tab and Shift+Tab cycled through the actions, Escape returned focus to the opener and sent no mutation.",
+    "hooks": {
+      "actions": [
+        "enable",
+        "disable",
+        "enable",
+        "cancel"
+      ],
+      "confirmation": "Each POST returned HTTP 409, then HTTP 200 on replay with the exact approval ID. The original action payload matched the settled payload.",
+      "read_back": "An independent GET /api/qubit/flows/hooks and read-only schedules.db query agreed with the enabled state of command-logger after each action. Reload preserved enabled and disabled states."
+    },
+    "trigger": {
+      "route": "POST /api/cron/jobs/{id}/trigger",
+      "confirmation": "One HTTP 200 after UI confirmation. Escape left both stored job records equal to their starting snapshots.",
+      "read_back": "A separate GET /api/cron/jobs/{id} and independent jobs.json read agreed on next_run_at. Only the selected record acquired manual_run_at and the matching next_run_at. The other job record was identical.",
+      "scope": "Queueing for the next scheduler tick. The isolated fixture had no active ticker."
+    },
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/TaskflowsPage.test.tsx src/hooks/useModalBehavior.test.tsx",
+      "frontend_passed": 18,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "isolated_build": "cd frontend/qubit-web && node_modules/.bin/vite build --outDir <fixture>/dist",
+      "backend": ".venv/bin/python -m pytest --import-mode=importlib -o 'pythonpath=qubit_runtime tests' -q tests/test_qubit_family_bridge9u.py -k flows_hook",
+      "backend_passed": 4
+    },
+    "live_build": "8411523a409cd5bb33f5853886c0446346ba253b",
+    "live_health": "READY",
+    "row_status": "open"
+  },
   "dashboard_worktrees_taskflows_refresh_order_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
