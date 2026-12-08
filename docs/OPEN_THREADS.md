@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Taskflows keyboard and action read-back (2026-12-08).** Chromium verified keyboard cancel, hook state persistence and a selected-job manual trigger. The trigger proof covers queueing for the next scheduler tick. Item 13 still needs the remaining route and action audit. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Worktrees and Taskflows refresh ordering (2026-12-08).** Worktrees and Taskflows ignore superseded reads and errors. The evidence covers delayed worktree, job and hook responses and four controlled Chromium races. Item 13 still needs the remaining route and action audit. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Checkpoint journal refresh ordering (2026-12-08).** The newest refresh owns the journal, total bytes, and load error. Disposable Chromium and delayed-response unit tests passed. Continue the remaining item 13 dashboard families. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)

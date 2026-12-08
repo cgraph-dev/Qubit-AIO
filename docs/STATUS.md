@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Taskflows keyboard and action read-back (2026-12-08).** Taskflows confirmations now put focus on Cancel, keep Tab within the dialog, and return focus when Escape cancels. Chromium at 390 pixels verified hook enable, disable and cancel with exact approval replay and separate HTTP and SQLite reads. Trigger now queued one selected job, confirmed in the native Cron store and a separate GET. Eighteen frontend and four backend tests, TypeScript and the isolated production build passed. Item 13 remains open at 24 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Worktrees and Taskflows refresh ordering (2026-12-08).** Worktrees keeps checkout and branch lists together from the latest refresh. Taskflows keeps newer scheduled jobs and hook states when older requests finish. Four Chromium race probes at 390 pixels, 22 focused tests and TypeScript passed. Item 13 remains open at 24 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Checkpoint journal refresh ordering (2026-12-08).** Checkpoints keeps the list and byte count from the most recent request. Two regression cases reproduced a late success and a late error before the fix. Chromium at 390 CSS pixels retained the new row and 24-byte total after a superseded HTTP 200 and HTTP 503 in a controlled fixture. Six focused tests and TypeScript passed. Item 13 remains open at 24 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
