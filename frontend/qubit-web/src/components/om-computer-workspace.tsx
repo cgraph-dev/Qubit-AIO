@@ -43,11 +43,12 @@ import {
 } from "lucide-react";
 
 import { ConfirmDialog } from "@nous-research/ui/ui/components/confirm-dialog";
-import { ConfirmRequiredError } from "@/lib/api";
+import { cancelConfirmation, ConfirmRequiredError, settleConfirmation } from "@/lib/api";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { Button, Tabs, Textarea } from "@/sakuga/ui";
 
 import {
+  asRecord,
   getComputerStatus,
   getDesktopOps,
   getDesktopPresentation,
@@ -241,75 +242,97 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const mounted = useRef(true);
+  const [statusError, setStatusError] = useState("");
+  const [refreshing, setRefreshing] = useState(true);
+  const [pending, setPending] = useState<{
+    op: "present" | "pip";
+    id: string;
+    detail: string;
+  } | null>(null);
+  const latestRefresh = useRef(0);
 
   const refresh = useCallback(async () => {
+    const read = ++latestRefresh.current;
+    setRefreshing(true);
+    setStatusError("");
     try {
       const [nextStatus, nextOps, nextPresentation] = await Promise.all([
         getComputerStatus(),
         getDesktopOps(),
         getDesktopPresentation(),
       ]);
-      if (!mounted.current) return;
+      if (read !== latestRefresh.current) return;
       setStatus(nextStatus);
       setOps(nextOps);
       setPresentation(nextPresentation);
-      setError("");
     } catch (e) {
-      if (mounted.current) setError(refusalOrError(e, "Computer status failed."));
+      if (read === latestRefresh.current) {
+        setStatusError(refusalOrError(e, "Computer status failed."));
+      }
+    } finally {
+      if (read === latestRefresh.current) setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    mounted.current = true;
     void refresh();
     return () => {
-      mounted.current = false;
+      latestRefresh.current += 1;
     };
   }, [refresh]);
 
   const actuatorUnavailable =
     status?.controlState === "UNAVAILABLE" || status?.actuator === "none";
 
-  async function present() {
-    if (busy) return;
+  async function showDesktopOutcome(op: "present" | "pip", value: unknown) {
+    const desktop = asRecord(value);
+    if (desktop.state !== "OK") {
+      const details = [desktop.code, desktop.detail].filter(
+        (item): item is string => typeof item === "string" && item.length > 0,
+      );
+      setError(details.join(" · ") || "The desktop action did not report success.");
+      return;
+    }
+    setNotice(op === "present" ? "Presentation settings saved." : "Picture-in-picture opened.");
+    await refresh();
+  }
+
+  async function requestDesktop(op: "present" | "pip") {
+    if (busy || pending) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const result = await runDesktopOp("present", { mode: "document" });
+      const result = await runDesktopOp(op, op === "present" ? { mode: "document" } : {});
       if (result.pending) {
-        setNotice(
-          `Presentation staged for confirmation (id ${result.confirmationId.slice(0, 8)}…). Approve it in the pending-approvals banner.`,
-        );
+        if (!result.confirmationId) throw new Error("Desktop approval did not return an ID.");
+        setPending({ op, id: result.confirmationId, detail: result.detail });
       } else {
-        setNotice("Presentation started.");
-        await refresh();
+        await showDesktopOutcome(op, result.data.desktop);
       }
     } catch (e) {
-      setError(refusalOrError(e, "Present desktop failed."));
+      setError(refusalOrError(e, e instanceof Error ? e.message : "Desktop request failed."));
     } finally {
       setBusy(false);
     }
   }
 
-  async function pip() {
-    if (busy) return;
+  async function finishDesktop(approved: boolean) {
+    if (!pending || busy) return;
+    const { id, op } = pending;
+    setPending(null);
     setBusy(true);
-    setError("");
-    setNotice("");
     try {
-      const result = await runDesktopOp("pip", {});
-      if (result.pending) {
-        setNotice(
-          `Picture-in-picture staged for confirmation (id ${result.confirmationId.slice(0, 8)}…).`,
-        );
+      if (approved) {
+        const result = asRecord(await settleConfirmation(id));
+        const receipt = asRecord(result.receipt);
+        await showDesktopOutcome(op, asRecord(receipt.result).desktop);
       } else {
-        setNotice("Picture-in-picture requested.");
-        await refresh();
+        await cancelConfirmation(id);
+        setNotice("Desktop request cancelled.");
       }
     } catch (e) {
-      setError(refusalOrError(e, "Picture-in-picture failed."));
+      setError(refusalOrError(e, e instanceof Error ? e.message : "Desktop request failed."));
     } finally {
       setBusy(false);
     }
@@ -324,13 +347,13 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
             <p className="text-[15px] font-semibold">Your agent computer</p>
             <p className="text-[13px] text-muted-foreground">
               {status === undefined
-                ? "Connecting…"
+                ? (refreshing ? "Checking computer status…" : "Computer status unavailable")
                 : actuatorUnavailable
                   ? `Actuator offline · ${status.code || "no desktop control driver"}`
                   : `Control ${status.controlState.toLowerCase()} · session ${status.session}`}
             </p>
           </div>
-          {(busy || status === undefined) && <Spinner />}
+          {(busy || refreshing) && <Spinner />}
         </div>
         {status?.detail ? (
           <p className="text-[11px] text-muted-foreground">
@@ -338,21 +361,22 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
           </p>
         ) : null}
         <div className="flex flex-wrap items-center gap-2">
-          <OmButton onClick={() => void present()} busy={busy} icon={Play}>
+          <OmButton onClick={() => void requestDesktop("present")} busy={busy} disabled={pending !== null} icon={Play}>
             Present desktop
           </OmButton>
-          <OmButton onClick={() => void pip()} busy={busy} icon={Monitor}>
+          <OmButton onClick={() => void requestDesktop("pip")} busy={busy} disabled={pending !== null} icon={Monitor}>
             Picture-in-picture
           </OmButton>
-          <OmButton onClick={() => void refresh()} disabled={busy} icon={RefreshCw}>
+          <OmButton onClick={() => void refresh()} disabled={busy || refreshing || pending !== null} icon={RefreshCw}>
             Refresh
           </OmButton>
         </div>
       </OmCard>
 
       <OmErrorNotice error={error} />
+      <OmErrorNotice error={statusError} />
       {notice ? (
-        <p className="text-[12px] text-muted-foreground">{notice}</p>
+        <p role="status" className="text-[12px] text-muted-foreground">{notice}</p>
       ) : null}
 
       {tab === "Terminal" ? (
@@ -401,7 +425,7 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
           <OmCard className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[15px] font-semibold">Desktop apps</p>
-              <OmChip tone="sky">{ops?.apps.length ?? 0} declared</OmChip>
+              <OmChip tone="sky">{ops ? `${ops.apps.length} declared` : "Unavailable"}</OmChip>
             </div>
             {ops?.apps.length ? (
               <ul className="flex flex-wrap gap-2">
@@ -411,19 +435,19 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
                   </li>
                 ))}
               </ul>
-            ) : (
+            ) : ops ? (
               <OmEmpty
                 icon={Monitor}
                 title="No apps declared"
                 detail="The desktop-op catalog reported no launchable apps."
               />
-            )}
+            ) : null}
             <div className="flex items-center justify-between gap-3">
               <p className="text-[15px] font-semibold">Presentation</p>
               <OmChip tone={presentation?.presenting ? "green" : "neutral"}>
                 {presentation?.presenting
                   ? `presenting · ${presentation.mode}`
-                  : "idle"}
+                  : presentation ? "idle" : "unavailable"}
               </OmChip>
             </div>
             {presentation?.presenting ? (
@@ -431,17 +455,24 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
                 Panes: {presentation.panes.join(", ") || "none"} ·{" "}
                 {presentation.rollback || "no rollback recorded"}
               </p>
-            ) : (
+            ) : presentation ? (
               <p className="text-[12px] text-muted-foreground">
                 Nothing is being presented. Use “Present desktop” to stage a
                 presentation — the bridge will ask for confirmation first.
               </p>
-            )}
+            ) : null}
           </OmCard>
         </div>
       ) : (
         <ComputerFiles />
       )}
+      <ConfirmDialog
+        open={pending !== null}
+        title={pending?.op === "pip" ? "Open picture-in-picture?" : "Present desktop?"}
+        description={pending?.detail}
+        onCancel={() => void finishDesktop(false)}
+        onConfirm={() => void finishDesktop(true)}
+      />
     </div>
   );
 }
