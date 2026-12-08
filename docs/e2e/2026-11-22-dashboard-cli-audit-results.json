@@ -1,4 +1,23 @@
 {
+  "dashboard_agent_cards_ideas_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "ba0e0db09",
+    "baseline": "A title-only edit replaced the saved prompt, and accepting an edited idea launched with the original prompt.",
+    "browser": "Chromium at 390 CSS pixels drove /agent-cards using an isolated production bundle and real idea handlers.",
+    "approval": "Escape cancelled the exact staged ID and preserved the editor draft without writing an edit. Confirm replayed the exact staged ID. Backend checks refused a stale reviewed prompt and a second acceptance of a resolved idea.",
+    "read_back": "A delayed pre-edit list response left the saved title visible. An independent API read and the sidecar agreed on the saved prompt. Acceptance passed that prompt to one fixture launcher and persisted the linked task ID. Dismissal persisted in the sidecar and both resolved ideas stayed out after reload.",
+    "fixture_scope": "A disposable profile with derived hook ideas and a stub worker launcher. The browser exercised the real approval and persistence handlers.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/AgentCardsPage.test.tsx src/pages/TaskInboxPage.test.tsx",
+      "frontend_passed": 19,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest -q tests/test_qubit_family_bridge9u.py -k 'bot_idea or bot_console'",
+      "backend_passed": 2,
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_agent_cards_activity_and_rich_card_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
