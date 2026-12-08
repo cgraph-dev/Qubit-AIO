@@ -6,7 +6,9 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
-**Agent Cards Ideas (2026-12-08).** Edit, accept and dismiss have approval and persistence evidence. The Ideas browser run used a stub worker launcher. Goals and Notifications still need their own item 13 evidence. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+**Agent Cards Goals and Notifications (2026-12-08).** Goal reads, watch controls and receipt rendering have browser and independent-store evidence. The watch fixture queued a check. External execution and delivery remain unverified, and older SQLite watches have no automatic migration. Continue the item 13 control inventory. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
+**Agent Cards Ideas (2026-12-08).** Edit, accept and dismiss have approval and persistence evidence. The Ideas browser run used a stub worker launcher. Goals and Notifications have separate evidence above. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Agent Cards activity and rich card reads (2026-12-08).** Agent Cards Activity and Rich card reads have browser evidence for the filter, selected-task refresh, missing card and recovery. The separate Ideas, Goals and Notifications controls remain for item 13. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
