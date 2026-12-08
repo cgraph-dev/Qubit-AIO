@@ -1737,7 +1737,7 @@ _QUBIT_FAMILY_BRIDGE: List[Dict[str, Any]] = [
     {"family": "bot", "action": "watches-set", "methods": ["POST"],
      "gateway": "bot.watches_set", "kind": "mutation"},
     {"family": "bot", "action": "alerts-list", "methods": ["GET"],
-     "gateway": "cron.runs", "kind": "read"},
+     "gateway": "bot.alerts_list", "kind": "read"},
     {"family": "bot", "action": "computer-status", "methods": ["GET"],
      "gateway": "computer.status", "kind": "read"},
     {"family": "bot", "action": "cards-get", "methods": ["GET"],
