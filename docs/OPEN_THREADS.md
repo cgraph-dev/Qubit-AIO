@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Task Inbox action read-back (2026-12-08).** Task Inbox has independent read-back evidence for Ideas dismissal and acceptance, active-session cancellation and transcript retry. The browser fixture used a worker launch stub and a deterministic local reply. Item 13 remains open for other dashboard actions. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Checkpoint and worktree prune keyboard controls (2026-12-08).** Checkpoints and Worktrees now have keyboard cancellation and confirmed prune evidence with independent file, Git and HTTP reads. The next uncovered family is Task Inbox, including separate read-back of Ideas and task controls. Item 13 remains open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Taskflows keyboard and action read-back (2026-12-08).** Chromium verified keyboard cancel, hook state persistence and a selected-job manual trigger. The trigger proof covers queueing for the next scheduler tick. Item 13 still needs the remaining route and action audit. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
