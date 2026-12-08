@@ -18120,6 +18120,18 @@ def h_op_computer_present(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return _run_catalog_op(cfg, "computer_present", args)
 
 
+def h_op_browser_status(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                        p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """Check the existing local browser connection without returning debugger details."""
+    from . import cdp
+
+    try:
+        cdp.probe(timeout=2.0)
+    except cdp.CdpError as exc:
+        return 200, {"connected": False, "code": exc.code}
+    return 200, {"connected": True}
+
+
 def h_op_browser_favicon(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                          p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """GET /api/qubit/browser/favicon -> same-origin favicon (read-only)."""
@@ -20534,6 +20546,7 @@ _EXTRA_HANDLERS: Dict[str, Handler] = {
     "h_op_computer_launch": h_op_computer_launch,
     "h_op_computer_pip": h_op_computer_pip,
     "h_op_computer_present": h_op_computer_present,
+    "h_op_browser_status": h_op_browser_status,
     "h_op_browser_favicon": h_op_browser_favicon,
     "h_op_browser_favicon_cache": h_op_browser_favicon_cache,
     "h_op_browser_download": h_op_browser_download,
