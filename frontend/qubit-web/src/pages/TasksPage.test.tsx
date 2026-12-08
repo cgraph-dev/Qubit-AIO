@@ -29,7 +29,6 @@ vi.mock("@/lib/ocFamilyTasksApi", async (importOriginal) => ({
     counterpart: "the canonical read-only task ledger (`qubit tasks`)",
   },
   normalizeBackgroundTasks: (v: unknown) => v,
-  normalizeBackgroundTaskDetail: (v: unknown) => v,
   ...tasksMocks,
 }));
 
@@ -160,6 +159,59 @@ describe("TasksPage", () => {
     });
     await waitFor(() => tasksMocks.listBackgroundTasks.mock.calls.length >= 2);
     expect(tasksMocks.listBackgroundTasks).toHaveBeenLastCalledWith({ state: "running" });
+  });
+
+  it.each(["result", "error"])("ignores an older filter %s", async (late) => {
+    let resolveOlder!: (value: typeof TASK_ROWS) => void;
+    let rejectOlder!: (error: Error) => void;
+    const older = new Promise((resolve, reject) => {
+      resolveOlder = resolve;
+      rejectOlder = reject;
+    });
+    tasksMocks.listBackgroundTasks.mockReturnValueOnce(older).mockResolvedValue([TASK_ROWS[1]]);
+    await renderPage();
+    await act(async () => setNativeSelect(container.querySelector("#background-tasks-state"), "ok"));
+    await waitFor(() => container.textContent?.includes("Nightly digest") ?? false);
+    await act(async () => {
+      if (late === "result") resolveOlder(TASK_ROWS);
+      else rejectOlder(new Error("superseded read failed"));
+    });
+
+    expect(container.textContent).toContain("Nightly digest");
+    expect(container.textContent).not.toContain("Summarize inbox");
+    expect(container.textContent).not.toContain("Failed to load background tasks.");
+  });
+
+  it("drops the result of a lookup edited while the request was pending", async () => {
+    let resolveOlder!: (value: typeof TASK_ROWS[number]) => void;
+    tasksMocks.getBackgroundTask.mockReturnValueOnce(new Promise((resolve) => {
+      resolveOlder = resolve;
+    }));
+    await renderPage();
+    const input = container.querySelector<HTMLElement>("#background-tasks-lookup");
+    await setNativeValue(input, "act-1");
+    await act(async () => buttonInScope(container, "Look up")!.click());
+    await setNativeValue(input, "schedules:7");
+    await act(async () => resolveOlder(TASK_ROWS[0]));
+
+    expect(container.querySelector('[data-testid="background-task-detail"]')).toBeNull();
+    tasksMocks.getBackgroundTask.mockResolvedValue(TASK_ROWS[1]);
+    await act(async () => buttonInScope(container, "Look up")!.click());
+    expect(container.querySelector('[data-testid="background-task-detail"]')?.textContent).toContain("schedules:7");
+  });
+
+  it("shows a missing lookup as an empty result", async () => {
+    tasksMocks.getBackgroundTask.mockResolvedValue({
+      state: "NOT_FOUND",
+      code: "TASK_NOT_FOUND",
+      task_id: "missing-task",
+    });
+    await renderPage();
+    await setNativeValue(container.querySelector("#background-tasks-lookup"), "missing-task");
+    await act(async () => buttonInScope(container, "Look up")!.click());
+
+    expect(container.textContent).toContain("No task matches that lookup.");
+    expect(container.querySelector('[data-testid="background-task-detail"]')).toBeNull();
   });
 
   it("looks up one task by receipt/session id and shows progress + session", async () => {

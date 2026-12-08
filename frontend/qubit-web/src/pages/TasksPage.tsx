@@ -88,8 +88,14 @@ export default function TasksPage() {
   const [detail, setDetail] = useState<BackgroundTaskDetail | null>(null);
   const [detailMissing, setDetailMissing] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [lookupLoading, setLookupLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [listError, setListError] = useState("");
+  const [lookupError, setLookupError] = useState("");
+  const currentFilter = useRef("");
+  const listRead = useRef(0);
+  const detailRead = useRef(0);
 
   const [receiptId, setReceiptId] = useState("");
   const [session, setSession] = useState("");
@@ -116,36 +122,57 @@ export default function TasksPage() {
   }, []);
 
   const load = useCallback(async () => {
+    const request = ++listRead.current;
+    const state = currentFilter.current;
     setLoading(true);
-    setError("");
+    setListError("");
     try {
-      const ledger = await listBackgroundTasks(
-        stateFilter ? { state: stateFilter } : undefined,
-      );
-      setTasks(normalizeBackgroundTasks(ledger));
+      const ledger = await listBackgroundTasks(state ? { state } : undefined);
+      if (request === listRead.current) setTasks(normalizeBackgroundTasks(ledger));
     } catch (e) {
+      if (request !== listRead.current) return;
       const message = refusalOrError(e, "Failed to load background tasks.");
-      setError(message);
+      setListError(message);
       showSakugaToast(message);
       emitFx("error");
     } finally {
-      setLoading(false);
+      if (request === listRead.current) setLoading(false);
     }
-  }, [stateFilter]);
+  }, []);
 
   useEffect(() => {
     load();
   }, [load]);
 
+  const changeStateFilter = (state: string) => {
+    if (state === currentFilter.current) return;
+    currentFilter.current = state;
+    setStateFilter(state);
+    setTasks([]);
+    void load();
+  };
+
+  const changeLookup = (value: string) => {
+    setLookup(value);
+    if (value.trim() === lookup.trim()) return;
+    ++detailRead.current;
+    setLookupLoading(false);
+    setDetail(null);
+    setDetailMissing(false);
+    setLookupError("");
+  };
+
   const lookUp = useCallback(async () => {
     const q = lookup.trim();
-    if (busy || !q) return;
-    setBusy(true);
-    setError("");
+    if (busy || lookupLoading || !q) return;
+    const request = ++detailRead.current;
+    setLookupLoading(true);
+    setLookupError("");
     setDetail(null);
     setDetailMissing(false);
     try {
       const payload = await getBackgroundTask(q);
+      if (request !== detailRead.current) return;
       const row = normalizeBackgroundTaskDetail(payload);
       if (!row) {
         setDetailMissing(true);
@@ -153,14 +180,15 @@ export default function TasksPage() {
         setDetail(row);
       }
     } catch (e) {
+      if (request !== detailRead.current) return;
       const message = refusalOrError(e, "Task lookup failed.");
-      setError(message);
+      setLookupError(message);
       showSakugaToast(message);
       emitFx("error");
     } finally {
-      setBusy(false);
+      if (request === detailRead.current) setLookupLoading(false);
     }
-  }, [busy, lookup]);
+  }, [busy, lookup, lookupLoading]);
 
   const target = {
     receiptId: receiptId.trim(),
@@ -219,7 +247,7 @@ export default function TasksPage() {
           <Spinner /> Loading background tasks…
         </p>
       ) : null}
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
 
       <section className="settings-section">
         <div className="settings-section__header">
@@ -249,7 +277,7 @@ export default function TasksPage() {
                 id="background-tasks-state"
                 label="State filter"
                 value={stateFilter}
-                onChange={setStateFilter}
+                onChange={changeStateFilter}
                 options={[
                   { value: "", label: "all states" },
                   ...QUBIT_TASK_STATES.map((s) => ({ value: s, label: s })),
@@ -257,7 +285,8 @@ export default function TasksPage() {
               />
             </div>
           </div>
-          {tasks.length === 0 && !loading ? (
+          {listError ? <p role="alert" className="text-sm text-destructive">{listError}</p> : null}
+          {tasks.length === 0 && !loading && !listError ? (
             <div className="settings-empty">No background tasks yet.</div>
           ) : (
             tasks.map((t) => (
@@ -307,14 +336,15 @@ export default function TasksPage() {
                 id="background-tasks-lookup"
                 label="Receipt / session id"
                 value={lookup}
-                onChange={setLookup}
+                onChange={changeLookup}
                 placeholder="task, run, or session id"
               />
-              <Button disabled={busy || !lookup.trim()} onClick={() => lookUp()}>
+              <Button disabled={busy || lookupLoading || !lookup.trim()} onClick={() => lookUp()}>
                 Look up
               </Button>
             </div>
           </div>
+          {lookupError ? <p role="alert" className="text-sm text-destructive">{lookupError}</p> : null}
           {detailMissing ? (
             <div className="settings-empty">No task matches that lookup.</div>
           ) : null}
