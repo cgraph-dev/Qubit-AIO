@@ -21234,6 +21234,7 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     params = _qubit_family_params(entry, q, b, pid)
     scope = cfg
     scoped_devices = family == "devices"
+    node_rename = family == "nodes" and entry["action"] == "rename"
     if scoped_devices:
         try:
             scope = _pairing_profile_config(cfg, q, b)
@@ -21259,6 +21260,9 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                     if isinstance(v, (str, int, float, bool)) or v is None}
             if scoped_devices:
                 safe = _device_confirmation_payload(scope, entry["action"], params)
+            elif node_rename:
+                safe = {k: v for k, v in safe.items()
+                        if k not in ("confirm", "confirmed", "confirmation_id", "confirmationId")}
             # An empty CALLER body cannot be replayed: `_confirm_compat_one`
             # settles by re-issuing this action with the STAGED scalars, so
             # staging with nothing creates a Confirm button guaranteed to fail
@@ -21286,7 +21290,7 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                 cfg, f"family.{family}.{entry['action']}",
                 f"family {family}/{entry['action']} requires explicit "
                 "confirmation: re-POST with {\"confirm\": true}",
-                q, b, payload=safe, match_payload=scoped_devices)
+                q, b, payload=safe, match_payload=scoped_devices or node_rename)
             if guard is not None:
                 return guard
         params["confirmed"] = True

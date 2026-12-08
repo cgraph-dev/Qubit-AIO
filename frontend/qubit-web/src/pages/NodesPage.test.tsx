@@ -169,7 +169,7 @@ describe("NodesPage roster + describe", () => {
     ) as HTMLButtonElement;
     await act(async () => describe.click());
     await waitFor(() =>
-      (container.textContent ?? "").includes("may require re-enrollment"),
+      (container.textContent ?? "").includes("re-enrolls the node with a new ID"),
     );
   });
 

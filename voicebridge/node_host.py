@@ -38,6 +38,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
+from filelock import FileLock
+
 SCHEMA = "qubit-node-host/1"
 STORE_NAME = "nodes.json"
 MAX_FILE_BYTES = 1_000_000
@@ -126,6 +128,10 @@ def _redact(text: Any) -> str:
 
 def _path(cfg: Any) -> Path:
     return Path(cfg.state_dir()) / STORE_NAME
+
+
+def _write_lock(cfg: Any) -> FileLock:
+    return FileLock(f"{_path(cfg)}.lock", timeout=5)
 
 
 def _blank() -> Dict[str, Any]:
@@ -401,8 +407,9 @@ def show(cfg: Any, node_id: str) -> Dict[str, Any]:
 # --------------------------------------------------------------- mutations
 def enroll(cfg: Any, *, name: str, endpoint: str, capabilities: Any = None,
            confirmation_id: str = "", confirmed: bool = False,
-           source: str = "user", requested_by: str = "user") -> Dict[str, Any]:
-    """Record a paired node (explicit confirmation required to persist)."""
+           source: str = "user", requested_by: str = "user",
+           replace_node_id: Optional[str] = None) -> Dict[str, Any]:
+    """Record a paired node or replace its old enrollment in one write."""
     if estop_engaged(cfg):
         return refuse_estop("node enroll")
     if source not in _OWNER_SOURCES:
@@ -418,12 +425,9 @@ def enroll(cfg: Any, *, name: str, endpoint: str, capabilities: Any = None,
         clean_name = _check_name(name)
         clean_endpoint = check_endpoint(endpoint)
         caps = _check_capabilities(capabilities)
-        state = _load(cfg)
     except NodeHostError as exc:
         return _refusal("enroll", exc.code, exc.detail)
-    if len(state["nodes"]) >= MAX_NODES:
-        return _refusal("enroll", NODE_LIMIT,
-                        f"node limit reached ({MAX_NODES})")
+
     node_id = "node_" + secrets.token_hex(6)
     rec = {"id": node_id,
            "name": _redact(clean_name)[:MAX_NAME_LEN],
@@ -434,13 +438,29 @@ def enroll(cfg: Any, *, name: str, endpoint: str, capabilities: Any = None,
            "created_at": _now(),
            "updated_by": _redact(requested_by)[:64],
            "last_outcome": "NEVER_USED"}
-    state["nodes"][node_id] = rec
     try:
-        _save(cfg, state)
+        with _write_lock(cfg):
+            state = _load(cfg)
+            nodes = state["nodes"]
+            if replace_node_id is not None:
+                replaced = _norm_id(replace_node_id)
+                if replaced not in nodes:
+                    return _not_found(replace_node_id)
+            elif len(nodes) >= MAX_NODES:
+                return _refusal("enroll", NODE_LIMIT,
+                                f"node limit reached ({MAX_NODES})")
+            if node_id in nodes:
+                return _refusal("enroll", NODE_EXISTS, "node ID collision; retry enrollment")
+            if replace_node_id is not None:
+                del nodes[replaced]
+            nodes[node_id] = rec
+            _save(cfg, state)
     except NodeHostError as exc:
         return _refusal("enroll", exc.code, exc.detail)
+    except OSError:
+        return _refusal("enroll", NODE_STORE_CORRUPT, "could not lock the node store")
     _audit("enroll", requested_by,
-           {"node": node_id, "source": source, "caps": caps,
+           {"node": node_id, "replaced": replace_node_id, "source": source, "caps": caps,
             "endpoint": clean_endpoint[:120]})
     return {"state": "OK", "node": _public(rec),
             "detail": "node enrolled; no listener opened"}
@@ -462,17 +482,16 @@ def revoke(cfg: Any, node_id: str, *, confirmation_id: str = "",
     if gate is not None:
         return gate
     try:
-        state = _load(cfg)
+        with _write_lock(cfg):
+            state = _load(cfg)
+            rec = state["nodes"].pop(_norm_id(node_id), None)
+            if rec is None:
+                return _not_found(node_id)
+            _save(cfg, state)
     except NodeHostError as exc:
         return _refusal("revoke", exc.code, exc.detail)
-    rec = state["nodes"].get(_norm_id(node_id))
-    if rec is None:
-        return _not_found(node_id)
-    del state["nodes"][rec["id"]]
-    try:
-        _save(cfg, state)
-    except NodeHostError as exc:
-        return _refusal("revoke", exc.code, exc.detail)
+    except OSError:
+        return _refusal("revoke", NODE_STORE_CORRUPT, "could not lock the node store")
     _audit("revoke", requested_by, {"node": rec["id"]})
     return {"state": "OK", "removed": rec["id"]}
 
@@ -504,6 +523,18 @@ def capabilities(cfg: Any, node_id: str) -> Dict[str, Any]:
 
 
 # ------------------------------------------------------------------ dispatch
+def _record_dispatch(cfg: Any, node_id: str) -> None:
+    try:
+        with _write_lock(cfg):
+            state = _load(cfg)
+            rec = state["nodes"].get(node_id)
+            if rec is not None:
+                rec["last_outcome"] = "DISPATCH_OK"
+                _save(cfg, state)
+    except (NodeHostError, OSError):
+        pass
+
+
 def _shared_backend(cfg: Any, capability: str,
                     args: Dict[str, Any]) -> Dict[str, Any]:
     """Execute a local-safe read capability (no shell, no process spawn)."""
@@ -582,11 +613,7 @@ def dispatch(cfg: Any, node_id: str, capability: str, args: Any = None, *,
         if not isinstance(result, dict):
             return _refusal("dispatch", NODE_HOST_UNAVAILABLE,
                             "node transport returned a non-mapping")
-        try:
-            rec["last_outcome"] = "DISPATCH_OK"
-            _save(cfg, state)
-        except NodeHostError:
-            pass
+        _record_dispatch(cfg, rec["id"])
         _audit("dispatch", requested_by,
                {"node": rec["id"], "cap": cap, "transport": "injected"})
         return {"state": "OK", "node": rec["id"], "capability": cap,
@@ -597,11 +624,7 @@ def dispatch(cfg: Any, node_id: str, capability: str, args: Any = None, *,
         result = _shared_backend(cfg, cap, clean_args)
     except NodeHostError as exc:
         return _refusal("dispatch", exc.code, exc.detail)
-    try:
-        rec["last_outcome"] = "DISPATCH_OK"
-        _save(cfg, state)
-    except NodeHostError:
-        pass
+    _record_dispatch(cfg, rec["id"])
     _audit("dispatch", requested_by, {"node": rec["id"], "cap": cap})
     return {"state": "OK", "node": rec["id"], "capability": cap,
             "result": result,

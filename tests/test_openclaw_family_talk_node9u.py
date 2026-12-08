@@ -229,6 +229,86 @@ def test_node_rename_without_name_is_bad_params(tmp_path, monkeypatch):
     assert exc.value.code == "GATEWAY_BAD_PARAMS", exc.value
 
 
+@pytest.mark.parametrize("name, fail_write", [("!invalid", False), ("renamed", True)])
+def test_node_rename_failure_preserves_the_original_registry(tmp_path, monkeypatch, name, fail_write):
+    from voicebridge import node_host as NH
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    original = NH.enroll(cfg, name="original", endpoint="https://node.example",
+                         capabilities=["node.status"], confirmed=True)["node"]
+    path = cfg.state_dir() / "nodes.json"
+    previous = path.read_bytes()
+    if fail_write:
+        def fail_save(*args):
+            raise NH.NodeHostError(NH.NODE_STORE_CORRUPT, "fixture write failed")
+
+        monkeypatch.setattr(NH, "_save", fail_save)
+
+    out = _registry().handle(cfg, "node.rename", {
+        "nodeId": original["id"], "name": name, "confirmed": True,
+    })
+    assert out["state"] != "OK", out
+    assert path.read_bytes() == previous
+    expected = "fixture write failed" if fail_write else "name must be"
+    assert expected in out["detail"], out
+
+
+def test_node_rename_approval_binds_label(tmp_path, monkeypatch):
+    from voicebridge import node_host as NH, qubit_compat as HC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    original = NH.enroll(cfg, name="original", endpoint="https://node.example",
+                         confirmed=True)["node"]
+    path = "/api/qubit/nodes/rename"
+    body = {"node_id": original["id"], "name": "reviewed name"}
+    status, staged = HC.dispatch(cfg, "POST", path, {}, body)
+    assert status == 409, staged
+    approval = staged["confirmation_id"]
+    status, _ = HC.dispatch(cfg, "POST", path, {}, {
+        **body, "name": "different name", "confirmation_id": approval,
+    })
+    assert status == 409
+    assert NH.show(cfg, original["id"])["node"] == original
+    status, applied = HC.dispatch(cfg, "POST", path, {}, {
+        **body, "confirmation_id": approval,
+    })
+    assert status == 200 and applied["renamed"] is True, applied
+    assert applied["node"]["name"] == body["name"]
+
+
+def test_node_rename_survives_an_older_status_dispatch(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from voicebridge import node_host as NH
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    original = NH.enroll(cfg, name="original", endpoint="https://node.example",
+                         capabilities=["node.status"], confirmed=True)["node"]
+    started = Event()
+    release = Event()
+
+    def finish_status(*args):
+        started.set()
+        assert release.wait(5)
+        return {"state": "OK"}
+
+    monkeypatch.setattr(NH, "_shared_backend", finish_status)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(NH.dispatch, cfg, original["id"], "node.status")
+        try:
+            assert started.wait(5)
+            renamed = _registry().handle(cfg, "node.rename", {
+                "nodeId": original["id"], "name": "new name", "confirmed": True,
+            })
+            assert renamed["renamed"] is True, renamed
+        finally:
+            release.set()
+        assert pending.result(timeout=5)["state"] == "OK"
+
+    assert NH.list_nodes(cfg)["nodes"] == [renamed["node"]]
+
+
 # -------------------------------------------------------- typed refusals
 def test_every_operator_only_method_is_a_typed_refusal(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path, monkeypatch)
