@@ -81,6 +81,7 @@ export default function NodesPage() {
   const [enrollName, setEnrollName] = useState("");
   const [enrollEndpoint, setEnrollEndpoint] = useState("");
   const [dispatchTask, setDispatchTask] = useState("");
+  const [dispatchOutput, setDispatchOutput] = useState<NodeMutationResponse | null>(null);
   const [renameName, setRenameName] = useState("");
 
   const confirmPrompt = useCallback(
@@ -136,13 +137,16 @@ export default function NodesPage() {
           describedNode.current = null;
           setSelectedId(null);
         }
-        if (result.renamed && result.node && describedNode.current === result.previousNodeId) {
+        if (result.renamed && result.node && typeof result.node !== "string" &&
+            describedNode.current === result.previousNodeId) {
           ++detailRequest.current;
           describedNode.current = result.node.id;
           setSelectedId(result.node.id);
           setDetail(result.node);
           setDetailError(null);
           setCapabilities(null);
+          setDispatchTask("");
+          setDispatchOutput(null);
           setRenameName("");
         }
         setNotice(`${label} completed.`);
@@ -151,7 +155,8 @@ export default function NodesPage() {
       } catch (err: unknown) {
         if (err instanceof ConfirmRequiredError) {
           if (opener instanceof HTMLElement) cancelledOpener.current = opener;
-          if (key === "enroll" || key.startsWith("remove:") || key.startsWith("rename:")) {
+          if (key === "enroll" || key.startsWith("remove:") || key.startsWith("rename:") ||
+              key.startsWith("dispatch:")) {
             setNotice(`${label} cancelled.`);
             return;
           }
@@ -172,6 +177,8 @@ export default function NodesPage() {
     setDetail(null);
     setDetailError(null);
     setCapabilities(null);
+    setDispatchTask("");
+    setDispatchOutput(null);
     describeNode(nodeId)
       .then((res) => {
         if (request === detailRequest.current) {
@@ -185,6 +192,23 @@ export default function NodesPage() {
         emitFx("error");
       });
   }, []);
+
+  const runDispatch = (nodeId: string) => {
+    const capability = dispatchTask.trim();
+    const request = detailRequest.current;
+    setDispatchOutput(null);
+    void mutate("Dispatch", `dispatch:${nodeId}`, async (confirm) => {
+      const result = await dispatchNode(
+        { node_id: nodeId, task: capability },
+        () => confirm(`Run ${capability} for node ${nodeId}?`),
+      );
+      if (result.state === "OK" && result.ok !== false && result.result !== undefined &&
+          request === detailRequest.current) {
+        setDispatchOutput(result);
+      }
+      return result;
+    });
+  };
 
   const refreshCapabilities = useCallback((nodeId: string) => {
     const request = detailRequest.current;
@@ -464,7 +488,7 @@ export default function NodesPage() {
             <SettingsRow
               stacked
               title="Dispatch"
-              description="Send a task to this node (confirm-gated)."
+              description="Enter a capability name. Qubit runs local read-only capabilities here."
               control={
                 <>
                   <div className="qsk-field">
@@ -472,19 +496,15 @@ export default function NodesPage() {
                       type="text"
                       value={dispatchTask}
                       onChange={(value) => setDispatchTask(value)}
-                      placeholder="task to dispatch"
-                      label={`Dispatch task for ${selectedId}`}
+                      placeholder="node.status"
+                      label={`Capability for ${selectedId}`}
                       className="settings-input"
                     />
                   </div>
                   <Button variant="secondary"
                     type="button"
                     className="btn btn--ghost btn--sm"
-                    onClick={() =>
-                      mutate("Dispatch", `dispatch:${selectedId}`, (confirm) =>
-                        dispatchNode({ node_id: selectedId, task: dispatchTask.trim() }, confirm),
-                      )
-                    }
+                    onClick={() => runDispatch(selectedId)}
                     disabled={busy !== null || !dispatchTask.trim()}
                     aria-label={`Dispatch to ${selectedId}`}
                   >
@@ -493,6 +513,18 @@ export default function NodesPage() {
                 </>
               }
             />
+            {dispatchOutput ? (
+              <SettingsRow
+                stacked
+                title={dispatchOutput.capability || "Dispatch result"}
+                description={dispatchOutput.authority}
+                control={
+                  <pre aria-label="Node capability result" className="max-h-48 w-full overflow-auto whitespace-pre-wrap text-xs">
+                    {JSON.stringify(dispatchOutput.result, null, 2)}
+                  </pre>
+                }
+              />
+            ) : null}
 
             <SettingsRow
               stacked
