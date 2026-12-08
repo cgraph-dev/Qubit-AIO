@@ -1,4 +1,23 @@
 {
+  "dashboard_agent_computer_files_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "487a91235",
+    "baseline": "The computer editor offered Save for a truncated preview. Up from a top-level folder shortened its name instead of opening the root. Cancelling native dialogs left staged approvals.",
+    "browser": "Chromium at 390 CSS pixels drove /computer Files using an isolated production build and actual canvas-host and approval handlers.",
+    "approval": "Escape cancelled the exact mkdir and write approvals and kept draft input. A modified write could not settle the original approval. Confirmed writes matched direct disk and alias HTTP read-back.",
+    "navigation": "Created a top-level folder, checked duplicate-folder feedback, opened it, saved a file, and returned to the root. The fixture file over the text preview limit stayed read-only and retained its full size.",
+    "fixture_scope": "A disposable default profile and canvas files. Browser control and physical desktop actions were outside this pass.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/ComputerWorkspacePage.test.tsx",
+      "frontend_passed": 5,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest -q tests/test_canvas_host9u.py",
+      "backend_passed": 10,
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_agent_cards_delegation_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
