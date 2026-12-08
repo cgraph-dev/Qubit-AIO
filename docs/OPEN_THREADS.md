@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Nodes local status and dispatch results (2026-12-08).** Nodes has local status dispatch evidence with result read-back, keyboard cancellation and refusal. The browser fixture used the local read path. Item 13 remains open for other dashboard actions. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Nodes rename and registry consistency (2026-12-08).** Nodes now has rename evidence for cancellation, invalid input, exact approval replay and a successful replacement in the same registry. A focused test also covered a status operation that completed after rename. Item 13 remains open for other dashboard actions. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Nodes enrollment, capabilities and removal (2026-12-08).** Nodes has browser evidence for enrollment, describe, capability refresh and removal. The fixture did not connect to endpoints or dispatch work. Rename and other dashboard actions remain for item 13. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
