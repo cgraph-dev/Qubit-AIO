@@ -340,6 +340,19 @@ export async function getComputerStatus(): Promise<ComputerStatus> {
   );
 }
 
+export interface BrowserConnectionStatus {
+  connected: boolean;
+  code?: string;
+}
+
+export async function getBrowserConnectionStatus(signal: AbortSignal): Promise<BrowserConnectionStatus> {
+  const status = await fetchJSON<BrowserConnectionStatus>("/api/qubit/browser/status", { signal });
+  if (typeof status.connected !== "boolean") {
+    throw new Error("The browser status response is incomplete.");
+  }
+  return status;
+}
+
 /* ------------------------------------------------------------ desktop ops */
 
 export interface DesktopOps {

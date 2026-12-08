@@ -9,6 +9,7 @@
  */
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "./sakuga-test-dom";
 import { sakugaInnerAll, waitForSakuga } from "@qubit/shared/sakuga";
@@ -106,14 +107,15 @@ async function renderPage(ui: ReactNode) {
 
 async function renderComputer() {
   const { default: Page } = await import("./ComputerWorkspacePage");
-  await renderPage(<Page />);
-  // Initial tab is Browser; the live actuator status renders in the shell.
-  await waitFor(() => (container.textContent ?? "").includes("Browser offline"));
+  await renderPage(<MemoryRouter><Page /></MemoryRouter>);
+  // The Browser panel reads its own connection status.
+  await waitFor(() => (container.textContent ?? "").includes("Browser disconnected"));
 }
 
 beforeEach(() => {
   fetchCalls.length = 0;
   stubFetch((url) => {
+    if (url.includes("/browser/status")) return jsonResponse({ connected: false, code: "CDP_UNAVAILABLE" });
     if (url.includes("computer-status")) return jsonResponse(STATUS);
     if (url.includes("/desktop/ops")) return jsonResponse(OPS);
     if (url.includes("/desktop/presentation")) return jsonResponse(PRESENTATION);
@@ -197,14 +199,11 @@ describe("ComputerWorkspacePage", () => {
     expect(document.body.textContent).toContain("Present the Control UI: say yes to confirm.");
   });
 
-  it("never renders a fake browser-session create button as live", async () => {
+  it("links to Chat for a browser request", async () => {
     await renderComputer();
-    const open = [...container.querySelectorAll("button, sakuga-button")].find((b) =>
-      b.textContent?.includes("Open a browser session"),
-    ) as HTMLButtonElement;
-    expect(open).toBeTruthy();
-    expect(open.disabled).toBe(true);
-    expect(container.textContent).toContain("no session-create backend");
+    expect(container.querySelector('a[href="/qubit-chat"]')?.textContent).toBe("Open Qubit Chat");
+    expect(container.textContent).toContain("CDP_UNAVAILABLE");
+    expect(container.textContent).not.toContain("Open a browser session");
   });
 
   it("browses the real agent workspace roster on the Files tab", async () => {

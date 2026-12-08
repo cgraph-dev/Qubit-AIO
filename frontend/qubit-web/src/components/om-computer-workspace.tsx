@@ -30,6 +30,7 @@
  *     The Files tab browses the agent workspace roster instead (real 200s).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import {
   ArrowLeft,
   FilePlus,
@@ -43,16 +44,18 @@ import {
 } from "lucide-react";
 
 import { ConfirmDialog } from "@nous-research/ui/ui/components/confirm-dialog";
-import { cancelConfirmation, ConfirmRequiredError, settleConfirmation } from "@/lib/api";
+import { cancelConfirmation, ConfirmRequiredError, getManagementProfile, settleConfirmation } from "@/lib/api";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { Button, Tabs, Textarea } from "@/sakuga/ui";
 
 import {
   asRecord,
+  getBrowserConnectionStatus,
   getComputerStatus,
   getDesktopOps,
   getDesktopPresentation,
   runDesktopOp,
+  type BrowserConnectionStatus,
   type ComputerStatus,
   type DesktopOps,
   type DesktopPresentation,
@@ -943,6 +946,68 @@ function ComputerFiles() {
   );
 }
 
+function ComputerBrowser() {
+  const [connection, setConnection] = useState<BrowserConnectionStatus>();
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const request = useRef<AbortController | null>(null);
+  const refresh = useCallback(async () => {
+    request.current?.abort();
+    const current = new AbortController();
+    request.current = current;
+    setLoading(true);
+    setError("");
+    try {
+      const status = await getBrowserConnectionStatus(current.signal);
+      if (!current.signal.aborted) setConnection(status);
+    } catch (e) {
+      if (!current.signal.aborted) {
+        setConnection(undefined);
+        setError(refusalOrError(e, "Could not check the browser connection."));
+      }
+    } finally {
+      if (!current.signal.aborted) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    return () => request.current?.abort();
+  }, [refresh]);
+
+  const profile = getManagementProfile();
+  const chatTarget = profile && profile !== "default"
+    ? `/qubit-chat?${new URLSearchParams({ profile })}`
+    : "/qubit-chat";
+
+  return (
+    <div className="flex flex-col gap-4">
+      <OmCard tone="sky" className="flex flex-wrap items-center gap-3 p-[18px]">
+        <Monitor size={28} />
+        <div className="min-w-0 flex-1">
+          <p role="status" className="text-[15px] font-semibold">
+            {loading ? "Checking browser connection…" : error ? "Browser status unavailable"
+              : connection?.connected ? "Browser connected" : "Browser disconnected"}
+          </p>
+          {!loading && connection?.code ? (
+            <p className="text-[13px] text-muted-foreground">{connection.code}</p>
+          ) : null}
+        </div>
+        <OmButton small icon={RefreshCw} busy={loading} onClick={() => void refresh()}>
+          Refresh browser
+        </OmButton>
+      </OmCard>
+      <OmErrorNotice error={error} />
+      <OmCard className="flex flex-col gap-3">
+        <p className="text-sm text-muted-foreground">
+          To ask Qubit to open a website, start a conversation in Chat.
+        </p>
+        <Link className="self-start text-sm underline" to={chatTarget}>Open Qubit Chat</Link>
+      </OmCard>
+    </div>
+  );
+}
+
 /* --------------------------------------------------------- ComputerShell */
 
 /**
@@ -992,47 +1057,7 @@ export function ComputerWorkspace() {
       <OmErrorNotice error={statusError} />
 
       {tab === "Browser" ? (
-        <div className="flex flex-col gap-4">
-          <OmCard tone="sky" className="flex items-center gap-[12px] p-[18px]">
-            <Monitor size={28} />
-            <div className="flex-1">
-              <p className="text-[15px] font-semibold">
-                {available ? "Browser connected" : "Browser offline"}
-              </p>
-              <p className="text-[13px] text-muted-foreground">
-                {available
-                  ? "Your agent's browser and documents, in one place."
-                  : "Start the browser worker to connect this computer."}
-              </p>
-            </div>
-          </OmCard>
-
-          <OmCard className="flex flex-col gap-3">
-            <p className="text-[14px] font-semibold">Open a browser session</p>
-            <OmField
-              label="Website address"
-              value=""
-              onChange={() => {}}
-              placeholder="https://example.com"
-              disabled
-              ariaLabel="Website address (unavailable)"
-            />
-            <OmButton primary icon={Play} disabled>
-              Open a browser session
-            </OmButton>
-            <p className="text-[12px] text-muted-foreground">
-              Browser sessions are opened by the agent during its own turns;
-              Qubit exposes no session-create backend to the dashboard
-              (`/api/browsers` is not on the compat table). When the agent opens
-              one, it appears in Chat. This control is disabled, not a fake.
-            </p>
-          </OmCard>
-
-          <p className="text-[12px] text-muted-foreground">
-            Browsing sessions keep their own logins and downloads. Open one from
-            the agent's own thread to take over, then return here.
-          </p>
-        </div>
+        <ComputerBrowser />
       ) : (
         <LinuxWorkspace tab={tab === "Files" ? "Files" : "Terminal"} />
       )}
@@ -1048,7 +1073,8 @@ export function ComputerWorkspace() {
           Refresh computer
         </OmButton>
         <OmChip tone={available ? "green" : "neutral"}>
-          {available ? "control available" : "control unavailable"}
+          {refreshing ? "Checking desktop control…" : statusError ? "Desktop status unavailable"
+            : available ? "Desktop control available" : "Desktop control unavailable"}
         </OmChip>
       </div>
     </div>

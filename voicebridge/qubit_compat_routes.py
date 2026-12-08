@@ -989,6 +989,7 @@ _r("GET", r"/api/qubit/desktop/presentation", "h_op_computer_presentation_status
 _r("POST", r"/api/qubit/desktop/launch", "h_op_computer_launch")
 _r("POST", r"/api/qubit/desktop/pip", "h_op_computer_pip")
 _r("POST", r"/api/qubit/desktop/present", "h_op_computer_present")
+_r("GET", r"/api/qubit/browser/status", "h_op_browser_status")
 _r("GET", r"/api/qubit/browser/favicon-cache", "h_op_browser_favicon_cache")
 _r("GET", r"/api/qubit/browser/favicon", "h_op_browser_favicon")
 _r("POST", r"/api/qubit/browser/download", "h_op_browser_download")
