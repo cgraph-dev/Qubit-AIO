@@ -18,7 +18,8 @@ const tasksMocks = vi.hoisted(() => ({
   retryBackgroundTask: vi.fn(),
 }));
 
-vi.mock("@/lib/ocFamilyTasksApi", () => ({
+vi.mock("@/lib/ocFamilyTasksApi", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/ocFamilyTasksApi")>(),
   QUBIT_TASK_STATES: ["running", "ok", "failed", "blocked", "cancelled", "pending", "unknown"],
   TASKS_DISMISS_REFUSAL: {
     method: "tasks.dismiss",
@@ -119,8 +120,8 @@ beforeEach(() => {
   Object.values(tasksMocks).forEach((fn) => fn.mockReset());
   tasksMocks.listBackgroundTasks.mockResolvedValue(TASK_ROWS);
   tasksMocks.getBackgroundTask.mockResolvedValue(null);
-  tasksMocks.cancelBackgroundTask.mockResolvedValue({ ok: true });
-  tasksMocks.retryBackgroundTask.mockResolvedValue({ ok: true });
+  tasksMocks.cancelBackgroundTask.mockResolvedValue({ state: "OK", cancelled: true });
+  tasksMocks.retryBackgroundTask.mockResolvedValue({ state: "OK" });
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -188,7 +189,7 @@ describe("TasksPage", () => {
     tasksMocks.cancelBackgroundTask.mockImplementation(
       async (_target: unknown, confirm?: (detail: string) => Promise<boolean>) => {
         if (confirm) await confirm("staged: cancel receipt rc-9");
-        return { ok: true };
+        return { state: "OK", cancelled: true };
       },
     );
     await renderPage();
@@ -214,6 +215,19 @@ describe("TasksPage", () => {
       expect.any(Function),
     );
     await waitFor(() => tasksMocks.listBackgroundTasks.mock.calls.length >= 2);
+  });
+
+  it("shows a declined retry outcome without reloading background tasks", async () => {
+    tasksMocks.retryBackgroundTask.mockResolvedValue({
+      state: "stale_target",
+      result: { detail: "Retry arguments differ from the original receipt." },
+    });
+    await renderPage();
+    await setNativeValue(container.querySelector("#background-tasks-receipt"), "rc-9");
+    await act(async () => buttonInScope(container, "Retry")!.click());
+
+    expect(container.textContent).toContain("Retry arguments differ from the original receipt.");
+    expect(tasksMocks.listBackgroundTasks).toHaveBeenCalledTimes(1);
   });
 
   it("renders tasks.dismiss disabled with its verbatim reason and never fires", async () => {

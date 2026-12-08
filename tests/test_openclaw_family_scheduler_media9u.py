@@ -223,6 +223,27 @@ def test_tasks_retry_no_fabricated_retry(tmp_path, monkeypatch):
     assert out.get("result") is None, out
 
 
+def test_tasks_cancel_reports_no_effect_for_already_cancelled_receipt(tmp_path, monkeypatch):
+    from voicebridge.actions import ActionReceipt, action_runner
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    runner = action_runner(cfg)
+    runner.store.save_receipt(ActionReceipt.from_dict({
+        "receipt_id": "audit-receipt",
+        "correlation_id": "audit-run",
+        "action_id": "audit.fixture",
+        "state": "cancelled",
+    }))
+    registry = _registry()
+    target = {"receiptId": "audit-receipt"}
+
+    before = runner.receipt("audit-receipt")
+    assert before["state"] == "cancelled"
+    repeated = registry.handle(cfg, "tasks.cancel", target)
+    assert repeated["state"] == "cancelled" and repeated["cancelled"] is False, repeated
+    assert runner.receipt("audit-receipt") == before
+
+
 def test_mentions_dismiss_requires_ids(tmp_path, monkeypatch):
     from voicebridge.gateway.gateway_ws import GatewayError
 

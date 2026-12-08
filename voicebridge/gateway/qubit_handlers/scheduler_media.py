@@ -389,7 +389,8 @@ def _tasks_cancel(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
     if receipt_id:
         out = action_runner(cfg).cancel(receipt_id)
         return {"state": str(out.get("state", "OK")),
-                "code": TASKS_CANCEL_LOCAL_RECEIPT, "cancelled": True,
+                "code": TASKS_CANCEL_LOCAL_RECEIPT,
+                "cancelled": bool(out.get("cancelled")),
                 "receipt_id": receipt_id, "result": out,
                 "authority": "voicebridge.actions.ActionStore.cancel"}
     if session:

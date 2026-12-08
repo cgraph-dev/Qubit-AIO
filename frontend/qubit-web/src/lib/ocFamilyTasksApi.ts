@@ -258,6 +258,23 @@ export interface BackgroundTaskTarget {
   taskId?: string;
 }
 
+export function taskControlIssue(outcome: unknown, kind: "cancel" | "retry"): string | null {
+  const receipt = outcome as {
+    state?: string;
+    cancelled?: boolean;
+    detail?: string;
+    result?: { detail?: string };
+  } | null;
+  const state = typeof receipt?.state === "string" ? receipt.state.toUpperCase() : "";
+  const detail = receipt?.result?.detail || receipt?.detail;
+  if (kind === "cancel") {
+    if (receipt?.cancelled === true && (state === "OK" || state === "CANCELLED")) return null;
+    return detail || "No running task was cancelled.";
+  }
+  if (state === "OK" || state === "PARTIAL") return null;
+  return detail || "The task was not retried.";
+}
+
 /**
  * Port of upstream `tasks cancel` onto cancel-by-receipt. A bare ledger id
  * maps to no live run — cancel needs a real action receipt or an in-flight

@@ -77,7 +77,7 @@ function armDefaults() {
   schedMocks.setTtsPersona.mockResolvedValue({ state: "OK" });
   schedMocks.getSuspendPrepare.mockResolvedValue({ state: "UNAVAILABLE", power: {} });
   schedMocks.getSuspendResume.mockResolvedValue({ state: "UNAVAILABLE", power: {} });
-  schedMocks.cancelTask.mockResolvedValue({ state: "OK" });
+  schedMocks.cancelTask.mockResolvedValue({ state: "OK", cancelled: true });
   schedMocks.retryTask.mockResolvedValue({ state: "OK" });
 }
 
@@ -176,6 +176,7 @@ describe("SchedulerMediaPage", () => {
       { receiptId: "rcpt-1", session: undefined },
       expect.any(Function),
     );
+    expect(text()).toContain("tasks.cancel settled");
     await setInput("Retry session", "sess-9");
     await flush();
     clickByLabel("Retry task");
@@ -184,6 +185,23 @@ describe("SchedulerMediaPage", () => {
       { receiptId: undefined, session: "sess-9" },
       expect.any(Function),
     );
+    expect(text()).toContain("tasks.retry settled");
+  });
+
+  it.each([
+    ["Cancel", { state: "UNAVAILABLE", cancelled: false, result: { detail: "No in-flight turn." } }, "No in-flight turn."],
+    ["Retry", { state: "FAILED", result: { detail: "The last turn already has an assistant reply." } }, "The last turn already has an assistant reply."],
+  ] as const)("shows the backend reason when %s has no effect", async (action, outcome, detail) => {
+    const request = action === "Cancel" ? schedMocks.cancelTask : schedMocks.retryTask;
+    request.mockResolvedValue(outcome);
+    renderPage();
+    await flush();
+    await setInput(`${action} session`, "sess-9");
+    clickByLabel(`${action} task`);
+    await flush();
+
+    expect(text()).toContain(detail);
+    expect(text()).not.toContain(`tasks.${action.toLowerCase()} settled`);
   });
 
   it("labels portal rows disambiguated from billing and disables the rest", async () => {
