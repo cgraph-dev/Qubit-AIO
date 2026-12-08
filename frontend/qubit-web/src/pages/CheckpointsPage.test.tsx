@@ -129,6 +129,18 @@ describe("CheckpointsPage", () => {
     );
   });
 
+  it("cancels a staged prune with Escape before sending a write", async () => {
+    await renderPage();
+    apiMocks.fetchJSON.mockClear();
+    await act(async () => click("checkpoint-prune-submit"));
+    expect(document.querySelector('[aria-label="staged-op-confirm"]')).not.toBeNull();
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+    });
+    expect(document.querySelector('[aria-label="staged-op-confirm"]')).toBeNull();
+    expect(apiMocks.fetchJSON).not.toHaveBeenCalled();
+  });
+
   it("stages prune behind confirm, then settles", async () => {
     apiMocks.fetchJSON.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === "/api/ops/checkpoints") {

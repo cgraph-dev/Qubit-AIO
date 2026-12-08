@@ -387,6 +387,7 @@ export default function WorktreesPage() {
         <div
           ref={confirmRef}
           role="dialog"
+          tabIndex={-1}
           aria-modal="true"
           aria-label="staged-op-confirm"
           className="fixed inset-0 flex items-center justify-center bg-black/40"
@@ -397,6 +398,7 @@ export default function WorktreesPage() {
             <div className="mt-3 flex gap-2">
               <Button
                 aria-label="confirm-staged-op"
+                tabIndex={0}
                 disabled={busy}
                 title={busy ? "The operation is already running." : undefined}
                 onClick={() => void settle(pending)}
@@ -406,6 +408,7 @@ export default function WorktreesPage() {
               <Button
                 variant="secondary"
                 aria-label="cancel-staged-op"
+                tabIndex={0}
                 disabled={busy}
                 onClick={cancelPending}
               >
