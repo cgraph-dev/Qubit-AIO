@@ -1,4 +1,25 @@
 {
+  "dashboard_talk_modes_transcript_and_audio_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "b73ed31ff",
+    "baseline": "Focused regressions exposed misleading success for an unavailable write, a non-object tool argument forwarded as empty arguments, and missing audio feedback.",
+    "browser": "Chromium at 390 CSS pixels drove /qubit-talk on an isolated production bundle with the real WebUI handlers.",
+    "reads": "The displayed mode kept the newest requested value after the older real API response arrived. A separate GET confirmed the local speech mode.",
+    "transcript": "Steer and Append each wrote one user row. Independent SQLite and canonical messages GET returned the same two rows.",
+    "tool_controls": "A JSON array sent no POST. A valid object reached the broker and an unregistered capability returned a refusal. The transcript stayed equal.",
+    "audio": "The returned WAV decoded with its expected sample rate and frame count and appeared in the audio player. A typed provider failure cleared the old player and exposed the reason.",
+    "fixture_scope": "A deterministic provider supplied a WAV tone and an unavailable result. Live speech synthesis and physical audio were outside the check.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/TalkPage.test.tsx src/lib/ocFamilyTalkApi.test.ts",
+      "frontend_passed": 21,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest --import-mode=importlib -o 'pythonpath=qubit_runtime tests' -q tests/test_openclaw_family_talk_node9u.py",
+      "backend_passed": 13,
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_scheduler_speech_and_power_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
