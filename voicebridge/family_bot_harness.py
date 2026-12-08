@@ -8,9 +8,8 @@ transport or a store:
 
 - ``bot.tasks_launch`` / ``bot.ideas_accept`` -> ``orchestrator.launch_task``
   (the durable delegated worker headless path voice dispatch uses).
-- ``bot.watches_set`` -> ``cron_bridge.create`` (the canonical cron store
-  the Schedules pages and voice read; alerts surface through ``cron.runs``,
-  which ``bot/alerts-list`` already reads).
+- ``bot.watches_set`` and ``bot.alerts_list`` share the dashboard's native cron store
+  and execution ledger. Alerts also include receipts from the older schedule store.
 - ``harness.task_submit`` -> ``sessions.create`` + ``conversations.turn``
   (the canonical session authority and the one agent-turn path, composed —
   exactly the counterpart the typed gate named).
@@ -221,6 +220,33 @@ def _gw_bot_watches_set(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
         "intervalMinutes": interval,
     }}
 
+
+
+def _gw_bot_alerts_list(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
+    """Read current execution receipts alongside retained legacy schedule receipts."""
+    from datetime import datetime
+    from . import cron_bridge as CB, schedules as S
+    from .gateway.rpc import _pin_cron_job_id
+
+    limit = max(1, min(int(params.get("limit") or 30), 100))
+    selector = str(params.get("id") or params.get("jobId") or params.get("job_id") or "")
+    old_job_id = _pin_cron_job_id(params)
+    legacy = S.history(cfg, job_id=old_job_id, limit=limit)["runs"] if old_job_id or not selector else []
+    with CB.profile_scope(cfg, "default"):
+        current = CB.recent_runs(cfg, job_id=selector or None, limit=limit)
+    for row in current:
+        row["detail"] = S.redact_spec(row["detail"])
+
+    def started_at(row: Dict[str, Any]) -> float:
+        stamp = row["started_at"]
+        if isinstance(stamp, (int, float)):
+            return float(stamp)
+        try:
+            return datetime.fromisoformat(stamp).timestamp()
+        except (ValueError, TypeError):
+            return 0.0
+
+    return {"state": "OK", "runs": sorted(current + legacy, key=started_at, reverse=True)[:limit]}
 
 
 def _gw_harness_task_submit(cfg: Any, params: Dict[str, Any]
@@ -1423,6 +1449,7 @@ BOT_HARNESS_GATEWAY_METHODS = {
     "bot.goals_set": _gw_bot_goals_set,
     "bot.goals_update": _gw_bot_goals_update,
     "bot.watches_set": _gw_bot_watches_set,
+    "bot.alerts_list": _gw_bot_alerts_list,
     "bot.cards_get": _gw_bot_cards_get,
     "bot.followups_queue": _gw_bot_followups_queue,
     "bot.drafts_save": _gw_bot_drafts_save,

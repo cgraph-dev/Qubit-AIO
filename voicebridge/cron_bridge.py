@@ -208,6 +208,12 @@ def runs(cfg: Any, job_id: str, limit: int = 20) -> List[Dict[str, Any]]:
     return [_shape_run(r) for r in rows]
 
 
+def recent_runs(cfg: Any, *, limit: int, job_id: Optional[str] = None) -> List[Dict[str, Any]]:
+    """Read recent runs across jobs in the current profile, including deleted jobs."""
+    return [_shape_run(row) for row in _executions(cfg).list_executions(
+        job_id=job_id, limit=limit)]
+
+
 def create(cfg: Any, *, name: str = "", prompt: str = "", schedule: str = "",
            deliver: Optional[str] = None, skills: Optional[List[str]] = None,
            provider: Optional[str] = None, model: Optional[str] = None,
