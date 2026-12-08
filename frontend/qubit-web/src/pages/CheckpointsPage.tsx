@@ -7,7 +7,7 @@
  * Compaction branch/restore live on the session-ops page, linked below.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createCheckpoint,
   listCheckpointJournal,
@@ -43,15 +43,21 @@ export default function CheckpointsPage() {
   const [busy, setBusy] = useState(false);
   const [resultText, setResultText] = useState("");
   const [errorText, setErrorText] = useState("");
+  const journalRead = useRef(0);
 
   const refresh = useCallback(async () => {
+    const request = ++journalRead.current;
     setErrorText("");
     try {
       const res = await listCheckpointJournal();
-      setJournal(res?.sessions ?? []);
-      setTotalBytes(res?.total_bytes ?? 0);
+      if (request === journalRead.current) {
+        setJournal(res?.sessions ?? []);
+        setTotalBytes(res?.total_bytes ?? 0);
+      }
     } catch (e) {
-      setErrorText(refusalOrError(e, `Load failed: ${e}`));
+      if (request === journalRead.current) {
+        setErrorText(refusalOrError(e, `Load failed: ${e}`));
+      }
     }
   }, []);
 
