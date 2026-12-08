@@ -175,6 +175,21 @@ describe("SchedulerMediaPage", () => {
     );
   });
 
+  it("reports a refused speech profile update without a success notice", async () => {
+    schedMocks.disableTtsProfile.mockResolvedValue({
+      state: "UNAVAILABLE", applied: false, detail: "The shipped speech profile is immutable.",
+    });
+    renderPage();
+    await flush();
+    await setInput("Speech-out profile id", "built-in");
+    await flush();
+    clickByLabel("Disable TTS profile");
+    await flush();
+
+    expect(text()).toContain("The shipped speech profile is immutable.");
+    expect(text()).not.toContain("tts.disable settled");
+  });
+
   it("cancels by receipt and retries by session", async () => {
     renderPage();
     await flush();

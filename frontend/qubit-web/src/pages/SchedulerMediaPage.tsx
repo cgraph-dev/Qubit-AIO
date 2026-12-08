@@ -42,6 +42,7 @@ import {
   setTtsPersona,
   setTtsProvider,
   type SuspendReadResponse,
+  type TtsMutationResponse,
 } from "@/lib/ocFamilyTalkApi";
 import { taskControlIssue } from "@/lib/ocFamilyTasksApi";
 import { refusalOrError } from "@/lib/policy-refusal";
@@ -51,6 +52,11 @@ const CONFIRM_YES = () => true;
 
 function errText(e: unknown, fallback: string): string {
   return refusalOrError(e, fallback);
+}
+
+function speechWriteIssue(outcome: TtsMutationResponse): string | null {
+  if (outcome.state === "OK" && outcome.applied !== false) return null;
+  return outcome.detail || "The speech settings could not be updated.";
 }
 
 export default function SchedulerMediaPage() {
@@ -95,17 +101,17 @@ export default function SchedulerMediaPage() {
     void loadPower();
   }, [loadPower]);
 
-  const runWrite = async (
+  const runWrite = async <T,>(
     verb: string,
-    fn: () => Promise<unknown>,
-    taskAction?: "cancel" | "retry",
+    fn: () => Promise<T>,
+    checkOutcome?: (outcome: T) => string | null,
   ) => {
     setBusy(verb);
     setNotice(null);
     setError(null);
     try {
       const outcome = await fn();
-      const issue = taskAction ? taskControlIssue(outcome, taskAction) : null;
+      const issue = checkOutcome?.(outcome);
       if (issue) {
         setError(issue);
         emitFx("error");
@@ -133,20 +139,22 @@ export default function SchedulerMediaPage() {
     });
 
   const handleTtsProvider = () =>
-    runWrite("tts.setProvider", () => setTtsProvider(ttsProvider, CONFIRM_YES));
+    runWrite("tts.setProvider", () => setTtsProvider(ttsProvider, CONFIRM_YES), speechWriteIssue);
 
   const handleTtsEnable = () =>
-    runWrite("tts.enable", () => enableTtsProfile(ttsProfile.trim(), CONFIRM_YES));
+    runWrite("tts.enable", () => enableTtsProfile(ttsProfile.trim(), CONFIRM_YES), speechWriteIssue);
 
   const handleTtsDisable = () =>
-    runWrite("tts.disable", () => disableTtsProfile(ttsProfile.trim(), CONFIRM_YES));
+    runWrite("tts.disable", () => disableTtsProfile(ttsProfile.trim(), CONFIRM_YES), speechWriteIssue);
 
   const handleTtsPersona = () =>
-    runWrite("tts.setPersona", () =>
-      setTtsPersona(
-        { persona: ttsPersona.trim(), session: ttsSession.trim() || undefined },
+    runWrite(
+      "tts.setPersona",
+      () => setTtsPersona(
+        { persona: ttsPersona.trim(), session: ttsSession.trim() },
         CONFIRM_YES,
       ),
+      speechWriteIssue,
     );
 
   const handleCancel = () =>
@@ -159,7 +167,7 @@ export default function SchedulerMediaPage() {
         },
         CONFIRM_YES,
       ),
-      "cancel",
+      (outcome) => taskControlIssue(outcome, "cancel"),
     );
 
   const handleRetry = () =>
@@ -172,7 +180,7 @@ export default function SchedulerMediaPage() {
         },
         CONFIRM_YES,
       ),
-      "retry",
+      (outcome) => taskControlIssue(outcome, "retry"),
     );
 
   return (
@@ -199,7 +207,7 @@ export default function SchedulerMediaPage() {
           <div className="settings-section__copy">
             <h2 className="settings-section__heading">Scheduler summary</h2>
             <p className="settings-section__desc">
-              Live schedule, speech, and power state read from the backend.
+              Schedule and speech choices alongside live power state.
             </p>
           </div>
           <div className="settings-section__actions">
@@ -215,13 +223,13 @@ export default function SchedulerMediaPage() {
         </div>
         <dl className="settings-summary settings-group">
           <div className="settings-summary__tile">
-            <dt>Schedule</dt>
+            <dt>Schedule choice</dt>
             <dd className={cronEnabled ? "settings-row__value" : "text-destructive"}>
               {cronEnabled ? "Yes" : "No"}
             </dd>
           </div>
           <div className="settings-summary__tile">
-            <dt>Speech</dt>
+            <dt>Speech provider choice</dt>
             <dd className="settings-row__value settings-row__value--mono">{ttsProvider}</dd>
           </div>
           <div className="settings-summary__tile">
@@ -325,7 +333,7 @@ export default function SchedulerMediaPage() {
           <div className="settings-row">
             <div className="settings-row__text">
               <div className="settings-row__title">Provider</div>
-              <p className="settings-row__desc">Active speech-out provider.</p>
+              <p className="settings-row__desc">Choose the speech-out provider to save.</p>
             </div>
             <div className="settings-row__control">
               <Select
@@ -394,12 +402,12 @@ export default function SchedulerMediaPage() {
                 label="TTS persona session"
                 value={ttsSession}
                 onChange={setTtsSession}
-                placeholder="session (optional)"
+                placeholder="session id"
                 className="qsk-field"
               />
               <Button
                 onClick={() => void handleTtsPersona()}
-                disabled={busy !== null || !ttsPersona.trim()}
+                disabled={busy !== null || !ttsPersona.trim() || !ttsSession.trim()}
                 aria-label="Set TTS persona"
               >
                 {busy === "tts.setPersona" ? <Spinner /> : "set persona"}
