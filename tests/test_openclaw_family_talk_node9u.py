@@ -309,6 +309,30 @@ def test_node_rename_survives_an_older_status_dispatch(tmp_path, monkeypatch):
     assert NH.list_nodes(cfg)["nodes"] == [renamed["node"]]
 
 
+def test_node_dispatch_approval_binds_capability(tmp_path, monkeypatch):
+    from voicebridge import node_host as NH, qubit_compat as HC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    node = NH.enroll(cfg, name="status", endpoint="https://node.example",
+                     confirmed=True)["node"]
+    path = "/api/qubit/nodes/dispatch"
+    body = {"node_id": node["id"], "task": "node.status"}
+    status, staged = HC.dispatch(cfg, "POST", path, {}, body)
+    assert status == 409, staged
+    approval = staged["confirmation_id"]
+    status, _ = HC.dispatch(cfg, "POST", path, {}, {
+        **body, "task": "presence.status", "confirmation_id": approval,
+    })
+    assert status == 409
+    assert NH.show(cfg, node["id"])["node"]["last_outcome"] == "NEVER_USED"
+    status, applied = HC.dispatch(cfg, "POST", path, {}, {
+        **body, "confirmation_id": approval,
+    })
+    assert status == 200 and applied["state"] == "OK", applied
+    assert applied["result"] == NH.status(cfg)
+    assert NH.show(cfg, node["id"])["node"]["last_outcome"] == "DISPATCH_OK"
+
+
 # -------------------------------------------------------- typed refusals
 def test_every_operator_only_method_is_a_typed_refusal(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path, monkeypatch)

@@ -129,7 +129,10 @@ export interface NodeMutationResponse {
   removed?: string;
   renamed?: boolean;
   previousNodeId?: string;
-  node?: NodeDetail;
+  node?: NodeDetail | string;
+  capability?: string;
+  authority?: string;
+  result?: unknown;
 }
 
 /** List enrolled nodes (nodes.list). */
@@ -246,6 +249,7 @@ export function dispatchNode(
         body: JSON.stringify(input),
       }),
     confirm,
+    true,
   );
 }
 
