@@ -144,24 +144,26 @@ def _tts_toggle(cfg: Any, params: Dict[str, Any], *,
     rows = listing.get("profiles", []) if isinstance(listing, dict) else []
     profile_id = _sm_str(params, "profileId", "profile", "id")
     applied = False
+    detail = "Choose a speech-out profile to update."
     if profile_id:
         profile = SP.get_speech_profile(cfg, profile_id)
         if profile is None or profile.kind != "speech_out":
             raise GatewayError(_BAD,
                                f"no speech-out profile {profile_id!r}")
-        updated = SP.SpeechProfile.from_record(
-            {**profile.to_record(), "enabled": enabled})
-        result = SP.upsert_speech_profile(
-            cfg, updated, confirm=_sm_bool(params, "confirm", "confirmed"))
-        applied = str(result.get("state")) == "OK" \
-            and not bool(result.get("dry_run"))
+        if profile.default:
+            detail = "The shipped speech profile is immutable. Choose a custom profile."
+        else:
+            updated = SP.SpeechProfile.from_record(
+                {**profile.to_record(), "enabled": enabled})
+            result = SP.upsert_speech_profile(
+                cfg, updated, confirm=_sm_bool(params, "confirm", "confirmed"))
+            applied = result.get("state") == "OK" and not result.get("dry_run")
+            detail = ("Speech profile updated." if applied else
+                      str(result.get("detail") or "The speech profile was not updated."))
     return {"state": "OK" if applied else "UNAVAILABLE", "code": code,
             "enabled": enabled, "applied": applied,
             "profiles": [p.get("id") for p in rows],
-            "detail": ("Qubit has no global TTS auto-mode flag; TTS on/off is "
-                       "the real per-speech-out-profile `enabled` flag plus "
-                       "session selection, and the shipped default profile is "
-                       "immutable so no global toggle is fabricated"),
+            "detail": detail,
             "qubit_counterpart": ("voicebridge.providers.speech speech-out "
                                   "profile `enabled` + "
                                   "set_session_speech_profile"),

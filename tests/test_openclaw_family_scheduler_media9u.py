@@ -166,6 +166,16 @@ def test_tts_toggle_never_fabricates_a_global_flag(tmp_path, monkeypatch):
     assert out["code"] == "TTS_DISABLE_LOCAL_PROFILE", out
 
 
+def test_tts_disable_shipped_profile_reports_no_update(tmp_path, monkeypatch):
+    from voicebridge.providers import speech as SP
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    profile_id = SP.DEFAULT_SPEECH_IDS[SP.SPEECH_OUT]
+    out = _registry().handle(cfg, "tts.disable", {"profileId": profile_id, "confirm": True})
+    assert out["state"] == "UNAVAILABLE" and out["applied"] is False, out
+    assert SP.get_speech_profile(cfg, profile_id).enabled
+
+
 # ---------------------------------------------------------- cron specifics
 def test_cron_update_applies_the_pause_subset(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path, monkeypatch)
