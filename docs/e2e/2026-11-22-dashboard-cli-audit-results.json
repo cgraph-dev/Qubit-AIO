@@ -1,4 +1,22 @@
 {
+  "dashboard_agent_cards_apps_and_navigation_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "53be44f6c",
+    "baseline": "Apps listed disabled Files and Agent computer shortcuts despite both routes existing. Roster loading also displayed the empty message and the retry was labeled as a reconnect. Agent Cards panel selection reset on reload.",
+    "browser": "Chromium at 390 and 1440 CSS pixels exercised direct Apps entry, keyboard focus with Home, End and ArrowRight, search matches and empty results, profile preservation, both destinations, Back and reload without horizontal overflow.",
+    "roster": "An independent harness request agreed with the on-screen worker ID and state. A held request showed the pending state, a controlled 503 showed the failure, Retry recovered to the real roster, and a controlled empty response showed the empty state. A late older 503 left the current roster and error state intact.",
+    "fixture_scope": "A disposable default profile with an isolated production bundle. The Files and Agent computer destinations were checked for navigation and mounting. No browser session, connector or worker was started.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/AgentCardsPage.test.tsx",
+      "frontend_passed": 9,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest -q tests/test_qubit_family_bridge9u.py -k 'test_harness_roster_catalog_task_rows_live or test_agent_workspace_files_and_run_status_use_the_selected_profile'",
+      "backend_passed": 2,
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_agent_cards_goals_watches_notifications_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
