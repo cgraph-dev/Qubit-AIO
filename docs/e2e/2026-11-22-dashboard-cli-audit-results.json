@@ -1,4 +1,23 @@
 {
+  "dashboard_agent_computer_browser_status_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "17c4c0ab2",
+    "baseline": "The Browser panel inferred browser connectivity from the desktop accessibility driver and displayed a disabled browser-session form.",
+    "browser": "Chromium at 390 CSS pixels drove /computer through a local production bundle. The browser connection handler performed a real loopback Chromium probe on a disposable port.",
+    "read_back": "An independent status read matched disconnected, connected, and disconnected again as isolated Chromium started and stopped. The connected state coexisted with desktop control unavailable. The HTTP response contained connectivity and an optional typed code, with no debugger URL.",
+    "recovery": "An injected HTTP 503 removed the stale connected state and showed a refresh error. Refresh recovered after the simulated error. Enter activated the Qubit Chat link.",
+    "fixture_scope": "A disposable default profile and headless Chromium profile. The Chat link was exercised for navigation. An agent turn, website opening and physical desktop control were outside this pass.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/ComputerWorkspacePage.test.tsx",
+      "frontend_passed": 5,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest -q tests/test_desktop_browser_ops8u.py tests/test_desktop_parity8u.py",
+      "backend_passed": 32,
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_agent_computer_desktop_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
