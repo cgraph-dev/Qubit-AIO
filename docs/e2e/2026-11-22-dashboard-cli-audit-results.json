@@ -1,4 +1,41 @@
 {
+  "dashboard_checkpoint_worktree_prune_keyboard_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "f167862a3",
+    "baseline": "On the preceding isolated dashboard bundle, Escape left the Checkpoints prune dialog open. Worktrees put focus on Cancel but Tab did not reach Confirm.",
+    "browser": "Chromium at 390 CSS pixels used an isolated production bundle and real WebUI handlers. Both dialogs focused Cancel first, cycled through Confirm with Tab and Shift+Tab, returned focus on Escape, and sent no mutation on cancellation.",
+    "checkpoints": {
+      "route": "POST /api/ops/checkpoints/prune",
+      "approval": "HTTP 409 followed by HTTP 200 on exact confirmation ID replay with the original payload.",
+      "read_back": "Escape preserved both checkpoint packs. Confirm removed the 30-day-old archive and preserved the fresh pack byte-for-byte. The refreshed journal and a separate GET /api/ops/checkpoints reported the one remaining 28-byte entry.",
+      "copy": "The dialog describes permanent removal of expired checkpoints and checkpoints for missing workspaces."
+    },
+    "worktrees": {
+      "route": "POST /api/qubit/worktrees/prune",
+      "approval": "HTTP 409 followed by HTTP 200 on exact confirmation ID replay with the original repository target.",
+      "read_back": "Escape preserved both linked-worktree registrations. Confirm pruned the missing checkout registration. Independent git worktree list, branch lookup and filesystem reads confirmed the other checkout and the missing checkout's branch remained. Reload displayed the surviving worktree."
+    },
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/CheckpointsPage.test.tsx src/pages/WorktreesPage.test.tsx src/hooks/useModalBehavior.test.tsx",
+      "frontend_passed": 22,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "isolated_build": "cd frontend/qubit-web && node_modules/.bin/vite build --outDir <fixture>/fixed-dist",
+      "backend": [
+        ".venv/bin/python -m pytest --import-mode=importlib -o 'pythonpath=qubit_runtime tests' -q tests/test_audit_remaining_repair9u.py -k checkpoints",
+        ".venv/bin/python -m pytest --import-mode=importlib -o 'pythonpath=qubit_runtime tests' -q tests/test_openclaw_family_worktrees9u.py -k remove_and_gc_and_restore_round_trip"
+      ],
+      "backend_passed": 4
+    },
+    "route_inventory": {
+      "command": ".venv/bin/python scripts/route_ownership_matrix.py --out <fixture>/route-ownership.json",
+      "handler_rows": 694,
+      "violations_reported": 0
+    },
+    "live_build": "8411523a409cd5bb33f5853886c0446346ba253b",
+    "live_health": "READY",
+    "row_status": "open"
+  },
   "dashboard_taskflows_keyboard_and_action_readback_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
