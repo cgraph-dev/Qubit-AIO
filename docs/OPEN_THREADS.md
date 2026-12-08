@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Background Tasks filter and lookup (2026-12-08).** Background Tasks has filter and lookup read-back evidence, including stale response handling, current failure and retry, and a missing record. Item 13 remains open for other dashboard actions. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Scheduler Media and Background Tasks outcomes (2026-12-08).** Scheduler Media and Background Tasks now have browser evidence for task outcomes, with SQLite and HTTP transcript read-back and exact approval replay on Background Tasks. The reply used a deterministic fixture. Item 13 remains open for other dashboard actions. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Task Inbox action read-back (2026-12-08).** Task Inbox has independent read-back evidence for Ideas dismissal and acceptance, active-session cancellation and transcript retry. The browser fixture used a worker launch stub and a deterministic local reply. Item 13 remains open for other dashboard actions. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
