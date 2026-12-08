@@ -1,4 +1,25 @@
 {
+  "dashboard_scheduler_native_cron_toggle_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "95b96e967",
+    "baseline": "Chromium showed that the previous UI parsed 7b0b1c2d3e4f as 7, sent it to the older scheduler handler and reported success after NOT_FOUND. Both native Cron stores were unchanged.",
+    "browser": "Chromium at 390 CSS pixels drove /qubit-scheduler on an isolated production bundle with the real WebUI handlers and two disposable profiles.",
+    "confirmation": "Declining pause caused one stage and a cancellation with the exact approval ID. Confirmed pause and resume each staged HTTP 409 and replayed the exact ID, full job ID and work profile on the native Cron route.",
+    "read_back": "Separate authenticated GETs and jobs.json reads verified pause and resume for Work. Default contained the same ID and stayed byte-identical. Decline and a missing ID left both stores intact. The unknown ID surfaced CRON_NOT_FOUND without success feedback.",
+    "compatibility": "The older scheduler compatibility API remains available to its existing callers.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/SchedulerMediaPage.test.tsx src/lib/ocFamilyTalkApi.test.ts",
+      "frontend_passed": 20,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest --import-mode=importlib -o 'pythonpath=qubit_runtime tests' -q tests/test_cron_banner_settle9u.py tests/test_openclaw_family_scheduler_media9u.py -k cron",
+      "backend_passed": 8,
+      "isolated_production_build": "pass"
+    },
+    "live_build": "8411523a409cd5bb33f5853886c0446346ba253b",
+    "live_health": "READY",
+    "row_status": "open"
+  },
   "dashboard_background_tasks_read_order_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
