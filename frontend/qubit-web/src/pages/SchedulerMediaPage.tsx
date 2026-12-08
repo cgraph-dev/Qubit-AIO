@@ -9,7 +9,7 @@
  * with its exact prerequisite — never a bare dead button).
  *
  * Behaviour is unchanged from the Qubit backend contract below:
- * the enabled-only schedule toggle (`cron.update`), the TTS provider/
+ * the schedule toggle (native Cron pause/resume), the TTS provider/
  * enable/disable/persona writes through the canonical speech profiles
  * (confirm-gated), the power-state reads (`gateway.suspend.prepare` /
  * `gateway.suspend.resume`), and task cancel/retry by receipt or session
@@ -26,7 +26,9 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
+import { Link } from "react-router";
 import { Button, Checkbox, Input, Select, SakugaLoading, emitFx } from "@/sakuga/ui";
+import { api, ConfirmRequiredError } from "@/lib/api";
 
 import {
   DISABLED_SCHEDULER_ACTIONS,
@@ -39,7 +41,6 @@ import {
   retryTask,
   setTtsPersona,
   setTtsProvider,
-  updateCronEnabled,
   type SuspendReadResponse,
 } from "@/lib/ocFamilyTalkApi";
 import { taskControlIssue } from "@/lib/ocFamilyTasksApi";
@@ -54,6 +55,7 @@ function errText(e: unknown, fallback: string): string {
 
 export default function SchedulerMediaPage() {
   const [cronId, setCronId] = useState("");
+  const [cronProfile, setCronProfile] = useState("default");
   const [cronEnabled, setCronEnabled] = useState(true);
 
   const [ttsProvider, setTtsProviderChoice] = useState<string>(TTS_PROVIDERS[0]);
@@ -112,6 +114,10 @@ export default function SchedulerMediaPage() {
       setNotice(`${verb} settled ✓`);
       emitFx("success");
     } catch (e) {
+      if (verb === "cron.update" && e instanceof ConfirmRequiredError) {
+        setNotice("Schedule change cancelled.");
+        return;
+      }
       setError(errText(e, `${verb} failed`));
       emitFx("error");
     } finally {
@@ -119,10 +125,12 @@ export default function SchedulerMediaPage() {
     }
   };
 
-  const cronIdNum = Number.parseInt(cronId.trim(), 10);
-
   const handleCronToggle = () =>
-    runWrite("cron.update", () => updateCronEnabled(cronIdNum, cronEnabled, CONFIRM_YES));
+    runWrite("cron.update", () => {
+      const id = cronId.trim();
+      const profile = cronProfile.trim();
+      return cronEnabled ? api.resumeCronJob(id, profile) : api.pauseCronJob(id, profile);
+    });
 
   const handleTtsProvider = () =>
     runWrite("tts.setProvider", () => setTtsProvider(ttsProvider, CONFIRM_YES));
@@ -234,20 +242,19 @@ export default function SchedulerMediaPage() {
         ) : null}
       </section>
 
-      {/* ── cron.update (enabled-only) ── */}
+      {/* ── Native Cron pause and resume ── */}
       <section aria-label="Schedule enabled toggle" className="settings-section">
         <div className="settings-section__copy">
           <h2 className="settings-section__heading">Schedule enabled</h2>
           <p className="settings-section__desc">
-            The schedule store applies only the enabled flag (pause/resume). No other
-            patch field has a local counterpart, so none is sent.
+            Pause or resume a job using its ID and owning profile from <Link to="/cron">Cron</Link>.
           </p>
         </div>
         <div className="settings-group">
           <div className="settings-row">
             <div className="settings-row__text">
               <div className="settings-row__title">Job id</div>
-              <p className="settings-row__desc">Numeric id of the schedule to toggle.</p>
+              <p className="settings-row__desc">Copy the full job ID.</p>
             </div>
             <div className="settings-row__control">
               <Input
@@ -255,6 +262,20 @@ export default function SchedulerMediaPage() {
                 value={cronId}
                 onChange={setCronId}
                 placeholder="job id"
+                className="qsk-field"
+              />
+            </div>
+          </div>
+          <div className="settings-row">
+            <div className="settings-row__text">
+              <div className="settings-row__title">Profile</div>
+            </div>
+            <div className="settings-row__control">
+              <Input
+                label="Schedule profile"
+                value={cronProfile}
+                onChange={setCronProfile}
+                placeholder="default"
                 className="qsk-field"
               />
             </div>
@@ -281,7 +302,7 @@ export default function SchedulerMediaPage() {
             <div className="settings-row__control">
               <Button
                 onClick={() => void handleCronToggle()}
-                disabled={busy !== null || !Number.isInteger(cronIdNum)}
+                disabled={busy !== null || !cronId.trim() || !cronProfile.trim()}
                 aria-label="Apply schedule enabled toggle"
               >
                 {busy === "cron.update" ? <Spinner /> : "apply"}

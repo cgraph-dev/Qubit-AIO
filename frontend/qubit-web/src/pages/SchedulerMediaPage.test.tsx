@@ -15,7 +15,8 @@ import "./sakuga-test-dom";
 import { typeIntoSakuga, waitForSakuga } from "@qubit/shared/sakuga";
 
 const schedMocks = vi.hoisted(() => ({
-  updateCronEnabled: vi.fn(),
+  pauseCronJob: vi.fn(),
+  resumeCronJob: vi.fn(),
   setTtsProvider: vi.fn(),
   enableTtsProfile: vi.fn(),
   disableTtsProfile: vi.fn(),
@@ -30,7 +31,6 @@ vi.mock("@/lib/ocFamilyTalkApi", async (importOriginal) => {
   const orig = (await importOriginal()) as Record<string, unknown>;
   return {
     ...orig,
-    updateCronEnabled: schedMocks.updateCronEnabled,
     setTtsProvider: schedMocks.setTtsProvider,
     enableTtsProfile: schedMocks.enableTtsProfile,
     disableTtsProfile: schedMocks.disableTtsProfile,
@@ -39,6 +39,18 @@ vi.mock("@/lib/ocFamilyTalkApi", async (importOriginal) => {
     getSuspendResume: schedMocks.getSuspendResume,
     cancelTask: schedMocks.cancelTask,
     retryTask: schedMocks.retryTask,
+  };
+});
+
+vi.mock("@/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api")>();
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      pauseCronJob: schedMocks.pauseCronJob,
+      resumeCronJob: schedMocks.resumeCronJob,
+    },
   };
 });
 
@@ -70,7 +82,8 @@ async function flush() {
 const fetchSpy = vi.hoisted(() => vi.fn());
 
 function armDefaults() {
-  schedMocks.updateCronEnabled.mockResolvedValue({ state: "OK" });
+  schedMocks.pauseCronJob.mockResolvedValue({ ok: true, enabled: false });
+  schedMocks.resumeCronJob.mockResolvedValue({ ok: true, enabled: true });
   schedMocks.setTtsProvider.mockResolvedValue({ state: "OK", provider: "piper" });
   schedMocks.enableTtsProfile.mockResolvedValue({ state: "OK" });
   schedMocks.disableTtsProfile.mockResolvedValue({ state: "OK" });
@@ -129,23 +142,20 @@ describe("SchedulerMediaPage", () => {
     expect(schedMocks.getSuspendResume).toHaveBeenCalled();
   });
 
-  it("applies the enabled-only cron toggle with an integer id", async () => {
+  it("passes the full Cron job ID and owning profile to the schedule toggle", async () => {
     renderPage();
     await flush();
     const apply = container!.querySelector(
       '[aria-label="Apply schedule enabled toggle"]',
     ) as HTMLButtonElement;
     expect(apply.disabled).toBe(true);
-    await setInput("Schedule job id", "7");
+    await setInput("Schedule profile", "work");
+    await setInput("Schedule job id", "7b0b1c2d3e4f");
     await flush();
     clickByLabel("Apply schedule enabled toggle");
     await flush();
-    expect(schedMocks.updateCronEnabled).toHaveBeenCalledTimes(1);
-    expect(schedMocks.updateCronEnabled).toHaveBeenCalledWith(
-      7,
-      true,
-      expect.any(Function),
-    );
+    expect(schedMocks.resumeCronJob).toHaveBeenCalledExactlyOnceWith("7b0b1c2d3e4f", "work");
+    expect(schedMocks.pauseCronJob).not.toHaveBeenCalled();
     expect(text()).toContain("cron.update settled");
   });
 
