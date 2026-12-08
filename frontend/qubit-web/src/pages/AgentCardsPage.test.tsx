@@ -9,6 +9,7 @@
  * that looks live and never a fabricated success.
  */
 import { act } from "react";
+import { MemoryRouter } from "react-router";
 import { createRoot, type Root } from "react-dom/client";
 import "./sakuga-test-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -100,7 +101,7 @@ async function renderAgentCards() {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  await act(async () => root.render(<Page />));
+  await act(async () => root.render(<MemoryRouter><Page /></MemoryRouter>));
   await waitFor(() => (container.textContent ?? "").includes("Weekly review"));
 }
 

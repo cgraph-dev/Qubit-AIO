@@ -20,6 +20,7 @@
  * `disabled` control sets `aria-disabled` + `data-state` and never fires.
  */
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 
 import { cn } from "@/lib/utils";
 import { Button, Input, NumberField, Textarea } from "@/sakuga/ui";
@@ -293,50 +294,27 @@ export function OmLinkRow({
   icon: Icon,
   title,
   detail,
-  onClick,
-  disabled = false,
-  disabledReason,
+  to,
 }: {
   icon: React.ComponentType<{ size?: number; className?: string }>;
   title: string;
-  detail?: string;
-  onClick?: () => void;
-  disabled?: boolean;
-  disabledReason?: string;
+  detail: string;
+  to: string;
 }) {
   return (
-    <Button
-      variant="secondary"
-      onClick={disabled ? undefined : onClick}
-      disabled={disabled}
-      title={disabled ? disabledReason : undefined}
-      className={cn(
-        "flex w-full items-center gap-[14px] rounded-[10px] px-0 py-[13px] text-left",
-        disabled ? "cursor-not-allowed opacity-55" : "hover:bg-secondary",
-      )}
+    <Link
+      to={to}
+      className="flex w-full items-center gap-[14px] rounded-[10px] py-[13px] text-left hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
     >
       <OmIconBox>
         <Icon size={19} />
       </OmIconBox>
       <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-        <span className="truncate text-[14px] font-medium text-foreground">
-          {title}
-        </span>
-        {detail ? (
-          <span className="text-[11px] text-muted-foreground">
-            {detail}
-          </span>
-        ) : null}
-        {disabled && disabledReason ? (
-          <span className="text-[11px] text-muted-foreground">
-            {disabledReason}
-          </span>
-        ) : null}
+        <span className="text-[14px] font-medium text-foreground">{title}</span>
+        <span className="text-[11px] text-muted-foreground">{detail}</span>
       </span>
-      <span aria-hidden="true" className="text-muted-foreground">
-        ›
-      </span>
-    </Button>
+      <span aria-hidden="true" className="text-muted-foreground">›</span>
+    </Link>
   );
 }
 
