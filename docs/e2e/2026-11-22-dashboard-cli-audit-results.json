@@ -1,4 +1,25 @@
 {
+  "dashboard_scheduler_background_task_outcomes_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "bb5a94fb8",
+    "baseline": "Two focused Scheduler Media cases reproduced a success notice for a backend no-effect response.",
+    "browser": "Chromium at 390 CSS pixels drove /qubit-scheduler and /qubit-tasks using an isolated production bundle and real WebUI handlers.",
+    "cancel": "An idle session showed the backend reason and an active session signalled the cancellation token. An already-cancelled receipt exposed the no-effect detail and the backend returned cancelled=false. A separate backend test confirmed the receipt stayed identical.",
+    "retry": "Retry added one assistant response, verified by separate HTTP and SQLite transcript reads. Subsequent Scheduler Media and Background Tasks retries showed NOTHING_TO_RETRY with no transcript change. Background Tasks replayed the exact staged approval ID.",
+    "fixture_scope": "A deterministic local-model stub supplied the chat reply. The active-turn test used a real cancellation token and a disposable session identifier.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/{SchedulerMediaPage,TasksPage,TaskInboxPage}.test.tsx",
+      "frontend_passed": 24,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest --import-mode=importlib -o 'pythonpath=qubit_runtime tests' -q tests/test_openclaw_family_scheduler_media9u.py tests/test_qbpv2_chat_transport.py -k 'tasks_cancel or tasks_retry or retry_reinvokes_without_duplicating_transcript'",
+      "backend_passed": 5,
+      "isolated_production_build": "pass"
+    },
+    "live_build": "8411523a409cd5bb33f5853886c0446346ba253b",
+    "live_health": "READY",
+    "row_status": "open"
+  },
   "dashboard_task_inbox_action_readback_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
