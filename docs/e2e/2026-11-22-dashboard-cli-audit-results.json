@@ -1,4 +1,23 @@
 {
+  "dashboard_nodes_local_dispatch_result_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "5a23b79b3",
+    "baseline": "Chromium showed that a successful node.status request displayed completion while dropping the backend result.",
+    "browser": "Chromium at 390 CSS pixels drove /nodes with an isolated production bundle and real node registry handlers.",
+    "approval": "The dialog identifies the node and capability. Escape cancelled the exact staged ID, restored focus and preserved the registry bytes. Confirm replayed the exact staged ID. A backend regression confirmed that swapping the capability could not settle the original approval.",
+    "read_back": "The displayed status matched the action response and independent registry and Describe reads. An unregistered capability showed its refusal and wrote no registry changes. A delayed result did not display under a different selected node.",
+    "fixture_scope": "A disposable registry using only the local node.status capability. No remote node connection or work dispatch was exercised.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/NodesPage.test.tsx src/hooks/useModalBehavior.test.tsx",
+      "frontend_passed": 15,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest --import-mode=importlib -o 'pythonpath=qubit_runtime tests' -q tests/test_openclaw_family_talk_node9u.py tests/test_node_host8u.py",
+      "backend_passed": 28,
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_nodes_atomic_rename_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
