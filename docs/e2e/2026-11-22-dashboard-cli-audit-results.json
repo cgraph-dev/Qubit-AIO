@@ -1,4 +1,24 @@
 {
+  "dashboard_nodes_atomic_rename_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "16c11ec3e",
+    "baseline": "Rename revoked the old node before checking and persisting the replacement. Focused failures also showed that the backend masked the validation or write reason.",
+    "browser": "Chromium at 390 CSS pixels drove /nodes with real handlers in an isolated production build.",
+    "approval": "Escape cancelled the exact staged ID and restored focus. A confirmed invalid name reported the validation reason. A separate backend check refused a changed label with an existing approval and accepted the original label.",
+    "read_back": "The original registry bytes were preserved after Escape, invalid input and a simulated save failure. A successful rename followed the replacement ID in the dashboard. Separate registry and GET reads verified the retained endpoint and capabilities, the new ID and the unaffected peer.",
+    "concurrency": "Registry writes use a shared file lock. A focused test held a status operation across a rename and verified the older operation could not restore the retired ID.",
+    "fixture_scope": "A disposable registry with reserved example endpoints. No connection to a remote node was needed.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/NodesPage.test.tsx src/hooks/useModalBehavior.test.tsx",
+      "frontend_passed": 15,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest --import-mode=importlib -o 'pythonpath=qubit_runtime tests' -q tests/test_openclaw_family_talk_node9u.py tests/test_node_host8u.py",
+      "backend_passed": 27,
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_nodes_enrollment_capabilities_and_removal_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
