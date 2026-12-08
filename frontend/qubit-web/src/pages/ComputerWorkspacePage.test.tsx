@@ -192,8 +192,9 @@ describe("ComputerWorkspacePage", () => {
     ) as HTMLButtonElement;
     await act(async () => present.click());
     await waitFor(() =>
-      (container.textContent ?? "").includes("staged for confirmation"),
+      document.body.querySelector('[role="alertdialog"]')?.textContent?.includes("Present desktop?") === true,
     );
+    expect(document.body.textContent).toContain("Present the Control UI: say yes to confirm.");
   });
 
   it("never renders a fake browser-session create button as live", async () => {

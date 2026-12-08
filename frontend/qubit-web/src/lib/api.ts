@@ -456,17 +456,22 @@ export async function runMutationWithConfirm<T>(
     const ask = confirmPrompt ?? defaultConfirmPrompt;
     if (!(await ask(e.detail))) {
       if (cancelOnDecline && e.hasConfirmationId) {
-        const response = await fetchJSON("/api/ops/cancel", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ confirmation_id: e.confirmationId }),
-        });
-        rejectFabricatedSuccess(response);
+        await cancelConfirmation(e.confirmationId);
       }
       throw e;
     }
     return e.settle<T>();
   }
+}
+
+/** Cancel the exact staged approval in the shared broker. */
+export async function cancelConfirmation(confirmationId: string): Promise<void> {
+  const result = await fetchJSON("/api/ops/cancel", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ confirmation_id: confirmationId }),
+  });
+  rejectFabricatedSuccess(result);
 }
 
 /** Settle a staged confirmation by id on the shared approval journal
