@@ -1,4 +1,22 @@
 {
+  "dashboard_worktrees_taskflows_refresh_order_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "635190603",
+    "behavior": "The latest Worktrees request owns the paired checkout and branch lists. Taskflows applies job and hook results independently, discards late results and errors, and skips the hook read if the jobs stage was superseded.",
+    "browser": "Chromium at 390 CSS pixels drove /worktrees and /qubit-taskflows through two overlapping refreshes each. After the new result appeared, the superseded request returned HTTP 200 or HTTP 503. All four races retained the new visible state with no operation error.",
+    "checks": {
+      "focused_command": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/{WorktreesPage,TaskflowsPage,CheckpointsPage}.test.tsx",
+      "focused_tests_passed": 22,
+      "regressions_added": 5,
+      "typecheck_command": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "typecheck_status": "pass"
+    },
+    "fixture_scope": "Loopback Vite with controlled API responses in Chromium. The minimal fixture returned expected 404s for shared shell endpoints outside the probe.",
+    "live_build": "8411523a409cd5bb33f5853886c0446346ba253b",
+    "live_health": "READY",
+    "row_status": "open"
+  },
   "dashboard_checkpoint_journal_refresh_order_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,

@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Worktrees and Taskflows refresh ordering (2026-12-08).** Worktrees keeps checkout and branch lists together from the latest refresh. Taskflows keeps newer scheduled jobs and hook states when older requests finish. Four Chromium race probes at 390 pixels, 22 focused tests and TypeScript passed. Item 13 remains open at 24 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Checkpoint journal refresh ordering (2026-12-08).** Checkpoints keeps the list and byte count from the most recent request. Two regression cases reproduced a late success and a late error before the fix. Chromium at 390 CSS pixels retained the new row and 24-byte total after a superseded HTTP 200 and HTTP 503 in a controlled fixture. Six focused tests and TypeScript passed. Item 13 remains open at 24 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **System checkpoint prune confirmation (2026-12-07).** The dashboard settles the server approval with the exact ID after the operator confirms. Chromium verified cancellation and confirmed pruning at 390 pixels. Independent disk and HTTP reads found one stale fixture removed and the fresh checkpoint intact. Three backend tests, 19 harness tests and TypeScript passed. The served System and Session Ops assets match the clean build, both service PIDs stayed the same, and health returned READY. Item 13 remains open at 24 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
