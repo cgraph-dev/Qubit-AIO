@@ -1,4 +1,23 @@
 {
+  "dashboard_agent_cards_activity_and_rich_card_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "a6ae5d2ad",
+    "baseline": "Focused tests reproduced successful task rows missing from Finished and a missing rich card appearing as an error.",
+    "browser": "Chromium at 390 CSS pixels drove /agent-cards using an isolated production bundle and real ledger and artifact handlers.",
+    "activity": "Finished and In progress matched independent receipt-store and authenticated ledger reads. Refresh updated the already-open detail after the fixture's running task completed.",
+    "cards": "The stored artifact resolved through the backend's session and path lookup. Switching tasks before an older response finished preserved the new task's empty card state. A real missing-card 404 displayed the empty state, a controlled HTTP 503 displayed the error, and Reload recovered the stored artifact.",
+    "fixture_scope": "A disposable ledger with two synthetic receipts and one artifact stored in the lookup session. This pass covered Activity and Rich card reads.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/AgentCardsPage.test.tsx",
+      "frontend_passed": 9,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest --import-mode=importlib -o 'pythonpath=qubit_runtime tests' -q tests/test_qubit_family_bridge9u.py -k 'tasks_list_read_executes or tasks_get_reaches_gateway or bot_console_sidecar_round_trips'",
+      "backend_passed": 3,
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_nodes_local_dispatch_result_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
