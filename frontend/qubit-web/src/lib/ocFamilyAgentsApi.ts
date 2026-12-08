@@ -122,9 +122,11 @@ export interface NodesListResponse {
 }
 
 export interface NodeMutationResponse {
-  ok: boolean;
-  node_id: string;
+  ok?: boolean;
+  node_id?: string;
   state?: string;
+  detail?: string;
+  removed?: string;
 }
 
 /** List enrolled nodes (nodes.list). */
@@ -141,7 +143,7 @@ export function describeNode(nodeId: string): Promise<{ node: NodeDetail }> {
 
 /** Enroll a node (nodes.enroll, confirm-gated). */
 export function enrollNode(
-  input: { node_id: string; label?: string },
+  input: { name: string; endpoint: string },
   confirm?: ConfirmPrompt,
 ): Promise<NodeMutationResponse> {
   return runMutationWithConfirm(
@@ -152,6 +154,7 @@ export function enrollNode(
         body: JSON.stringify(input),
       }),
     confirm,
+    true,
   );
 }
 
@@ -200,16 +203,31 @@ export function removeNode(
         body: JSON.stringify({ node_id: nodeId }),
       }),
     confirm,
+    true,
   );
 }
 
 /** Refresh one node's capability roster (nodes.capabilities, read-only). */
-export function refreshNodeCapabilities(
+export async function refreshNodeCapabilities(
   nodeId: string,
 ): Promise<{ node_id: string; capabilities: string[] }> {
-  return fetchJSON<{ node_id: string; capabilities: string[] }>(
+  const result = await fetchJSON<{
+    state?: string;
+    node?: string;
+    node_id?: string;
+    detail?: string;
+    capabilities?: Array<string | { capability?: string }>;
+  }>(
     `/api/qubit/nodes/capabilities?node_id=${encodeURIComponent(nodeId)}`,
   );
+  if (result.state && result.state !== "OK") throw new Error(result.detail || "Capability refresh failed.");
+  return {
+    node_id: result.node ?? result.node_id ?? nodeId,
+    capabilities: (result.capabilities ?? []).flatMap((row) => {
+      const name = typeof row === "string" ? row : row.capability;
+      return name ? [name] : [];
+    }),
+  };
 }
 
 /** Dispatch work to a node (nodes.dispatch, confirm-gated). */

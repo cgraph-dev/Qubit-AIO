@@ -16,7 +16,7 @@ let root: Root;
 
 const NODES = {
   nodes: [
-    { id: "node-a", name: "alpha", state: "ready", manageable: true },
+    { id: "node-a", name: "alpha", state: "pending", manageable: true },
     {
       id: "node-b",
       name: "beta",
@@ -64,7 +64,11 @@ function stubFetch() {
         });
       }
       if (u.includes("/nodes/capabilities")) {
-        return jsonResponse({ node_id: "node-a", capabilities: ["run", "fetch"] });
+        return jsonResponse({
+          state: "OK",
+          node: "node-a",
+          capabilities: [{ capability: "run" }, { capability: "fetch" }],
+        });
       }
       if ((init?.method ?? "GET") === "POST") {
         postCalls.push(u);
