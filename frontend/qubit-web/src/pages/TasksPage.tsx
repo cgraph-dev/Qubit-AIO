@@ -31,6 +31,7 @@ import {
   normalizeBackgroundTaskDetail,
   normalizeBackgroundTasks,
   retryBackgroundTask,
+  taskControlIssue,
   type BackgroundTaskDetail,
   type GatewayRefusal,
 } from "@/lib/ocFamilyTasksApi";
@@ -183,15 +184,21 @@ export default function TasksPage() {
             : retryBackgroundTask(target, (detailText) =>
                 askBrokerConfirm(`${title} background task`, detailText),
               );
-        await call;
+        const issue = taskControlIssue(await call, kind);
+        if (issue) {
+          setError(issue);
+          showSakugaToast(issue);
+          emitFx("error");
+          return;
+        }
         showSakugaToast(`${title} accepted`);
-      emitFx("success");
+        emitFx("success");
         await load();
       } catch (e) {
         const message = refusalOrError(e, `${title} failed.`);
         setError(message);
         showSakugaToast(message);
-      emitFx("error");
+        emitFx("error");
       } finally {
         setBusy(false);
       }

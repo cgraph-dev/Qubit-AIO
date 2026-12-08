@@ -49,26 +49,11 @@ import {
   type SuggestionRow,
   type TaskRow,
 } from "@/lib/ocFamilyBoardApi";
+import { taskControlIssue } from "@/lib/ocFamilyTasksApi";
 import { refusalOrError } from "@/lib/policy-refusal";
 import { Button, Checkbox, Input, Select, SakugaLoading, emitFx, showSakugaToast } from "@/sakuga/ui";
 
 type InboxViewPreset = "all" | "tasks" | "suggestions";
-
-function taskControlIssue(outcome: unknown, kind: "cancel" | "retry"): string | null {
-  const receipt = outcome as {
-    state?: string;
-    cancelled?: boolean;
-    detail?: string;
-    result?: { detail?: string };
-  } | null;
-  const state = receipt?.state?.toUpperCase();
-  if (kind === "cancel") {
-    if (receipt?.cancelled === true && (state === "OK" || state === "CANCELLED")) return null;
-    return receipt?.result?.detail || receipt?.detail || "No running task was cancelled.";
-  }
-  if (state === "OK" || state === "PARTIAL") return null;
-  return receipt?.result?.detail || receipt?.detail || "The task was not retried.";
-}
 
 /**
  * A typed refusal is never a working capability — so this row is a legible

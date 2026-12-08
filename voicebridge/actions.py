@@ -1751,9 +1751,9 @@ class ActionRunner:
                 self.store.save_receipt(updated)
                 finished = updated
             return {"state": ST_CANCELLED, "receipt_id": receipt_id,
-                    "first": first,
+                    "first": first, "cancelled": True,
                     "detail": "cancel requested (idempotent)"}
-        return {"state": receipt.state, "receipt_id": receipt_id,
+        return {"state": receipt.state, "receipt_id": receipt_id, "cancelled": False,
                 "detail": f"receipt is not running (state={receipt.state}); "
                           "nothing to cancel"}
 

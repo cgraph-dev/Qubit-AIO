@@ -42,6 +42,7 @@ import {
   updateCronEnabled,
   type SuspendReadResponse,
 } from "@/lib/ocFamilyTalkApi";
+import { taskControlIssue } from "@/lib/ocFamilyTasksApi";
 import { refusalOrError } from "@/lib/policy-refusal";
 
 /** Button press IS the confirmation (same pattern as the product pages). */
@@ -92,12 +93,22 @@ export default function SchedulerMediaPage() {
     void loadPower();
   }, [loadPower]);
 
-  const runWrite = async (verb: string, fn: () => Promise<unknown>) => {
+  const runWrite = async (
+    verb: string,
+    fn: () => Promise<unknown>,
+    taskAction?: "cancel" | "retry",
+  ) => {
     setBusy(verb);
     setNotice(null);
     setError(null);
     try {
-      await fn();
+      const outcome = await fn();
+      const issue = taskAction ? taskControlIssue(outcome, taskAction) : null;
+      if (issue) {
+        setError(issue);
+        emitFx("error");
+        return;
+      }
       setNotice(`${verb} settled ✓`);
       emitFx("success");
     } catch (e) {
@@ -131,25 +142,29 @@ export default function SchedulerMediaPage() {
     );
 
   const handleCancel = () =>
-    runWrite("tasks.cancel", () =>
-      cancelTask(
+    runWrite(
+      "tasks.cancel",
+      () => cancelTask(
         {
           receiptId: cancelRef.trim() || undefined,
           session: cancelSession.trim() || undefined,
         },
         CONFIRM_YES,
       ),
+      "cancel",
     );
 
   const handleRetry = () =>
-    runWrite("tasks.retry", () =>
-      retryTask(
+    runWrite(
+      "tasks.retry",
+      () => retryTask(
         {
           receiptId: retryRef.trim() || undefined,
           session: retrySession.trim() || undefined,
         },
         CONFIRM_YES,
       ),
+      "retry",
     );
 
   return (
