@@ -1,4 +1,24 @@
 {
+  "dashboard_nodes_enrollment_capabilities_and_removal_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "8e81a0577",
+    "baseline": "The old browser form sent a node ID without the required endpoint and left the registry unchanged. Refreshing structured capabilities printed object placeholders.",
+    "browser": "Chromium at 390 CSS pixels drove /nodes with an isolated production bundle and real node registry handlers.",
+    "enrollment": "The action required a name and endpoint. Escape cancelled the exact staged ID, restored focus and left the registry byte-identical. Confirm replayed the exact ID after HTTP 409 and returned the enrolled node. A separate list and nodes.json read agreed.",
+    "capabilities": "The displayed names matched a separate capabilities GET, and Describe matched the fixture record. Approve was absent on an enrolled node.",
+    "removal": "Escape cancelled the exact approval and preserved both nodes. Confirm replayed the exact approval, removed only the selected fixture node, preserved the peer's record and cleared the selected detail.",
+    "fixture_scope": "A disposable registry with reserved example endpoints. Enrollment records were exercised without connecting to endpoints or dispatching work.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/NodesPage.test.tsx src/hooks/useModalBehavior.test.tsx",
+      "frontend_passed": 15,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest --import-mode=importlib -o 'pythonpath=qubit_runtime tests' -q tests/test_node_host8u.py tests/test_openclaw_family_system9u.py -k 'enroll or revoke or capabilities or list_show'",
+      "backend_passed": 6,
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_talk_modes_transcript_and_audio_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,

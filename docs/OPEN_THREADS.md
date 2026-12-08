@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Nodes enrollment, capabilities and removal (2026-12-08).** Nodes has browser evidence for enrollment, describe, capability refresh and removal. The fixture did not connect to endpoints or dispatch work. Rename and other dashboard actions remain for item 13. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Talk dashboard mode, transcript and audio (2026-12-08).** Talk has browser evidence for mode ordering, steer, transcript append, invalid tool arguments, broker refusal and audio player handling. The audio provider supplied a deterministic fixture. Item 13 remains open for other dashboard actions. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Scheduler Media speech and power (2026-12-08).** Scheduler Media has browser acceptance evidence for speech preferences, custom profiles and power refresh. The fixture covered saved settings and status. Physical audio remains outside this check, and item 13 remains open for other dashboard actions. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
