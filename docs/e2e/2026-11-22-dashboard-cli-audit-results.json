@@ -1,4 +1,22 @@
 {
+  "dashboard_task_inbox_action_readback_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "40d580f8b",
+    "baseline": "Chromium reproduced a successful cancellation message after NO_ACTIVE_TURN, and a delayed Ideas reload brought back a dismissed row.",
+    "browser": "Chromium at 390 CSS pixels used an isolated production bundle with the real WebUI handlers and exact confirmation ID replay.",
+    "ideas": "Dismissal persisted across the delayed response and browser reload. The overlay file and separate Ideas GET agreed. Start this saved the accepted decision in ideas.json with the fixture worker ID, and a separate Ideas GET excluded the row.",
+    "task_cancel": "The idle session exposed the backend reason. Cancelling an active fixture session signalled the real chat cancellation token.",
+    "task_retry": "A separate transcript GET confirmed one new assistant reply and no duplicate user message. A second retry exposed NOTHING_TO_RETRY and left the transcript equal.",
+    "fixture_scope": "A deterministic local-model stub supplied the chat reply. A worker launch stub supplied the acceptance fixture. No live provider or real delegated worker was exercised.",
+    "checks": {
+      "task_inbox_frontend_passed": 10,
+      "focused_backend_passed": 4,
+      "typescript": "pass",
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_checkpoint_worktree_prune_keyboard_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
