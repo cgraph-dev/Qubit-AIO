@@ -1,4 +1,25 @@
 {
+  "dashboard_background_tasks_read_order_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "38a6255b0",
+    "baseline": "Three regressions reproduced stale filter rows, a stale filter error, and stale lookup detail. Chromium subsequently showed that a TASK_NOT_FOUND envelope was presented as a task card.",
+    "browser": "Chromium at 390 CSS pixels used an isolated production bundle with real task ledger handlers and two synthetic receipts.",
+    "filters": "The latest filter retained the successful task after a delayed backend HTTP 200 and injected HTTP 503. A current 503 displayed an error. Reload returned the failed task for the active filter. Separate authenticated GETs verified both filtered lists.",
+    "lookup": "The newer lookup retained the matching task after the older result arrived. Missing lookup rendered the empty result and a separate GET reported TASK_NOT_FOUND.",
+    "read_back": "The fixture uses the real task ledger and independently verifies both responses and the unchanged bytes of actions.json.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/TasksPage.test.tsx",
+      "frontend_passed": 9,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest --import-mode=importlib -o 'pythonpath=qubit_runtime tests' -q tests/test_qubit_family_bridge9u.py -k 'tasks_list_read_executes or tasks_get_reaches_gateway'",
+      "backend_passed": 2,
+      "isolated_production_build": "pass"
+    },
+    "live_build": "8411523a409cd5bb33f5853886c0446346ba253b",
+    "live_health": "READY",
+    "row_status": "open"
+  },
   "dashboard_scheduler_background_task_outcomes_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
