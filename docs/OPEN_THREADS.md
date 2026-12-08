@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Agent Cards activity and rich card reads (2026-12-08).** Agent Cards Activity and Rich card reads have browser evidence for the filter, selected-task refresh, missing card and recovery. The separate Ideas, Goals and Notifications controls remain for item 13. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Nodes local status and dispatch results (2026-12-08).** Nodes has local status dispatch evidence with result read-back, keyboard cancellation and refusal. The browser fixture used the local read path. Item 13 remains open for other dashboard actions. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Nodes rename and registry consistency (2026-12-08).** Nodes now has rename evidence for cancellation, invalid input, exact approval replay and a successful replacement in the same registry. A focused test also covered a status operation that completed after rename. Item 13 remains open for other dashboard actions. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
