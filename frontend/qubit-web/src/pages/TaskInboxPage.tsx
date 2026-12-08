@@ -54,6 +54,22 @@ import { Button, Checkbox, Input, Select, SakugaLoading, emitFx, showSakugaToast
 
 type InboxViewPreset = "all" | "tasks" | "suggestions";
 
+function taskControlIssue(outcome: unknown, kind: "cancel" | "retry"): string | null {
+  const receipt = outcome as {
+    state?: string;
+    cancelled?: boolean;
+    detail?: string;
+    result?: { detail?: string };
+  } | null;
+  const state = receipt?.state?.toUpperCase();
+  if (kind === "cancel") {
+    if (receipt?.cancelled === true && (state === "OK" || state === "CANCELLED")) return null;
+    return receipt?.result?.detail || receipt?.detail || "No running task was cancelled.";
+  }
+  if (state === "OK" || state === "PARTIAL") return null;
+  return receipt?.result?.detail || receipt?.detail || "The task was not retried.";
+}
+
 /**
  * A typed refusal is never a working capability — so this row is a legible
  * dead end, not a code-shaped button. It says plainly (a) what the verb does,
@@ -112,6 +128,7 @@ export default function TaskInboxPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const inboxRead = useRef(0);
 
   // Toolbar-local view state only (mirrors the upstream workboard toolbar:
   // search, view preset, hide-empty, refresh status). Never sent to the
@@ -146,20 +163,23 @@ export default function TaskInboxPage() {
   }, []);
 
   const load = useCallback(async () => {
+    const request = ++inboxRead.current;
     setLoading(true);
     setError("");
     try {
       const [ledger, sugg] = await Promise.all([getTaskLedger(), getTaskIdeas()]);
+      if (request !== inboxRead.current) return;
       setTasks(normalizeTasks(ledger));
       setSuggestions(normalizeSuggestions(sugg));
       setLastRefreshAt(Date.now());
     } catch (e) {
+      if (request !== inboxRead.current) return;
       const message = refusalOrError(e, "Failed to load the task inbox.");
       setError(message);
       showSakugaToast(message);
-        emitFx("error");
+      emitFx("error");
     } finally {
-      setLoading(false);
+      if (request === inboxRead.current) setLoading(false);
     }
   }, []);
 
@@ -185,7 +205,13 @@ export default function TaskInboxPage() {
           kind === "cancel"
             ? cancelTask(target, (detail) => askBrokerConfirm(`${title} task`, detail))
             : retryTask(target, (detail) => askBrokerConfirm(`${title} task`, detail));
-        await call;
+        const issue = taskControlIssue(await call, kind);
+        if (issue) {
+          setError(issue);
+          showSakugaToast(issue);
+          emitFx("error");
+          return;
+        }
         showSakugaToast(`${title} accepted`);
         emitFx("success");
         await load();
