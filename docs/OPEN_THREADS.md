@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Checkpoint journal refresh ordering (2026-12-08).** The newest refresh owns the journal, total bytes, and load error. Disposable Chromium and delayed-response unit tests passed. Continue the remaining item 13 dashboard families. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **System checkpoint prune confirmation (2026-12-07).** Cancel and exact approval replay passed in a disposable browser with independent checkpoint read-back. The live System and Session Ops bundles match the tested build. Item 13 still needs the remaining route and action audit. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Frozen source audit (2026-12-07).** Use `--upstream` to point the audit at the pinned Git checkout when it lives outside the default directories. A fresh read found four short test files and zero missing production symbols. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)

@@ -1,4 +1,20 @@
 {
+  "dashboard_checkpoint_journal_refresh_order_2026_12_08": {
+    "date": "2026-12-08",
+    "checklist_row": 13,
+    "implementation": "90bd84d31",
+    "baseline": "The controlled Vitest regression replaced the new journal with an older 99-byte row and showed a superseded load error in a separate case.",
+    "browser": "On the normal Checkpoints route in Chromium at 390 CSS pixels, a loopback Vite session delivered the second response first. The first response then returned HTTP 200 with a stale snapshot or HTTP 503 with an old error. The latest row and its 24-byte total stayed visible in both runs.",
+    "checks": {
+      "focused_command": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/CheckpointsPage.test.tsx",
+      "focused_tests_passed": 6,
+      "typecheck_command": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "typecheck_status": "pass"
+    },
+    "fixture_scope": "Controlled browser route responses and independent known fixture totals.",
+    "live_build": "8411523a409cd5bb33f5853886c0446346ba253b",
+    "row_status": "open"
+  },
   "dashboard_checkpoint_prune_settlement_2026_12_07": {
     "date": "2026-12-07",
     "checklist_row": 13,
