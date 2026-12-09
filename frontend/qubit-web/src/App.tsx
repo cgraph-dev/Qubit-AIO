@@ -1373,7 +1373,11 @@ export default function App() {
  */
 function ProfileKeyedRoutes({ children }: { children: ReactNode }) {
   const { profile } = useProfileScope();
-  return <div key={profile || "__own__"} className="contents">{children}</div>;
+  const { pathname } = useLocation();
+  // Agent Computer scopes the workspace preview itself. Preserve its
+  // machine-local canvas editor when the management profile changes.
+  const key = pathname.replace(/\/$/, "") === "/computer" ? "__computer__" : profile || "__own__";
+  return <div key={key} className="contents">{children}</div>;
 }
 
 

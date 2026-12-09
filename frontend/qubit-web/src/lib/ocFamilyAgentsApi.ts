@@ -68,14 +68,17 @@ export interface AgentRunStatus {
 }
 
 /** Browse the agent workspace file roster (agents.workspace.list). */
-export function listWorkspaceFiles(): Promise<WorkspaceListResponse> {
-  return fetchJSON<WorkspaceListResponse>("/api/qubit/agent-workspace/list");
+export function listWorkspaceFiles(profile?: string, signal?: AbortSignal): Promise<WorkspaceListResponse> {
+  const query = profile ? `?${new URLSearchParams({ profile })}` : "";
+  return fetchJSON<WorkspaceListResponse>(`/api/qubit/agent-workspace/list${query}`, { signal });
 }
 
 /** Open one workspace file for reading (agents.workspace.get). */
-export async function getWorkspaceFile(path: string, signal?: AbortSignal): Promise<WorkspaceFileResponse> {
+export async function getWorkspaceFile(path: string, signal?: AbortSignal, profile?: string): Promise<WorkspaceFileResponse> {
+  const query = new URLSearchParams({ path });
+  if (profile) query.set("profile", profile);
   const response = await fetchJSON<WorkspaceFileResponse | { file: WorkspaceFileResponse }>(
-    `/api/qubit/agent-workspace/get?path=${encodeURIComponent(path)}`,
+    `/api/qubit/agent-workspace/get?${query}`,
     { signal },
   );
   return "file" in response ? response.file : response;

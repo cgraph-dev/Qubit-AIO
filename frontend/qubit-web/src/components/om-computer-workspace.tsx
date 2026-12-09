@@ -29,8 +29,8 @@
  *   - a working-directory file manager over `/api/computer/files`: not served.
  *     The Files tab browses the agent workspace roster instead (real 200s).
  */
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Link, useSearchParams } from "react-router";
 import {
   ArrowLeft,
   FilePlus,
@@ -44,9 +44,9 @@ import {
 } from "lucide-react";
 
 import { ConfirmDialog } from "@nous-research/ui/ui/components/confirm-dialog";
-import { cancelConfirmation, ConfirmRequiredError, getManagementProfile, settleConfirmation } from "@/lib/api";
+import { cancelConfirmation, ConfirmRequiredError, settleConfirmation } from "@/lib/api";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
-import { Button, Tabs, Textarea } from "@/sakuga/ui";
+import { Button, Textarea } from "@/sakuga/ui";
 
 import {
   asRecord,
@@ -68,6 +68,7 @@ import {
   writeComputerFile,
   type ComputerEntry,
 } from "@/lib/ocFamilyComputerApi";
+import { useProfileScope } from "@/contexts/useProfileScope";
 import { refusalOrError } from "@/lib/policy-refusal";
 import { cn } from "@/lib/utils";
 
@@ -519,7 +520,7 @@ function normalizeRoster(payload: unknown): WorkspaceRow[] {
  *   GET  /api/qubit/agent-workspace/get    (single-file read)
  * The separate computer file manager uses the confined canvas host.
  */
-function ComputerFiles() {
+function AgentWorkspacePreview({ profile }: { profile: string }) {
   const [rows, setRows] = useState<WorkspaceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -527,24 +528,32 @@ function ComputerFiles() {
   const [openPath, setOpenPath] = useState<string | null>(null);
   const [openContent, setOpenContent] = useState<string>("");
   const [opening, setOpening] = useState(false);
+  const listRequest = useRef<AbortController | null>(null);
   const fileRequest = useRef<AbortController | null>(null);
 
-  const load = useCallback(() => {
+  const load = useCallback(async () => {
+    listRequest.current?.abort();
+    const request = new AbortController();
+    listRequest.current = request;
     setLoading(true);
     setError("");
-    listWorkspaceFiles()
-      .then((res) => {
-        setRows(normalizeRoster(res));
-      })
-      .catch((e) => setError(refusalOrError(e, "Workspace list failed.")))
-      .finally(() => setLoading(false));
-  }, []);
+    try {
+      const result = await listWorkspaceFiles(profile, request.signal);
+      if (!request.signal.aborted) setRows(normalizeRoster(result));
+    } catch (e) {
+      if (!request.signal.aborted) setError(refusalOrError(e, "Workspace list failed."));
+    } finally {
+      if (!request.signal.aborted) setLoading(false);
+    }
+  }, [profile]);
 
   useEffect(() => {
-    load();
+    void load();
+    return () => {
+      listRequest.current?.abort();
+      fileRequest.current?.abort();
+    };
   }, [load]);
-
-  useEffect(() => () => fileRequest.current?.abort(), []);
 
   function read(path: string) {
     fileRequest.current?.abort();
@@ -554,7 +563,7 @@ function ComputerFiles() {
     setOpenPath(path);
     setOpenContent("");
     setNotice("");
-    getWorkspaceFile(path, request.signal)
+    getWorkspaceFile(path, request.signal, profile)
       .then((res) => {
         if (request.signal.aborted) return;
         setOpenContent(res.content);
@@ -568,7 +577,117 @@ function ComputerFiles() {
       });
   }
 
-  /* ---- computer workspace file mutations (confined canvas host) --------- */
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[15px] font-semibold">Workspace files{profile ? ` · ${profile}` : ""}</p>
+        <div className="flex items-center gap-2">
+          {loading ? <Spinner /> : null}
+          <OmButton small icon={RefreshCw} onClick={load} disabled={loading}>
+            Refresh
+          </OmButton>
+        </div>
+      </div>
+      <OmErrorNotice error={error} />
+      {notice ? (
+        <p className="text-[12px] text-muted-foreground">{notice}</p>
+      ) : null}
+
+      {openPath ? (
+        <OmCard className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-mono text-[12px]">{openPath}</p>
+            <OmButton
+              small
+              icon={ArrowLeft}
+              onClick={() => {
+                fileRequest.current?.abort();
+                setOpenPath(null);
+                setOpening(false);
+                setNotice("");
+              }}
+            >
+              Back to files
+            </OmButton>
+          </div>
+          {opening ? (
+            <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+              <Spinner /> Opening…
+            </div>
+          ) : (
+            <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap rounded-[10px] bg-background p-3 font-mono text-[12px]">
+              {openContent || "Empty file."}
+            </pre>
+          )}
+          <p className="text-[12px] text-muted-foreground">
+            Read-only preview. Writing workspace files is owned by the agent
+            session, not this dashboard.
+          </p>
+        </OmCard>
+      ) : loading && !rows.length ? (
+        <OmCard className="flex flex-col gap-3">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-[34px] animate-pulse rounded bg-secondary" />
+          ))}
+        </OmCard>
+      ) : error && !rows.length ? null : rows.length === 0 ? (
+        <OmEmpty
+          icon={Folder}
+          title="No workspace files reported"
+          detail="The agent workspace roster is empty for the current worker."
+        />
+      ) : (
+        <div className="flex flex-col">
+          {rows.map((row) => (
+            <div
+              key={row.path}
+              className="flex items-center gap-[14px] border-b border-border py-[13px]"
+            >
+              <OmIconBox>
+                {row.readable ? <FileText size={19} /> : <Folder size={19} />}
+              </OmIconBox>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-mono text-[13px]">{row.path}</p>
+                {row.sizeBytes !== undefined ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    {row.sizeBytes} bytes
+                  </p>
+                ) : null}
+                {!row.readable ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    Directories cannot be opened from the dashboard.
+                  </p>
+                ) : null}
+              </div>
+              {row.readable ? (
+                <OmButton
+                  small
+                  onClick={() => read(row.path)}
+                  disabled={opening && openPath === row.path}
+                  ariaLabel={`Open file ${row.path}`}
+                >
+                  open
+                </OmButton>
+              ) : (
+                <OmButton
+                  small
+                  disabled
+                  title="Directories cannot be opened from the dashboard."
+                  ariaLabel={`Open file ${row.path} unavailable`}
+                >
+                  open unavailable
+                </OmButton>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+    </div>
+  );
+}
+
+function ComputerFiles() {
 
   const [wsPath, setWsPath] = useState("");
   const [wsDir, setWsDir] = useState<ComputerEntry[]>([]);
@@ -684,112 +803,13 @@ function ComputerFiles() {
     setWsError("");
   }
 
+  const [query] = useSearchParams();
+  const { profile: selectedProfile } = useProfileScope();
+  const profile = query.get("profile") ?? selectedProfile;
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-[15px] font-semibold">Workspace files</p>
-        <div className="flex items-center gap-2">
-          {loading ? <Spinner /> : null}
-          <OmButton small icon={RefreshCw} onClick={load} disabled={loading}>
-            Refresh
-          </OmButton>
-        </div>
-      </div>
-      <OmErrorNotice error={error} />
-      {notice ? (
-        <p className="text-[12px] text-muted-foreground">{notice}</p>
-      ) : null}
-
-      {openPath ? (
-        <OmCard className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <p className="font-mono text-[12px]">{openPath}</p>
-            <OmButton
-              small
-              icon={ArrowLeft}
-              onClick={() => {
-                fileRequest.current?.abort();
-                setOpenPath(null);
-                setOpening(false);
-                setNotice("");
-              }}
-            >
-              Back to files
-            </OmButton>
-          </div>
-          {opening ? (
-            <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
-              <Spinner /> Opening…
-            </div>
-          ) : (
-            <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap rounded-[10px] bg-background p-3 font-mono text-[12px]">
-              {openContent || "Empty file."}
-            </pre>
-          )}
-          <p className="text-[12px] text-muted-foreground">
-            Read-only preview. Writing workspace files is owned by the agent
-            session, not this dashboard.
-          </p>
-        </OmCard>
-      ) : loading && !rows.length ? (
-        <OmCard className="flex flex-col gap-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-[34px] animate-pulse rounded bg-secondary" />
-          ))}
-        </OmCard>
-      ) : error && !rows.length ? null : rows.length === 0 ? (
-        <OmEmpty
-          icon={Folder}
-          title="No workspace files reported"
-          detail="The agent workspace roster is empty for the current worker."
-        />
-      ) : (
-        <div className="flex flex-col">
-          {rows.map((row) => (
-            <div
-              key={row.path}
-              className="flex items-center gap-[14px] border-b border-border py-[13px]"
-            >
-              <OmIconBox>
-                {row.readable ? <FileText size={19} /> : <Folder size={19} />}
-              </OmIconBox>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-mono text-[13px]">{row.path}</p>
-                {row.sizeBytes !== undefined ? (
-                  <p className="text-[11px] text-muted-foreground">
-                    {row.sizeBytes} bytes
-                  </p>
-                ) : null}
-                {!row.readable ? (
-                  <p className="text-[11px] text-muted-foreground">
-                    Directories cannot be opened from the dashboard.
-                  </p>
-                ) : null}
-              </div>
-              {row.readable ? (
-                <OmButton
-                  small
-                  onClick={() => read(row.path)}
-                  disabled={opening && openPath === row.path}
-                  ariaLabel={`Open file ${row.path}`}
-                >
-                  open
-                </OmButton>
-              ) : (
-                <OmButton
-                  small
-                  disabled
-                  title="Directories cannot be opened from the dashboard."
-                  ariaLabel={`Open file ${row.path} unavailable`}
-                >
-                  open unavailable
-                </OmButton>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
+      <AgentWorkspacePreview key={profile} profile={profile} />
       <OmCard className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <p className="text-[14px] font-semibold">Computer files</p>
@@ -975,8 +995,10 @@ function ComputerBrowser() {
     return () => request.current?.abort();
   }, [refresh]);
 
-  const profile = getManagementProfile();
-  const chatTarget = profile && profile !== "default"
+  const [query] = useSearchParams();
+  const { profile: selectedProfile } = useProfileScope();
+  const profile = query.get("profile") ?? selectedProfile;
+  const chatTarget = profile
     ? `/qubit-chat?${new URLSearchParams({ profile })}`
     : "/qubit-chat";
 
@@ -1010,13 +1032,50 @@ function ComputerBrowser() {
 
 /* --------------------------------------------------------- ComputerShell */
 
+const COMPUTER_TABS = [
+  { id: "browser", label: "Browser" },
+  { id: "terminal", label: "Terminal" },
+  { id: "files", label: "Files" },
+];
+
 /**
  * The full computer surface body (upstream `ComputerSheet`): a tab bar across
  * Browser / Terminal / Files. Browser tab reports the real connection status
  * and is honest that Qubit exposes no browser-session create backend.
  */
 export function ComputerWorkspace() {
-  const [tab, setTab] = useState<"Browser" | "Terminal" | "Files">("Browser");
+  const [query, setQuery] = useSearchParams();
+  const selectedTab = Math.max(0, COMPUTER_TABS.findIndex((tab) => tab.id === query.get("panel")));
+  const selectTab = (next: number) => {
+    if (next === selectedTab) return;
+    const updated = new URLSearchParams(query);
+    if (next === 0) updated.delete("panel");
+    else updated.set("panel", COMPUTER_TABS[next].id);
+    setQuery(updated);
+  };
+  const handleTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const total = COMPUTER_TABS.length;
+    let next: number;
+    switch (event.key) {
+      case "ArrowLeft":
+        next = (selectedTab + total - 1) % total;
+        break;
+      case "ArrowRight":
+        next = (selectedTab + 1) % total;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = total - 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+    selectTab(next);
+  };
   const [status, setStatus] = useState<ComputerStatus>();
   const [statusError, setStatusError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -1042,25 +1101,39 @@ export function ComputerWorkspace() {
 
   return (
     <div className="flex flex-col gap-5">
-      <Tabs
-        label="Computer panels"
-        options={[
-          { value: "Browser", label: "Browser" },
-          { value: "Terminal", label: "Terminal" },
-          { value: "Files", label: "Files" },
-        ]}
-        selected={tab === "Browser" ? 0 : tab === "Terminal" ? 1 : 2}
-        onChange={(detail) => setTab(detail.value as "Browser" | "Terminal" | "Files")}
+      <div
+        role="tablist"
+        aria-label="Computer panels"
+        onKeyDown={handleTabKey}
+        className="settings-section__actions min-w-0 flex-wrap"
         data-testid="computer-panels"
-      />
+      >
+        {COMPUTER_TABS.map((tab, index) => (
+          <button
+            key={tab.id}
+            id={`computer-tab-${tab.id}`}
+            role="tab"
+            type="button"
+            aria-selected={index === selectedTab}
+            aria-controls="computer-panel"
+            tabIndex={index === selectedTab ? 0 : -1}
+            onClick={() => selectTab(index)}
+            className={cn("btn btn--ghost btn--sm", index === selectedTab && "active")}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
       <OmErrorNotice error={statusError} />
 
-      {tab === "Browser" ? (
-        <ComputerBrowser />
-      ) : (
-        <LinuxWorkspace tab={tab === "Files" ? "Files" : "Terminal"} />
-      )}
+      <div id="computer-panel" role="tabpanel" aria-labelledby={`computer-tab-${COMPUTER_TABS[selectedTab].id}`}>
+        {selectedTab === 0 ? (
+          <ComputerBrowser />
+        ) : (
+          <LinuxWorkspace tab={selectedTab === 2 ? "Files" : "Terminal"} />
+        )}
+      </div>
 
       <div className="flex items-center gap-3">
         <OmButton
