@@ -2078,14 +2078,14 @@ def audit_logs(h: Harness) -> None:
                "reason": "page-size control missing"})
 
     def older_newer():
-        older = h.page.locator('button[aria-label="Load older lines"]')
+        older = h.btn(r"^Load older lines$").last
         if older.count() == 0 or not older.first.is_enabled():
             return {"disposition": "E2E_SKIP",
                     "state": "no older page available",
                     "detail": "Load-older control absent or disabled"}
         older.first.click()
         h.page.wait_for_timeout(1500)
-        newer = h.page.locator('button[aria-label="Load newer lines"]')
+        newer = h.btn(r"^Load newer lines$").last
         if newer.count() and newer.first.is_enabled():
             newer.first.click()
             h.page.wait_for_timeout(1500)
@@ -2098,7 +2098,7 @@ def audit_logs(h: Harness) -> None:
            older_newer)
 
     def detail():
-        btn = h.page.locator('button[aria-label$="detail"]').first
+        btn = h.page.locator('[aria-label^="Log line "][aria-label$=" detail"]').first
         if btn.count() == 0:
             return {"disposition": "E2E_SKIP",
                     "state": "no log lines rendered",
@@ -2114,24 +2114,27 @@ def audit_logs(h: Harness) -> None:
            client_only=True)
 
     def export():
-        btn = h.page.locator('button[aria-label="Export log lines"]')
+        btn = h.btn(r"^Export log lines$").last
         if btn.count() == 0:
             return {"disposition": "E2E_SKIP",
                     "state": "no Export control",
                     "detail": "Export button not rendered"}
+        if not btn.is_enabled():
+            return {"disposition": "E2E_SKIP",
+                    "state": "no exportable lines",
+                    "detail": "Export disabled until log lines are loaded"}
         with h.page.expect_download(timeout=10000) as dl:
-            btn.first.click()
+            btn.click()
         download = dl.value
-        path = "/tmp/opencode/" + (download.suggested_filename or "logs.log")
-        download.save_as(path)
-        return {"dom_changed": True,
-                "state": f"logs exported as {download.suggested_filename}"}
+        contents = Path(download.path()).read_bytes()
+        return {"dom_changed": bool(contents),
+                "state": f"logs exported as {download.suggested_filename} ({len(contents)} bytes)"}
 
     h.run2(P, "logs_export", "click Export log lines (downloads file)",
            export, client_only=True)
 
     def refresh():
-        btn = h.page.locator('button[aria-label="Refresh"]')
+        btn = h.btn(r"^Refresh$").last
         if btn.count() == 0:
             return {"disposition": "E2E_SKIP",
                     "state": "no Refresh control",
