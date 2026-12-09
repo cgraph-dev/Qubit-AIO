@@ -1,4 +1,63 @@
 {
+  "installed_linux_upgrade_rollback_and_load_2026_12_09": {
+    "date": "2026-12-09",
+    "checklist_row": 30,
+    "platform": "Linux x86_64, CPython 3.14.7",
+    "wheels": [
+      {
+        "version": "0.0.14",
+        "source": "ae1f126a5745e0c79cf9c0767bc4359ab3739d25",
+        "sha256": "27d5e5e4e8d32e4569895279ac25c9dcf8f9f7c4b3ba2004943f78f8fe866ada"
+      },
+      {
+        "version": "0.0.15",
+        "source": "b6594ad6e4f23b7dc4fb2ac528dddb6f69805b19",
+        "sha256": "ac37c8b7f7d894f28c4dede0ad061385e022d8de2ce6a52dca7d2779635aa92f"
+      }
+    ],
+    "method": "Built wheels using uv build --offline --wheel from Git archive snapshots. Installed with uv pip install into a fresh environment and ran each probe from a temporary directory with PYTHONPATH unset. A network-enabled dependency resolution was needed once for the current wheel's pinned aiohttp dependency; the rollback and re-upgrade then used the local cache.",
+    "upgrade_and_rollback": "The 0.0.14 installation wrote a message. The malformed 0.0.15 wheel was refused and 0.0.14 still read it. 0.0.15 read it and appended another message. 0.0.14 read both and appended a third after downgrade. The reinstalled 0.0.15 read all three. Every stage agreed between an authenticated local HTTP GET and an independent SQLite read, rejected an unauthenticated GET, and passed quick_check. The config checksum stayed identical.",
+    "installed_cli": "qubit --version reported 0.0.15 after re-upgrade. uv pip check found 101 compatible packages.",
+    "load": {
+      "history_rows": 25000,
+      "parallel_writes": 1000,
+      "http_reads": 40,
+      "reader_workers": 8,
+      "page_size": 300,
+      "payload_bytes_per_message": 533,
+      "seed_seconds": 15.98,
+      "median_ms": 427.94,
+      "p95_ms": 621.83,
+      "max_ms": 627.31,
+      "process_peak_rss_kib": 264544,
+      "db_sizes_bytes": {
+        "before": {
+          "db": 0,
+          "db-wal": 0,
+          "db-shm": 0
+        },
+        "seeded": {
+          "db": 90447872,
+          "db-wal": 22594112,
+          "db-shm": 65536
+        },
+        "after_load": {
+          "db": 93229056,
+          "db-wal": 22594112,
+          "db-shm": 65536
+        },
+        "after_checkpoint": {
+          "db": 93356032,
+          "db-wal": 0,
+          "db-shm": 65536
+        }
+      },
+      "sqlite_quick_check": "ok"
+    },
+    "load_scope": "Separate disposable home. All 40 authenticated HTTP pages matched the expected contents and roles while another session received 1,000 writes. SQLite independently counted both histories. These are one-run HTTP and decode timings, and database/WAL/SHM sizes at the recorded points.",
+    "remaining": "The rehearsed Linux wheels did not include a dashboard bundle and the HTTP harness did not exercise a native service handoff. The exact candidate still needs native macOS and Windows qualification, including the direct historical Windows upgrade over a running gateway. Hosted CI remains deferred.",
+    "row_status": "open"
+  },
   "continuation_checklist_reconciliation_2026_12_09": {
     "date": "2026-12-09",
     "source": "317d39598",
