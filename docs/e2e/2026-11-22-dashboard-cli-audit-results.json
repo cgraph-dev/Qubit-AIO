@@ -1,4 +1,20 @@
 {
+  "dashboard_agent_workspace_reads_2026_12_09": {
+    "date": "2026-12-09",
+    "checklist_row": 13,
+    "implementation": "042b2a3ad",
+    "browser": "Chromium at 390 CSS pixels drove Agent Workspace in two disposable profiles.",
+    "read_back": "The same file and run IDs resolved independently in both profiles. The named run reported running. The default fixture's legacy done receipt normalized to unknown, matching the API. Closing a preview cleared it, and an injected file error appeared as an alert. A missing run cleared the previous result.",
+    "navigation": "The Run status panel survived reload and Back restored Files without dropping the profile.",
+    "fixture_scope": "Local seeded workspaces and run receipts. No provider or physical desktop was started.",
+    "checks": {
+      "frontend_passed": 9,
+      "backend_passed": 1,
+      "typecheck": "pass",
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_agent_computer_routes_and_profiles_2026_12_09": {
     "date": "2026-12-09",
     "checklist_row": 13,

@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Agent Workspace reads (2026-12-09).** Workspace file and run reads have two-profile browser and HTTP evidence. The legacy done fixture still normalizes to unknown at the source. Item 13 remains open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Agent Computer navigation and profile scope (2026-12-09).** Agent Computer route history, profile-scoped file previews and canvas draft preservation have browser evidence. A live agent browser turn, a connected PiP surface and physical desktop execution still need verification. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Agent Computer Browser status (2026-12-08).** Browser connectivity, refresh recovery and the Chat shortcut have local Chromium evidence. Opening a website through an agent turn, a connected PiP surface and physical desktop control still need verification. Item 13 remains open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
