@@ -1,4 +1,50 @@
 {
+  "continuation_checklist_reconciliation_2026_12_09": {
+    "date": "2026-12-09",
+    "source": "317d39598",
+    "implementation": "cd153918f",
+    "completed_rows": 24,
+    "total_rows": 30,
+    "open_row_numbers": [
+      13,
+      15,
+      18,
+      22,
+      25,
+      30
+    ],
+    "route_ownership": {
+      "handlers": 695,
+      "violations": 0,
+      "command": ".venv/bin/python scripts/route_ownership_matrix.py --out /tmp/qubit-route-ownership-2026-12-09.json",
+      "scope": "Static handler ownership only."
+    },
+    "local_checks": {
+      "keys_and_logs_baseline": {
+        "total": 14,
+        "E2E_PASS": 9,
+        "E2E_SKIP": 5
+      },
+      "logs_seeded_rerun": {
+        "total": 8,
+        "E2E_PASS": 8
+      },
+      "keys_remaining_skip": "Clear confirmation was skipped because no key was seeded. Earlier fixture-based key evidence remains separate from real vault acceptance.",
+      "logs_read_back": "Chromium at 390 CSS pixels matched all 100 exported lines against an independent authenticated request using the UI's current parameters. Older and Newer changed the visible page.",
+      "release_paths_passed": 4,
+      "checkout_update_rollback_passed": 3,
+      "checkout_update_scope": "Disposable Git revisions with synthetic private state and no service handoff. This does not substitute for a historical installed build.",
+      "audit_harness_tests_passed": 19
+    },
+    "remaining_acceptance": {
+      "13": "Finish the action-by-action browser audit against the route and control inventory. Live GET and HEAD already cover 75 destinations. Item 13 still requires the remaining keyboard, viewport, state and independent write read-backs.",
+      "15": "Run against an approved real external vault. The dashboard and CLI verified persistence for all 853 editable Config fields in two profiles. Credential read, rotation and masking have fixture evidence. The installed 1Password CLI reported zero configured accounts.",
+      "18": "Use an explicit channel send and receive target and a physical paired device. Complete the real service lifecycle acceptance for shared and dedicated ownership.",
+      "22": "Run OAuth with an approved test provider or account and resolve the frozen Media Studio pin disposition. The other four curated pins and their plugin manifests resolve.",
+      "25": "Run approved real Hermes-compatible provider calls and authenticate to an approved remote MCP endpoint. Local checks already exercise provider calls, PKCE, revocation and replacement credentials.",
+      "30": "Finish real old-install upgrade and rollback, remaining load and disk growth checks, and native macOS and Windows qualification. Hosted CI is deferred by the owner."
+    }
+  },
   "dashboard_agent_workspace_reads_2026_12_09": {
     "date": "2026-12-09",
     "checklist_row": 13,

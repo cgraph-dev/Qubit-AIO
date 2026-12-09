@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Six open checklist items (2026-12-09).** The checklist remains at 24 of 30. Fresh route ownership measured 695 handlers and zero violations. After correcting the Logs audit selectors and seeding 250 lines, Chromium passed all eight Logs controls. Mobile export matched 100 independently read lines. Five Keys controls passed and Clear lacked a seeded key. Four release-path checks and three disposable Git update and rollback checks passed. These checks do not close items 13 or 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Agent Workspace reads (2026-12-09).** File previews and run-status reads use the selected profile explicitly. The Run status tab survives reload and Back. Chromium checked duplicate IDs across two local homes, preview closure, and file and run errors. Nine frontend tests, one backend test, TypeScript and the isolated production build passed. Item 13 remains open at 24 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Agent Computer navigation and profile scope (2026-12-09).** Agent Computer keeps the selected tab and profile in its URLs. Workspace previews refetch when the profile changes, and the machine-local canvas draft survives. Chromium verified direct links, history, paired profile read-back, keyboard and touch. Nineteen frontend tests, one backend test, TypeScript and the isolated production build passed. Item 13 remains open at 24 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)

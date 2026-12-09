@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Six open checklist items (2026-12-09).** Items 13 and 30 still have local work. For item 13, reconcile the remaining control skips and cover untested actions with independent read-back. For item 30, finish historical installed update and rollback, remaining load and disk measurements, and native macOS and Windows qualification. Items 15, 18, 22 and 25 still need a configured vault, real channel and paired-device fixtures plus the service lifecycle, approved OAuth and a Media Studio pin decision, or approved provider and remote MCP access, respectively. Hosted CI and Qubit Office stay deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Agent Workspace reads (2026-12-09).** Workspace file and run reads have two-profile browser and HTTP evidence. The legacy done fixture still normalizes to unknown at the source. Item 13 remains open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Agent Computer navigation and profile scope (2026-12-09).** Agent Computer route history, profile-scoped file previews and canvas draft preservation have browser evidence. A live agent browser turn, a connected PiP surface and physical desktop execution still need verification. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
