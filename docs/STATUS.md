@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Agent Computer navigation and profile scope (2026-12-09).** Agent Computer keeps the selected tab and profile in its URLs. Workspace previews refetch when the profile changes, and the machine-local canvas draft survives. Chromium verified direct links, history, paired profile read-back, keyboard and touch. Nineteen frontend tests, one backend test, TypeScript and the isolated production build passed. Item 13 remains open at 24 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Agent Computer Browser status (2026-12-08).** The Browser panel reads the local browser connection independently of desktop control. Chromium verified connect, disconnect, refresh recovery, and keyboard navigation into Qubit Chat. Five frontend tests, thirty-two backend tests, TypeScript and the isolated production build passed. Item 13 remains open at 24 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Agent Computer desktop actions (2026-12-08).** The desktop panel settles presentation and picture-in-picture approvals in place. Chromium verified Escape cancellation, one-time confirmation, persisted presentation read-back, refresh recovery, and a real PiP refusal reported inside a broker receipt. Fourteen frontend tests, thirty-two backend tests, TypeScript and the isolated production build passed. Item 13 remains open at 24 of 30. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
