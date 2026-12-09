@@ -5,6 +5,7 @@
  * disabled with their reason and never fire; create/edit/delete stays a gated
  * notice, never a dead control.
  */
+import { MemoryRouter } from "react-router";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -72,7 +73,7 @@ async function renderPage(ui: ReactNode) {
 
 async function renderWorkspacePage() {
   const { default: AgentWorkspacePage } = await import("./AgentWorkspacePage");
-  await renderPage(<AgentWorkspacePage />);
+  await renderPage(<MemoryRouter><AgentWorkspacePage /></MemoryRouter>);
   await waitFor(() =>
     Boolean(container.querySelector('[aria-label="Workspace files"]')),
   );
