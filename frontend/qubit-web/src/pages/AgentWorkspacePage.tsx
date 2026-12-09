@@ -18,6 +18,8 @@
  * ONLY when a control exists.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
+import { useProfileScope } from "@/contexts/useProfileScope";
 
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { RefreshCw } from "lucide-react";
@@ -84,7 +86,22 @@ export function normalizeWorkspaceFiles(payload: unknown): WorkspaceFile[] {
 }
 
 export default function AgentWorkspacePage() {
-  const [tab, setTab] = useState<WorkspaceTab>("files");
+  const [query] = useSearchParams();
+  const { profile: selectedProfile } = useProfileScope();
+  const profile = query.get("profile") ?? selectedProfile;
+  return <WorkspacePanels key={profile} profile={profile} />;
+}
+
+function WorkspacePanels({ profile }: { profile: string }) {
+  const [query, setQuery] = useSearchParams();
+  const tab = query.get("panel") === "run" ? "run" : "files";
+  const setTab = (next: WorkspaceTab) => {
+    if (next === tab) return;
+    const updated = new URLSearchParams(query);
+    if (next === "run") updated.set("panel", "run");
+    else updated.delete("panel");
+    setQuery(updated);
+  };
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<WorkspaceFile[]>([]);
@@ -93,6 +110,8 @@ export default function AgentWorkspacePage() {
   const [openContent, setOpenContent] = useState<string | null>(null);
   const [openTruncated, setOpenTruncated] = useState(false);
   const [opening, setOpening] = useState(false);
+  const [previewError, setPreviewError] = useState("");
+  const listRequest = useRef<AbortController | null>(null);
   const fileRequest = useRef<AbortController | null>(null);
   const [runId, setRunId] = useState("");
   const [runStatus, setRunStatus] = useState<AgentRunStatus | null>(null);
@@ -100,30 +119,41 @@ export default function AgentWorkspacePage() {
   const [runError, setRunError] = useState<string | null>(null);
   const runRequest = useRef<AbortController | null>(null);
 
-  const load = useCallback(() => {
+  const closePreview = useCallback(() => {
     fileRequest.current?.abort();
     setOpenPath(null);
     setOpenContent(null);
     setOpenTruncated(false);
     setOpening(false);
+    setPreviewError("");
+  }, []);
+
+  const load = useCallback(() => {
+    closePreview();
+    listRequest.current?.abort();
+    const request = new AbortController();
+    listRequest.current = request;
     setState("loading");
     setError(null);
-    listWorkspaceFiles()
+    listWorkspaceFiles(profile, request.signal)
       .then((res) => {
+        if (request.signal.aborted) return;
         const env = res as unknown as Record<string, unknown>;
         setFiles(normalizeWorkspaceFiles(env));
         setAuthority(typeof env.authority === "string" ? env.authority : "");
         setState("ready");
       })
       .catch((err: unknown) => {
+        if (request.signal.aborted) return;
         setError(refusalOrError(err, "Workspace list failed."));
         setState("error");
         emitFx("error");
       });
-  }, []);
+  }, [closePreview, profile]);
 
   useEffect(() => {
     load();
+    return () => listRequest.current?.abort();
   }, [load]);
 
   useEffect(() => () => {
@@ -139,7 +169,8 @@ export default function AgentWorkspacePage() {
     setOpenPath(path);
     setOpenContent(null);
     setOpenTruncated(false);
-    getWorkspaceFile(path, request.signal)
+    setPreviewError("");
+    getWorkspaceFile(path, request.signal, profile)
       .then((res) => {
         if (request.signal.aborted) return;
         setOpenContent(res.content);
@@ -148,13 +179,13 @@ export default function AgentWorkspacePage() {
       })
       .catch((err: unknown) => {
         if (request.signal.aborted) return;
-        setOpenContent(refusalOrError(err, "File open failed."));
+        setPreviewError(refusalOrError(err, "File open failed."));
         emitFx("error");
       })
       .finally(() => {
         if (!request.signal.aborted) setOpening(false);
       });
-  }, []);
+  }, [profile]);
 
   const changeRunId = useCallback((value: string) => {
     runRequest.current?.abort();
@@ -173,7 +204,7 @@ export default function AgentWorkspacePage() {
     setRunState("loading");
     setRunError(null);
     setRunStatus(null);
-    getAgentRunStatus(id, request.signal)
+    getAgentRunStatus(id, request.signal, profile)
       .then((res) => {
         if (request.signal.aborted) return;
         setRunStatus(res);
@@ -185,7 +216,7 @@ export default function AgentWorkspacePage() {
         setRunState("error");
         emitFx("error");
       });
-  }, [runId]);
+  }, [profile, runId]);
 
   return (
     <main className="qb-upstream settings-page settings-page--wide" aria-label="Agent workspace">
@@ -337,9 +368,12 @@ export default function AgentWorkspacePage() {
                   )}
                 </div>
                 <div className="settings-row__control">
-                  <pre className="settings-kv w-full whitespace-pre-wrap">
-                    {openContent === null ? "Opening…" : openContent}
-                  </pre>
+                  <Button type="button" variant="secondary" onClick={closePreview}>Close preview</Button>
+                  {previewError ? (
+                    <div role="alert" className="callout danger">{previewError}</div>
+                  ) : !opening ? (
+                    <pre className="settings-kv w-full whitespace-pre-wrap">{openContent || "Empty file."}</pre>
+                  ) : null}
                 </div>
               </div>
             </div>
