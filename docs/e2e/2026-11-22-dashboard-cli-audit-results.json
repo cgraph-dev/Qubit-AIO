@@ -1,4 +1,68 @@
 {
+  "installed_linux_dashboard_wheel_2026_12_09": {
+    "date": "2026-12-09",
+    "checklist_row": 30,
+    "source": "a930c86f5f9c1b5038dffba2e08064a07e12cfca",
+    "platform": "Linux x86_64, CPython 3.14.7",
+    "build": "Ran scripts/build_dashboard.sh with clean dependency installs in a detached worktree, then uv build --offline --wheel. The source stamp was clean and identified the checkout.",
+    "artifact": {
+      "wheel_bytes": 104156738,
+      "wheel_sha256": "67107bb20d10b79832f07d86db30083ea065fdf8db36e83624a759842522760f",
+      "dashboard_files": 871,
+      "dashboard_uncompressed_bytes": 14656574,
+      "dashboard_zip_member_bytes": 10831341
+    },
+    "fresh_install": {
+      "command": "python scripts/clean_install_rehearsal.py --run --repo <detached-checkout> --wheel <wheel> --work-root <install> --without-models --require-clean --require-network",
+      "verdict": "PASS",
+      "ok_checks": 12,
+      "scope": "Clean dependency install, installed entry points, HTTP authentication, stream and cancellation against a deterministic loopback provider, and session recovery through listener restart.",
+      "health": "The rehearsal returned an authenticated working HTTP surface with health DEGRADED. An independent browser fixture returned health READY. Both used the same wheel.",
+      "models_written": false,
+      "live_homes_unchanged": true
+    },
+    "browser": [
+      {
+        "width_css_px": 390,
+        "route": "/agent-cards",
+        "visible_ms": 532.13
+      },
+      {
+        "width_css_px": 390,
+        "route": "/computer",
+        "visible_ms": 386.3
+      },
+      {
+        "width_css_px": 390,
+        "route": "/qubit-chat",
+        "visible_ms": 542.9
+      },
+      {
+        "width_css_px": 1440,
+        "route": "/agent-cards",
+        "visible_ms": 515.33
+      },
+      {
+        "width_css_px": 1440,
+        "route": "/computer",
+        "visible_ms": 400.47
+      },
+      {
+        "width_css_px": 1440,
+        "route": "/qubit-chat",
+        "visible_ms": 688.66
+      }
+    ],
+    "browser_scope": "Installed assets matched wheel JS and WOFF2 bytes, source stamp matched, resume displayed stored transcript, and there were no uncaught page errors or horizontal overflow in the sampled routes. The timings are single local observations through first expected content.",
+    "static_release_check": {
+      "ok": 17,
+      "degraded": 1,
+      "scope": "The static command exercised the packaged TUI launcher decision but its separate installer-script run was omitted. The installed-wheel rehearsal supplied install evidence above.",
+      "focused_unit_tests_passed": 13
+    },
+    "remaining": "Native macOS and Windows qualification, the historical Windows service handoff and sustained resource measurements remain. Live model provisioning and hosted CI were outside this pass.",
+    "row_status": "open"
+  },
   "installed_linux_upgrade_rollback_and_load_2026_12_09": {
     "date": "2026-12-09",
     "checklist_row": 30,
