@@ -1,4 +1,22 @@
 {
+  "dashboard_agent_computer_routes_and_profiles_2026_12_09": {
+    "date": "2026-12-09",
+    "checklist_row": 13,
+    "implementation": "3e47033c7",
+    "baseline": "Agent Computer kept tab selection in component state, so tab URLs and browser history could not restore it. The entire page remounted on a profile switch, discarding the machine-local canvas draft.",
+    "browser": "Chromium exercised direct Files entry, reload, Back, Forward, the scope-preserving Chat link, and query retention at 1440 CSS pixels. At 390 CSS pixels, keyboard focus followed ArrowRight and touch selected Files without horizontal tab overflow.",
+    "read_back": "Two profile stores held different contents at shared.txt. Independent HTTP reads and the dashboard agreed. Switching from work to the dashboard profile closed the old preview, loaded the correct file, and preserved an unsaved canvas draft.",
+    "fixture_scope": "A disposable default home and named sibling profile. The Chat link was checked for its selected profile. No remote browser, provider or physical desktop was started.",
+    "checks": {
+      "frontend": "cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/ComputerWorkspacePage.test.tsx src/pages/AgentCardsPage.test.tsx src/App.test.tsx",
+      "frontend_passed": 19,
+      "typecheck": "cd frontend/qubit-web && node_modules/.bin/tsc -b",
+      "backend": ".venv/bin/python -m pytest -q tests/test_qubit_family_bridge9u.py -k agent_workspace_files_and_run_status_use_the_selected_profile",
+      "backend_passed": 1,
+      "isolated_production_build": "pass"
+    },
+    "row_status": "open"
+  },
   "dashboard_agent_computer_browser_status_2026_12_08": {
     "date": "2026-12-08",
     "checklist_row": 13,
