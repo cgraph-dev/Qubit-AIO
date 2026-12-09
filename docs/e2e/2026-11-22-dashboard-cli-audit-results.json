@@ -1,4 +1,152 @@
 {
+  "installed_linux_sustained_resource_load_2026_12_09": {
+    "date": "2026-12-09",
+    "checklist_row": 30,
+    "source": "a930c86f5f9c1b5038dffba2e08064a07e12cfca",
+    "platform": "Linux x86_64, CPython 3.14.7",
+    "wheel_sha256": "67107bb20d10b79832f07d86db30083ea065fdf8db36e83624a759842522760f",
+    "verdict": "PASS for the sampled workload and integrity checks",
+    "scope": "Dashboard-enabled wheel in an installed virtualenv, disposable Qubit and XDG homes, one loopback WebUI process serving six bursts. The bridge supplied fixture UI context. No model or external endpoint was used.",
+    "method": "Warm with eight authenticated reads of 300 rows. For each burst run 40 authenticated GETs against the canonical chat history endpoint using eight reader workers and one writer worker appending 1,000 messages in batches of 25 to a separate session. Compare roles, contents, offsets and totals against deterministic fixtures. Measure latency through response parsing with inclusive p95. Sample process VmRSS, VmHWM, open descriptors and SQLite file sizes after each idle interval.",
+    "sample": {
+      "history_rows": 25000,
+      "concurrent_writes": 6000,
+      "timed_http_reads": 240,
+      "parallel_reader_workers": 8,
+      "page_size": 300,
+      "idle_seconds_between_bursts": 8,
+      "before_seed": {
+        "rss_kib": 28696,
+        "peak_rss_kib": 28696,
+        "open_fds": 3,
+        "sqlite_bytes": {
+          "state.db": 0,
+          "state.db-wal": 0,
+          "state.db-shm": 0
+        }
+      },
+      "after_warmup": {
+        "rss_kib": 254416,
+        "peak_rss_kib": 270616,
+        "open_fds": 26,
+        "sqlite_bytes": {
+          "state.db": 91283456,
+          "state.db-wal": 22552912,
+          "state.db-shm": 65536
+        }
+      },
+      "workload_elapsed_seconds": 67.56,
+      "rounds": [
+        {
+          "round": 1,
+          "median_ms": 423.76,
+          "p95_ms": 565.82,
+          "max_ms": 615.21,
+          "rss_kib": 314184,
+          "peak_rss_kib": 314184,
+          "open_fds": 28,
+          "sqlite_bytes": {
+            "state.db": 94068736,
+            "state.db-wal": 22552912,
+            "state.db-shm": 65536
+          }
+        },
+        {
+          "round": 2,
+          "median_ms": 376.35,
+          "p95_ms": 509.39,
+          "max_ms": 1380.2,
+          "rss_kib": 318344,
+          "peak_rss_kib": 318344,
+          "open_fds": 28,
+          "sqlite_bytes": {
+            "state.db": 97779712,
+            "state.db-wal": 22552912,
+            "state.db-shm": 65536
+          }
+        },
+        {
+          "round": 3,
+          "median_ms": 388.79,
+          "p95_ms": 536.51,
+          "max_ms": 668.61,
+          "rss_kib": 324560,
+          "peak_rss_kib": 324560,
+          "open_fds": 28,
+          "sqlite_bytes": {
+            "state.db": 101523456,
+            "state.db-wal": 22552912,
+            "state.db-shm": 65536
+          }
+        },
+        {
+          "round": 4,
+          "median_ms": 254.19,
+          "p95_ms": 440.58,
+          "max_ms": 1372.1,
+          "rss_kib": 325048,
+          "peak_rss_kib": 325048,
+          "open_fds": 28,
+          "sqlite_bytes": {
+            "state.db": 106061824,
+            "state.db-wal": 22552912,
+            "state.db-shm": 65536
+          }
+        },
+        {
+          "round": 5,
+          "median_ms": 328.33,
+          "p95_ms": 387.85,
+          "max_ms": 1421.76,
+          "rss_kib": 326152,
+          "peak_rss_kib": 326152,
+          "open_fds": 28,
+          "sqlite_bytes": {
+            "state.db": 108490752,
+            "state.db-wal": 22552912,
+            "state.db-shm": 65536
+          }
+        },
+        {
+          "round": 6,
+          "median_ms": 330.4,
+          "p95_ms": 412.74,
+          "max_ms": 1372.07,
+          "rss_kib": 328076,
+          "peak_rss_kib": 328076,
+          "open_fds": 28,
+          "sqlite_bytes": {
+            "state.db": 112574464,
+            "state.db-wal": 22552912,
+            "state.db-shm": 65536
+          }
+        }
+      ],
+      "aggregate": {
+        "median_ms": 351.61,
+        "p95_ms": 543.77,
+        "max_ms": 1421.76
+      },
+      "sqlite_quick_check": "ok",
+      "verified_counts": {
+        "packaged-sustained-history": 25000,
+        "packaged-sustained-writer": 6000
+      },
+      "after_checkpoint": {
+        "rss_kib": 327784,
+        "peak_rss_kib": 327784,
+        "open_fds": 8,
+        "sqlite_bytes": {
+          "state.db": 112574464,
+          "state.db-wal": 0,
+          "state.db-shm": 0
+        }
+      },
+      "listener_restart_readback": "Both sessions returned exact last 25 roles and messages after listener restart and in a new interpreter. The reused interpreter reopened the connection explicitly closed by the harness for the checkpoint; the cold listener read the sessions without that diagnostic."
+    },
+    "limits": "Measurements cover one local process and this workload. Native macOS and Windows qualification, including a direct historical Windows upgrade over a running gateway, remain open. Hosted CI is deferred.",
+    "completed_checklist_rows": 24
+  },
   "installed_linux_dashboard_wheel_2026_12_09": {
     "date": "2026-12-09",
     "checklist_row": 30,
