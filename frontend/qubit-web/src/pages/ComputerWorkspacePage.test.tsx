@@ -12,7 +12,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "./sakuga-test-dom";
-import { sakugaInnerAll, waitForSakuga } from "@qubit/shared/sakuga";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -132,10 +131,8 @@ afterEach(async () => {
 
 async function clickTab(label: string) {
   const tabs = container.querySelector('[data-testid="computer-panels"]');
-  await waitForSakuga(tabs);
-  const item = sakugaInnerAll<HTMLButtonElement>(tabs, "button").find(
-    (b) => b.textContent?.includes(label),
-  );
+  const item = [...(tabs?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])]
+    .find((button) => button.textContent?.trim() === label);
   if (!item) throw new Error(`tab not rendered: ${label}`);
   await act(async () => item.click());
 }
