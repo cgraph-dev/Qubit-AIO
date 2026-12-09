@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Installed Linux dashboard wheel (2026-12-09).** The Linux dashboard-enabled wheel has clean-install, HTTP and Chromium evidence. Item 30 still needs native macOS and Windows qualification, including the historical Windows transition over a running gateway, and sustained resource checks. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Installed Linux upgrade, rollback and history load (2026-12-09).** The latest Linux wheel upgrade, rollback, re-upgrade, malformed-wheel refusal, history concurrency and database-size samples have installed evidence. The checks used API-only wheels in a disposable home. Item 30 still needs native macOS and Windows qualification, including the direct historical Windows transition over a running gateway, plus any dashboard-enabled and sustained release checks that the Linux API probe did not exercise. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Six open checklist items (2026-12-09).** Items 13 and 30 still have local work. For item 13, reconcile the remaining control skips and cover untested actions with independent read-back. For item 30, finish historical installed update and rollback, remaining load and disk measurements, and native macOS and Windows qualification. Items 15, 18, 22 and 25 still need a configured vault, real channel and paired-device fixtures plus the service lifecycle, approved OAuth and a Media Studio pin decision, or approved provider and remote MCP access, respectively. Hosted CI and Qubit Office stay deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
@@ -125,7 +127,7 @@ empty shell with a typed not-configured state). Next: Phase 2 Qubit adapter v1
 | 18 | Use an explicit channel send and receive target and a physical paired device. Complete the real service lifecycle acceptance for shared and dedicated ownership. |
 | 22 | Run OAuth with an approved test provider or account and resolve the frozen Media Studio pin disposition. The other four curated pins and their plugin manifests resolve. |
 | 25 | Run approved real Hermes-compatible provider calls and authenticate to an approved remote MCP endpoint. Local checks already exercise provider calls, PKCE, revocation and replacement credentials. |
-| 30 | The installed Linux upgrade, rollback and bounded history-load run passed. Finish dashboard-enabled release checks, sustained measurements and native macOS and Windows qualification, including the historical Windows service handoff. Hosted CI is deferred. |
+| 30 | The installed Linux upgrade, rollback and bounded history-load run passed. The dashboard-enabled Linux wheel also passed the installed rehearsal. Finish sustained measurements and native macOS and Windows qualification, including the historical Windows service handoff. Hosted CI is deferred. |
 
 **Device token concurrency (2026-12-06).** The disposable multi-process check covered concurrent issuance and rotation, redacted read-back and retained scope. Item 18 still needs explicit external channel targets and a physical paired-device run. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
