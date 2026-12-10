@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Channels approval cancellation (2026-12-10).** The channel toggle cancels the exact shared approval, and Chromium and the journal agree. The conservative sample gaps are in Webhooks and System. Item 13 still covers actions outside the sampled controls. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Skills search, category and Hub preview (2026-12-10).** Reconciled the three Skills sample gaps with desktop and mobile Chromium. The remaining sample gaps are in Channels, Webhooks and System. Item 13 also covers actions outside the sample. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Logs controls (2026-12-10).** All eight sampled controls have Chromium evidence on the disposable dashboard. The existing Keys Clear test also covers the last Keys skip, bringing the evidence count to at least 90 of 96 sampled controls. The remaining conservative sample gaps are in Skills, Channels, Webhooks and System. Item 13 also covers actions outside the sample. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
