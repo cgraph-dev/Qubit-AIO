@@ -21173,6 +21173,9 @@ def _qubit_family_gateway_call(cfg: Any, entry: Dict[str, Any],
     from .pairing import PairingError
 
     method = str(entry["gateway"] or "")
+    is_skill_draft = method in (
+        "skills.proposals.create", "skills.proposals.revise", "skills.proposals.update",
+    )
     try:
         registry = default_registry()
         _ensure_family_backends(registry)
@@ -21181,7 +21184,18 @@ def _qubit_family_gateway_call(cfg: Any, entry: Dict[str, Any],
                          "detail": f"gateway method {method!r} is not "
                                    "registered; nothing was executed",
                          "gateway_method": method}
-        result = registry.handle(cfg, method, params)
+        if is_skill_draft:
+            from .verified_skills.mutations import proposal_approval_session
+
+            # Browser stages belong to the same session as the Ops confirm
+            # and cancel endpoints. Direct gateway callers keep their scope.
+            scope = proposal_approval_session.set("dashboard")
+            try:
+                result = registry.handle(cfg, method, params)
+            finally:
+                proposal_approval_session.reset(scope)
+        else:
+            result = registry.handle(cfg, method, params)
     except (GatewayError, PairingError) as exc:
         return _qubit_family_http(exc.code), {
             "ok": False, "code": exc.code,
@@ -21193,6 +21207,15 @@ def _qubit_family_gateway_call(cfg: Any, entry: Dict[str, Any],
         result = {"result": result}
     if entry.get("family") == "devices":
         return _device_dashboard_result(cfg, str(entry["action"]), result)
+    if is_skill_draft:
+        # These gateway methods delegate to the durable skill mutation journal.
+        # Keep their gateway-specific codes on RPC and expose the underlying
+        # confirmation or failure code on HTTP so dashboard callers can act on it.
+        payload = _jsonable(result)
+        if result.get("mutation_code"):
+            payload["gateway_code"] = result["code"]
+            payload["code"] = result["mutation_code"]
+        return int(result.get("http", 200)), payload
     if (entry.get("family") == "agent-workspace" and entry["action"] == "run-status"
             and result.get("state") == "NOT_FOUND"):
         return 404, {"ok": False, **_jsonable(result)}

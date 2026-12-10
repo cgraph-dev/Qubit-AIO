@@ -141,7 +141,7 @@ _QCHAT_ENVELOPE_KEY = "qubit_chat"
 #: fidelity; the render layer reads ``route``/``task``/``phase``/``sources``.
 _QCHAT_ENVELOPE_FIELDS = (
     "route", "task", "phase", "entry", "model", "provider", "profile",
-    "elapsed_ms", "sources",
+    "elapsed_ms", "sources", "skillProposalRevision",
 )
 
 

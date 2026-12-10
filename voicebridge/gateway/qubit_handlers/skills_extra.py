@@ -272,7 +272,8 @@ def _skills_proposals_revise(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]
         else params
     out = SM.handle_skill_mutation(cfg, "create", payload,
                                    confirmation_id=_sk_cid(params),
-                                   actor=_sk_actor(params), session="gateway")
+                                   actor=_sk_actor(params),
+                                   session=SM.proposal_approval_session.get())
     return {**out, "code": SKILLS_PROPOSALS_REVISE_LOCAL_STAGE,
             "mutation_code": out.get("code"),
             "qubit_counterpart": ("voicebridge.verified_skills.mutations "
@@ -289,7 +290,8 @@ def _skills_proposals_update(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]
         else params
     out = SM.handle_skill_mutation(cfg, "install", payload,
                                    confirmation_id=_sk_cid(params),
-                                   actor=_sk_actor(params), session="gateway")
+                                   actor=_sk_actor(params),
+                                   session=SM.proposal_approval_session.get())
     return {**out, "code": SKILLS_PROPOSALS_UPDATE_LOCAL_STAGE,
             "mutation_code": out.get("code"),
             "qubit_counterpart": ("voicebridge.verified_skills.mutations "

@@ -216,6 +216,7 @@ export function reviseProposal(
         },
       ),
     confirm,
+    true,
   );
 }
 
@@ -236,6 +237,7 @@ export function updateStagedProposal(
         },
       ),
     confirm,
+    true,
   );
 }
 
