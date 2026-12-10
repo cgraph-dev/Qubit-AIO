@@ -6,8 +6,7 @@
  * only:
  *   - load the component file on first render (lazy; the toggle is 506 KB),
  *   - forward the upstream attributes,
- *   - mirror the accessible role/label onto the light-DOM host so the rest of
- *     Qubit can query it without piercing the shadow root,
+ *   - forward the accessible semantics needed by the native controls,
  *   - expose the imperative methods the upstream README documents.
  *
  * They deliberately do NOT re-implement any drawing: `core.js` is the engine.
@@ -218,13 +217,16 @@ function useSakuga(
   ref: Ref<HTMLElement | null>,
   attrs: Record<string, AttrValue>,
   initialAttrs: Record<string, AttrValue> = {},
+  syncNative?: (host: HTMLElement) => void,
 ): void {
   useEffect(() => {
-    void loadSakugaComponent(name).catch(() => {
-      // A failed component must leave the rest of the page usable; the element
-      // stays inert and the host still carries its label/role.
+    const host = ref && 'current' in ref ? ref.current : null;
+    void loadSakugaComponent(name).then(() => {
+      if (host?.isConnected) syncNative?.(host);
+    }).catch(() => {
+      // A failed component must leave the rest of the page usable.
     });
-  }, [name]);
+  }, [name, ref, syncNative]);
 
   const first = useRef(true);
   useLayoutEffect(() => {
@@ -240,6 +242,7 @@ function useSakuga(
       if (value === undefined) continue;
       writeValue(el, key, value);
     }
+    syncNative?.(el);
   });
 }
 
@@ -258,11 +261,42 @@ export interface SakugaButtonProps extends SakugaHostProps {
   value?: string;
 }
 
+const BUTTON_ARIA_REFERENCES = {
+  'aria-labelledby': 'ariaLabelledByElements',
+  'aria-describedby': 'ariaDescribedByElements',
+  'aria-controls': 'ariaControlsElements',
+} as const;
+
+function syncNativeButton(host: HTMLElement): void {
+  const button = host.shadowRoot?.querySelector('button');
+  if (!button) return;
+
+  // The host keeps its identifying attributes for Qubit's callers. Only the
+  // native button owns the role, keyboard focus and actionable semantics.
+  writeValue(button, 'role', host.getAttribute('data-sakuga-role'));
+  writeValue(button, 'tabindex', host.getAttribute('data-sakuga-tab-index'));
+  for (const attr of Array.from(button.attributes)) {
+    if (attr.name.startsWith('aria-') && !host.hasAttribute(attr.name)) button.removeAttribute(attr.name);
+  }
+  for (const { name, value } of Array.from(host.attributes)) {
+    if (name.startsWith('aria-') && name !== 'aria-hidden' && !(name in BUTTON_ARIA_REFERENCES)) {
+      button.setAttribute(name, value);
+    }
+  }
+  const root = host.getRootNode() as Document | ShadowRoot;
+  for (const [attribute, property] of Object.entries(BUTTON_ARIA_REFERENCES)) {
+    if (!(property in button)) continue;
+    const ids = host.getAttribute(attribute)?.trim().split(/\s+/) ?? [];
+    const targets = ids.map((id) => root.getElementById(id)).filter((el): el is HTMLElement => el !== null);
+    button[property] = targets.length ? targets : null;
+  }
+}
+
 export const SakugaButton = forwardRef<HTMLElement, SakugaButtonProps>(function SakugaButton(props, ref) {
   const inner = useRef<HTMLElement | null>(null);
   const {
     children, variant = 'primary', type = 'button', disabled = false,
-    done = false, fx = 'impact', className, onClick, name, value, ...rest
+    done = false, fx = 'impact', className, onClick, name, value, role, tabIndex, ...rest
   } = props;
 
   useSakuga('button', inner, {
@@ -271,7 +305,7 @@ export const SakugaButton = forwardRef<HTMLElement, SakugaButtonProps>(function 
     disabled,
     name,
     value,
-  });
+  }, {}, syncNativeButton);
 
   useEffect(() => {
     if (!done) return;
@@ -313,7 +347,8 @@ export const SakugaButton = forwardRef<HTMLElement, SakugaButtonProps>(function 
       },
       class: className,
       onClick: handleClick,
-      role: rest.role ?? 'button',
+      'data-sakuga-role': role,
+      'data-sakuga-tab-index': tabIndex,
     },
     children,
   );

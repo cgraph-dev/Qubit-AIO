@@ -67,6 +67,29 @@ describe("wrapper hosts and native inner controls", () => {
     expect(el.textContent).toBe("Cancel");
   });
 
+  it("keeps role and focus on the native button and updates its ARIA state", () => {
+    const renderButton = (open: boolean) => (
+      <SakugaButton role="menuitem" tabIndex={open ? 0 : -1} aria-label="Settings"
+        {...(open ? { "aria-expanded": "true", "aria-pressed": "true" } : {})}
+      />
+    );
+    const tree = mount(renderButton(true));
+    const el = host(tree, "sakuga-button");
+    const button = el.shadowRoot!.querySelector("button")!;
+    expect(el.hasAttribute("role")).toBe(false);
+    expect(el.hasAttribute("tabindex")).toBe(false);
+    expect(button.getAttribute("role")).toBe("menuitem");
+    expect(button.tabIndex).toBe(0);
+    expect(button.getAttribute("aria-label")).toBe("Settings");
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+
+    act(() => root!.render(<MemoryRouter>{renderButton(false)}</MemoryRouter>));
+    expect(button.tabIndex).toBe(-1);
+    expect(button.hasAttribute("aria-expanded")).toBe(false);
+    expect(button.hasAttribute("aria-pressed")).toBe(false);
+  });
+
   it("renders the toggle with its label and switch", () => {
     const tree = mount(<SakugaToggle label="Notifications" defaultChecked />);
     const el = host(tree, "sakuga-toggle");
