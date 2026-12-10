@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, ExternalLink, RefreshCw, Trash2, Eye, EyeOff } from "lucide-react";
 import type { Translations } from "@/i18n/types";
 import { Link } from "react-router";
@@ -333,6 +333,8 @@ export default function PluginsPage() {
   const [catalogQuery, setCatalogQuery] = useState("");
   const [catalogSource, setCatalogSource] = useState("");
   const [catalogError, setCatalogError] = useState("");
+  const defaultCatalogFilters = useRef<{ q?: string; source?: string } | null>(null);
+  const catalogRequest = useRef(0);
   const [catalogBusy, setCatalogBusy] = useState<string | null>(null);
   const [reloadBusy, setReloadBusy] = useState(false);
   const [defaultPinnedIndex, setDefaultPinnedIndex] = useState<PluginPinnedIndex | null>(null);
@@ -398,32 +400,45 @@ export default function PluginsPage() {
   }, [profile, indexRevision]);
 
   const loadCatalog = useCallback(() => {
+    const filters = defaultCatalogFilters.current;
+    if (!filters) return;
+    const request = ++catalogRequest.current;
     setCatalogLoading(true);
     setCatalogError("");
     return api
-      .getPluginCatalog({
-        q: catalogQuery.trim() || undefined,
-        source: catalogSource || undefined,
-      })
+      .getPluginCatalog(filters)
       .then((res) => {
+        if (request !== catalogRequest.current) return;
         setCatalog(
           dedupeBy(res.entries ?? [], (row) => `${row.id}::${row.path || row.source}`),
         );
         setDefaultPinnedIndex(res.pinned_index ?? null);
       })
       .catch((e) => {
+        if (request !== catalogRequest.current) return;
         setCatalog([]);
         setDefaultPinnedIndex(null);
         setCatalogError(refusalOrError(e, e instanceof Error ? e.message : "Failed to load catalog"));
       })
-      .finally(() => setCatalogLoading(false));
-  }, [catalogQuery, catalogSource]);
+      .finally(() => {
+        if (request === catalogRequest.current) setCatalogLoading(false);
+      });
+  }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (profile) return;
+    defaultCatalogFilters.current = {
+      q: catalogQuery.trim() || undefined,
+      source: catalogSource || undefined,
+    };
     const handle = window.setTimeout(() => void loadCatalog(), 200);
-    return () => window.clearTimeout(handle);
-  }, [loadCatalog, profile]);
+    return () => {
+      window.clearTimeout(handle);
+      defaultCatalogFilters.current = null;
+      // Invalidate queued responses during the debounce and when leaving the scope.
+      catalogRequest.current += 1;
+    };
+  }, [catalogQuery, catalogSource, loadCatalog, profile]);
 
   useEffect(() => {
     if (!profile) return;

@@ -864,18 +864,20 @@ def audit_plugins(h: Harness) -> None:
           client_only=True)
 
     def rescan():
-        b = h.page.locator('button[aria-label]').filter(
-            has=h.page.locator("xpath=."))
-        # header refresh button carries the translated aria-label
-        js = """() => {
-            const b = [...document.querySelectorAll('button')].find(
-              x => /refresh|rescan/i.test(x.getAttribute('aria-label')||''));
-            if (b) { b.click(); return true; } return false;
-        }"""
-        clicked = h.page.evaluate(js)
-        h.page.wait_for_timeout(1200)
-        return {"dom_changed": bool(clicked),
-                "state": "dashboard rescan requested"}
+        button = h.btn(r"^Rescan dashboard extensions$")
+        with h.page.expect_response(lambda response: (
+            response.request.method == "GET"
+            and urllib.parse.urlparse(response.url).path.endswith("/api/dashboard/plugins/rescan")
+        )) as response:
+            button.click()
+        assert response.value.ok, response.value.status
+        payload = response.value.json()
+        assert payload.get("rescanned") is True or payload.get("ok") is True, payload
+        count = payload.get("count")
+        assert type(count) is int and count >= 0, payload
+        h.page.get_by_text(f"Rescan dashboard extensions ({count})", exact=True).wait_for()
+        assert button.is_enabled()
+        return {"dom_changed": True, "state": f"dashboard rescan reported {count} extensions"}
 
     h.run(P, "plugins_rescan", "click the header Rescan/Refresh control", rescan)
 

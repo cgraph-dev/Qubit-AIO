@@ -185,6 +185,30 @@ afterEach(async () => {
 });
 
 describe("PluginsPage curated pinned index", () => {
+  it.each(["success", "failure"])("keeps the current pinned index after a stale catalog %s", async (outcome) => {
+    let settleOldRequest: () => void = () => { throw new Error("Missing old catalog request"); };
+    const oldRequest = new Promise((resolve, reject) => {
+      settleOldRequest = () => {
+        if (outcome === "success") resolve({ entries: [], pinned_index: null });
+        else reject(new Error("Stale catalog failure"));
+      };
+    });
+    apiMocks.getPluginCatalog
+      .mockReturnValueOnce(oldRequest)
+      .mockResolvedValue({ entries: [], pinned_index: pinnedIndex });
+    await renderPage();
+    await waitFor(() => apiMocks.getPluginCatalog.mock.calls.length === 1);
+    const input = container.querySelector('sakuga-input[label="Search the plugin catalog"]');
+    expect(input).not.toBeNull();
+    await act(async () => typeIntoSakuga(input!, "github"));
+    await waitFor(() => container.textContent?.includes("Media Studio") === true);
+    expect(apiMocks.getPluginCatalog).toHaveBeenLastCalledWith({ q: "github", source: undefined });
+
+    await act(async () => settleOldRequest());
+    expect(container.textContent).toContain("Media Studio");
+    expect(container.textContent).not.toContain("Stale catalog failure");
+  });
+
   it("completes a dashboard rescan while plugin details are pending", async () => {
     apiMocks.getPluginsHub.mockImplementation(() => new Promise(() => {}));
     apiMocks.rescanPlugins.mockResolvedValue({ ok: true, count: 4 });
