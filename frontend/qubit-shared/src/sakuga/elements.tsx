@@ -261,35 +261,38 @@ export interface SakugaButtonProps extends SakugaHostProps {
   value?: string;
 }
 
-const BUTTON_ARIA_REFERENCES = {
+const NATIVE_ARIA_REFERENCES = {
   'aria-labelledby': 'ariaLabelledByElements',
   'aria-describedby': 'ariaDescribedByElements',
   'aria-controls': 'ariaControlsElements',
 } as const;
 
-function syncNativeButton(host: HTMLElement): void {
-  const button = host.shadowRoot?.querySelector('button');
-  if (!button) return;
-
+function syncNativeControl(host: HTMLElement, control: HTMLElement): void {
   // The host keeps its identifying attributes for Qubit's callers. Only the
-  // native button owns the role, keyboard focus and actionable semantics.
-  writeValue(button, 'role', host.getAttribute('data-sakuga-role'));
-  writeValue(button, 'tabindex', host.getAttribute('data-sakuga-tab-index'));
-  for (const attr of Array.from(button.attributes)) {
-    if (attr.name.startsWith('aria-') && !host.hasAttribute(attr.name)) button.removeAttribute(attr.name);
+  // native control owns the role, keyboard focus and actionable semantics.
+  writeValue(control, 'role', host.getAttribute('data-sakuga-role'));
+  writeValue(control, 'tabindex', host.getAttribute('data-sakuga-tab-index'));
+  for (const attr of Array.from(control.attributes)) {
+    if (attr.name.startsWith('aria-') && !host.hasAttribute(attr.name)) control.removeAttribute(attr.name);
   }
   for (const { name, value } of Array.from(host.attributes)) {
-    if (name.startsWith('aria-') && name !== 'aria-hidden' && !(name in BUTTON_ARIA_REFERENCES)) {
-      button.setAttribute(name, value);
+    if (name.startsWith('aria-') && name !== 'aria-hidden' && !(name in NATIVE_ARIA_REFERENCES)) {
+      control.setAttribute(name, value);
     }
   }
-  const root = host.getRootNode() as Document | ShadowRoot;
-  for (const [attribute, property] of Object.entries(BUTTON_ARIA_REFERENCES)) {
-    if (!(property in button)) continue;
+  const root = host.getRootNode();
+  if (!(root instanceof Document || root instanceof ShadowRoot)) return;
+  for (const [attribute, property] of Object.entries(NATIVE_ARIA_REFERENCES)) {
+    if (!(property in control)) continue;
     const ids = host.getAttribute(attribute)?.trim().split(/\s+/) ?? [];
     const targets = ids.map((id) => root.getElementById(id)).filter((el): el is HTMLElement => el !== null);
-    button[property] = targets.length ? targets : null;
+    control[property] = targets.length ? targets : null;
   }
+}
+
+function syncNativeButton(host: HTMLElement): void {
+  const button = host.shadowRoot?.querySelector('button');
+  if (button) syncNativeControl(host, button);
 }
 
 export const SakugaButton = forwardRef<HTMLElement, SakugaButtonProps>(function SakugaButton(props, ref) {
@@ -513,7 +516,7 @@ export const SakugaInput = forwardRef<HTMLElement, SakugaInputProps>(function Sa
   const {
     type = 'text', label, placeholder, value, defaultValue, name, disabled,
     autoComplete, autoFocus, required, pattern, minLength, maxLength, inputMode,
-    readOnly, spellCheck, onChange, onKeyDown, onEnter, className, ...rest
+    readOnly, spellCheck, onChange, onKeyDown, onEnter, className, role, tabIndex, ...rest
   } = props;
   const controlled = value !== undefined;
 
@@ -541,9 +544,6 @@ export const SakugaInput = forwardRef<HTMLElement, SakugaInputProps>(function Sa
     readonly: readOnly,
     spellcheck: spellCheck,
     autocomplete: autoComplete,
-    'aria-invalid': rest['aria-invalid'],
-    'aria-describedby': rest['aria-describedby'],
-    'aria-required': required ? 'true' : undefined,
   };
   const innerRef = useRef<HTMLInputElement | null>(null);
   // The upstream field's own `input` event is `composed: false`, so it never
@@ -567,10 +567,9 @@ export const SakugaInput = forwardRef<HTMLElement, SakugaInputProps>(function Sa
     const apply = () => {
       const host = inner.current;
       const input = host?.shadowRoot?.querySelector<HTMLInputElement>('input');
-      if (!input) return false;
+      if (!host || !input) return false;
       innerRef.current = input;
-      const hostElement = inner.current;
-      if (hostElement) delegateInnerInput(hostElement);
+      delegateInnerInput(host);
       if (wiredInput.current !== input) {
         if (wiredInput.current && wiredHandler.current) {
           wiredInput.current.removeEventListener('input', wiredHandler.current);
@@ -581,7 +580,7 @@ export const SakugaInput = forwardRef<HTMLElement, SakugaInputProps>(function Sa
           // input would run the vendored dust/form listener twice per key.
           // The host getter returns the same value, so the wrapper's handler
           // still reports what the user typed.
-          hostElement?.dispatchEvent(
+          host.dispatchEvent(
             new Event('input', { bubbles: true, composed: true }),
           );
         };
@@ -594,6 +593,7 @@ export const SakugaInput = forwardRef<HTMLElement, SakugaInputProps>(function Sa
         else input.setAttribute(key, attr === true ? '' : String(attr));
       }
       if (type) input.type = type;
+      syncNativeControl(host, input);
       return true;
     };
     if (!apply()) {
@@ -644,13 +644,10 @@ export const SakugaInput = forwardRef<HTMLElement, SakugaInputProps>(function Sa
       else if (ref) (ref as { current: HTMLElement | null }).current = node;
     },
     class: className,
-    // A search field is a searchbox, not a plain textbox. The native input
-    // gets that role from `type=search`; the host must carry it too because
-    // Testing Library and assistive tech query the light-DOM host.
-    role: rest.role ?? (type === 'search' ? 'searchbox' : 'textbox'),
-    // An explicit caller label wins; otherwise the visible field label is the
-    // accessible name.
+    'data-sakuga-role': role,
+    'data-sakuga-tab-index': tabIndex,
     'aria-label': (rest['aria-label'] as string | undefined) ?? label,
+    'aria-required': required ? 'true' : rest['aria-required'],
     'data-sakuga-input': '1',
     onInput: (event: Event) => {
       const target = event.target as HTMLElement | null;
