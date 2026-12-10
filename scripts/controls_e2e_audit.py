@@ -1715,51 +1715,50 @@ def audit_sessions(h: Harness) -> None:
                "reason": "no session row rendered"})
 
     def export():
-        btn = h.page.locator('[aria-label="Export session"]')
-        if btn.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no Export affordance",
-                    "detail": "Export button not rendered"}
-        with h.page.expect_download(timeout=10000) as dl:
-            btn.first.click()
-        download = dl.value
-        path = "/tmp/opencode/" + (download.suggested_filename
-                                   or "session-export.json")
-        download.save_as(path)
-        return {"dom_changed": True,
-                "state": f"session exported as "
-                         f"{download.suggested_filename}"}
+        row = h.page.get_by_test_id(re.compile(r"^session-row-")).filter(
+            has=h.btn(r"^Export session$")
+        ).first
+        if row.count() == 0:
+            return {"disposition": "E2E_SKIP", "state": "no exportable session rows",
+                    "detail": "History did not contain an active session"}
+        session_id = row.get_attribute("data-testid").removeprefix("session-row-")
+        path = f"/api/sessions/{urllib.parse.quote(session_id, safe='')}/export"
+        with h.page.expect_download() as downloaded, h.page.expect_response(
+            lambda response: urllib.parse.urlparse(response.url).path == f"/agent{path}"
+        ) as exported_response:
+            h.btn(r"^Export session$", row).click()
+        response = exported_response.value
+        if not response.ok:
+            raise RuntimeError(f"session export returned HTTP {response.status}")
+        export_query = urllib.parse.urlparse(response.url).query
+        separate = h.browser_fetch("GET", f"{path}?{export_query}" if export_query else path)
+        exported = json.loads(downloaded.value.path().read_text(encoding="utf-8"))
+        if separate["status"] != 200 or exported != separate["body"] or exported.get("id") != session_id:
+            raise RuntimeError("export did not match a separate read of the selected session")
+        return {"dom_changed": True, "state": "downloaded JSON matched a separate read of the selected session"}
 
-    h.run2(P, "sessions_export",
-           "click Export on the first row (downloads JSON)", export)
+    h.run2(P, "sessions_export", "download and verify the first exportable History row", export)
 
     def rename_cancel():
-        btn = h.page.locator('[aria-label="Rename session"]')
-        if btn.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no Rename affordance",
-                    "detail": "Rename button not rendered"}
-        mark0 = h.mark()
-        btn.first.click()
-        h.page.wait_for_timeout(500)
-        box = h.page.locator('input[placeholder="Session title"]')
-        if box.count() == 0:
-            return {"disposition": "E2E_FAIL",
-                    "state": "rename editor did not open",
-                    "detail": "Rename click opened no editor"}
-        cancel = h.page.locator('[aria-label="Cancel rename"]')
-        if cancel.count():
-            cancel.first.click()
-        else:
-            h.page.keyboard.press("Escape")
-        h.page.wait_for_timeout(400)
-        puts = [r for r in h.since(mark0) if r["method"] == "PUT"]
-        return {"dom_changed": True,
-                "state": "rename editor opened then cancelled "
-                         f"(PUTs issued: {len(puts)}; no write)"}
+        from playwright.sync_api import expect
 
-    h.run2(P, "sessions_rename_cancel",
-           "open Rename on the first row, then cancel (no write)",
+        btn = h.btn(r"^Rename session$").first
+        if btn.count() == 0:
+            return {"disposition": "E2E_SKIP", "state": "no Rename affordance",
+                    "detail": "History did not contain a renamable session"}
+        mark = h.mark()
+        btn.click()
+        box = h.page.get_by_role("textbox", name="Session title", exact=True)
+        expect(box).to_be_visible()
+        box.fill("Unsaved audit title")
+        box.press("Escape")
+        expect(box).to_have_count(0)
+        if any(row["method"] == "PATCH" and row["path"].startswith("/agent/api/sessions/")
+               for row in h.since(mark)):
+            raise RuntimeError("cancelling rename issued a session PATCH")
+        return {"dom_changed": True, "state": "Escape discarded the edited title without a PATCH"}
+
+    h.run2(P, "sessions_rename_cancel", "edit a title and cancel with Escape",
            rename_cancel, client_only=True)
 
     def delete_cancel():
@@ -1804,34 +1803,40 @@ def audit_sessions(h: Harness) -> None:
            prune_cancel, client_only=True)
 
     def paging():
-        def enabled(sel: str) -> Any:
-            loc = h.page.locator(sel)
-            for i in range(loc.count()):
-                if loc.nth(i).is_visible() and loc.nth(i).is_enabled():
-                    return loc.nth(i)
-            return None
+        from playwright.sync_api import expect
 
-        nxt = enabled('button[aria-label*="Next" i]')
-        if nxt is None:
-            loc = h.page.locator('button[aria-label*="Next" i]')
-            diag = [(loc.nth(i).is_visible(), loc.nth(i).is_enabled())
-                    for i in range(loc.count())]
-            rows = h.page.locator('[aria-label="Rename session"]').count()
-            return {"disposition": "E2E_SKIP",
-                    "state": f"single page of sessions (rows={rows}, "
-                             f"next={diag})",
-                    "detail": "no enabled Next control"}
-        nxt.click()
-        h.page.wait_for_timeout(1500)
-        prev = enabled('button[aria-label*="Prev" i]')
-        if prev is not None:
-            prev.click()
-            h.page.wait_for_timeout(1500)
-        return {"dom_changed": True,
-                "state": "paged forward then back (offset round-trip)"}
+        rows = h.page.get_by_test_id(re.compile(r"^session-row-"))
+        original = rows.evaluate_all("(rows) => rows.map((row) => row.dataset.testid)")
+        nxt = h.btn(r"^Next page$").filter(visible=True).first
+        if not nxt.count() or not nxt.is_enabled():
+            return {"disposition": "E2E_SKIP", "state": "a second History page is unavailable",
+                    "detail": "need more sessions for the current History filters"}
 
-    h.run2(P, "sessions_pagination",
-           "page forward then back in History", paging)
+        def move(button):
+            with h.page.expect_response(
+                lambda response: response.request.method == "GET"
+                and urllib.parse.urlparse(response.url).path == "/agent/api/sessions"
+            ) as listing:
+                button.click()
+            if not listing.value.ok:
+                raise RuntimeError(f"History page request returned HTTP {listing.value.status}")
+            payload = listing.value.json()
+            expected = [f"session-row-{item['id']}" for item in payload["sessions"]]
+            expect(rows).to_have_count(len(expected))
+            for row_id in expected:
+                expect(h.page.get_by_test_id(row_id)).to_be_visible()
+            actual = rows.evaluate_all("(rows) => rows.map((row) => row.dataset.testid)")
+            if actual != expected:
+                raise RuntimeError("History row order differs from its list response")
+            return actual, payload["offset"]
+
+        forward, offset = move(nxt)
+        back, restored_offset = move(h.btn(r"^Previous page$").filter(visible=True).first)
+        if not forward or set(forward) & set(original) or offset <= restored_offset or back != original:
+            raise RuntimeError("History pagination did not return to the original page")
+        return {"dom_changed": True, "state": "Next and Previous matched list responses and restored the original rows"}
+
+    h.run2(P, "sessions_pagination", "page forward then back and verify the displayed session IDs", paging)
 
     def import_cancel():
         btn = h.page.locator('button[aria-label="Import exported sessions"]')
