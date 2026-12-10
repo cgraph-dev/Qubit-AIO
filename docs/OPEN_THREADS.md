@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Sakuga button accessibility (2026-12-10).** The duplicate roles observed during the Keys audit are fixed in the shared button wrapper. Keys and Logs have keyboard or touch and accessible-name evidence from the isolated production build. Continue the other item 13 control families. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Keys Clear read-back (2026-12-10).** The remaining Keys skip from the December 9 Keys and Logs replay has browser, HTTP and disk evidence. The custom key action wrapper exposes duplicate button roles, which the browser audit narrowed to the actual button in the selected row. Continue the other item 13 control families. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Installed Linux sustained resource check (2026-12-09).** The installed dashboard wheel has six measured load bursts, database integrity and checkpoint evidence, and exact read-back after listener restart. Item 30 still needs native macOS and Windows qualification, including the direct historical Windows upgrade over a running gateway. Hosted CI is deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
