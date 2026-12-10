@@ -1,4 +1,95 @@
 {
+  "dashboard_nodes_revoke_and_registry_recovery_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "fix_commit": "9e088c4e26ded9b3f80efb0ecb8b3d90b1b627f6",
+    "scope": "Desktop and mobile Chromium, isolated dashboard, real authenticated registry and approval handlers, and disposable nodes with reserved endpoints. Remote endpoints were never contacted. One roster HTTP 503 was injected separately from the real malformed-file response.",
+    "revoke": {
+      "before": [
+        {
+          "width_css_px": 1440,
+          "declined_journal_state": "in_progress",
+          "registry_unchanged_on_cancel": true,
+          "keyboard_focus_restored": true
+        },
+        {
+          "width_css_px": 390,
+          "declined_journal_state": "in_progress",
+          "registry_unchanged_on_cancel": true,
+          "keyboard_focus_restored": true
+        }
+      ],
+      "after": [
+        {
+          "width_css_px": 1440,
+          "declined_journal_state": "denied",
+          "registry_unchanged_on_cancel": true,
+          "keyboard_focus_restored": true,
+          "confirmed_revoke": true,
+          "exact_approval_replayed": true,
+          "peer_preserved": true,
+          "removed_after_reload": true,
+          "roster_503_and_retry": true
+        },
+        {
+          "width_css_px": 390,
+          "declined_journal_state": "denied",
+          "registry_unchanged_on_cancel": true,
+          "keyboard_focus_restored": true,
+          "confirmed_revoke": true,
+          "exact_approval_replayed": true,
+          "peer_preserved": true,
+          "removed_after_reload": true,
+          "roster_503_and_retry": true
+        }
+      ]
+    },
+    "registry_read": {
+      "before": [
+        {
+          "width_css_px": 1440,
+          "http": 200,
+          "state": "DEGRADED",
+          "error_visible": false,
+          "empty_visible": true,
+          "retry_restored_fixture": true
+        },
+        {
+          "width_css_px": 390,
+          "http": 200,
+          "state": "DEGRADED",
+          "error_visible": false,
+          "empty_visible": true,
+          "retry_restored_fixture": true
+        }
+      ],
+      "after": [
+        {
+          "width_css_px": 1440,
+          "http": 200,
+          "state": "DEGRADED",
+          "error_visible": true,
+          "empty_visible": false,
+          "retry_restored_fixture": true
+        },
+        {
+          "width_css_px": 390,
+          "http": 200,
+          "state": "DEGRADED",
+          "error_visible": true,
+          "empty_visible": false,
+          "retry_restored_fixture": true
+        }
+      ]
+    },
+    "checks": {
+      "frontend_passed": 17,
+      "python_passed": 28,
+      "typescript": true,
+      "production_build": true
+    },
+    "row_status": "open"
+  },
   "dashboard_webhooks_lifecycle_and_system_prune_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
