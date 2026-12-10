@@ -1,4 +1,55 @@
 {
+  "dashboard_files_controls_registered_project_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "dashboard_source": "5ea94f168",
+    "harness_fix": "6535c3a519368965adcc8402155f89328f6a60ee",
+    "scope": "Production Vite bundle served by a disposable source WebUI. Chromium exercised a disposable active project, empty child directory, synthetic binary upload, and a separate unregistered sibling directory.",
+    "harness": {
+      "unregistered": {
+        "files_refresh": "E2E_PASS",
+        "files_upload_create_withheld": "E2E_PASS",
+        "files_path_policy": "E2E_GATED",
+        "files_empty_state": "E2E_PASS"
+      },
+      "registered": {
+        "files_refresh": "E2E_PASS",
+        "files_upload_create_withheld": "E2E_PASS",
+        "files_path_policy": "E2E_GATED",
+        "files_empty_state": "E2E_PASS"
+      }
+    },
+    "browser": [
+      {
+        "width_css_px": 1440,
+        "open_and_parent_navigation": true,
+        "empty_directory_readback": true,
+        "outside_root_http": 400,
+        "outside_root_code": "FILES_OUTSIDE_ROOT",
+        "previous_listing_preserved_after_refusal": true,
+        "refresh_matches_disk": true,
+        "stage_http": 409,
+        "upload_bytes": 271,
+        "download_matches_disk": true,
+        "uploaded_file_present_after_reload": true
+      },
+      {
+        "width_css_px": 390,
+        "open_and_parent_navigation": true,
+        "empty_directory_readback": true,
+        "outside_root_http": 400,
+        "outside_root_code": "FILES_OUTSIDE_ROOT",
+        "previous_listing_preserved_after_refusal": true,
+        "refresh_matches_disk": true,
+        "stage_http": 409,
+        "upload_bytes": 271,
+        "download_matches_disk": true,
+        "uploaded_file_present_after_reload": true
+      }
+    ],
+    "tests": "63 focused audit and Files tests passed, with one live test deselected",
+    "completed_checklist_rows": 24
+  },
   "dashboard_config_control_skips_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
