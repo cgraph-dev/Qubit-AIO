@@ -292,6 +292,17 @@ describe("SystemPage gateway control honesty", () => {
 });
 
 describe("SystemPage emergency stop", () => {
+  it.each(["transport", "degraded"])("shows unavailable for a %s power read failure", async (mode) => {
+    if (mode === "transport") apiMocks.getPowerStatus.mockRejectedValue(new Error("Unavailable"));
+    else apiMocks.getPowerStatus.mockResolvedValue({ state: "degraded" });
+    await renderSystem();
+
+    expect(container.textContent).toContain("Power status unavailable");
+    expect(container.textContent).not.toContain("operational");
+    expect(buttonByText("Emergency stop")).not.toBeNull();
+    expect(buttonByText("Reset emergency stop")).toBeNull();
+  });
+
   it("reads the live latch and latches through /api/power after confirmation", async () => {
     apiMocks.getPowerStatus
       .mockResolvedValueOnce(powerStatus(false))
