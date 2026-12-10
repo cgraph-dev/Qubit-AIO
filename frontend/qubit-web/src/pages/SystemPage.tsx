@@ -29,6 +29,7 @@ import { Button, Checkbox, FileField, Input, Select, SakugaLoading, emitFx, show
 import { Label } from "@nous-research/ui/ui/components/label";
 import { useConfirmDelete } from "@nous-research/ui/hooks/use-confirm-delete";
 import { ConfirmDialog } from "@nous-research/ui/ui/components/confirm-dialog";
+import { ConfirmDialog as DashboardConfirmDialog } from "@/components/ConfirmDialog";
 import { useModalBehavior } from "@/hooks/useModalBehavior";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { QubitConsoleModal } from "@/components/QubitConsoleModal";
@@ -893,12 +894,14 @@ function ProfileSystemPage({ profile }: { profile: string }) {
         description="Remove this pooled API key? The agent will no longer rotate through it."
         loading={credDelete.isDeleting}
       />
-      <DeleteConfirmDialog
+      <DashboardConfirmDialog
         open={checkpointsPrune.isOpen}
         onCancel={checkpointsPrune.cancel}
         onConfirm={checkpointsPrune.confirm}
         title="Prune checkpoints"
         description="Remove old rollback checkpoints and checkpoints for unavailable workspaces?"
+        confirmLabel="Delete"
+        destructive
         loading={checkpointsPrune.isDeleting}
       />
       <ConfirmDialog

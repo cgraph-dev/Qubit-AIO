@@ -2738,6 +2738,8 @@ def audit_system(h: Harness) -> None:
            hooks_cancel, client_only=True)
 
     def prune_cancel():
+        from playwright.sync_api import expect
+
         h.page.get_by_role("heading", name="Checkpoints", exact=True).wait_for(timeout=8000)
         button = h.page.get_by_role("button", name="Prune", exact=True).and_(h.page.locator("button"))
         if button.count() == 0:
@@ -2749,10 +2751,12 @@ def audit_system(h: Harness) -> None:
                     "state": "checkpoint Prune disabled (nothing to prune)",
                     "detail": "Prune correctly disabled by the backend"}
         mark = h.mark()
-        button.first.click()
-        dialog = h.page.get_by_role("alertdialog", name="Prune checkpoints")
-        dialog.get_by_role("button", name="Cancel", exact=True).click()
+        button.press("Enter")
+        dialog = h.page.get_by_role("dialog", name="Prune checkpoints", exact=True)
+        dialog.get_by_role("button", name="Cancel", exact=True).wait_for()
+        h.page.keyboard.press("Escape")
         dialog.wait_for(state="hidden")
+        expect(button).to_be_focused()
         if any(r["method"] == "POST" and r["path"].endswith("/api/ops/checkpoints/prune")
                for r in h.since(mark)):
             return {"disposition": "E2E_FAIL", "detail": "Cancel issued a prune request"}
