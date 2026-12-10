@@ -1,4 +1,76 @@
 {
+  "dashboard_config_control_skips_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "dashboard_source": "5ea94f168",
+    "harness_fix": "0bcbf0c99414e40557752f132a2d8c29297e170e",
+    "scope": "Production Vite bundle from the preceding input fix, served by an isolated WebUI from a disposable Qubit home. Seeded a timezone and a separate agent setting. Probes compared JSON exports, authenticated Config reads and the on-disk YAML.",
+    "resolved_skips": [
+      "config_reset_cancel",
+      "config_export",
+      "config_timezone"
+    ],
+    "browser": [
+      {
+        "width_css_px": 1440,
+        "timezone_opened_with": "Enter",
+        "canonical_exports_matched": true,
+        "export_included_current_draft": true,
+        "escape_preserved_draft_without_write": true,
+        "reset_scoped_to_one_field": true,
+        "confirmed_timezone_save_and_reset": true,
+        "independent_http_and_yaml_readback": true,
+        "unrelated_agent_setting_preserved": true,
+        "horizontal_overflow": false
+      },
+      {
+        "width_css_px": 390,
+        "timezone_opened_with": "touch",
+        "canonical_exports_matched": true,
+        "export_included_current_draft": true,
+        "escape_preserved_draft_without_write": true,
+        "reset_scoped_to_one_field": true,
+        "confirmed_timezone_save_and_reset": true,
+        "independent_http_and_yaml_readback": true,
+        "unrelated_agent_setting_preserved": true,
+        "horizontal_overflow": false
+      }
+    ],
+    "harness": [
+      {
+        "control": "config_category_tab",
+        "disposition": "E2E_PASS",
+        "state": "Agent category selected"
+      },
+      {
+        "control": "config_search",
+        "disposition": "E2E_PASS",
+        "state": "config search displayed the timezone field"
+      },
+      {
+        "control": "config_save_confirm",
+        "disposition": "E2E_PASS",
+        "state": "unchanged Save showed up-to-date feedback and wrote nothing"
+      },
+      {
+        "control": "config_reset_cancel",
+        "disposition": "E2E_PASS",
+        "state": "scoped reset confirmation opened and closed with Escape"
+      },
+      {
+        "control": "config_export",
+        "disposition": "E2E_PASS",
+        "state": "qubit-config.json matched the current config draft"
+      },
+      {
+        "control": "config_timezone",
+        "disposition": "E2E_PASS",
+        "state": "Europe/Bucharest appeared in the draft and reload restored the saved value"
+      }
+    ],
+    "tests": "19 focused audit tests passed, with one live test deselected",
+    "completed_checklist_rows": 24
+  },
   "dashboard_sakuga_input_accessibility_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
