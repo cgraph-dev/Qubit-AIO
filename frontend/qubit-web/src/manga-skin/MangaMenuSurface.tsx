@@ -22,6 +22,9 @@ type MangaMenuSurfaceProps = {
   dataUseAsMenu?: boolean;
 };
 
+const menuItemSelector =
+  ':is([role="menuitem"], [data-sakuga-role="menuitem"]):not([disabled]):not([aria-disabled="true"])';
+
 /**
  * Default themes preserve the original inline dropdown. In manga themes,
  * the same live content is rendered in a fixed, viewport-aware document.body
@@ -69,15 +72,14 @@ export function MangaMenuSurface({
   }, [active, anchorRef, target]);
 
   const items = () => Array.from(target.current?.querySelectorAll<HTMLElement>(
-    '[role="menuitem"]:not([disabled]):not([aria-disabled="true"])',
+    menuItemSelector,
   ) ?? []);
   function focusControl(item?: HTMLElement | null) {
     (item?.shadowRoot?.querySelector<HTMLElement>("button") ?? item)?.focus();
   }
 
   useLayoutEffect(() => {
-    if (!active) return;
-    const first = target.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled]):not([aria-disabled="true"])');
+    const first = target.current?.querySelector<HTMLElement>(menuItemSelector);
     focusControl(first);
   }, [active, target]);
 
