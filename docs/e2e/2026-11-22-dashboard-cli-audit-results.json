@@ -1,4 +1,95 @@
 {
+  "dashboard_skills_review_verdicts_journal_and_restore_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "implementation": [
+      "a2b6b7d265d1ef392ad6eabb9e6b260d650c9bca",
+      "ddda7038872b68d294505cad95e0a19708a2f8c8",
+      "5a9837e7f07c240408efed46e1a09cce67499c81"
+    ],
+    "scope": "Production builds on disposable loopback dashboards and real verified-skill SQLite stores, append-only journals, and workshop backups. Chromium at 390 and 1440 CSS pixels.",
+    "filter_and_verdict_baseline": [
+      {
+        "width_css_px": 1440,
+        "blank_reason_apply_http": 400,
+        "pending_http": 400
+      },
+      {
+        "width_css_px": 390,
+        "blank_reason_apply_http": 400,
+        "pending_http": 400
+      }
+    ],
+    "journal_baseline": [
+      {
+        "width_css_px": 1440,
+        "events_readback": "pass",
+        "journal_integrity": "false verified badge",
+        "verdict_readback": "pass",
+        "filter_order": "pass",
+        "failed_read_and_refresh": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "events_readback": "pass",
+        "journal_integrity": "false verified badge",
+        "verdict_readback": "pass",
+        "filter_order": "pass",
+        "failed_read_and_refresh": "pass"
+      }
+    ],
+    "restore_baseline": [
+      {
+        "width_css_px": 1440,
+        "events_readback": "pass",
+        "journal_integrity": "pass",
+        "verdict_readback": "pass",
+        "filter_order": "pass",
+        "failed_read_and_refresh": "pass",
+        "restore": "implicitly restored latest with a skill id"
+      },
+      {
+        "width_css_px": 390,
+        "events_readback": "pass",
+        "journal_integrity": "pass",
+        "verdict_readback": "pass",
+        "filter_order": "pass",
+        "failed_read_and_refresh": "pass",
+        "restore": "implicitly restored latest with a skill id"
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "events_readback": "pass",
+        "journal_integrity": "pass",
+        "verdict_readback": "pass",
+        "filter_order": "pass",
+        "failed_read_and_refresh": "pass",
+        "restore": "cancel and exact backup selection passed"
+      },
+      {
+        "width_css_px": 390,
+        "events_readback": "pass",
+        "journal_integrity": "pass",
+        "verdict_readback": "pass",
+        "filter_order": "pass",
+        "failed_read_and_refresh": "pass",
+        "restore": "cancel and exact backup selection passed"
+      }
+    ],
+    "read_back": "An independent HTTP inspection and persisted store agreed on Apply, Reject, Quarantine, Pin and Unpin. The proposal events drawer matched the proposal-scoped HTTP response. Two real backups held different pin states. Declining Restore sent no mutation. Accepting restored the exact newer and exact older backups in turn, verified by the response ID, independent HTTP inspection and persisted pin state.",
+    "failure_and_recovery": "A held earlier queue read could not replace the newer Refuted selection. HTTP 503 showed a queue error, then Refresh recovered. Real torn and broken journals produced distinct UI states and independent integrity results. Restoring the original journal and refreshing recovered verification.",
+    "checks": {
+      "frontend_passed": 8,
+      "backend_passed": 27,
+      "typecheck": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "pending": "Revision and draft controls were not exercised in this browser pass.",
+    "row_status": "open"
+  },
   "dashboard_agent_workspace_keyboard_and_actions_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
