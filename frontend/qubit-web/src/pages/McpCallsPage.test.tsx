@@ -115,7 +115,7 @@ describe("McpCallsPage", () => {
       );
     });
     await waitFor(() => byTestId("mc-resources-list") !== null);
-    expect(apiMocks.listMcpResources).toHaveBeenCalledWith("graft");
+    expect(apiMocks.listMcpResources).toHaveBeenCalledWith("graft", expect.any(AbortSignal));
     expect(byTestId("mc-resources-list")?.textContent).toContain("r1");
   });
 
@@ -135,7 +135,23 @@ describe("McpCallsPage", () => {
       );
     });
     await waitFor(() => byTestId("mc-read-result") !== null);
-    expect(apiMocks.readMcpResource).toHaveBeenCalledWith("graft", "u1");
+    expect(apiMocks.readMcpResource).toHaveBeenCalledWith("graft", "u1", expect.any(AbortSignal));
+  });
+
+  it("discards a pending resource read when the server changes", async () => {
+    let finish!: (result: { state: string; contents: { text: string }[] }) => void;
+    apiMocks.readMcpResource.mockReturnValue(new Promise((resolve) => {
+      finish = resolve;
+    }));
+    await renderPage();
+    setInput(byTestId("mc-res-server"), "first");
+    setInput(byTestId("mc-read-uri"), "fixture://note");
+    await act(async () => byTestId("mc-read-resource")?.click());
+    const request = apiMocks.readMcpResource.mock.calls[0][2];
+    setInput(byTestId("mc-res-server"), "second");
+    expect(request.aborted).toBe(true);
+    await act(async () => finish({ state: "OK", contents: [{ text: "obsolete" }] }));
+    expect(byTestId("mc-read-result")).toBeNull();
   });
 
   it("operator commands card names the Qubit CLI surface", async () => {
