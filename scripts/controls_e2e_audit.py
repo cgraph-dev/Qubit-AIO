@@ -1049,30 +1049,30 @@ def audit_mcp(h: Harness, *, fixture_name: Optional[str] = None) -> None:
 
 
 def audit_models(h: Harness) -> None:
+    from playwright.sync_api import expect
+
     P = "/models"
     h.goto(P)
 
-    def period_7d():
-        h.click(r"^7D$")
-        h.page.wait_for_timeout(1500)
-        return {"dom_changed": True, "state": "analytics window switched to 7d"}
+    def verify_period(days):
+        def analytics(response):
+            url = urllib.parse.urlparse(response.url)
+            return (response.request.method == "GET" and url.path == "/agent/api/analytics/models"
+                    and urllib.parse.parse_qs(url.query).get("days") == [str(days)])
 
-    h.run(P, "models_period_7d", "click the 7D period button", period_7d)
+        button = h.btn(rf"^{days}d$")
+        with h.page.expect_response(analytics) as loaded:
+            button.click()
+        response = loaded.value
+        if not response.ok or response.json().get("period_days") != days:
+            raise RuntimeError(f"analytics did not return the selected {days}-day period")
+        expect(button).to_have_attribute("aria-pressed", "true")
+        expect(h.btn(r"^Refresh$")).to_be_enabled()
+        return {"dom_changed": True, "state": f"{days}-day selection matched its analytics response"}
 
-    def period_90d():
-        h.click(r"^90D$")
-        h.page.wait_for_timeout(1500)
-        return {"dom_changed": True, "state": "analytics window switched to 90d"}
-
-    h.run(P, "models_period_90d", "click the 90D period button", period_90d)
-
-    def period_30d():
-        h.click(r"^30D$")
-        h.page.wait_for_timeout(1200)
-        return {"dom_changed": True, "state": "analytics window restored to 30d"}
-
-    h.run(P, "models_period_30d", "click the 30D period button (restore)",
-          period_30d)
+    for days in (7, 90, 30):
+        h.run(P, f"models_period_{days}d", f"select and verify the {days}-day period",
+              lambda days=days: verify_period(days))
 
     def change_main():
         h.click(r"^CHANGE$")
@@ -1120,16 +1120,18 @@ def audit_models(h: Harness) -> None:
           aux_reset_cancel, client_only=True)
 
     def use_as_menu():
-        loc = h.btn(r"USE AS")
+        loc = h.btn(r"^Use as$").and_(h.page.locator('[aria-haspopup="menu"]'))
         if loc.count() == 0:
             return {"disposition": "E2E_SKIP", "state": "no model card",
                     "detail": "no USE AS menu present"}
-        loc.first.click()
-        h.page.wait_for_timeout(500)
-        opened = h.page.get_by_text("Main model").count() > 0
-        h.page.mouse.click(10, 10)
-        h.page.wait_for_timeout(300)
-        return {"dom_changed": opened, "state": "USE AS menu opened then closed"}
+        trigger = loc.first
+        trigger.click()
+        menu = h.page.get_by_role("menu", name="Model assignment", exact=True)
+        expect(menu.get_by_role("menuitem", name=re.compile(r"^Main model", re.I))).to_be_focused()
+        h.page.keyboard.press("Escape")
+        expect(menu).to_have_count(0)
+        expect(trigger).to_be_focused()
+        return {"dom_changed": True, "state": "model assignment menu opened and returned focus on Escape"}
 
     h.run(P, "models_use_as_menu", "open a model card's USE AS menu, then close",
           use_as_menu, client_only=True)
@@ -1140,13 +1142,12 @@ def audit_models(h: Harness) -> None:
         if loc.count() == 0:
             return {"disposition": "E2E_SKIP", "state": "no profile row",
                     "detail": "no model-profile Use-as row"}
-        # click the currently-active (default) profile so the write is net-zero
-        target = loc.first
-        for i in range(loc.count()):
-            b = loc.nth(i)
-            if (b.get_attribute("aria-pressed") or "").lower() == "true":
-                target = b
-                break
+        # Re-applying the active profile is net-zero. With no active row,
+        # selecting a different profile would change the operator's settings.
+        target = loc.and_(h.page.locator('[aria-pressed="true"]'))
+        if not target.count():
+            return {"disposition": "E2E_SKIP", "state": "no active model profile",
+                    "detail": "the audit requires an already active profile to reapply it"}
         target.click()
         h.page.wait_for_timeout(1800)
         return {"state": "active model profile re-applied (net-zero)",
