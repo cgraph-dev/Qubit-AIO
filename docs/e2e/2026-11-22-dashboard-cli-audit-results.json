@@ -1,4 +1,169 @@
 {
+  "dashboard_webhooks_lifecycle_and_system_prune_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "system_fix": "ede8aafcb9c494352f0526ed4646219b89daa521",
+    "scope": "Production bundle served by an isolated loopback dashboard with one disposable webhook subscription per viewport, a local receiver, and disposable checkpoint files.",
+    "baseline": "Escape dismissed the System prune dialog but did not restore keyboard focus to Prune.",
+    "browser": [
+      {
+        "width_css_px": 1440,
+        "webhooks_lifecycle": true,
+        "subscription_dialog_cancel_and_create": true,
+        "signed_receipts": [
+          "FAILED",
+          "DELIVERED"
+        ],
+        "rotated_key_mode": "0600",
+        "subscription_restored_then_deleted": true,
+        "system_prune_cancel": true,
+        "checkpoint_archives_preserved": 2,
+        "stock_prune_cancel_passed": true,
+        "confirmed_prune_removed_only_stale": true
+      },
+      {
+        "width_css_px": 390,
+        "webhooks_lifecycle": true,
+        "subscription_dialog_cancel_and_create": true,
+        "signed_receipts": [
+          "FAILED",
+          "DELIVERED"
+        ],
+        "rotated_key_mode": "0600",
+        "subscription_restored_then_deleted": true,
+        "system_prune_cancel": true,
+        "checkpoint_archives_preserved": 2,
+        "stock_prune_cancel_passed": true,
+        "confirmed_prune_removed_only_stale": true
+      }
+    ],
+    "read_back": "The receiver verified both HMAC signatures with the rotated key. Independent reads confirmed failed and delivered receipts, subscription toggling and deletion, and removal of only the stale checkpoint after exact approval replay.",
+    "checks": {
+      "frontend_passed": 24,
+      "python_passed": 39,
+      "python_deselected": 1,
+      "typescript": true
+    },
+    "row_status": "open"
+  },
+  "dashboard_sampled_controls_96_reconciled_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "scope": "The 96 controls of the original 14-page browser audit. Includes historical passes, targeted later checks and intentional policy outcomes that were verified. This is a conservative evidence count across revisions.",
+    "method": "Use one count per page to avoid adding overlapping runs. Use the original pass count where no stronger complete sample is recorded. Keys adds only the two specifically failed controls from the original audit that later passed. Files includes one verified path policy refusal. The Session Restore skip was covered in the isolated restore fixture. Logs has all eight sampled controls in a later browser run. The separate Keys Clear confirmation test covers the remaining Keys skip. Skills search and category repair the two historical failures and Hub Details covers the historical skip. The exact channel approval denial and settings read-back cover the fifth Channels outcome. Webhooks was re-exercised through the browser with a signed loopback receiver. The System prune check now has current focus and mutation evidence alongside the previous gateway and power checks.",
+    "sampled_controls": 96,
+    "documented_minimum": 96,
+    "unreconciled_maximum": 0,
+    "full_item_percentage": null,
+    "by_page": {
+      "/skills": {
+        "sampled_controls": 9,
+        "documented_minimum": 9,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07",
+          "dashboard_skills_filter_and_preview_2026_12_10"
+        ]
+      },
+      "/plugins": {
+        "sampled_controls": 9,
+        "documented_minimum": 9,
+        "evidence": [
+          "dashboard_plugins_catalog_order_and_controls_2026_12_10"
+        ]
+      },
+      "/mcp": {
+        "sampled_controls": 6,
+        "documented_minimum": 6,
+        "evidence": [
+          "dashboard_mcp_loopback_controls_2026_12_10"
+        ]
+      },
+      "/models": {
+        "sampled_controls": 8,
+        "documented_minimum": 8,
+        "evidence": [
+          "dashboard_terminal_model_profile_reapply_2026_12_10"
+        ]
+      },
+      "/profiles": {
+        "sampled_controls": 5,
+        "documented_minimum": 5,
+        "evidence": [
+          "dashboard_profiles_keyboard_lifecycle_2026_12_10"
+        ]
+      },
+      "/config": {
+        "sampled_controls": 6,
+        "documented_minimum": 6,
+        "evidence": [
+          "dashboard_config_control_skips_2026_12_10"
+        ]
+      },
+      "/env": {
+        "sampled_controls": 6,
+        "documented_minimum": 6,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07",
+          "dashboard_sakuga_input_accessibility_2026_12_10",
+          "dashboard_keys_clear_readback_2026_12_10"
+        ]
+      },
+      "/sessions": {
+        "sampled_controls": 13,
+        "documented_minimum": 13,
+        "evidence": [
+          "dashboard_sessions_source_import_restore_2026_12_10"
+        ]
+      },
+      "/files": {
+        "sampled_controls": 4,
+        "documented_minimum": 4,
+        "evidence": [
+          "dashboard_files_controls_registered_project_2026_12_10"
+        ]
+      },
+      "/logs": {
+        "sampled_controls": 8,
+        "documented_minimum": 8,
+        "evidence": [
+          "dashboard_logs_control_fixture_2026_12_10"
+        ]
+      },
+      "/channels": {
+        "sampled_controls": 5,
+        "documented_minimum": 5,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07",
+          "dashboard_channel_toggle_decline_2026_12_10"
+        ]
+      },
+      "/webhooks": {
+        "sampled_controls": 3,
+        "documented_minimum": 3,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07",
+          "dashboard_webhooks_lifecycle_and_system_prune_2026_12_10"
+        ]
+      },
+      "/pairing": {
+        "sampled_controls": 4,
+        "documented_minimum": 4,
+        "evidence": [
+          "dashboard_pairing_disposable_roster_audit_2026_12_10"
+        ]
+      },
+      "/system": {
+        "sampled_controls": 10,
+        "documented_minimum": 10,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07",
+          "dashboard_webhooks_lifecycle_and_system_prune_2026_12_10"
+        ]
+      }
+    },
+    "row_status": "open",
+    "previous_reconciliation": "dashboard_sampled_controls_after_channel_decline_2026_12_10"
+  },
   "dashboard_channel_toggle_decline_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
