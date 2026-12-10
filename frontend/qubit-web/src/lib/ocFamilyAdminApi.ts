@@ -129,9 +129,9 @@ export function proposalIdOf(p: SkillProposal): string {
 }
 
 /** content.py half: list the proposals queue, optional status filter. */
-export function listProposals(status?: string): Promise<ProposalsListResponse> {
+export function listProposals(status?: string, signal?: AbortSignal): Promise<ProposalsListResponse> {
   const q = status ? `?status=${encodeURIComponent(status)}` : "";
-  return fetchJSON<ProposalsListResponse>(`/api/qubit/skills-review/proposals${q}`);
+  return fetchJSON<ProposalsListResponse>(`/api/qubit/skills-review/proposals${q}`, { signal });
 }
 
 /** content.py half: inspect one proposal row in full. */
@@ -177,7 +177,7 @@ function proposalMutation(
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ confirm: true, ...body }),
+          body: JSON.stringify({ ...body, skill_id: id, confirm: true }),
         },
       ),
     confirm,
