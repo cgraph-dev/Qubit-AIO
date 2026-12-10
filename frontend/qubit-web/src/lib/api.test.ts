@@ -469,6 +469,23 @@ describe("runMutationWithConfirm", () => {
   });
 });
 
+it("cancels the exact staged channel update when the operator declines", async () => {
+  const fetchMock = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(jsonResponse(confirmEnvelope("channel-approval"), 409))
+    .mockResolvedValueOnce(jsonResponse({ ok: true }, 200));
+  vi.stubGlobal("fetch", fetchMock);
+
+  await expect(api.updateMessagingPlatform("telegram", { enabled: true }, () => false))
+    .rejects.toBeInstanceOf(ConfirmRequiredError);
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+    "/agent/api/messaging/platforms/telegram",
+    "/agent/api/ops/cancel",
+  ]);
+  expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({
+    confirmation_id: "channel-approval",
+  });
+});
+
 describe("api.restartGateway confirmation", () => {
   it("stages with an empty body, then settles with confirm:true in the body", async () => {
     const fetchMock = vi

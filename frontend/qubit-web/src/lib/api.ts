@@ -2176,6 +2176,7 @@ export const api = {
           },
         ),
       confirm,
+      Boolean(confirm),
     ),
   testMessagingPlatform: (id: string) =>
     fetchJSON<MessagingPlatformTestResult>(
