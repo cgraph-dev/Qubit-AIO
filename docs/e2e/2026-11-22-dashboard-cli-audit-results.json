@@ -1,4 +1,51 @@
 {
+  "dashboard_approvals_loading_retry_and_form_requirement_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "fix_commit": "9d935a97f16fcd315f287c37dcb3205f62be321b",
+    "scope": "Current overlay served by a disposable production dashboard with authentic shared journal handlers and a named profile. A controlled browser delay and HTTP 503 exercised the first-read states. Devices approvals were staged in the named profile and settled by exact ID through the page. A separate Pairing approval used the original route.",
+    "baseline": [
+      {
+        "width_css_px": 1440,
+        "empty_while_loading": true,
+        "empty_after_failure": true
+      },
+      {
+        "width_css_px": 390,
+        "empty_while_loading": true,
+        "empty_after_failure": true
+      }
+    ],
+    "browser": [
+      {
+        "width_css_px": 1440,
+        "empty_while_loading": false,
+        "empty_after_failure": false,
+        "actual_named_confirm_and_cancel": true,
+        "pairing_form_requirement_displayed": true
+      },
+      {
+        "width_css_px": 390,
+        "empty_while_loading": false,
+        "empty_after_failure": false,
+        "actual_named_confirm_and_cancel": true,
+        "pairing_form_requirement_displayed": true
+      }
+    ],
+    "pairing_origin_contract": {
+      "generic_confirm_http": 400,
+      "generic_confirm_code": "CONFIRM_UNSUPPORTED",
+      "pending_preserved": true,
+      "originating_form_confirm_http": 200
+    },
+    "checks": {
+      "frontend_passed": 9,
+      "python_passed": 15,
+      "typescript": true,
+      "plugin_syntax": true
+    },
+    "row_status": "open"
+  },
   "dashboard_devices_identity_and_decline_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
