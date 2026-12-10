@@ -23,7 +23,7 @@
  * visible reason, and the manage action is a refused button carrying the same
  * reason as its title — never a silent gap.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
   Copy as CopyIcon,
@@ -58,6 +58,8 @@ import {
   type SetupCodeMintResponse,
 } from "@/lib/ocFamilyAgentsApi";
 import { refusalOrError } from "@/lib/policy-refusal";
+import { ConfirmRequiredError } from "@/lib/api";
+import { useModalBehavior } from "@/hooks/useModalBehavior";
 import { cn } from "@/lib/utils";
 
 interface PendingConfirm {
@@ -92,6 +94,9 @@ export default function DevicesPage() {
   const [enrollLabel, setEnrollLabel] = useState("");
   const [identity, setIdentity] = useState<DeviceIdentity | null>(null);
   const [identityFor, setIdentityFor] = useState<string | null>(null);
+  const [identityError, setIdentityError] = useState<string | null>(null);
+  const identityRequest = useRef(0);
+  const cancelledOpener = useRef<HTMLElement | null>(null);
 
   const confirmPrompt = useCallback(
     (detailText: string) =>
@@ -126,8 +131,16 @@ export default function DevicesPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (busy === null && cancelledOpener.current) {
+      cancelledOpener.current.focus();
+      cancelledOpener.current = null;
+    }
+  }, [busy]);
+
   const mutate = useCallback(
     async (label: string, key: string, fn: (confirm: ConfirmPrompt) => Promise<unknown>) => {
+      const opener = document.activeElement;
       setBusy(key);
       setNotice(null);
       try {
@@ -138,6 +151,11 @@ export default function DevicesPage() {
         load();
       } catch (err: unknown) {
         setNoticeKind("info");
+        if (err instanceof ConfirmRequiredError) {
+          if (opener instanceof HTMLElement) cancelledOpener.current = opener;
+          setNotice(`${label} cancelled.`);
+          return;
+        }
         setNotice(refusalOrError(err, `${label} failed.`));
         emitFx("error");
       } finally {
@@ -154,6 +172,7 @@ export default function DevicesPage() {
       .filter((s) => s.length > 0);
     const ttl = Number.parseInt(mintTtl, 10);
     if (!mintLabel.trim() || scopes.length === 0 || !Number.isFinite(ttl) || ttl <= 0) return;
+    const opener = document.activeElement;
     setBusy("mint");
     setNotice(null);
     setMinted(null);
@@ -172,6 +191,11 @@ export default function DevicesPage() {
       })
       .catch((err: unknown) => {
         setNoticeKind("info");
+        if (err instanceof ConfirmRequiredError) {
+          if (opener instanceof HTMLElement) cancelledOpener.current = opener;
+          setNotice("Setup code mint cancelled.");
+          return;
+        }
         setNotice(refusalOrError(err, "Setup code mint failed."));
         emitFx("error");
       })
@@ -179,13 +203,17 @@ export default function DevicesPage() {
   }, [confirmPrompt, load, mintLabel, mintScopes, mintTtl]);
 
   const showIdentity = useCallback((deviceId: string) => {
+    const request = ++identityRequest.current;
     setIdentityFor(deviceId);
     setIdentity(null);
+    setIdentityError(null);
     getDeviceIdentity(deviceId)
-      .then((res) => setIdentity(res.identity))
+      .then((res) => {
+        if (request === identityRequest.current) setIdentity(res.identity);
+      })
       .catch((err: unknown) => {
-        setNoticeKind("info");
-        setNotice(refusalOrError(err, "Identity read failed."));
+        if (request !== identityRequest.current) return;
+        setIdentityError(refusalOrError(err, "Identity read failed."));
         emitFx("error");
       });
   }, []);
@@ -198,6 +226,12 @@ export default function DevicesPage() {
     },
     [pendingConfirm],
   );
+  const cancelConfirm = useCallback(() => settleConfirm(false), [settleConfirm]);
+  const confirmRef = useModalBehavior({
+    open: pendingConfirm !== null,
+    onClose: cancelConfirm,
+    initialFocusSelector: '[aria-label="Cancel"]',
+  });
 
   /**
    * Capabilities for one pairing. The management capabilities are wired only
@@ -653,6 +687,8 @@ export default function DevicesPage() {
                   </ul>
                 </dd>
               </dl>
+            ) : identityError ? (
+              <p role="alert" className="settings-row__desc">{identityError}</p>
             ) : (
               <p className="settings-row__desc flex items-center gap-2">
                 <Spinner className="shrink-0" /> Loading identity…
@@ -673,7 +709,9 @@ export default function DevicesPage() {
 
       {pendingConfirm ? (
         <div
+          ref={confirmRef}
           role="dialog"
+          tabIndex={-1}
           aria-modal="true"
           aria-label="Confirm device action"
           className="callout callout--action warn"
@@ -685,14 +723,16 @@ export default function DevicesPage() {
               className="btn btn--ghost btn--sm"
               onClick={() => settleConfirm(true)}
               aria-label="Confirm"
+              tabIndex={0}
             >
               Confirm
             </Button>
             <Button variant="secondary"
               type="button"
               className="btn btn--ghost btn--sm"
-              onClick={() => settleConfirm(false)}
+              onClick={cancelConfirm}
               aria-label="Cancel"
+              tabIndex={0}
             >
               Cancel
             </Button>
