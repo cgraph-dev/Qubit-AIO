@@ -159,7 +159,31 @@ describe("wrapper hosts and native inner controls", () => {
       await new Promise((done) => setTimeout(done, 20));
     });
 
-    expect(onChange).toHaveBeenCalledWith("Qubit");
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("Qubit");
+  });
+
+  it("uses the native search input role and forwards its accessible name and state", () => {
+    const renderSearch = (invalid: boolean) => (
+      <SakugaInput label="Search" aria-label="Search audit records" type="search"
+        tabIndex={invalid ? -1 : 0} required={invalid} aria-invalid={invalid || undefined}
+      />
+    );
+    const tree = mount(renderSearch(true));
+    const el = host(tree, "sakuga-input");
+    const input = el.shadowRoot!.querySelector("input")!;
+    expect(el.hasAttribute("role")).toBe(false);
+    expect(el.hasAttribute("tabindex")).toBe(false);
+    expect(input.hasAttribute("role")).toBe(false);
+    expect(input.type).toBe("search");
+    expect(input.tabIndex).toBe(-1);
+    expect(input.getAttribute("aria-label")).toBe("Search audit records");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(input.required).toBe(true);
+
+    act(() => root!.render(<MemoryRouter>{renderSearch(false)}</MemoryRouter>));
+    expect(input.tabIndex).toBe(0);
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+    expect(input.required).toBe(false);
   });
 
   it("renders tabs with their label and one button per option", () => {

@@ -32,7 +32,6 @@ const COMPONENTS: Record<string, (el: HTMLElement) => void> = {
     inner(el, "input")?.addEventListener("input", () => {
       host.value = (inner(el, "input") as HTMLInputElement).value;
       el.setAttribute("value", host.value);
-      el.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     });
     Object.defineProperty(el, "value", {
       configurable: true,
