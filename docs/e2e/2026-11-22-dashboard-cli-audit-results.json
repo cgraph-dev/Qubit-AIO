@@ -1,4 +1,56 @@
 {
+  "dashboard_mcp_calls_resources_and_failures_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "4bb95ca5a2b7caab34f49150d3394c4de5bee2bb",
+    "scope": "Production builds on an isolated loopback dashboard with a real MCP HTTP listener and disposable configured server records. Chromium at 390 and 1440 CSS pixels.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "resource_list_http": 409,
+        "resource_read_http": 409,
+        "tool_error_success_style": true
+      },
+      {
+        "width_css_px": 390,
+        "resource_list_http": 409,
+        "resource_read_http": 409,
+        "tool_error_success_style": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "echo": "pass",
+        "tool_error": "pass",
+        "resource_readback": "pass",
+        "pending_read_discarded": "pass",
+        "disabled_no_connection": "pass",
+        "empty_list": "pass",
+        "retry": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "echo": "pass",
+        "tool_error": "pass",
+        "resource_readback": "pass",
+        "pending_read_discarded": "pass",
+        "disabled_no_connection": "pass",
+        "empty_list": "pass",
+        "retry": "pass"
+      }
+    ],
+    "read_back": "The MCP listener recorded the exact Echo arguments and resource URI received from the browser. The browser displayed the returned text and listed URI. A separate empty server returned an actual empty list. A disabled server returned an operator disposition and no request reached the listener.",
+    "failure_and_recovery": "Tool-level failure was displayed as an error. A controlled late read was discarded on server change. HTTP 503 suppressed results and re-listing recovered after the fixture restored service.",
+    "checks": {
+      "frontend_passed": 6,
+      "backend_passed": 19,
+      "typecheck": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "row_status": "open"
+  },
   "dashboard_skills_review_revisions_and_drafts_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
