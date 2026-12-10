@@ -58,6 +58,10 @@ function stubFetch() {
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       const u = String(url);
+      if (u.endsWith("/api/ops/cancel")) {
+        postCalls.push(u);
+        return jsonResponse({ ok: true, state: "executed" });
+      }
       if (u.includes("/nodes/describe")) {
         return jsonResponse({
           node: { id: "node-a", name: "alpha", state: "ready", capabilities: ["run"] },
@@ -133,6 +137,24 @@ describe("NodesPage roster + describe", () => {
     expect(container.textContent).toContain("node-a");
     expect(container.textContent).toContain("node-b");
     expect(container.textContent).not.toMatch(/relay/i);
+  });
+
+  it("reports an unreadable roster and recovers when refreshed", async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValueOnce(jsonResponse({
+      state: "DEGRADED", detail: "Node store unreadable", nodes: [],
+    }) as Response);
+    const { default: NodesPage } = await import("./NodesPage");
+    await renderPage(<NodesPage />);
+    await waitFor(() => Boolean(container.querySelector('[role="alert"]')));
+
+    expect(container.textContent).toContain("Node list failed");
+    expect(container.textContent).not.toContain("No nodes enrolled yet");
+    const refresh = container.querySelector<HTMLElement>('[aria-label="Refresh nodes"]');
+    await act(async () => refresh!.click());
+    await waitFor(() => Boolean(container.querySelector('[aria-label="Node roster"]')));
+    expect(container.textContent).toContain("node-a");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
   it("renders unmanageable rows disabled with their reason and never fires", async () => {
@@ -218,4 +240,16 @@ describe("NodesPage confirm-gated approve (staged-then-settle)", () => {
     await waitFor(() => (container.textContent ?? "").includes("Approve failed."));
     expect(postCalls.length).toBe(1);
   });
+});
+
+it("cancels the staged revoke without removing the node", async () => {
+  await renderNodesPage();
+  const revoke = container.querySelector<HTMLElement>('[aria-label="Revoke node node-a"]');
+  await act(async () => revoke!.click());
+  await waitFor(() => Boolean(dialogButton("Cancel")));
+  await act(async () => dialogButton("Cancel")!.click());
+
+  await waitFor(() => (container.textContent ?? "").includes("Revoke cancelled."));
+  expect(postCalls).toEqual(["/agent/api/qubit/nodes/revoke", "/agent/api/ops/cancel"]);
+  expect(container.querySelector('[aria-label="Describe node node-a"]')).not.toBeNull();
 });
