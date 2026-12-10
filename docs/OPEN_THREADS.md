@@ -6,7 +6,9 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
-**Skills Review controls (2026-12-11).** Browser, HTTP and persisted read-back cover the lifecycle filters, verdict buttons, proposal events, journal integrity, curator pins and exact backup restore. The Skills Review revision and draft buttons still need browser and read-back coverage under item 13. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+**Skills Review revision and draft actions (2026-12-11).** Browser, journal and persisted receipts cover the previously open Revise, Update-staged and Request-revision actions. The item 13 audit continues on other dashboard surfaces. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
+**Skills Review controls (2026-12-11).** Browser, HTTP and persisted read-back cover the lifecycle filters, verdict buttons, proposal events, journal integrity, curator pins and exact backup restore. The later revision and draft pass covers the remaining Skills Review buttons. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Agent Workspace controls (2026-12-11).** Chromium verified tab navigation, preview focus, dismissal during a pending read, and profile-scoped file, roster and run-status reads. Item 13 still needs qualification for dashboard actions outside the reconciled sample and recorded follow-up runs. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
