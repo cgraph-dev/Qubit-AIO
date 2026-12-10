@@ -326,6 +326,7 @@ export default function LogsPage() {
       >
         <FilterGroup label={t.logs.file} className={filterGroupClass}>
           <SakugaSegmented
+            aria-label={t.logs.file}
             className={segmentedClass}
             value={file}
             onChange={selectFile}
@@ -335,6 +336,7 @@ export default function LogsPage() {
 
         <FilterGroup label={t.logs.level} className={filterGroupClass}>
           <SakugaSegmented
+            aria-label={t.logs.level}
             className={segmentedClass}
             value={level}
             onChange={setLevel}
@@ -344,6 +346,7 @@ export default function LogsPage() {
 
         <FilterGroup label={t.logs.component} className={filterGroupClass}>
           <SakugaSegmented
+            aria-label={t.logs.component}
             className={segmentedClass}
             value={component}
             onChange={setComponent}
@@ -353,6 +356,7 @@ export default function LogsPage() {
 
         <FilterGroup label={t.logs.lines} className={filterGroupClass}>
           <SakugaSegmented
+            aria-label={t.logs.lines}
             className={segmentedClass}
             value={String(lineCount)}
             onChange={(v) =>
@@ -457,6 +461,12 @@ export default function LogsPage() {
                 <div key={i}>
                   <ListItem
                     onClick={() => setDetailIndex(expanded ? null : i)}
+                    onKeyDown={(event) => {
+                      if (expanded && event.key === "Escape") {
+                        event.preventDefault();
+                        setDetailIndex(null);
+                      }
+                    }}
                     aria-expanded={expanded}
                     aria-label={`Log line ${offset + i + 1} detail`}
                     className={`qsk-log-line ${LINE_COLORS[cls]} block w-full cursor-pointer text-left hover:bg-secondary/20`}
