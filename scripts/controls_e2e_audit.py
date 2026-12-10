@@ -1643,49 +1643,32 @@ def audit_sessions(h: Harness) -> None:
            "click Automation then All (net-zero)", category)
 
     def source_filter():
-        btn = h.page.locator('button[aria-label="Session source"]')
-        if btn.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no source filter button",
-                    "detail": "source filter not rendered"}
-        source_box = ('button[role="checkbox"][aria-label^="Session source:"], '
-                      '[role="menuitemcheckbox"][aria-label^="Session source:"]')
+        from playwright.sync_api import expect
 
-        def boxes() -> Any:
-            return h.page.locator(source_box)
-
-        btn.first.click()
-        h.page.wait_for_timeout(700)
-        if boxes().count() == 0:
-            h.close_overlays()
-            return {"disposition": "E2E_SKIP",
-                    "state": "source menu did not open",
-                    "detail": "no source option to pick"}
-        # Toggle one named source off, then restore that exact source (net-zero)
-        # so the facet is exercised without changing the live view.
-        label = boxes().first.get_attribute("aria-label")
-        boxes().first.click()
-        h.page.wait_for_timeout(1200)
-        # the popover may stay open (toggle back directly) or close (reopen)
-        if boxes().count() == 0 and btn.count():
-            btn.first.click()
-            h.page.wait_for_timeout(700)
-        restore = h.page.locator(
-            f'button[role="checkbox"][aria-label="{label}"], '
-            f'[role="menuitemcheckbox"][aria-label="{label}"]')
-        checked = None
-        if restore.count():
-            restore.first.click()
-            h.page.wait_for_timeout(1200)
-            checked = restore.first.get_attribute("aria-checked")
-        else:
-            h.close_overlays()
-        return {"dom_changed": True,
-                "state": f"source facet {label!r} toggled then restored "
-                         f"(re-checked={checked})"}
+        btn = h.btn(r"^Session source$")
+        btn.click()
+        expect(btn).to_have_attribute("aria-expanded", "true")
+        boxes = h.page.get_by_role("checkbox", name=re.compile(r"^Session source:"))
+        if boxes.count() == 0:
+            btn.click()
+            return {"disposition": "E2E_SKIP", "state": "no available session sources",
+                    "detail": "the current profile has no source options"}
+        box = boxes.first
+        label = box.get_attribute("aria-label")
+        initial = box.get_attribute("aria-checked")
+        if initial not in ("true", "false"):
+            raise RuntimeError("session source does not expose a checked state")
+        choice = h.page.get_by_role("checkbox", name=label, exact=True)
+        choice.click()
+        expect(choice).to_have_attribute("aria-checked", "false" if initial == "true" else "true")
+        choice.click()
+        expect(choice).to_have_attribute("aria-checked", initial)
+        btn.click()
+        expect(btn).to_have_attribute("aria-expanded", "false")
+        return {"dom_changed": True, "state": f"{label} changed and returned to its original state"}
 
     h.run2(P, "sessions_source_filter",
-           "pick a session source, then reset to Any", source_filter)
+           "toggle a session source and verify both checked states", source_filter, client_only=True)
 
     def expand():
         rb = h.page.locator('[aria-label="Rename session"]')
@@ -1839,30 +1822,20 @@ def audit_sessions(h: Harness) -> None:
     h.run2(P, "sessions_pagination", "page forward then back and verify the displayed session IDs", paging)
 
     def import_cancel():
-        btn = h.page.locator('button[aria-label="Import exported sessions"]')
-        if btn.count() == 0:
-            btn = h.btn(r"Import sessions")
-            if btn.count() == 0:
-                return {"disposition": "E2E_SKIP",
-                        "state": "no Import affordance",
-                        "detail": "Import button not rendered"}
-        try:
-            with h.page.expect_file_chooser(timeout=4000) as fc:
-                h.click_loc(btn if hasattr(btn, "count") else btn)
-            _ = fc  # chooser opened; leave it un-set (cancelled)
-            h.page.wait_for_timeout(300)
-            h.close_overlays()
-            return {"dom_changed": True,
-                    "state": "import file chooser opened then cancelled "
-                             "(no import)"}
-        except Exception:  # noqa: BLE001
-            return {"disposition": "E2E_SKIP",
-                    "state": "no file chooser opened",
-                    "detail": "Import did not open a file chooser"}
+        h.goto(P)
+        mark = h.mark()
+        with h.page.expect_file_chooser(timeout=8000) as pending:
+            h.btn(r"^Import exported sessions:?$").click()
+        chooser = pending.value
+        if chooser.element.get_attribute("data-testid") != "sessions-import-input":
+            raise RuntimeError("import opened a different file input")
+        if any(row["method"] == "POST" and row["path"] == "/agent/api/sessions/import"
+               for row in h.since(mark)):
+            raise RuntimeError("import wrote a session without a selected file")
+        return {"dom_changed": True, "state": "the import picker opened without submitting a file"}
 
     h.run2(P, "sessions_import_cancel",
-           "click Import sessions, cancel the file chooser (no import)",
-           import_cancel, client_only=True)
+           "open Import exported sessions without selecting a file", import_cancel, client_only=True)
 
     def restore_skip():
         return {"disposition": "E2E_SKIP",
