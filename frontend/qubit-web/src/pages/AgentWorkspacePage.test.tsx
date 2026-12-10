@@ -241,20 +241,27 @@ describe("AgentWorkspacePage browse (agents.workspace.list/get)", () => {
     expect(gated?.textContent).toContain("read-only browse");
   });
 
-  it("switches between the files and run status panels like the upstream tab bar", async () => {
+  it("switches visible panels and keeps only the selected tab in the tab order", async () => {
     await renderWorkspacePage();
-    expect(container.querySelector('[aria-label="Workspace files"]')).not.toBeNull();
-    expect(container.querySelector('[aria-label="Run id"]')).toBeNull();
-    const runTab = container.querySelector(
-      '[aria-label="Show run status panel"]',
-    ) as HTMLButtonElement;
-    await act(async () => runTab.click());
-    expect(container.querySelector('[aria-label="Run id"]')).not.toBeNull();
-    expect(container.querySelector('[aria-label="Workspace files"]')).toBeNull();
-    const filesTab = container.querySelector(
-      '[aria-label="Show workspace files panel"]',
-    ) as HTMLButtonElement;
+    const filesPanel = container.querySelector<HTMLElement>("#workspace-files-panel")!;
+    const runPanel = container.querySelector<HTMLElement>("#workspace-run-panel")!;
+    const filesTab = container.querySelector<HTMLElement>('[aria-label="Show workspace files panel"]')!;
+    const runTab = container.querySelector<HTMLElement>('[aria-label="Show run status panel"]')!;
+    const tabIndex = (host: HTMLElement) => host.shadowRoot?.querySelector("button")?.tabIndex;
+
+    expect(filesPanel.hidden).toBe(false);
+    expect(runPanel.hidden).toBe(true);
+    expect(tabIndex(filesTab)).toBe(0);
+    expect(tabIndex(runTab)).toBe(-1);
+    await act(async () => {
+      filesTab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    expect(filesPanel.hidden).toBe(true);
+    expect(runPanel.hidden).toBe(false);
+    expect(tabIndex(filesTab)).toBe(-1);
+    expect(tabIndex(runTab)).toBe(0);
     await act(async () => filesTab.click());
-    expect(container.querySelector('[aria-label="Workspace files"]')).not.toBeNull();
+    expect(filesPanel.hidden).toBe(false);
+    expect(runPanel.hidden).toBe(true);
   });
 });

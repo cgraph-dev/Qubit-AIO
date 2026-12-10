@@ -17,7 +17,7 @@
  * `settings-group`/`settings-row` rows, and `settings-row__control` emitted
  * ONLY when a control exists.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useSearchParams } from "react-router";
 import { useProfileScope } from "@/contexts/useProfileScope";
 
@@ -102,6 +102,21 @@ function WorkspacePanels({ profile }: { profile: string }) {
     else updated.delete("panel");
     setQuery(updated);
   };
+  const filesTab = useRef<HTMLElement>(null);
+  const runTab = useRef<HTMLElement>(null);
+  const navigateTabs = (event: KeyboardEvent<HTMLElement>) => {
+    let next: WorkspaceTab;
+    switch (event.key) {
+      case "Home": next = "files"; break;
+      case "End": next = "run"; break;
+      case "ArrowLeft":
+      case "ArrowRight": next = tab === "files" ? "run" : "files"; break;
+      default: return;
+    }
+    event.preventDefault();
+    setTab(next);
+    (next === "files" ? filesTab : runTab).current?.focus();
+  };
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<WorkspaceFile[]>([]);
@@ -113,6 +128,8 @@ function WorkspacePanels({ profile }: { profile: string }) {
   const [previewError, setPreviewError] = useState("");
   const listRequest = useRef<AbortController | null>(null);
   const fileRequest = useRef<AbortController | null>(null);
+  const previewOpener = useRef<HTMLElement>(null);
+  const previewClose = useRef<HTMLElement>(null);
   const [runId, setRunId] = useState("");
   const [runStatus, setRunStatus] = useState<AgentRunStatus | null>(null);
   const [runState, setRunState] = useState<"idle" | "loading" | "error">("idle");
@@ -127,6 +144,15 @@ function WorkspacePanels({ profile }: { profile: string }) {
     setOpening(false);
     setPreviewError("");
   }, []);
+
+  const dismissPreview = () => {
+    closePreview();
+    previewOpener.current?.focus();
+  };
+
+  useEffect(() => {
+    if (opening) previewClose.current?.focus();
+  }, [opening, openPath]);
 
   const load = useCallback(() => {
     closePreview();
@@ -161,7 +187,8 @@ function WorkspacePanels({ profile }: { profile: string }) {
     runRequest.current?.abort();
   }, []);
 
-  const openFile = useCallback((path: string) => {
+  const openFile = useCallback((path: string, opener: HTMLElement) => {
+    previewOpener.current = opener;
     fileRequest.current?.abort();
     const request = new AbortController();
     fileRequest.current = request;
@@ -243,12 +270,15 @@ function WorkspacePanels({ profile }: { profile: string }) {
             </Button>
           </div>
         </div>
-        <div className="settings-section__actions" role="tablist" aria-label="Workspace panels">
+        <div className="settings-section__actions" role="tablist" aria-label="Workspace panels" onKeyDown={navigateTabs}>
           <Button
+            ref={filesTab}
             type="button"
             role="tab"
+            tabIndex={tab === "files" ? 0 : -1}
             variant={tab === "files" ? "primary" : "secondary"}
             aria-selected={tab === "files"}
+            aria-controls="workspace-files-panel"
             aria-label="Show workspace files panel"
             onClick={() => setTab("files")}
             className={cn("btn btn--ghost btn--sm", tab === "files" && "active")}
@@ -256,10 +286,13 @@ function WorkspacePanels({ profile }: { profile: string }) {
             Files{state === "ready" ? ` (${files.length})` : ""}
           </Button>
           <Button
+            ref={runTab}
             type="button"
             role="tab"
+            tabIndex={tab === "run" ? 0 : -1}
             variant={tab === "run" ? "primary" : "secondary"}
             aria-selected={tab === "run"}
+            aria-controls="workspace-run-panel"
             aria-label="Show run status panel"
             onClick={() => setTab("run")}
             className={cn("btn btn--ghost btn--sm", tab === "run" && "active")}
@@ -269,175 +302,190 @@ function WorkspacePanels({ profile }: { profile: string }) {
         </div>
       </section>
 
-      {tab === "files" ? (
-        <section aria-label="Workspace files panel" className="settings-section">
-          <div className="settings-section__header">
-            <div className="settings-section__copy">
-              <h2 className="settings-section__heading">
-                Workspace files
-                {state === "ready" ? <span className="settings-count">{files.length}</span> : null}
-              </h2>
-              <p className="settings-section__desc">
-                {authority || "Read-only file roster for this agent workspace."}
-              </p>
+      <section
+        id="workspace-files-panel"
+        role="tabpanel"
+        aria-label="Workspace files panel"
+        className={tab === "files" ? "settings-section" : undefined}
+        hidden={tab !== "files"}
+      >
+        <div className="settings-section__header">
+          <div className="settings-section__copy">
+            <h2 className="settings-section__heading">
+              Workspace files
+              {state === "ready" ? <span className="settings-count">{files.length}</span> : null}
+            </h2>
+            <p className="settings-section__desc">
+              {authority || "Read-only file roster for this agent workspace."}
+            </p>
+          </div>
+        </div>
+        <div className="settings-group" role="group">
+          {state === "loading" ? (
+            <div className="settings-loading-skeleton" aria-hidden="true">
+              <div className="settings-loading-skeleton__rows">
+                {[0, 1, 2].map((i) => (
+                  <div className="settings-loading-skeleton__row" key={i}>
+                    <div className="settings-loading-skeleton__title" />
+                    <div className="settings-loading-skeleton__description" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : state === "error" ? (
+            <div role="alert" className="callout danger">
+              {error}
+            </div>
+          ) : files.length === 0 ? (
+            <div className="settings-empty" aria-label="Workspace files">
+              No workspace files reported.
+            </div>
+          ) : (
+            <ul className="settings-subrows" aria-label="Workspace files">
+              {files.map((f) => (
+                <li key={f.path} className="settings-row">
+                  <div className="settings-row__text">
+                    <span className="settings-row__title">
+                      <span className="settings-row__value settings-row__value--mono">{f.path}</span>
+                    </span>
+                    {typeof f.size_bytes === "number" ? (
+                      <span className="settings-row__desc">{f.size_bytes} bytes</span>
+                    ) : null}
+                    {f.readable ? null : (
+                      <span className="settings-row__desc">
+                        {f.unreadable_reason ?? "This file cannot be opened from the dashboard."}
+                      </span>
+                    )}
+                  </div>
+                  <div className="settings-row__control">
+                    {f.readable ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="btn btn--ghost btn--sm"
+                        onClick={(event) => {
+                          if (!opening || openPath !== f.path) openFile(f.path, event.currentTarget);
+                        }}
+                        aria-busy={opening && openPath === f.path}
+                        aria-label={`Open file ${f.path}`}
+                      >
+                        {opening && openPath === f.path ? <Spinner /> : "open"}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled
+                        data-state="refused"
+                        title={f.unreadable_reason ?? "This file cannot be opened from the dashboard."}
+                        aria-label={`Open file ${f.path} unavailable`}
+                        aria-disabled="true"
+                        className="btn btn--ghost btn--sm"
+                      >
+                        open unavailable
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {openPath ? (
+          <div className="settings-group" onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            dismissPreview();
+          }}>
+            <div className="settings-row settings-row--stacked">
+              <div className="settings-row__text">
+                <span className="settings-row__title settings-row__value--mono">{openPath}</span>
+                {opening && openPath ? (
+                  <span className="settings-row__desc flex items-center gap-2">
+                    <Spinner className="shrink-0" /> Opening…
+                  </span>
+                ) : (
+                  <span className="settings-row__desc">
+                    {openTruncated ? "Truncated by the backend read limit." : "Read-only preview."}
+                  </span>
+                )}
+              </div>
+              <div className="settings-row__control">
+                <Button ref={previewClose} type="button" variant="secondary" onClick={dismissPreview}>Close preview</Button>
+                {previewError ? (
+                  <div role="alert" className="callout danger">{previewError}</div>
+                ) : !opening ? (
+                  <pre className="settings-kv w-full whitespace-pre-wrap">{openContent || "Empty file."}</pre>
+                ) : null}
+              </div>
             </div>
           </div>
-          <div className="settings-group" role="group">
-            {state === "loading" ? (
-              <div className="settings-loading-skeleton" aria-hidden="true">
-                <div className="settings-loading-skeleton__rows">
-                  {[0, 1, 2].map((i) => (
-                    <div className="settings-loading-skeleton__row" key={i}>
-                      <div className="settings-loading-skeleton__title" />
-                      <div className="settings-loading-skeleton__description" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : state === "error" ? (
-              <div role="alert" className="callout danger">
-                {error}
-              </div>
-            ) : files.length === 0 ? (
-              <div className="settings-empty" aria-label="Workspace files">
-                No workspace files reported.
-              </div>
-            ) : (
-              <ul className="settings-subrows" aria-label="Workspace files">
-                {files.map((f) => (
-                  <li key={f.path} className="settings-row">
-                    <div className="settings-row__text">
-                      <span className="settings-row__title">
-                        <span className="settings-row__value settings-row__value--mono">{f.path}</span>
-                      </span>
-                      {typeof f.size_bytes === "number" ? (
-                        <span className="settings-row__desc">{f.size_bytes} bytes</span>
-                      ) : null}
-                      {f.readable ? null : (
-                        <span className="settings-row__desc">
-                          {f.unreadable_reason ?? "This file cannot be opened from the dashboard."}
-                        </span>
-                      )}
-                    </div>
-                    <div className="settings-row__control">
-                      {f.readable ? (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          className="btn btn--ghost btn--sm"
-                          onClick={() => openFile(f.path)}
-                          disabled={opening && openPath === f.path}
-                          aria-label={`Open file ${f.path}`}
-                        >
-                          {opening && openPath === f.path ? <Spinner /> : "open"}
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          disabled
-                          data-state="refused"
-                          title={f.unreadable_reason ?? "This file cannot be opened from the dashboard."}
-                          aria-label={`Open file ${f.path} unavailable`}
-                          aria-disabled="true"
-                          className="btn btn--ghost btn--sm"
-                        >
-                          open unavailable
-                        </Button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+        ) : null}
+      </section>
+      <section
+        id="workspace-run-panel"
+        role="tabpanel"
+        aria-label="Agent run status"
+        className={tab === "run" ? "settings-section" : undefined}
+        hidden={tab !== "run"}
+      >
+        <div className="settings-section__header">
+          <div className="settings-section__copy">
+            <h2 className="settings-section__heading">Run status</h2>
+            <p className="settings-section__desc">Look up a single agent run by id.</p>
           </div>
-
-          {openPath ? (
-            <div className="settings-group">
-              <div className="settings-row settings-row--stacked">
-                <div className="settings-row__text">
-                  <span className="settings-row__title settings-row__value--mono">{openPath}</span>
-                  {opening && openPath ? (
-                    <span className="settings-row__desc flex items-center gap-2">
-                      <Spinner className="shrink-0" /> Opening…
-                    </span>
-                  ) : (
-                    <span className="settings-row__desc">
-                      {openTruncated ? "Truncated by the backend read limit." : "Read-only preview."}
-                    </span>
-                  )}
-                </div>
-                <div className="settings-row__control">
-                  <Button type="button" variant="secondary" onClick={closePreview}>Close preview</Button>
-                  {previewError ? (
-                    <div role="alert" className="callout danger">{previewError}</div>
-                  ) : !opening ? (
-                    <pre className="settings-kv w-full whitespace-pre-wrap">{openContent || "Empty file."}</pre>
-                  ) : null}
-                </div>
+        </div>
+        <div className="settings-group">
+          <div className="settings-row settings-row--stacked">
+            <div className="settings-row__text">
+              <span className="settings-row__title">Run id</span>
+              <span className="settings-row__desc">Query the backend for one run's state.</span>
+            </div>
+            <div className="settings-row__control">
+              <div className="qsk-field">
+                <Input
+                  type="text"
+                  value={runId}
+                  onChange={changeRunId}
+                  placeholder="run id"
+                  label="Run id"
+                  className="settings-input"
+                />
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                className="btn btn--ghost btn--sm"
+                onClick={checkRun}
+                disabled={runState === "loading" || !runId.trim()}
+                aria-label="Check run status"
+              >
+                {runState === "loading" ? <Spinner /> : "check"}
+              </Button>
+            </div>
+          </div>
+          {runState === "error" ? (
+            <div role="alert" className="callout danger">
+              {runError}
+            </div>
+          ) : runStatus ? (
+            <div className="settings-row">
+              <div className="settings-row__text">
+                <span className="settings-row__title">
+                  <span className="settings-row__value settings-row__value--mono">
+                    {runStatus.run_id}
+                  </span>
+                  {`: ${runStatus.state}`}
+                </span>
+                {runStatus.detail ? (
+                  <span className="settings-row__desc">{runStatus.detail}</span>
+                ) : null}
               </div>
             </div>
           ) : null}
-        </section>
-      ) : (
-        <section aria-label="Agent run status" className="settings-section">
-          <div className="settings-section__header">
-            <div className="settings-section__copy">
-              <h2 className="settings-section__heading">Run status</h2>
-              <p className="settings-section__desc">Look up a single agent run by id.</p>
-            </div>
-          </div>
-          <div className="settings-group">
-            <div className="settings-row settings-row--stacked">
-              <div className="settings-row__text">
-                <span className="settings-row__title">Run id</span>
-                <span className="settings-row__desc">Query the backend for one run's state.</span>
-              </div>
-              <div className="settings-row__control">
-                <div className="qsk-field">
-                  <Input
-                    type="text"
-                    value={runId}
-                    onChange={changeRunId}
-                    placeholder="run id"
-                    label="Run id"
-                    className="settings-input"
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="btn btn--ghost btn--sm"
-                  onClick={checkRun}
-                  disabled={runState === "loading" || !runId.trim()}
-                  aria-label="Check run status"
-                >
-                  {runState === "loading" ? <Spinner /> : "check"}
-                </Button>
-              </div>
-            </div>
-            {runState === "error" ? (
-              <div role="alert" className="callout danger">
-                {runError}
-              </div>
-            ) : runStatus ? (
-              <div className="settings-row">
-                <div className="settings-row__text">
-                  <span className="settings-row__title">
-                    <span className="settings-row__value settings-row__value--mono">
-                      {runStatus.run_id}
-                    </span>
-                    {`: ${runStatus.state}`}
-                  </span>
-                  {runStatus.detail ? (
-                    <span className="settings-row__desc">{runStatus.detail}</span>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
-          </div>
-        </section>
-      )}
+        </div>
+      </section>
 
       {/* Workspace create / edit / delete is a gated capability: the dashboard
           owns no workspace-mutation API, so this is disclosed honestly rather
