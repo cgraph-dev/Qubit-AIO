@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Plugins catalog and controls (2026-12-10).** The default catalog keeps the latest search after delayed success and failure responses. Eight stock browser checks passed at desktop and mobile widths, and the ninth passed in a separate bundled-plugin toggle fixture with catalog read-back. Keep item 13 open for the remaining dashboard families. Item 22 still needs approved OAuth and the frozen Media Studio pin disposition. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Terminal model profile selection (2026-12-10).** The remaining Models audit skip now has browser, API and file evidence. The active profile reapplied successfully, and confirmed switches survived reload. Continue the other item 13 controls. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Models analytics period order (2026-12-10).** The latest period owns the displayed totals and error state. A seeded browser audit verified seven controls, including opening the model assignment menu and restoring focus on Escape. Active-profile reapply needs a fixture with an active terminal profile. Continue the other item 13 controls. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
