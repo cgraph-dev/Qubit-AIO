@@ -45,7 +45,38 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
+it("shows an empty queue only after a successful read and lets the operator retry", async () => {
+  let rejectInitial!: (error: Error) => void;
+  const first = new Promise((_resolve, reject) => { rejectInitial = reject; });
+  const fetchJSON = vi.fn()
+    .mockReturnValueOnce(first)
+    .mockResolvedValueOnce({ approvals: [] });
+  const container = await renderApprovals("page", fetchJSON);
+
+  expect(container.querySelector('[role="status"]')?.textContent).toContain("Loading pending confirmations");
+  expect(container.querySelector('[data-state="empty"]')).toBeNull();
+  await act(async () => rejectInitial(new Error("Journal unavailable")));
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("Journal unavailable");
+  expect(container.querySelector('[data-state="empty"]')).toBeNull();
+  const retry = [...container.querySelectorAll("button")].find((button) => button.textContent === "Retry approvals");
+  await act(async () => retry!.click());
+
+  expect(fetchJSON).toHaveBeenCalledTimes(2);
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(container.querySelector('[data-state="empty"]')?.textContent).toBe("No pending confirmations.");
+});
+
 describe.each(["page", "banner"] as const)("Approvals %s", (surface) => {
+  it("keeps cancellation available for an approval that requires the original form", async () => {
+    const fetchJSON = vi.fn().mockResolvedValue({
+      approvals: [{ ...record, confirm_in_form: true }],
+    });
+    const container = await renderApprovals(surface, fetchJSON);
+    expect(container.textContent).toContain("Confirm in the original form");
+    expect(container.querySelector('[aria-label="Confirm config.save"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Cancel config.save"]')).not.toBeNull();
+  });
+
   it("does not restore a confirmed row from an earlier poll", async () => {
     vi.useFakeTimers();
     let finishPoll!: (snapshot: { approvals: typeof record[] }) => void;

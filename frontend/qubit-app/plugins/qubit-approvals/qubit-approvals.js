@@ -20,6 +20,10 @@
     var items = itemsState[0], setItems = itemsState[1];
     var loadState = hooks.useState("");
     var loadError = loadState[0], setLoadError = loadState[1];
+    var snapshotState = hooks.useState(false);
+    var hasSnapshot = snapshotState[0], setHasSnapshot = snapshotState[1];
+    var retryState = hooks.useState(false);
+    var retrying = retryState[0], setRetrying = retryState[1];
     var actionState = hooks.useState("");
     var actionError = actionState[0], setActionError = actionState[1];
     var workingState = hooks.useState([]);
@@ -35,15 +39,20 @@
       return true;
     }
 
-    function refresh() {
+    function refresh(retry) {
       if (!active.current || inFlight.current.size) return;
       var sequenceNumber = ++sequence.current;
+      if (retry) setRetrying(true);
       fetchJSON("/api/ops/approvals").then(function (res) {
         if (!accept(sequenceNumber)) return;
         setItems((res && res.approvals) || []);
+        setHasSnapshot(true);
         setLoadError("");
+        setRetrying(false);
       }).catch(function (ex) {
-        if (accept(sequenceNumber)) setLoadError(String((ex && ex.message) || ex));
+        if (!accept(sequenceNumber)) return;
+        setLoadError(String((ex && ex.message) || ex));
+        setRetrying(false);
       });
     }
 
@@ -88,6 +97,7 @@
     }
 
     return {items: items, working: working, loadError: loadError,
+      hasSnapshot: hasSnapshot, retrying: retrying, retry: function () { refresh(true); },
       actionError: actionError, dismissActionError: function () { setActionError(""); },
       settle: settle};
   }
@@ -97,6 +107,16 @@
       style: {color: "#e5484d", margin: "6px 12px"}},
       message, dismiss ? e("button", {type: "button", onClick: dismiss,
         style: {marginLeft: 8}}, "Dismiss") : null) : null;
+  }
+
+  function confirmControl(approval, approvals, busy) {
+    if (approval.confirm_in_form) return e("span", null, "Confirm in the original form");
+    return e("button", {
+      type: "button",
+      onClick: function () { approvals.settle(approval.id, "confirm"); },
+      disabled: !!busy,
+      "aria-label": "Confirm " + String(approval.capability || approval.id),
+    }, busy ? "Working…" : "Confirm");
   }
 
   function ApprovalsBanner() {
@@ -121,11 +141,7 @@
           e("span", {style: {flex: "1 1 240px"}},
             e("code", null, String(a.capability || "").slice(0, 48)), " — ",
             String(a.summary || "").slice(0, 140)),
-          e("button", {
-            onClick: function () { approvals.settle(a.id, "confirm"); },
-            disabled: !!busy,
-            "aria-label": "Confirm " + String(a.capability || a.id),
-          }, busy ? "Working…" : "Confirm"),
+          confirmControl(a, approvals, busy),
           e("button", {
             onClick: function () { approvals.settle(a.id, "cancel"); },
             disabled: !!busy,
@@ -145,10 +161,16 @@
         "Pending confirmations on the shared journal — the same records CLI ",
         "`qubit approvals`, voice yes/no, and the operations console settle. ",
         "Confirm executes once with a redacted audit receipt."),
-      approvalError(approvals.actionError || approvals.loadError,
-        approvals.actionError ? approvals.dismissActionError : null),
-      !items.length ? e("p", {"data-state": "empty", style: {opacity: 0.7}},
-          "No pending confirmations.") :
+      approvalError(approvals.actionError, approvals.dismissActionError),
+      approvalError(approvals.loadError, null),
+      approvals.loadError ? e("button", {type: "button", onClick: approvals.retry,
+        disabled: approvals.retrying || approvals.working.length > 0},
+        approvals.retrying ? "Retrying approvals…" : "Retry approvals") : null,
+      !items.length ? (
+        approvals.loadError ? null : approvals.hasSnapshot
+          ? e("p", {"data-state": "empty", style: {opacity: 0.7}}, "No pending confirmations.")
+          : e("p", {role: "status"}, "Loading pending confirmations…")
+      ) :
         e("div", {role: "list", style: {border: "1px solid #2a3443",
           borderRadius: 8}},
           items.map(function (a) {
@@ -161,10 +183,7 @@
                 e("strong", null, String(a.capability || "").slice(0, 48)),
                 e("div", {style: {opacity: 0.7, fontSize: 12}},
                   String(a.summary || "").slice(0, 220))),
-              e("button", {disabled: !!busy,
-                "aria-label": "Confirm " + String(a.capability || a.id),
-                onClick: function () { approvals.settle(a.id, "confirm"); }},
-                busy ? "Working…" : "Confirm"),
+              confirmControl(a, approvals, busy),
               e("button", {disabled: !!busy,
                 "aria-label": "Cancel " + String(a.capability || a.id),
                 onClick: function () { approvals.settle(a.id, "cancel"); }}, "Cancel"));

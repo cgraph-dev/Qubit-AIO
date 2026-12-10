@@ -486,6 +486,12 @@ def h_approvals_list(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                    "created_at": a.created_at, "expires_at": a.expires_at,
                    "state": a.state}
             row.update(_approval_display_meta(a))
+            if row["capability"] in {
+                "qubit.pairing.approve", "qubit.pairing.clear_pending",
+                "qubit.pairing.create", "qubit.pairing.revoke",
+            }:
+                # The pairing journal keeps a proof of the form inputs.
+                row["confirm_in_form"] = True
             items.append(row)
     except Exception as exc:
         return _fail(exc)
