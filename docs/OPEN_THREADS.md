@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Agent Workspace controls (2026-12-11).** Chromium verified tab navigation, preview focus, dismissal during a pending read, and profile-scoped file, roster and run-status reads. Item 13 still needs qualification for dashboard actions outside the reconciled sample and recorded follow-up runs. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Approvals loading, retry and original-form confirmation (2026-12-10).** Desktop and mobile Chromium verified accurate queue states, retry after a failed read, exact named-profile Devices settlement and the Pairing form requirement. Item 13 remains open for other dashboard actions. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Devices identity and cancelled approvals (2026-12-10).** Identity response order, error recovery, keyboard cancellation and named-profile rejection have desktop and mobile Chromium evidence. The physical device check remains part of item 18. Item 13 continues beyond its original 96-control sample. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
