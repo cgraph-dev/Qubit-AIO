@@ -49,7 +49,18 @@ def _assert_one_skip(module, audit, control):
 
 def test_profile_mutations_are_skipped_by_default():
     module = _load_audit()
-    _assert_one_skip(module, module.audit_profiles, "profiles_create_delete")
+    module.ALLOW_LIVE_MUTATIONS = False
+    harness = _FakeHarness()
+    module.audit_profiles(harness)
+    assert harness.gotos == ["/profiles"]
+    checks = {control: (fn, opts) for _, control, _, fn, opts in harness.rows}
+    skip, _ = checks.pop("profiles_create_delete")
+    assert skip()["disposition"] == "E2E_SKIP"
+    assert set(checks) == {
+        "profiles_build_navigate", "profiles_actions_menu",
+        "profiles_soul_editor", "profiles_desc_editor",
+    }
+    assert all(opts["client_only"] for _, opts in checks.values())
 
 
 def test_webhook_mutations_are_skipped_by_default():
