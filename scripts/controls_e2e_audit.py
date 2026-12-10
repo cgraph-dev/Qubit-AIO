@@ -1148,9 +1148,32 @@ def audit_models(h: Harness) -> None:
         if not target.count():
             return {"disposition": "E2E_SKIP", "state": "no active model profile",
                     "detail": "the audit requires an already active profile to reapply it"}
-        target.click()
-        h.page.wait_for_timeout(1800)
-        return {"state": "active model profile re-applied (net-zero)",
+        def terminal_profiles():
+            response = h.browser_fetch("GET", "/api/terminal/profiles")
+            if response["status"] != 200 or not isinstance(response["body"], list):
+                raise RuntimeError("could not read the terminal profile registry")
+            return response["body"]
+
+        before = terminal_profiles()
+        active = [row["id"] for row in before if row["default"]]
+        if len(active) != 1:
+            raise RuntimeError("expected one active terminal model profile")
+        selected = active[0]
+        expect(target).to_have_accessible_name(f"Use {selected} as the active model profile")
+        with h.page.expect_response(
+            lambda response: response.request.method == "PUT"
+            and urllib.parse.urlparse(response.url).path == "/agent/api/terminal/profile"
+            and response.status != 409
+        ) as applied:
+            target.click()
+        result = applied.value.json()
+        if not applied.value.ok or not result.get("ok") or result.get("profile_id") != selected:
+            raise RuntimeError("did not reapply the active terminal model profile")
+        h.goto(P)
+        expect(target).to_have_accessible_name(f"Use {selected} as the active model profile")
+        if terminal_profiles() != before:
+            raise RuntimeError("reapplying the active profile changed the terminal profile registry")
+        return {"state": "active terminal model profile matched separate registry reads after reload",
                 "reload_persist": True}
 
     h.run(P, "models_profile_use_as",
