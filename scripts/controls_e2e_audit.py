@@ -774,15 +774,23 @@ def audit_skills(h: Harness) -> None:
 def audit_plugins(h: Harness) -> None:
     P = "/plugins"
     h.goto(P)
+    catalog = h.page.get_by_test_id("plugin-catalog-section")
 
     def catalog_search():
         inp = h.input_with_placeholder(re.compile("Search the catalog", re.I))
-        inp.fill("kanban")
-        h.page.wait_for_timeout(1200)
-        return {"dom_changed": True, "state": "catalog filtered by query"}
-
-    h.run(P, "plugins_catalog_search",
-          "type 'kanban' into the catalog search", catalog_search)
+        with h.page.expect_response(lambda response: (
+            response.request.method == "GET"
+            and urllib.parse.urlparse(response.url).path.endswith("/api/dashboard/plugins/catalog")
+            and urllib.parse.parse_qs(urllib.parse.urlparse(response.url).query).get("q") == ["kanban"]
+        )) as response:
+            inp.fill("kanban")
+        assert response.value.ok, response.value.status
+        entries = response.value.json()["entries"]
+        if entries:
+            catalog.locator('[data-qm-zip-asset="plugin-card"]').first.wait_for()
+        else:
+            catalog.get_by_text("No catalog entries match your search.", exact=True).wait_for()
+        return {"dom_changed": True, "state": f"catalog search returned {len(entries)} entries"}
 
     def source_filter():
         trigger = h.select_trigger("Catalog source")
@@ -793,20 +801,38 @@ def audit_plugins(h: Harness) -> None:
             == ["bundled"]
         )) as filtered:
             h.select_choice(trigger, "bundled")
-        h.select_choice(trigger, original)
-        return {"dom_changed": False, "state": f"bundled catalog HTTP {filtered.value.status}, facet reset"}
+        assert filtered.value.ok, filtered.value.status
+        with h.page.expect_response(lambda response: (
+            urllib.parse.urlparse(response.url).path.endswith("/api/dashboard/plugins/catalog")
+            and "source" not in urllib.parse.parse_qs(urllib.parse.urlparse(response.url).query)
+        )) as reset:
+            h.select_choice(trigger, original)
+        assert reset.value.ok, reset.value.status
+        return {"dom_changed": False, "state": "bundled catalog and facet reset both returned HTTP 200"}
 
     h.run(P, "plugins_catalog_source_filter",
           "select the 'bundled' catalog source", source_filter)
 
+    h.run(P, "plugins_catalog_search",
+          "type 'kanban' into the catalog search", catalog_search)
+
     def catalog_details():
-        loc = h.btn(r"Details")
-        if loc.count() == 0:
+        card = catalog.locator('[data-qm-zip-asset="plugin-card"]').first
+        if card.count() == 0:
             return {"disposition": "E2E_SKIP", "state": "no catalog row",
                     "detail": "no catalog entry rendered"}
-        loc.first.click()
-        h.page.wait_for_timeout(1000)
-        return {"dom_changed": True, "state": "catalog detail expanded"}
+        with h.page.expect_response(lambda response: (
+            response.request.method == "GET" and "/api/dashboard/plugins/catalog/"
+            in urllib.parse.urlparse(response.url).path
+        )) as response:
+            h.btn(r"^Details$", card).click()
+        assert response.value.ok, response.value.status
+        validation = response.value.json()["plugin"]["validation"]
+        result = "ok" if validation["ok"] else "failed"
+        card.get_by_text(f"Manifest validation: {result}", exact=True).wait_for()
+        h.btn(r"^Hide details$", card).click()
+        card.get_by_text(f"Manifest validation: {result}", exact=True).wait_for(state="hidden")
+        return {"dom_changed": True, "state": f"catalog manifest validation {result} shown and dismissed"}
 
     h.run(P, "plugins_catalog_details",
           "expand Details on the first catalog row", catalog_details)
