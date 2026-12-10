@@ -1,4 +1,47 @@
 {
+  "dashboard_sakuga_input_accessibility_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "baseline_source": "f17c1a64e396516eee68349a98bb73ebaa038c28",
+    "fix": "5ea94f168a18edca1fbec159f0a738cd239a2311",
+    "defect": "The input wrapper assigned a textbox or searchbox role to its host while the inner native input supplied the same accessible role.",
+    "scope": "Production Vite bundle served from an isolated WebUI on loopback. Used Chromium, a disposable Qubit home, synthetic custom keys, and separate authenticated HTTP and file reads.",
+    "browser": [
+      {
+        "width_css_px": 1440,
+        "single_keys_textbox": true,
+        "single_logs_textbox": true,
+        "native_focus": true,
+        "invalid_name_blocked": true,
+        "enter_staged_draft": true,
+        "value_field_masked": true,
+        "cancel_put_requests": 0,
+        "confirmed_save_http": 200,
+        "masked_http_and_exact_disk_readback": true,
+        "saved_key_visible_after_reload": true,
+        "search_query_applied_and_cleared": true,
+        "uncaught_page_errors": 0
+      },
+      {
+        "width_css_px": 390,
+        "single_keys_textbox": true,
+        "single_logs_textbox": true,
+        "native_focus": true,
+        "invalid_name_blocked": true,
+        "enter_staged_draft": true,
+        "value_field_masked": true,
+        "cancel_put_requests": 0,
+        "confirmed_save_http": 200,
+        "masked_http_and_exact_disk_readback": true,
+        "saved_key_visible_after_reload": true,
+        "search_query_applied_and_cleared": true,
+        "uncaught_page_errors": 0
+      }
+    ],
+    "frontend_tests_passed": 45,
+    "typecheck": "Ran tsc -p tsconfig.app.json --noEmit in frontend/qubit-web",
+    "completed_checklist_rows": 24
+  },
   "dashboard_sakuga_button_accessibility_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
