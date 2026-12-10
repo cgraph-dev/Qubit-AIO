@@ -1,4 +1,79 @@
 {
+  "dashboard_terminal_model_profile_reapply_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "dashboard_source": "5f69a6b84",
+    "audit_fix": "9f5d3c16bc1300a07cc61cf9c6f67836114ce7bb",
+    "scope": "Production bundle from the preceding Models fix served by disposable VoiceBridge. Chromium switched between synthetic terminal profiles using keyboard and touch, then the general audit reapplied the already active fixture. Provider inference was outside scope.",
+    "switches": [
+      {
+        "width_css_px": 1440,
+        "target": "audit-model-b",
+        "stage_http": 409,
+        "settled_http": 200,
+        "approval_replayed_with_exact_target_and_id": true,
+        "independent_registry_and_yaml_agree": true,
+        "selected_after_reload": true
+      },
+      {
+        "width_css_px": 390,
+        "target": "audit-model-a",
+        "stage_http": 409,
+        "settled_http": 200,
+        "approval_replayed_with_exact_target_and_id": true,
+        "independent_registry_and_yaml_agree": true,
+        "selected_after_reload": true
+      }
+    ],
+    "audit": [
+      {
+        "control": "models_period_7d",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "models_period_90d",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "models_period_30d",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "models_change_main_picker",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "models_configure_aux",
+        "disposition": "E2E_PASS",
+        "detail": "client-side control; DOM state changed (no network)"
+      },
+      {
+        "control": "models_aux_reset_cancel",
+        "disposition": "E2E_PASS",
+        "detail": "client-side control; DOM state changed (no network)"
+      },
+      {
+        "control": "models_use_as_menu",
+        "disposition": "E2E_PASS",
+        "detail": "client-side control; DOM state changed (no network)"
+      },
+      {
+        "control": "models_profile_use_as",
+        "disposition": "E2E_PASS",
+        "detail": "staged typed gate then confirmed (settled)"
+      }
+    ],
+    "independent_readback": "Approval replay used the exact profile ID and confirmation ID. Authenticated terminal profile reads and voice.yaml matched the selected profile after each switch. Reapplying the active profile and reloading preserved the registry and parsed configuration.",
+    "checks": {
+      "python_passed": 49,
+      "live_deselected": 1
+    },
+    "completed_checklist_rows": 24
+  },
   "dashboard_models_analytics_period_order_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
