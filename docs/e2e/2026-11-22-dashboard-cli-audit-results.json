@@ -1,4 +1,78 @@
 {
+  "dashboard_models_analytics_period_order_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "baseline_source": "ae446f3b2",
+    "product_fix": "5f69a6b84",
+    "audit_fix": "86099a018d6fa2cd5e2ac3d16821b4b8616d77ed",
+    "defect": "A late seven-day success replaced the visible ninety-day total after the newer response had settled.",
+    "scope": "Production Vite bundle served by disposable VoiceBridge. Chromium held the seven-day analytics response, showed the ninety-day total and then delivered the earlier success or HTTP 503. Period race totals were controlled by the test. The separate audit used the real API and a synthetic stored model session.",
+    "browser_races": [
+      {
+        "width_css_px": 1440,
+        "late_success_ignored": true,
+        "late_error_ignored": true,
+        "return_to_30_days": true
+      },
+      {
+        "width_css_px": 390,
+        "late_success_ignored": true,
+        "late_error_ignored": true,
+        "return_to_30_days": true
+      }
+    ],
+    "audit": [
+      {
+        "control": "models_period_7d",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "models_period_90d",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "models_period_30d",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "models_change_main_picker",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "models_configure_aux",
+        "disposition": "E2E_PASS",
+        "detail": "client-side control; DOM state changed (no network)"
+      },
+      {
+        "control": "models_aux_reset_cancel",
+        "disposition": "E2E_PASS",
+        "detail": "client-side control; DOM state changed (no network)"
+      },
+      {
+        "control": "models_use_as_menu",
+        "disposition": "E2E_PASS",
+        "detail": "client-side control; DOM state changed (no network)"
+      },
+      {
+        "control": "models_profile_use_as",
+        "disposition": "E2E_SKIP",
+        "detail": "the audit requires an already active profile to reapply it"
+      }
+    ],
+    "checks": {
+      "frontend_passed": 75,
+      "python_passed": 19,
+      "python_live_deselected": 1,
+      "typescript_passed": true,
+      "production_vite_passed": true
+    },
+    "limits": "Reapplying an active terminal model profile was skipped because the fixture had no active selection.",
+    "completed_checklist_rows": 24
+  },
   "dashboard_profiles_keyboard_lifecycle_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
