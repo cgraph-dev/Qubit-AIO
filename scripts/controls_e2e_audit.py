@@ -1322,14 +1322,16 @@ def audit_profiles(h: Harness) -> None:
 
 
 def audit_config(h: Harness) -> None:
+    from playwright.sync_api import expect
+
     P = "/config"
     h.goto(P)
 
     def category_tab():
-        h.click(r"^Agent 113$") if h.btn(r"^Agent 113$").count() else \
-            h.click(r"^Agent")
-        h.page.wait_for_timeout(600)
-        return {"dom_changed": True, "state": "Agent category tab selected"}
+        agent = h.btn(r"^Agent \d+$")
+        agent.click()
+        expect(agent).to_have_attribute("aria-current", "true")
+        return {"dom_changed": True, "state": "Agent category selected"}
 
     h.run(P, "config_category_tab", "click the Agent category tab", category_tab,
           client_only=True)
@@ -1337,134 +1339,95 @@ def audit_config(h: Harness) -> None:
     h.goto(P)
 
     def search():
-        inp = h.input_with_placeholder("Search...")
-        inp.fill("cache")
-        h.page.wait_for_timeout(600)
-        return {"dom_changed": True, "state": "config fields filtered by search"}
+        h.input_with_placeholder("Search...").fill("timezone")
+        h.page.get_by_role("heading", name="Search Results").wait_for(state="visible")
+        h.select_trigger("Timezone").wait_for(state="visible")
+        return {"dom_changed": True, "state": "config search displayed the timezone field"}
 
-    h.run(P, "config_search", "type 'cache' into the config search", search,
-          client_only=True)
+    h.run(P, "config_search", "search for the timezone field", search, client_only=True)
 
     h.goto(P)
 
-    def save_roundtrip():
-        h.click(r"^SAVE$")
-        # An UNCHANGED whole-tree Save is expected to reach the server and settle
-        # as the typed CONFIG_NO_FIELDS gate: every leaf already matches what GET
-        # served, so there is nothing to write. ConfigPage treats that as success
-        # ("Settings already up to date.") and deliberately does NOT stage a
-        # confirm -- so no dialog is the correct outcome, not a stalled write.
-        #
-        # This probe therefore reports the outcome it can actually observe: the
-        # save was submitted and the server still holds a readable config. It
-        # previously waited for a confirm dialog and returned
-        # "settings save submitted (no confirm staged)", which the caller scored
-        # as E2E_FAIL 'client error 403 CONFIG_NO_FIELDS' -- a false failure
-        # against correct behaviour.
-        for _ in range(12):
-            h.page.wait_for_timeout(500)
-            if h.confirm_present():
-                break
-        if h.confirm_present():
-            h.click_confirm()
-            h.page.wait_for_timeout(3000)
-        else:
-            h.page.wait_for_timeout(1000)
-        after = h.browser_fetch("GET", "/api/config")
-        served = after.get("status") == 200
-        # "already up to date" is a PASS for an unchanged save. disposition is the
-        # key h.run() actually reads (extra["disposition"]); a missing confirm
-        # dialog only fails when the config is no longer readable afterwards.
-        out = {"state": "settings save submitted (unchanged tree: nothing to apply)",
-               "reload_persist": served}
-        if served:
-            out["disposition"] = "E2E_PASS"
-            out["detail"] = ("unchanged Save settled on the typed CONFIG_NO_FIELDS "
-                             "gate; UI reports 'already up to date'; config still served")
-        return out
+    def read_draft():
+        response = h.browser_fetch("GET", "/api/config?draft=1")
+        if response["status"] != 200 or not isinstance(response["body"], dict):
+            raise RuntimeError("config draft read failed")
+        draft = response["body"].get("config")
+        if not isinstance(draft, dict):
+            raise RuntimeError("config draft omitted its settings")
+        return draft
 
-    h.run(P, "config_save_confirm",
-          "click SAVE then confirm in the in-app dialog (unchanged config)",
-          save_roundtrip, confirmed=True)
+    def save_roundtrip():
+        before = read_draft()
+        mark = h.mark()
+        h.btn(r"^Save$").click()
+        h.page.get_by_text("Settings already up to date.", exact=True).wait_for(state="visible")
+        if h.confirm_present() or any(
+            row["method"] == "PUT" and row["path"] == "/agent/api/config"
+            for row in h.since(mark)
+        ):
+            raise RuntimeError("unchanged Save attempted to write config")
+        if read_draft() != before:
+            raise RuntimeError("unchanged Save altered the profile config")
+        return {"dom_changed": True,
+                "state": "unchanged Save showed up-to-date feedback and wrote nothing"}
+
+    h.run(P, "config_save_confirm", "save unchanged config and verify there is no write",
+          save_roundtrip, client_only=True)
 
     def reset_cancel():
-        reset = h.page.locator('button[aria-label^="Reset"][aria-label*="default"]')
-        if reset.count() == 0:
-            return {"disposition": "E2E_SKIP", "state": "no reset control",
-                    "detail": "reset-to-defaults control not found"}
-        h.click_loc(reset)
-        h.page.wait_for_timeout(600)
-        if not h.confirm_present():
-            h.close_overlays()
-            return {"disposition": "E2E_SKIP", "state": "no reset confirmation",
-                    "detail": "reset confirmation did not appear"}
-        cancel = h.btn(r"^Cancel$")
-        if cancel.count():
-            h.click_loc(cancel)
-        h.page.wait_for_timeout(300)
+        h.btn(r"^Reset .+ to defaults$").click()
+        dialog = h.page.get_by_role("dialog", name=re.compile(r"^Reset all .+ settings", re.I))
+        dialog.wait_for(state="visible")
+        h.page.keyboard.press("Escape")
+        dialog.wait_for(state="hidden")
         return {"dom_changed": True,
-                "state": "reset-to-defaults confirmation opened and cancelled (no write)"}
+                "state": "scoped reset confirmation opened and closed with Escape"}
 
     h.run(P, "config_reset_cancel",
-          "open the reset-to-defaults confirmation, then cancel", reset_cancel,
+          "open the scoped reset confirmation, then cancel with Escape", reset_cancel,
           client_only=True)
 
     def export():
-        loc = h.page.locator('button[aria-label*="xport" i]')
-        if loc.count() == 0:
-            return {"disposition": "E2E_SKIP", "state": "no export control",
-                    "detail": "export control not found"}
+        h.goto(P)
+        expected = read_draft()
         with h.page.expect_download(timeout=10000) as dl:
-            loc.first.click()
+            h.btn(r"^Export config as JSON$").click()
         download = dl.value
-        path = "/tmp/opencode/" + (download.suggested_filename or "qubit-config.json")
-        download.save_as(path)
-        return {"dom_changed": True, "state": f"config exported as {download.suggested_filename}"}
+        exported = json.loads(download.path().read_text(encoding="utf-8"))
+        if exported != expected:
+            raise RuntimeError("downloaded config differs from the profile draft read")
+        return {"dom_changed": True,
+                "state": f"{download.suggested_filename} matched the current config draft"}
 
-    h.run(P, "config_export", "click the Export control (downloads JSON)",
+    h.run(P, "config_export", "download config JSON and compare it with a separate read",
           export, client_only=True)
 
     def timezone():
-        idx = h.page.evaluate(
-            """() => [...document.querySelectorAll('button')]
-                .findIndex(e => /Europe\\//.test((e.innerText||'').trim()))""")
-        if idx < 0:
-            return {"disposition": "E2E_SKIP", "state": "no timezone control",
-                    "detail": "timezone listbox not rendered"}
-        tz = h.page.locator("button").nth(idx)
-        current = (tz.inner_text() or "").strip()
+        h.input_with_placeholder("Search...").fill("timezone")
+        tz = h.select_trigger("Timezone")
+        tz.wait_for(state="visible")
+        previous = (tz.text_content() or "").strip()
+        zone = "America/New_York" if "Europe/Bucharest" in previous else "Europe/Bucharest"
         tz.click()
-        h.page.wait_for_timeout(900)
-        opts = h.page.get_by_role("option")
-        if opts.count() == 0:
-            h.page.keyboard.press("Escape")
-            return {"disposition": "E2E_SKIP",
-                    "state": "timezone listbox did not open",
-                    "detail": "no option rendered"}
-        # re-select the current value: exercises the control and its write path
-        # while remaining net-zero on the stored config.
-        target = opts.filter(has_text=re.compile(
-            "^" + re.escape(current) + "$"))
-        if target.count() == 0:
-            h.page.keyboard.press("Escape")
-            return {"dom_changed": True,
-                    "state": f"timezone listbox opened ({opts.count()} options); "
-                             "current value not re-selected"}
-        target.first.click()
-        h.page.wait_for_timeout(1200)
-        if h.confirm_present():
-            cancel = h.btn(r"^Cancel$")
-            if cancel.count():
-                h.click_loc(cancel)
-            else:
-                h.close_overlays()
+        panel_id = tz.get_attribute("aria-controls")
+        if not panel_id:
+            raise RuntimeError("timezone control did not expose its options panel")
+        panel = h.page.locator(f'[id="{panel_id}"]')
+        panel.get_by_role("textbox", name="Filter Timezone", exact=True).fill(zone)
+        panel.get_by_role("radio", name=zone, exact=True).or_(
+            panel.get_by_role("option", name=zone, exact=True)
+        ).press("Space")
+        panel.wait_for(state="hidden")
+        expect(tz).to_contain_text(zone)
+        h.goto(P)
+        h.input_with_placeholder("Search...").fill("timezone")
+        expect(tz).to_have_text(previous)
         return {"dom_changed": True,
-                "state": f"timezone re-selected to current value {current} "
-                         "(net-zero)",
-                "reload_persist": True}
+                "state": f"{zone} appeared in the draft and reload restored the saved value"}
 
     h.run(P, "config_timezone",
-          "open the timezone listbox and re-select the current value",
+          "select a timezone in the form, then reload without saving",
           timezone, client_only=True)
 
 
