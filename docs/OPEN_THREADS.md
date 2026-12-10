@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**MCP dashboard controls (2026-12-10).** Discovery, approval settlement, enable and disable, delete cancellation and catalog disclosure have browser evidence from a disposable loopback fixture. Continue the other item 13 controls. Remote MCP authentication remains open under item 25. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Sessions source filter, import and restore (2026-12-10).** The source and file-picker selectors now pass. The archived restore, successful imports and duplicate-ID behavior have separate browser and SQLite evidence from disposable records. Continue the other item 13 control families. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Sessions export, rename and pagination (2026-12-10).** Downloaded transcript JSON, cancelled rename, and the next and previous page controls now have stronger audit assertions. The 25-session fixture has desktop and mobile read-back evidence. Continue the other item 13 control families. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
