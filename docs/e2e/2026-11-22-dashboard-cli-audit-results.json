@@ -1,4 +1,80 @@
 {
+  "dashboard_profiles_keyboard_lifecycle_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "baseline_source": "f65a4d0b5",
+    "product_fix": "c5973a95a",
+    "audit_fix": "bb3a187f9",
+    "defect": "The shared menu focus code selected only light-DOM role attributes after Sakuga moved the menu item role onto the native shadow button.",
+    "scope": "Production Vite bundle built with the menu fix and served by disposable VoiceBridge. Chromium verified initial focus, Home, End, Escape and focus return. The two editor checks typed drafts and verified no profile PUT. The opt-in fixture created and deleted its own blank profile.",
+    "browser": [
+      {
+        "width_css_px": 1440,
+        "controls": {
+          "profiles_build_navigate": {
+            "disposition": "E2E_PASS",
+            "detail": "real backend request"
+          },
+          "profiles_create_delete": {
+            "disposition": "E2E_PASS",
+            "detail": "staged typed gate then confirmed (settled)"
+          },
+          "profiles_actions_menu": {
+            "disposition": "E2E_PASS",
+            "detail": "client-side control; DOM state changed (no network)"
+          },
+          "profiles_soul_editor": {
+            "disposition": "E2E_PASS",
+            "detail": "real backend request"
+          },
+          "profiles_desc_editor": {
+            "disposition": "E2E_PASS",
+            "detail": "client-side control; DOM state changed (no network)"
+          }
+        },
+        "registry_preserved": true,
+        "soul_files_preserved": true,
+        "soul_files_compared": 1
+      },
+      {
+        "width_css_px": 390,
+        "controls": {
+          "profiles_build_navigate": {
+            "disposition": "E2E_PASS",
+            "detail": "real backend request"
+          },
+          "profiles_create_delete": {
+            "disposition": "E2E_PASS",
+            "detail": "staged typed gate then confirmed (settled)"
+          },
+          "profiles_actions_menu": {
+            "disposition": "E2E_PASS",
+            "detail": "client-side control; DOM state changed (no network)"
+          },
+          "profiles_soul_editor": {
+            "disposition": "E2E_PASS",
+            "detail": "real backend request"
+          },
+          "profiles_desc_editor": {
+            "disposition": "E2E_PASS",
+            "detail": "client-side control; DOM state changed (no network)"
+          }
+        },
+        "registry_preserved": true,
+        "soul_files_preserved": true,
+        "soul_files_compared": 1
+      }
+    ],
+    "read_back": "The authenticated profile registry returned to its original contents after each viewport and the seeded SOUL matched HTTP and disk. The default audit ran four controls while skipping creation and deletion.",
+    "checks": {
+      "frontend_passed": 20,
+      "python_passed": 30,
+      "python_live_deselected": 1,
+      "typescript_passed": true,
+      "production_vite_passed": true
+    },
+    "completed_checklist_rows": 24
+  },
   "dashboard_mcp_loopback_controls_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
