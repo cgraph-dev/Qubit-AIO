@@ -1,4 +1,48 @@
 {
+  "dashboard_agent_workspace_keyboard_and_actions_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "0d293beec1c47d91878d92c0254cbcaa31e83799",
+    "scope": "Production builds on an isolated loopback dashboard with default and named workspaces, seeded run receipts, and real profile-scoped file, list, and run-status endpoints.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "focus_on_preview_open": false,
+        "escape_closed_preview": false,
+        "arrow_selected_run": false
+      },
+      {
+        "width_css_px": 390,
+        "focus_on_preview_open": false,
+        "escape_closed_preview": false,
+        "arrow_selected_run": false
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "focus_on_preview_open": true,
+        "escape_closed_preview": true,
+        "arrow_selected_run": true
+      },
+      {
+        "width_css_px": 390,
+        "focus_on_preview_open": true,
+        "escape_closed_preview": true,
+        "arrow_selected_run": true
+      }
+    ],
+    "keyboard": "Both viewport sizes passed arrow, Home and End selection, roving tab order, native tab-to-panel relationships, and named-profile query preservation. Closing a preview by Escape or the Close button restored focus, including while a request was outstanding or after switching panels. The cancelled response did not reopen the preview.",
+    "read_back": "Independent HTTP reads returned different content for shared.txt across profiles and the named run's ok state matched the dashboard. Refresh displayed a new real file that an independent list read observed in the named workspace.",
+    "checks": {
+      "frontend_passed": 9,
+      "backend_passed": 1,
+      "typecheck": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "row_status": "open"
+  },
   "dashboard_approvals_loading_retry_and_form_requirement_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
