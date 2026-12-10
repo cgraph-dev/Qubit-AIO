@@ -1,4 +1,375 @@
 {
+  "dashboard_pairing_disposable_roster_audit_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "dashboard_source": "f7a498ed9",
+    "audit_commit": "a2c8b4f94789b3728181be8f6b61f06862656f7c",
+    "scope": "Two disposable profiles, a production dashboard bundle and genuine authenticated loopback handlers. The existing build remounted the Pairing page correctly on a profile switch. The stock audit reads the roster and gates mutations on designation of a disposable fixture.",
+    "existing_build_switch": [
+      {
+        "width_css_px": 1440,
+        "work_visible_after_switch": false,
+        "sibling_visible_after_switch": true
+      },
+      {
+        "width_css_px": 390,
+        "work_visible_after_switch": false,
+        "sibling_visible_after_switch": true
+      }
+    ],
+    "browser": [
+      {
+        "width_css_px": 1440,
+        "work_visible_after_switch": false,
+        "sibling_visible_after_switch": true,
+        "sibling_unchanged": true,
+        "controls": [
+          {
+            "control": "pairing_list",
+            "disposition": "E2E_PASS",
+            "state": "both pairing counts match the scoped roster",
+            "requests": [
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              }
+            ]
+          },
+          {
+            "control": "pairing_approve_stage_deny",
+            "disposition": "E2E_PASS",
+            "state": "only the designated pairing request was approved",
+            "requests": [
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "path": "/agent/api/pairing/approve",
+                "status": 409
+              },
+              {
+                "method": "POST",
+                "path": "/agent/api/pairing/approve",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              }
+            ]
+          },
+          {
+            "control": "pairing_clear_pending_skip",
+            "disposition": "E2E_PASS",
+            "state": "cancel preserved the queue and confirmation cleared only the designated requests",
+            "requests": [
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "path": "/agent/api/pairing/clear-pending",
+                "status": 409
+              },
+              {
+                "method": "POST",
+                "path": "/agent/api/pairing/clear-pending",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              }
+            ]
+          },
+          {
+            "control": "pairing_revoke_skip",
+            "disposition": "E2E_PASS",
+            "state": "revoked the designated fixture and preserved other approved users",
+            "requests": [
+              {
+                "method": "POST",
+                "path": "/agent/api/pairing/revoke",
+                "status": 409
+              },
+              {
+                "method": "POST",
+                "path": "/agent/api/pairing/revoke",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "width_css_px": 390,
+        "work_visible_after_switch": false,
+        "sibling_visible_after_switch": true,
+        "sibling_unchanged": true,
+        "controls": [
+          {
+            "control": "pairing_list",
+            "disposition": "E2E_PASS",
+            "state": "both pairing counts match the scoped roster",
+            "requests": [
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              }
+            ]
+          },
+          {
+            "control": "pairing_approve_stage_deny",
+            "disposition": "E2E_PASS",
+            "state": "only the designated pairing request was approved",
+            "requests": [
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "path": "/agent/api/pairing/approve",
+                "status": 409
+              },
+              {
+                "method": "POST",
+                "path": "/agent/api/pairing/approve",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              }
+            ]
+          },
+          {
+            "control": "pairing_clear_pending_skip",
+            "disposition": "E2E_PASS",
+            "state": "cancel preserved the queue and confirmation cleared only the designated requests",
+            "requests": [
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              },
+              {
+                "method": "POST",
+                "path": "/agent/api/pairing/clear-pending",
+                "status": 409
+              },
+              {
+                "method": "POST",
+                "path": "/agent/api/pairing/clear-pending",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              }
+            ]
+          },
+          {
+            "control": "pairing_revoke_skip",
+            "disposition": "E2E_PASS",
+            "state": "revoked the designated fixture and preserved other approved users",
+            "requests": [
+              {
+                "method": "POST",
+                "path": "/agent/api/pairing/revoke",
+                "status": 409
+              },
+              {
+                "method": "POST",
+                "path": "/agent/api/pairing/revoke",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/pairing",
+                "status": 200
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "read_back": "Independent API reads confirmed the pending and approved roster, exact confirmation replays, and preservation of the sibling roster and existing approved users.",
+    "tests": {
+      "passed": 44,
+      "deselected": 1
+    },
+    "row_status": "open"
+  },
+  "dashboard_sampled_controls_reconciliation_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "scope": "The 96 controls of the original 14-page browser audit. Includes historical passes, targeted later checks and intentional policy outcomes that were verified. This is a conservative evidence count across revisions.",
+    "method": "Use one count per page to avoid adding overlapping runs. Use the original pass count where no stronger complete sample is recorded. Keys adds only the two specifically failed controls from the original audit that later passed. Files includes one verified path policy refusal. The Session Restore skip was covered in the isolated restore fixture.",
+    "sampled_controls": 96,
+    "documented_minimum": 85,
+    "unreconciled_maximum": 11,
+    "full_item_percentage": null,
+    "by_page": {
+      "/skills": {
+        "sampled_controls": 9,
+        "documented_minimum": 6,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07"
+        ]
+      },
+      "/plugins": {
+        "sampled_controls": 9,
+        "documented_minimum": 9,
+        "evidence": [
+          "dashboard_plugins_catalog_order_and_controls_2026_12_10"
+        ]
+      },
+      "/mcp": {
+        "sampled_controls": 6,
+        "documented_minimum": 6,
+        "evidence": [
+          "dashboard_mcp_loopback_controls_2026_12_10"
+        ]
+      },
+      "/models": {
+        "sampled_controls": 8,
+        "documented_minimum": 8,
+        "evidence": [
+          "dashboard_terminal_model_profile_reapply_2026_12_10"
+        ]
+      },
+      "/profiles": {
+        "sampled_controls": 5,
+        "documented_minimum": 5,
+        "evidence": [
+          "dashboard_profiles_keyboard_lifecycle_2026_12_10"
+        ]
+      },
+      "/config": {
+        "sampled_controls": 6,
+        "documented_minimum": 6,
+        "evidence": [
+          "dashboard_config_control_skips_2026_12_10"
+        ]
+      },
+      "/env": {
+        "sampled_controls": 6,
+        "documented_minimum": 5,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07",
+          "dashboard_sakuga_input_accessibility_2026_12_10"
+        ]
+      },
+      "/sessions": {
+        "sampled_controls": 13,
+        "documented_minimum": 13,
+        "evidence": [
+          "dashboard_sessions_source_import_restore_2026_12_10"
+        ]
+      },
+      "/files": {
+        "sampled_controls": 4,
+        "documented_minimum": 4,
+        "evidence": [
+          "dashboard_files_controls_registered_project_2026_12_10"
+        ]
+      },
+      "/logs": {
+        "sampled_controls": 8,
+        "documented_minimum": 4,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07"
+        ]
+      },
+      "/channels": {
+        "sampled_controls": 5,
+        "documented_minimum": 4,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07"
+        ]
+      },
+      "/webhooks": {
+        "sampled_controls": 3,
+        "documented_minimum": 2,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07"
+        ]
+      },
+      "/pairing": {
+        "sampled_controls": 4,
+        "documented_minimum": 4,
+        "evidence": [
+          "dashboard_pairing_disposable_roster_audit_2026_12_10"
+        ]
+      },
+      "/system": {
+        "sampled_controls": 10,
+        "documented_minimum": 9,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07"
+        ]
+      }
+    },
+    "row_status": "open"
+  },
   "dashboard_system_power_status_and_gateway_cancel_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
