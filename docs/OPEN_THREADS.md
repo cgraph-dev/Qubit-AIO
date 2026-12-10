@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Skills search, category and Hub preview (2026-12-10).** Reconciled the three Skills sample gaps with desktop and mobile Chromium. The remaining sample gaps are in Channels, Webhooks and System. Item 13 also covers actions outside the sample. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Logs controls (2026-12-10).** All eight sampled controls have Chromium evidence on the disposable dashboard. The existing Keys Clear test also covers the last Keys skip, bringing the evidence count to at least 90 of 96 sampled controls. The remaining conservative sample gaps are in Skills, Channels, Webhooks and System. Item 13 also covers actions outside the sample. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Pairing and dashboard audit coverage (2026-12-10).** All four Pairing sample controls have browser evidence from disposable named profiles. The original 96-control sample now has evidence for at least 85 controls across recorded runs. The remainder of item 13 includes unreconciled sample controls and supported actions outside the harness. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
