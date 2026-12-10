@@ -1,4 +1,234 @@
 {
+  "dashboard_skills_filter_and_preview_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "audit_commit": "2bbf9aefe708851f3c92e1775da3f22a587c843d",
+    "scope": "Two installed Markdown fixture skills in separate categories, an isolated production dashboard, and genuine loopback Hub sources and preview routes. External browser requests were blocked.",
+    "browser": [
+      {
+        "width_css_px": 1440,
+        "controls": [
+          {
+            "control": "skills_search",
+            "disposition": "E2E_PASS",
+            "state_change": "matching, empty and cleared skill search verified",
+            "request": []
+          },
+          {
+            "control": "skills_category_filter",
+            "disposition": "E2E_PASS",
+            "state_change": "Security category selected and cleared",
+            "request": []
+          },
+          {
+            "control": "skills_browse_hub",
+            "disposition": "E2E_PASS",
+            "state_change": "hub listed 12 local featured skills",
+            "request": [
+              {
+                "method": "GET",
+                "path": "/agent/api/skills/hub/sources",
+                "status": 200,
+                "response": {
+                  "ok": true,
+                  "qubit_counterpart": "CLI `qubit skills list`"
+                }
+              }
+            ]
+          },
+          {
+            "control": "skills_hub_details",
+            "disposition": "E2E_PASS",
+            "state_change": "local skill preview matched the selected catalog entry",
+            "request": [
+              {
+                "method": "GET",
+                "path": "/agent/api/skills/hub/preview",
+                "status": 200,
+                "response": {
+                  "ok": true,
+                  "name": "qubit-approvals",
+                  "qubit_counterpart": "CLI `qubit skills show <id>`",
+                  "description": "Pending-confirmation banner on the shared journal (same records as CLI `qubit approvals`, voice yes/no, classic dashboard). Qubit-owned addition."
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "width_css_px": 390,
+        "controls": [
+          {
+            "control": "skills_search",
+            "disposition": "E2E_PASS",
+            "state_change": "matching, empty and cleared skill search verified",
+            "request": []
+          },
+          {
+            "control": "skills_category_filter",
+            "disposition": "E2E_PASS",
+            "state_change": "Security category selected and cleared",
+            "request": []
+          },
+          {
+            "control": "skills_browse_hub",
+            "disposition": "E2E_PASS",
+            "state_change": "hub listed 12 local featured skills",
+            "request": [
+              {
+                "method": "GET",
+                "path": "/agent/api/skills/hub/sources",
+                "status": 200,
+                "response": {
+                  "ok": true,
+                  "qubit_counterpart": "CLI `qubit skills list`"
+                }
+              }
+            ]
+          },
+          {
+            "control": "skills_hub_details",
+            "disposition": "E2E_PASS",
+            "state_change": "local skill preview matched the selected catalog entry",
+            "request": [
+              {
+                "method": "GET",
+                "path": "/agent/api/skills/hub/preview",
+                "status": 200,
+                "response": {
+                  "ok": true,
+                  "name": "qubit-approvals",
+                  "qubit_counterpart": "CLI `qubit skills show <id>`",
+                  "description": "Pending-confirmation banner on the shared journal (same records as CLI `qubit approvals`, voice yes/no, classic dashboard). Qubit-owned addition."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "tests": {
+      "python_passed": 44,
+      "python_deselected": 1
+    },
+    "row_status": "open"
+  },
+  "dashboard_sampled_controls_after_skills_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "scope": "The 96 controls of the original 14-page browser audit. Includes historical passes, targeted later checks and intentional policy outcomes that were verified. This is a conservative evidence count across revisions.",
+    "method": "Use one count per page to avoid adding overlapping runs. Use the original pass count where no stronger complete sample is recorded. Keys adds only the two specifically failed controls from the original audit that later passed. Files includes one verified path policy refusal. The Session Restore skip was covered in the isolated restore fixture. Logs has all eight sampled controls in a later browser run. The separate Keys Clear confirmation test covers the remaining Keys skip. Skills search and category repair the two historical failures and Hub Details covers the historical skip.",
+    "sampled_controls": 96,
+    "documented_minimum": 93,
+    "unreconciled_maximum": 3,
+    "full_item_percentage": null,
+    "by_page": {
+      "/skills": {
+        "sampled_controls": 9,
+        "documented_minimum": 9,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07",
+          "dashboard_skills_filter_and_preview_2026_12_10"
+        ]
+      },
+      "/plugins": {
+        "sampled_controls": 9,
+        "documented_minimum": 9,
+        "evidence": [
+          "dashboard_plugins_catalog_order_and_controls_2026_12_10"
+        ]
+      },
+      "/mcp": {
+        "sampled_controls": 6,
+        "documented_minimum": 6,
+        "evidence": [
+          "dashboard_mcp_loopback_controls_2026_12_10"
+        ]
+      },
+      "/models": {
+        "sampled_controls": 8,
+        "documented_minimum": 8,
+        "evidence": [
+          "dashboard_terminal_model_profile_reapply_2026_12_10"
+        ]
+      },
+      "/profiles": {
+        "sampled_controls": 5,
+        "documented_minimum": 5,
+        "evidence": [
+          "dashboard_profiles_keyboard_lifecycle_2026_12_10"
+        ]
+      },
+      "/config": {
+        "sampled_controls": 6,
+        "documented_minimum": 6,
+        "evidence": [
+          "dashboard_config_control_skips_2026_12_10"
+        ]
+      },
+      "/env": {
+        "sampled_controls": 6,
+        "documented_minimum": 6,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07",
+          "dashboard_sakuga_input_accessibility_2026_12_10",
+          "dashboard_keys_clear_readback_2026_12_10"
+        ]
+      },
+      "/sessions": {
+        "sampled_controls": 13,
+        "documented_minimum": 13,
+        "evidence": [
+          "dashboard_sessions_source_import_restore_2026_12_10"
+        ]
+      },
+      "/files": {
+        "sampled_controls": 4,
+        "documented_minimum": 4,
+        "evidence": [
+          "dashboard_files_controls_registered_project_2026_12_10"
+        ]
+      },
+      "/logs": {
+        "sampled_controls": 8,
+        "documented_minimum": 8,
+        "evidence": [
+          "dashboard_logs_control_fixture_2026_12_10"
+        ]
+      },
+      "/channels": {
+        "sampled_controls": 5,
+        "documented_minimum": 4,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07"
+        ]
+      },
+      "/webhooks": {
+        "sampled_controls": 3,
+        "documented_minimum": 2,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07"
+        ]
+      },
+      "/pairing": {
+        "sampled_controls": 4,
+        "documented_minimum": 4,
+        "evidence": [
+          "dashboard_pairing_disposable_roster_audit_2026_12_10"
+        ]
+      },
+      "/system": {
+        "sampled_controls": 10,
+        "documented_minimum": 9,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07"
+        ]
+      }
+    },
+    "row_status": "open",
+    "previous_reconciliation": "dashboard_sampled_controls_after_keys_reconciliation_2026_12_10"
+  },
   "dashboard_sampled_controls_after_keys_reconciliation_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
