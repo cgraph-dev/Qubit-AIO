@@ -2154,37 +2154,46 @@ def audit_channels(h: Harness) -> None:
                "reason": "Test button missing"})
 
     def enable_deny():
-        sw = h.page.locator('button[role="switch"]').first
-        if sw.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no platform switch",
-                    "detail": "no enable switch rendered"}
-        mark0 = h.mark()
-        sw.click()
-        h.page.wait_for_timeout(1200)
-        dlg = h.confirm_present()
-        if dlg:
-            cancel = h.btn(r"^Cancel$")
-            if cancel.count():
-                h.click_loc(cancel)
-            else:
-                h.close_overlays()
-        h.page.wait_for_timeout(400)
-        denied = h.deny_staged(mark0)
-        cids = h.staged_confirmation_ids(mark0)
-        ok = bool(denied) and all(
-            (d.get("status") or 500) < 400 for d in denied)
-        return {"disposition": "E2E_GATED",
-                "detail": "typed gate staged on enable; denied via "
-                          f"/api/ops/cancel (receipts={len(denied)}, "
-                          f"settled={ok}, staged_this_action={len(cids)})",
-                "state": "platform enable staged then denied (no write)",
-                "notes": "nothing executed; switch state unchanged",
-                "reload_persist": ok}
+        from playwright.sync_api import expect
 
-    h.run2(P, "channels_enable_stage_deny",
-           "click Enable, cancel, deny the staged gate (no write)",
-           enable_deny)
+        def telegram():
+            response = h.browser_fetch("GET", "/api/messaging/platforms")
+            assert response["status"] == 200
+            return next(row for row in response["body"]["platforms"] if row["id"] == "telegram")
+
+        before = telegram()
+        switch = h.page.get_by_role("switch", name=f"Enable {before['name']}", exact=True).last
+        path = "/api/messaging/platforms/telegram"
+        mark = h.mark()
+        with h.page.expect_response(lambda response: (
+            response.request.method == "PUT" and urllib.parse.urlparse(response.url).path.endswith(path)
+        )) as stage:
+            switch.click()
+        assert stage.value.status == 409, stage.value.status
+        staged = stage.value.json()
+        assert staged["code"] == "CONFIRM_REQUIRED"
+        assert staged["confirmation_id"]
+        assert stage.value.request.post_data_json == {"enabled": not before["enabled"]}
+        title = f"{'Disable' if before['enabled'] else 'Enable'} {before['name']}"
+        dialog = h.page.get_by_role("dialog", name=title, exact=True).or_(
+            h.page.get_by_role("alertdialog", name=title, exact=True))
+        with h.page.expect_response(lambda response: (
+            response.request.method == "POST"
+            and urllib.parse.urlparse(response.url).path.endswith("/api/ops/cancel")
+        )) as cancelled:
+            dialog.get_by_role("button", name="Cancel", exact=True).click()
+        assert cancelled.value.ok, cancelled.value.status
+        assert cancelled.value.request.post_data_json == {"confirmation_id": staged["confirmation_id"]}
+        expect(switch).to_have_attribute("aria-checked", str(before["enabled"]).lower())
+        assert telegram()["enabled"] == before["enabled"]
+        assert len([row for row in h.since(mark)
+                    if row["method"] == "PUT" and row["path"].endswith(path)]) == 1
+        return {"disposition": "E2E_GATED",
+                "detail": "Telegram confirmation cancelled by exact ID",
+                "state": "Telegram enabled state preserved without a second write"}
+
+    h.run(P, "channels_enable_stage_deny",
+          "open the Telegram enable or disable confirmation and cancel it", enable_deny)
 
     def restart_deny():
         before = h.browser_fetch("GET", "/api/gateway")
