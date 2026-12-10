@@ -155,8 +155,8 @@ export default function NodesPage() {
       } catch (err: unknown) {
         if (err instanceof ConfirmRequiredError) {
           if (opener instanceof HTMLElement) cancelledOpener.current = opener;
-          if (key === "enroll" || key.startsWith("remove:") || key.startsWith("rename:") ||
-              key.startsWith("dispatch:")) {
+          if (key === "enroll" || key.startsWith("revoke:") || key.startsWith("remove:") ||
+              key.startsWith("rename:") || key.startsWith("dispatch:")) {
             setNotice(`${label} cancelled.`);
             return;
           }

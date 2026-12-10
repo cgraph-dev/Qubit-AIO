@@ -124,6 +124,8 @@ export interface NodeDetail {
 export interface NodesListResponse {
   nodes: NodeRow[];
   authority?: string;
+  state?: string;
+  detail?: string;
 }
 
 export interface NodeMutationResponse {
@@ -141,8 +143,12 @@ export interface NodeMutationResponse {
 }
 
 /** List enrolled nodes (nodes.list). */
-export function listNodes(): Promise<NodesListResponse> {
-  return fetchJSON<NodesListResponse>("/api/qubit/nodes/list");
+export async function listNodes(): Promise<NodesListResponse> {
+  const response = await fetchJSON<NodesListResponse>("/api/qubit/nodes/list");
+  if (response.state === "DEGRADED") {
+    throw new Error(response.detail || "The node roster could not be read.");
+  }
+  return response;
 }
 
 /** Describe one node (nodes.describe). */
@@ -198,6 +204,7 @@ export function revokeNode(
         body: JSON.stringify({ node_id: nodeId }),
       }),
     confirm,
+    true,
   );
 }
 
