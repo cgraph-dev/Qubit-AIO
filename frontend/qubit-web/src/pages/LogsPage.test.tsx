@@ -239,6 +239,12 @@ describe("LogsPage detail view", () => {
 
     expect(container.textContent).toContain("Line 1");
     expect(container.textContent).toContain("chars");
+
+    await act(async () => {
+      row?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(container.querySelector("pre")).toBeNull();
+    expect(row?.getAttribute("aria-expanded")).toBe("false");
   });
 });
 

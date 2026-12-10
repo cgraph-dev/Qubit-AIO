@@ -1932,169 +1932,135 @@ def audit_files(h: Harness) -> None:
 
 
 def audit_logs(h: Harness) -> None:
+    from playwright.sync_api import expect
+
     P = "/logs"
     h.goto(P)
+    rows = h.btn(r"^Log line \d+ detail$")
+    refresh = h.btn(r"^Refresh$")
+    auto_refresh = h.page.get_by_role("switch", name="Auto-refresh", exact=True).last
+    if auto_refresh.get_attribute("aria-checked") == "true":
+        auto_refresh.click()
+        expect(auto_refresh).to_have_attribute("aria-checked", "false")
+    latest = None
+
+    def load_page(action, **query):
+        def matches(response):
+            parsed = urllib.parse.urlparse(response.url)
+            params = urllib.parse.parse_qs(parsed.query)
+            return (response.request.method == "GET" and parsed.path.endswith("/api/logs")
+                    and all(params.get(name) == ([value] if value is not None else None)
+                            for name, value in query.items()))
+
+        nonlocal latest
+        with h.page.expect_response(matches) as response:
+            action()
+        assert response.value.ok, response.value.status
+        payload = response.value.json()
+        expect(refresh).to_be_enabled()
+        expect(rows).to_have_count(len(payload["lines"]))
+        if not payload["lines"]:
+            expect(h.page.get_by_text("No log lines found", exact=True)).to_be_visible()
+        latest = payload
+        return payload
 
     def search():
-        inp = h.page.locator('input[aria-label="Search log lines"]')
-        if inp.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no search input",
-                    "detail": "log search not rendered"}
-        inp.first.fill("gateway")
-        h.page.wait_for_timeout(1500)
-        txt = h.page.locator("body").inner_text()
-        hit = "gateway" in txt.lower()
-        clear = h.page.locator('button[aria-label="Clear search"]')
-        if clear.count():
-            clear.first.click()
-        else:
-            inp.first.fill("")
-        h.page.wait_for_timeout(1000)
-        return {"dom_changed": hit,
-                "state": "log search filtered lines, then cleared"}
+        textbox = h.page.get_by_role("textbox", name="Search log lines", exact=True)
+        filtered = load_page(lambda: textbox.fill("gateway"), search="gateway")
+        assert all("gateway" in line.lower() for line in filtered["lines"])
+        load_page(h.btn(r"^Clear search$").click, search=None)
+        expect(textbox).to_have_value("")
+        return {"state": f"search returned {len(filtered['lines'])} matching lines and cleared"}
 
-    h.run2(P, "logs_search", "fill log search, then clear", search,
-           fallback={
-               "requests": [("GET", "/api/logs?file=agent&limit=50&search=gateway",
-                             None)],
-               "state": "log search read via HTTP",
-               "reason": "search input missing"})
+    h.run(P, "logs_search", "search log lines and clear the search", search)
 
-    def _radio(name: str) -> Any:
-        # The log file / level / page-size segmented controls render as
-        # ``<button role="radio">`` inside a radiogroup, not role=button.
-        return h.page.get_by_role("radio", name=re.compile(name, re.I))
+    def choose(group, label, **query):
+        radio = h.page.get_by_role("radiogroup", name=group, exact=True).get_by_role(
+            "radio", name=label, exact=True)
+        payload = load_page(radio.click, **query)
+        expect(radio).to_have_attribute("aria-checked", "true")
+        return payload
 
     def file_tab():
-        r = _radio(r"^ERRORS$")
-        if r.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no log file tabs",
-                    "detail": "file tab radios not rendered"}
-        r.first.click()
-        h.page.wait_for_timeout(1500)
-        _radio(r"^AGENT$").first.click()
-        h.page.wait_for_timeout(1500)
-        return {"dom_changed": True,
-                "state": "log file tab ERRORS shown then restored to AGENT"}
+        assert choose("File", "ERRORS", file="errors")["file"] == "errors"
+        assert choose("File", "AGENT", file="agent")["file"] == "agent"
+        return {"state": "error and agent tabs matched their log responses"}
 
-    h.run2(P, "logs_file_tab", "switch log file ERRORS then AGENT",
-           file_tab, fallback={
-               "requests": [("GET", "/api/logs?file=errors&limit=50", None)],
-               "state": "errors log read via HTTP",
-               "reason": "file tabs missing"})
+    h.run(P, "logs_file_tab", "switch from agent logs to errors and back", file_tab)
 
     def level():
-        r = _radio(r"^WARNING$")
-        if r.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no level segmented control",
-                    "detail": "level filter radios not rendered"}
-        r.first.click()
-        h.page.wait_for_timeout(1200)
-        _radio(r"^ALL$").first.click()
-        h.page.wait_for_timeout(1200)
-        return {"dom_changed": True,
-                "state": "level filter WARNING applied then reset to ALL"}
+        choose("Level", "WARNING", level="WARNING")
+        choose("Level", "ALL", level=None)
+        return {"state": "warning filter was sent and then cleared"}
 
-    h.run2(P, "logs_level_filter",
-           "filter level WARNING then ALL", level, fallback={
-               "requests": [("GET", "/api/logs?file=agent&limit=50&level=warning",
-                             None)],
-               "state": "level filter read via HTTP",
-               "reason": "level radios missing"})
+    h.run(P, "logs_level_filter", "filter warning lines and reset to all levels", level)
 
     def limit():
-        b200 = _radio(r"^200$")
-        if b200.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no limit segmented control",
-                    "detail": "page-size control not rendered"}
-        b200.first.click()
-        h.page.wait_for_timeout(1200)
-        _radio(r"^50$").first.click()
-        h.page.wait_for_timeout(1200)
-        return {"dom_changed": True,
-                "state": "page size 200 applied then restored to 50"}
+        for size in (200, 50):
+            payload = choose("Lines", str(size), lines=str(size))
+            assert payload["limit"] == size and len(payload["lines"]) <= size
+        return {"state": "selected 200 lines, then 50, and matched the response counts"}
 
-    h.run2(P, "logs_page_size", "switch page size 200 then 50", limit,
-           fallback={
-               "requests": [("GET", "/api/logs?file=agent&limit=200", None)],
-               "state": "page-size read via HTTP",
-               "reason": "page-size control missing"})
+    h.run(P, "logs_page_size", "switch page size to 200 and back to 50", limit)
 
     def older_newer():
-        older = h.btn(r"^Load older lines$").last
-        if older.count() == 0 or not older.first.is_enabled():
-            return {"disposition": "E2E_SKIP",
-                    "state": "no older page available",
-                    "detail": "Load-older control absent or disabled"}
-        older.first.click()
-        h.page.wait_for_timeout(1500)
-        newer = h.btn(r"^Load newer lines$").last
-        if newer.count() and newer.first.is_enabled():
-            newer.first.click()
-            h.page.wait_for_timeout(1500)
-            return {"dom_changed": True,
-                    "state": "older page loaded then returned to newest"}
-        return {"dom_changed": True,
-                "state": "older page loaded (already at newest after)"}
+        older = h.btn(r"^Load older lines$")
+        if latest is None or latest.get("next_offset") is None:
+            return {"disposition": "E2E_SKIP", "detail": "no older lines in the current snapshot"}
+        offset = latest["next_offset"]
+        snapshot = latest["snapshot"]
+        load_page(older.click, offset=str(offset), snapshot=snapshot)
+        expect(h.page.get_by_text(f"(older page · offset {offset})", exact=True)).to_be_visible()
+        newer = h.btn(r"^Load newer lines$")
+        load_page(newer.click, offset=None)
+        expect(newer).to_be_disabled()
+        return {"state": "paged using the exact snapshot and returned to the newest lines"}
 
-    h.run2(P, "logs_older_newer", "load Older lines, then Newer back",
-           older_newer)
+    h.run(P, "logs_older_newer", "page older and then return to the newest logs", older_newer)
 
     def detail():
-        btn = h.page.locator('[aria-label^="Log line "][aria-label$=" detail"]').first
-        if btn.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no log lines rendered",
-                    "detail": "no expandable log line"}
-        btn.click()
-        h.page.wait_for_timeout(600)
-        opened = h.page.locator("pre").count() > 0
-        h.page.keyboard.press("Escape")
-        return {"dom_changed": opened,
-                "state": "first log line detail expanded"}
+        if not rows.count():
+            return {"disposition": "E2E_SKIP", "detail": "no expandable log line"}
+        row = rows.first
+        row.press("Enter")
+        expect(row).to_have_attribute("aria-expanded", "true")
+        panel = h.page.locator("pre")
+        expect(panel).to_be_visible()
+        # The native shadow button exposes a label, while its slotted text
+        # belongs to the row host.
+        summary = h.page.locator(".qsk-log-line").first.text_content()
+        assert summary is not None and panel.inner_text().strip() == summary.strip(), (
+            "expanded text differs from the log row")
+        row.press("Escape")
+        expect(panel).to_be_hidden()
+        expect(row).to_have_attribute("aria-expanded", "false")
+        expect(row).to_be_focused()
+        return {"dom_changed": True, "state": "line detail matched the row and closed with Escape"}
 
-    h.run2(P, "logs_line_detail", "expand the first log line", detail,
-           client_only=True)
+    h.run(P, "logs_line_detail", "open log line detail with Enter and close with Escape",
+          detail, client_only=True)
 
     def export():
-        btn = h.btn(r"^Export log lines$").last
-        if btn.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no Export control",
-                    "detail": "Export button not rendered"}
-        if not btn.is_enabled():
-            return {"disposition": "E2E_SKIP",
-                    "state": "no exportable lines",
-                    "detail": "Export disabled until log lines are loaded"}
-        with h.page.expect_download(timeout=10000) as dl:
-            btn.click()
-        download = dl.value
-        contents = Path(download.path()).read_bytes()
-        return {"dom_changed": bool(contents),
-                "state": f"logs exported as {download.suggested_filename} ({len(contents)} bytes)"}
+        if latest is None or not latest["lines"]:
+            return {"disposition": "E2E_SKIP", "detail": "no exportable lines"}
+        with h.page.expect_download() as downloaded:
+            h.btn(r"^Export log lines$").click()
+        lines = latest["lines"]
+        expected = "".join(line if line.endswith("\n") else line + "\n"
+                           for line in lines[:-1]) + lines[-1]
+        assert downloaded.value.suggested_filename == "agent.log"
+        contents = Path(downloaded.value.path()).read_bytes()
+        assert contents == expected.encode()
+        return {"dom_changed": True,
+                "state": f"download matched the displayed response ({len(contents)} bytes)"}
 
-    h.run2(P, "logs_export", "click Export log lines (downloads file)",
-           export, client_only=True)
+    h.run(P, "logs_export", "download and compare the current log page", export, client_only=True)
 
-    def refresh():
-        btn = h.btn(r"^Refresh$").last
-        if btn.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no Refresh control",
-                    "detail": "Refresh button not rendered"}
-        btn.first.click()
-        h.page.wait_for_timeout(1500)
-        return {"dom_changed": True, "state": "log view refreshed"}
+    def reload():
+        payload = load_page(refresh.click, file="agent", lines="50", offset=None)
+        return {"state": f"refresh requested the current page and returned {len(payload['lines'])} lines"}
 
-    h.run2(P, "logs_refresh", "click Refresh", refresh,
-           fallback={
-               "requests": [("GET", "/api/logs?file=agent&limit=50", None)],
-               "state": "log view read via HTTP",
-               "reason": "Refresh control missing"})
+    h.run(P, "logs_refresh", "refresh and verify the current log page", reload)
 
 
 def _gw_pid(body: Any) -> Any:
