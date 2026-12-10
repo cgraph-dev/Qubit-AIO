@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Pairing and dashboard audit coverage (2026-12-10).** All four Pairing sample controls have browser evidence from disposable named profiles. The original 96-control sample now has evidence for at least 85 controls across recorded runs. The remainder of item 13 includes unreconciled sample controls and supported actions outside the harness. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **System power status and gateway cancellation (2026-12-10).** Chromium verified the power display under controlled healthy and failed reads, and cancelled all three real loopback gateway gates without a follow-up transition. Keep item 13 open for the remaining controls. Native service transitions remain part of the separate qualification. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Plugins catalog and controls (2026-12-10).** The default catalog keeps the latest search after delayed success and failure responses. Eight stock browser checks passed at desktop and mobile widths, and the ninth passed in a separate bundled-plugin toggle fixture with catalog read-back. Keep item 13 open for the remaining dashboard families. Item 22 still needs approved OAuth and the frozen Media Studio pin disposition. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
