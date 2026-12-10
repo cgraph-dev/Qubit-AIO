@@ -1,4 +1,402 @@
 {
+  "dashboard_system_power_status_and_gateway_cancel_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "ui_commit": "f7a498ed92a2e78dca9cd0b6e84a2cd5fa467d10",
+    "audit_commit": "30fcd7b7a414bf4c9ad8e59061940d5190ffc3a6",
+    "scope": "Production frontend in Chromium with a disposable loopback dashboard. Power states and gateway status snapshots were controlled fixtures. Gateway lifecycle POSTs went through the real loopback handler with host supervision disabled. The browser test refused confirmed lifecycle requests and verified the expected single 409 before cancellation.",
+    "baseline_power_display": [
+      {
+        "width_css_px": 1440,
+        "power": "http_error",
+        "reported_expected": false,
+        "operational_visible": true
+      },
+      {
+        "width_css_px": 1440,
+        "power": "degraded",
+        "reported_expected": false,
+        "operational_visible": true
+      },
+      {
+        "width_css_px": 1440,
+        "power": "latched",
+        "reported_expected": true,
+        "operational_visible": false
+      },
+      {
+        "width_css_px": 1440,
+        "power": "operational",
+        "reported_expected": true,
+        "operational_visible": true
+      },
+      {
+        "width_css_px": 390,
+        "power": "http_error",
+        "reported_expected": false,
+        "operational_visible": true
+      },
+      {
+        "width_css_px": 390,
+        "power": "degraded",
+        "reported_expected": false,
+        "operational_visible": true
+      },
+      {
+        "width_css_px": 390,
+        "power": "latched",
+        "reported_expected": true,
+        "operational_visible": false
+      },
+      {
+        "width_css_px": 390,
+        "power": "operational",
+        "reported_expected": true,
+        "operational_visible": true
+      }
+    ],
+    "browser": [
+      {
+        "width_css_px": 1440,
+        "power": "http_error",
+        "reported_expected": true,
+        "operational_visible": false
+      },
+      {
+        "width_css_px": 1440,
+        "power": "degraded",
+        "reported_expected": true,
+        "operational_visible": false
+      },
+      {
+        "width_css_px": 1440,
+        "power": "latched",
+        "reported_expected": true,
+        "operational_visible": false
+      },
+      {
+        "width_css_px": 1440,
+        "power": "disabled",
+        "reported_expected": true,
+        "operational_visible": false
+      },
+      {
+        "width_css_px": 1440,
+        "power": "operational",
+        "reported_expected": true,
+        "operational_visible": true
+      },
+      {
+        "width_css_px": 1440,
+        "cancel": "start",
+        "events": [
+          [
+            "start",
+            {}
+          ]
+        ],
+        "audit": {
+          "page": "/system",
+          "control": "system_gateway_start_deny",
+          "action": "open the start confirmation and cancel",
+          "request": [
+            {
+              "method": "POST",
+              "path": "/agent/api/gateway/start",
+              "status": 409,
+              "code": "GATEWAY_CONFIRM_REQUIRED",
+              "payload": {},
+              "response": {
+                "ok": false,
+                "code": "GATEWAY_CONFIRM_REQUIRED",
+                "detail": "gateway start changes a service; re-issue with confirm=true (dashboard button / CLI --confirm) or a valid confirmation id",
+                "state": "CONFIRM_REQUIRED"
+              }
+            }
+          ],
+          "policy": "typed gate GATEWAY_CONFIRM_REQUIRED",
+          "state_change": "gateway running state and PID unchanged",
+          "reload_persist": null,
+          "disposition": "E2E_GATED",
+          "detail": "typed start confirmation cancelled",
+          "notes": "shared cancellation receipts=0",
+          "browser": true
+        }
+      },
+      {
+        "width_css_px": 1440,
+        "cancel": "restart",
+        "events": [
+          [
+            "restart",
+            {}
+          ]
+        ],
+        "audit": {
+          "page": "/system",
+          "control": "system_gateway_restart_deny",
+          "action": "open the restart confirmation and cancel",
+          "request": [
+            {
+              "method": "POST",
+              "path": "/agent/api/gateway/restart",
+              "status": 409,
+              "code": "GATEWAY_CONFIRM_REQUIRED",
+              "payload": {},
+              "response": {
+                "ok": false,
+                "code": "GATEWAY_CONFIRM_REQUIRED",
+                "detail": "gateway restart changes a service; re-issue with confirm=true (dashboard button / CLI --confirm) or a valid confirmation id",
+                "state": "CONFIRM_REQUIRED"
+              }
+            }
+          ],
+          "policy": "typed gate GATEWAY_CONFIRM_REQUIRED",
+          "state_change": "gateway running state and PID unchanged",
+          "reload_persist": null,
+          "disposition": "E2E_GATED",
+          "detail": "typed restart confirmation cancelled",
+          "notes": "shared cancellation receipts=0",
+          "browser": true
+        }
+      },
+      {
+        "width_css_px": 1440,
+        "cancel": "stop",
+        "events": [
+          [
+            "stop",
+            {}
+          ]
+        ],
+        "audit": {
+          "page": "/system",
+          "control": "system_gateway_stop_deny",
+          "action": "open the stop confirmation and cancel",
+          "request": [
+            {
+              "method": "POST",
+              "path": "/agent/api/gateway/stop",
+              "status": 409,
+              "code": "GATEWAY_CONFIRM_REQUIRED",
+              "payload": {},
+              "response": {
+                "ok": false,
+                "code": "GATEWAY_CONFIRM_REQUIRED",
+                "detail": "gateway stop changes a service; re-issue with confirm=true (dashboard button / CLI --confirm) or a valid confirmation id",
+                "state": "CONFIRM_REQUIRED"
+              }
+            }
+          ],
+          "policy": "typed gate GATEWAY_CONFIRM_REQUIRED",
+          "state_change": "gateway running state and PID unchanged",
+          "reload_persist": null,
+          "disposition": "E2E_GATED",
+          "detail": "typed stop confirmation cancelled",
+          "notes": "shared cancellation receipts=0",
+          "browser": true
+        }
+      },
+      {
+        "width_css_px": 1440,
+        "power_audit": {
+          "page": "/system",
+          "control": "system_estop_display",
+          "action": "verify the power badge and emergency-stop control against the API",
+          "request": [
+            {
+              "method": "GET",
+              "path": "/agent/api/power",
+              "status": 200,
+              "response": {
+                "state": "OK"
+              }
+            }
+          ],
+          "policy": "allowed",
+          "state_change": "power panel reported operational",
+          "reload_persist": null,
+          "disposition": "E2E_PASS",
+          "detail": "real backend request",
+          "notes": "",
+          "browser": true
+        }
+      },
+      {
+        "width_css_px": 390,
+        "power": "http_error",
+        "reported_expected": true,
+        "operational_visible": false
+      },
+      {
+        "width_css_px": 390,
+        "power": "degraded",
+        "reported_expected": true,
+        "operational_visible": false
+      },
+      {
+        "width_css_px": 390,
+        "power": "latched",
+        "reported_expected": true,
+        "operational_visible": false
+      },
+      {
+        "width_css_px": 390,
+        "power": "disabled",
+        "reported_expected": true,
+        "operational_visible": false
+      },
+      {
+        "width_css_px": 390,
+        "power": "operational",
+        "reported_expected": true,
+        "operational_visible": true
+      },
+      {
+        "width_css_px": 390,
+        "cancel": "start",
+        "events": [
+          [
+            "start",
+            {}
+          ]
+        ],
+        "audit": {
+          "page": "/system",
+          "control": "system_gateway_start_deny",
+          "action": "open the start confirmation and cancel",
+          "request": [
+            {
+              "method": "POST",
+              "path": "/agent/api/gateway/start",
+              "status": 409,
+              "code": "GATEWAY_CONFIRM_REQUIRED",
+              "payload": {},
+              "response": {
+                "ok": false,
+                "code": "GATEWAY_CONFIRM_REQUIRED",
+                "detail": "gateway start changes a service; re-issue with confirm=true (dashboard button / CLI --confirm) or a valid confirmation id",
+                "state": "CONFIRM_REQUIRED"
+              }
+            }
+          ],
+          "policy": "typed gate GATEWAY_CONFIRM_REQUIRED",
+          "state_change": "gateway running state and PID unchanged",
+          "reload_persist": null,
+          "disposition": "E2E_GATED",
+          "detail": "typed start confirmation cancelled",
+          "notes": "shared cancellation receipts=0",
+          "browser": true
+        }
+      },
+      {
+        "width_css_px": 390,
+        "cancel": "restart",
+        "events": [
+          [
+            "restart",
+            {}
+          ]
+        ],
+        "audit": {
+          "page": "/system",
+          "control": "system_gateway_restart_deny",
+          "action": "open the restart confirmation and cancel",
+          "request": [
+            {
+              "method": "POST",
+              "path": "/agent/api/gateway/restart",
+              "status": 409,
+              "code": "GATEWAY_CONFIRM_REQUIRED",
+              "payload": {},
+              "response": {
+                "ok": false,
+                "code": "GATEWAY_CONFIRM_REQUIRED",
+                "detail": "gateway restart changes a service; re-issue with confirm=true (dashboard button / CLI --confirm) or a valid confirmation id",
+                "state": "CONFIRM_REQUIRED"
+              }
+            }
+          ],
+          "policy": "typed gate GATEWAY_CONFIRM_REQUIRED",
+          "state_change": "gateway running state and PID unchanged",
+          "reload_persist": null,
+          "disposition": "E2E_GATED",
+          "detail": "typed restart confirmation cancelled",
+          "notes": "shared cancellation receipts=0",
+          "browser": true
+        }
+      },
+      {
+        "width_css_px": 390,
+        "cancel": "stop",
+        "events": [
+          [
+            "stop",
+            {}
+          ]
+        ],
+        "audit": {
+          "page": "/system",
+          "control": "system_gateway_stop_deny",
+          "action": "open the stop confirmation and cancel",
+          "request": [
+            {
+              "method": "POST",
+              "path": "/agent/api/gateway/stop",
+              "status": 409,
+              "code": "GATEWAY_CONFIRM_REQUIRED",
+              "payload": {},
+              "response": {
+                "ok": false,
+                "code": "GATEWAY_CONFIRM_REQUIRED",
+                "detail": "gateway stop changes a service; re-issue with confirm=true (dashboard button / CLI --confirm) or a valid confirmation id",
+                "state": "CONFIRM_REQUIRED"
+              }
+            }
+          ],
+          "policy": "typed gate GATEWAY_CONFIRM_REQUIRED",
+          "state_change": "gateway running state and PID unchanged",
+          "reload_persist": null,
+          "disposition": "E2E_GATED",
+          "detail": "typed stop confirmation cancelled",
+          "notes": "shared cancellation receipts=0",
+          "browser": true
+        }
+      },
+      {
+        "width_css_px": 390,
+        "power_audit": {
+          "page": "/system",
+          "control": "system_estop_display",
+          "action": "verify the power badge and emergency-stop control against the API",
+          "request": [
+            {
+              "method": "GET",
+              "path": "/agent/api/power",
+              "status": 200,
+              "response": {
+                "state": "OK"
+              }
+            }
+          ],
+          "policy": "allowed",
+          "state_change": "power panel reported operational",
+          "reload_persist": null,
+          "disposition": "E2E_PASS",
+          "detail": "real backend request",
+          "notes": "",
+          "browser": true
+        }
+      }
+    ],
+    "checks": {
+      "frontend_passed": 81,
+      "typescript": true,
+      "python_passed": 75,
+      "python_deselected": 1
+    },
+    "row_status": "open"
+  },
   "dashboard_plugins_catalog_order_and_controls_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
