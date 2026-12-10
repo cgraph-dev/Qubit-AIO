@@ -66,7 +66,6 @@ TEMP_WEBHOOK_SECRET_REF = "env:E2E_AUDIT_WEBHOOK_SECRET"
 # result of any control action and must never be attributed to one.
 BACKGROUND_PATHS = (
     "/agent/api/ops/approvals",
-    "/agent/api/gateway",
     "/agent/api/status",
     "/agent/api/health",
     "/agent/api/actions/",
@@ -321,6 +320,8 @@ class Harness:
         out = []
         for r in reqs:
             if r["method"] == "OPTIONS":
+                continue
+            if r["method"] == "GET" and r["path"] == "/agent/api/gateway":
                 continue
             if any(r["path"].startswith(b) or b in r["path"]
                    for b in BACKGROUND_PATHS):
@@ -2565,143 +2566,71 @@ def audit_system(h: Harness) -> None:
                "state": "status read via HTTP",
                "reason": "status cards did not render"})
 
-    def restart_deny():
+    def cancel_gateway_control(verb):
+        button = h.btn(rf"^{verb}$")
+        if not button.count() or not button.first.is_enabled():
+            return {"disposition": "E2E_SKIP",
+                    "state": f"{verb} control unavailable for the current gateway state",
+                    "detail": f"{verb} absent or disabled"}
+
         before = h.browser_fetch("GET", "/api/gateway")
-        btn = h.page.get_by_role("button", name=re.compile("^RESTART$", re.I))
-        if btn.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no RESTART control",
-                    "detail": "gateway RESTART not rendered"}
-        mark0 = h.mark()
-        btn.first.click()
-        h.page.wait_for_timeout(1000)
-        if h.confirm_present():
-            cancel = h.btn(r"^Cancel$")
-            if cancel.count():
-                h.click_loc(cancel)
-            else:
-                h.close_overlays()
-        denied = h.deny_staged(mark0)
+        assert before.get("status") == 200, before
+        mark = h.mark()
+        path = f"/api/gateway/{verb}"
+        with h.page.expect_response(lambda response: (
+            response.request.method == "POST"
+            and urllib.parse.urlparse(response.url).path.endswith(path)
+        )) as stage:
+            button.click()
+        assert stage.value.status == 409, stage.value.status
+        assert stage.value.json().get("code") == "GATEWAY_CONFIRM_REQUIRED"
+        title = f"{verb.title()} the gateway?"
+        dialog = h.page.get_by_role("dialog", name=title, exact=True).or_(
+            h.page.get_by_role("alertdialog", name=title, exact=True))
+        dialog.get_by_role("button", name="Cancel", exact=True).click()
+        dialog.wait_for(state="hidden")
+        denied = h.deny_staged(mark)
         after = h.browser_fetch("GET", "/api/gateway")
-        bpid = _gw_pid(before.get("body"))
-        apid = _gw_pid(after.get("body"))
-        same = (bpid is None or apid is None) or (bpid == apid)
-        if denied:
-            return {"disposition": "E2E_GATED",
-                    "detail": "restart staged a typed gate; denied via "
-                              f"/api/ops/cancel (receipts={len(denied)}); "
-                              "gateway NOT restarted",
-                    "state": "restart confirmation cancelled "
-                             f"(pid unchanged={same})",
-                    "notes": "gateway left running by policy",
-                    "reload_persist": same}
-        return {"disposition": "E2E_PASS",
-                "detail": "restart confirmation dialog shown and cancelled; "
-                          "no mutation",
-                "state": "restart confirmation cancelled "
-                         f"(pid unchanged={same})",
-                "notes": "gateway left running by policy",
-                "reload_persist": same}
+        assert after.get("status") == 200, after
+        assert _gw_pid(after["body"]) == _gw_pid(before["body"])
+        assert (after["body"].get("process") or {}).get("running") == (
+            before["body"].get("process") or {}).get("running")
+        transitions = [r for r in h.since(mark)
+                       if r["method"] == "POST" and r["path"].endswith(path)]
+        assert len(transitions) == 1, transitions
+        assert button.is_enabled()
+        return {"disposition": "E2E_GATED",
+                "detail": f"typed {verb} confirmation cancelled",
+                "state": "gateway running state and PID unchanged",
+                "notes": f"shared cancellation receipts={len(denied)}"}
 
-    h.run2(P, "system_gateway_restart_deny",
-           "click RESTART, cancel + deny (no restart)", restart_deny)
-
-    def start_deny():
-        btn = h.page.get_by_role("button", name=re.compile("^START$", re.I))
-        if btn.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no START control",
-                    "detail": "gateway START not rendered"}
-        # A rendered-but-disabled START is the correct policy state (the
-        # gateway is already running, or only one lane may start it). Clicking
-        # it would block until the Playwright timeout and record a false FAIL,
-        # so mirror the STOP branch below and SKIP with the typed reason.
-        if not btn.first.is_enabled():
-            return {"disposition": "E2E_SKIP",
-                    "state": "START disabled (gateway already running via "
-                             "this control)",
-                    "detail": "gateway START correctly disabled by policy"}
-        mark0 = h.mark()
-        btn.first.click()
-        h.page.wait_for_timeout(1000)
-        if h.confirm_present():
-            cancel = h.btn(r"^Cancel$")
-            if cancel.count():
-                h.click_loc(cancel)
-            else:
-                h.close_overlays()
-        denied = h.deny_staged(mark0)
-        cur = h.browser_fetch("GET", "/api/gateway")
-        live = cur.get("status") == 200
-        return {"disposition": "E2E_GATED" if denied else "E2E_PASS",
-                "detail": ("start staged a typed gate; denied via "
-                           f"/api/ops/cancel (receipts={len(denied)}); "
-                           "gateway state unchanged" if denied else
-                           "start confirmation shown and cancelled; "
-                           "gateway state unchanged"),
-                "state": "start confirmation cancelled "
-                         f"(gateway reachable={live})",
-                "notes": "gateway left as-is by policy",
-                "reload_persist": live}
-
-    h.run2(P, "system_gateway_start_deny",
-           "click START, cancel + deny (no start)", start_deny)
-
-    def stop_deny():
-        btn = h.page.get_by_role("button", name=re.compile("^STOP$", re.I))
-        if btn.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no STOP control",
-                    "detail": "gateway STOP not rendered"}
-        if not btn.first.is_enabled():
-            return {"disposition": "E2E_SKIP",
-                    "state": "STOP disabled (gateway not running via this "
-                             "control)",
-                    "detail": "gateway STOP correctly disabled by policy"}
-        mark0 = h.mark()
-        btn.first.click()
-        h.page.wait_for_timeout(1000)
-        if h.confirm_present():
-            cancel = h.btn(r"^Cancel$")
-            if cancel.count():
-                h.click_loc(cancel)
-            else:
-                h.close_overlays()
-        denied = h.deny_staged(mark0)
-        cur = h.browser_fetch("GET", "/api/gateway")
-        live = cur.get("status") == 200
-        return {"disposition": "E2E_GATED" if denied else "E2E_PASS",
-                "detail": ("stop staged then denied via /api/ops/cancel "
-                           f"(receipts={len(denied)}); gateway left running"
-                           if denied else
-                           "stop confirmation shown and cancelled; "
-                           "gateway never stopped"),
-                "state": "stop confirmation cancelled "
-                         f"(gateway reachable={live})",
-                "notes": "gateway left running by policy",
-                "reload_persist": live}
-
-    h.run2(P, "system_gateway_stop_deny",
-           "click STOP, cancel + deny (no stop)", stop_deny)
+    for verb in ("restart", "start", "stop"):
+        h.run(P, f"system_gateway_{verb}_deny",
+              f"open the {verb} confirmation and cancel",
+              lambda verb=verb: cancel_gateway_control(verb))
 
     def estop_display():
-        btn = h.page.get_by_role("button",
-                                 name=re.compile("EMERGENCY STOP", re.I))
-        if btn.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no e-stop control rendered",
-                    "detail": "EMERGENCY STOP button absent"}
-        cur = h.browser_fetch("GET", "/api/power")
-        body = cur.get("body") or {}
-        blob = json.dumps(body).lower()
-        latched = "estop" in blob and ("true" in blob or "latch" in blob)
-        return {"dom_changed": True,
-                "state": "e-stop control visible and NOT latched "
-                         f"(power read ok={cur.get('status') == 200}); "
-                         "never clicked by policy"}
+        response = h.browser_fetch("GET", "/api/power")
+        payload = response.get("body") or {}
+        control = payload.get("control") or {}
+        latched = control.get("emergency_stop")
+        disabled = control.get("global_disable")
+        if (response.get("status") != 200 or payload.get("state") != "OK"
+                or type(latched) is not bool or type(disabled) is not bool):
+            expected_badge = "Power status unavailable"
+        elif latched:
+            expected_badge = "emergency stop latched"
+        elif disabled:
+            expected_badge = "globally disabled"
+        else:
+            expected_badge = "operational"
+        h.page.get_by_text(expected_badge, exact=True).wait_for()
+        button = "Reset emergency stop" if expected_badge == "emergency stop latched" else "Emergency stop"
+        h.page.get_by_role("button", name=button, exact=True).wait_for()
+        return {"dom_changed": True, "state": f"power panel reported {expected_badge}"}
 
     h.run2(P, "system_estop_display",
-           "verify e-stop is displayed and unlatched (never latch)",
+           "verify the power badge and emergency-stop control against the API",
            estop_display, client_only=True)
 
     def doctor():
