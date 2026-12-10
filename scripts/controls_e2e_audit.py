@@ -2467,80 +2467,99 @@ def audit_webhooks(h: Harness) -> None:
            lifecycle, confirmed=True)
 
 
-def audit_pairing(h: Harness) -> None:
+def audit_pairing(h: Harness, *, fixture_profile: Optional[str] = None,
+                  fixture_label: Optional[str] = None,
+                  clear_labels: Optional[List[str]] = None,
+                  existing_approved: Optional[List[str]] = None) -> None:
     P = "/pairing"
-    h.goto(P)
+    query = "?" + urllib.parse.urlencode({"profile": fixture_profile}) if fixture_profile else ""
+    h.goto(P + query)
+
+    def roster():
+        response = h.browser_fetch("GET", "/api/pairing" + query)
+        assert response["status"] == 200, response["status"]
+        return {key: sorted(row["user_name"] or row["user_id"] for row in response["body"][key])
+                for key in ("pending", "approved")}
 
     def listed():
-        h.page.wait_for_timeout(800)
-        txt = h.page.locator("body").inner_text()
-        ok = "Pending requests" in txt or "Approved users" in txt
-        cur = h.browser_fetch("GET", "/api/pairing")
-        pending = len((cur.get("body") or {}).get("pending", []))
-        return {"dom_changed": ok,
-                "state": f"pairing queues rendered ({pending} pending)"}
+        current = roster()
+        for heading, key in (("Pending requests", "pending"), ("Approved users", "approved")):
+            h.page.get_by_role("heading", name=f"{heading} ({len(current[key])})",
+                               exact=True).wait_for()
+        return {"dom_changed": True, "state": "both pairing counts match the scoped roster"}
 
-    h.run2(P, "pairing_list",
-           "load /pairing (pending + approved queues)", listed,
-           fallback={
-               "requests": [("GET", "/api/pairing", None)],
-               "state": "pairing queues read via HTTP",
-               "reason": "pairing queues did not render"})
+    h.run(P, "pairing_list", "compare the visible queue counts with the roster", listed)
 
-    def approve_deny():
-        btn = h.btn(r"^APPROVE$")
-        if btn.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no pending request to approve",
-                    "detail": "APPROVE not offered (queue empty)"}
-        mark0 = h.mark()
-        btn.first.click()
-        h.page.wait_for_timeout(1500)
-        if h.confirm_present():
-            cancel = h.btn(r"^Cancel$")
-            if cancel.count():
-                h.click_loc(cancel)
-            else:
-                h.close_overlays()
-        denied = h.deny_staged(mark0)
-        cur = h.browser_fetch("GET", "/api/pairing")
-        approved = (cur.get("body") or {}).get("approved", [])
-        return {"disposition": "E2E_GATED",
-                "detail": "approve staged a typed gate; denied via "
-                          f"/api/ops/cancel (receipts={len(denied)}); "
-                          "nobody approved",
-                "state": "pairing approve staged then denied (no approval)",
-                "notes": "unknown probe user left unapproved by policy",
-                "reload_persist": len(approved) == 0}
+    def mutation(verb, trigger):
+        def matches(response):
+            parsed = urllib.parse.urlparse(response.url)
+            return (response.request.method == "POST"
+                    and parsed.path.endswith(f"/api/pairing/{verb}")
+                    and urllib.parse.parse_qs(parsed.query).get("profile") == [fixture_profile])
+        with h.page.expect_response(lambda response: matches(response) and response.ok) as settled:
+            with h.page.expect_response(lambda response: matches(response) and response.status == 409) as staged:
+                trigger()
+        confirmation_id = staged.value.json().get("confirmation_id")
+        assert confirmation_id
+        request = settled.value.request
+        query_params = urllib.parse.parse_qs(urllib.parse.urlparse(request.url).query)
+        body = request.post_data_json if request.post_data else {}
+        assert (body.get("confirmation_id") or query_params.get("confirmation_id", [None])[0]) == confirmation_id
+        assert settled.value.json().get("ok") is True
 
-    h.run2(P, "pairing_approve_stage_deny",
-           "click APPROVE, deny the staged gate (nobody approved)",
-           approve_deny)
+    def approved():
+        assert fixture_label and clear_labels is not None and existing_approved is not None
+        before = {"pending": sorted([fixture_label, *clear_labels]), "approved": sorted(existing_approved)}
+        assert roster() == before
+        button = h.page.get_by_role("button", name=f"Approve {fixture_label}", exact=True)
+        mutation("approve", button.click)
+        h.page.get_by_role("button", name=f"Revoke {fixture_label}", exact=True).wait_for()
+        assert roster() == {"pending": sorted(clear_labels),
+                            "approved": sorted([*existing_approved, fixture_label])}
+        return {"state": "only the designated pairing request was approved"}
 
-    def clear_skip():
+    def cleared():
+        assert clear_labels and fixture_label and existing_approved is not None
+        before = roster()
+        assert before["pending"] == sorted(clear_labels)
+        button = h.page.get_by_role("button", name="Clear pending", exact=True)
+        mark = h.mark()
+        h.page.remove_listener("dialog", h._on_dialog)
+        try:
+            h.page.once("dialog", lambda dialog: dialog.dismiss())
+            button.click()
+            assert roster() == before
+            assert not any(row["method"] == "POST" and row["path"].endswith("/api/pairing/clear-pending")
+                           for row in h.since(mark))
+        finally:
+            h.page.on("dialog", h._on_dialog)
+        mutation("clear-pending", button.click)
+        h.page.get_by_text("No pending pairing requests", exact=True).wait_for()
+        assert roster() == {"pending": [], "approved": before["approved"]}
+        return {"state": "cancel preserved the queue and confirmation cleared only the designated requests"}
+
+    def revoked():
+        assert fixture_label and existing_approved is not None
+        button = h.page.get_by_role("button", name=f"Revoke {fixture_label}", exact=True)
+        dialog = h.page.get_by_role("alertdialog", name="Revoke access", exact=True)
+        button.click()
+        mutation("revoke", dialog.get_by_role("button", name="Revoke", exact=True).click)
+        dialog.wait_for(state="hidden")
+        button.wait_for(state="hidden")
+        assert roster() == {"pending": [], "approved": sorted(existing_approved)}
+        return {"state": "revoked the designated fixture and preserved other approved users"}
+
+    def fixture_only():
         return {"disposition": "E2E_SKIP",
-                "state": "clear-pending not exercised",
-                "detail": "CLEAR PENDING uses window.confirm (auto-accepted "
-                          "by the harness) and would delete the live "
-                          "pending request"}
+                "state": "pairing mutation needs a disposable roster",
+                "detail": "no designated profile and pairing fixture"}
 
-    h.run2(P, "pairing_clear_pending_skip",
-           "clear pending (withheld: would delete live request)",
-           clear_skip, client_only=True)
-
-    def revoke_skip():
-        cur = h.browser_fetch("GET", "/api/pairing")
-        if (cur.get("body") or {}).get("approved"):
-            return {"disposition": "E2E_SKIP",
-                    "state": "revoke not exercised on real users",
-                    "detail": "would mutate approved-user access"}
-        return {"disposition": "E2E_SKIP",
-                "state": "no approved users to revoke",
-                "detail": "revoke affordance absent (queue empty)"}
-
-    h.run2(P, "pairing_revoke_skip",
-           "revoke approved user (withheld/empty)", revoke_skip,
-           client_only=True)
+    for control, action, callback in (
+        ("pairing_approve_stage_deny", "approve the designated pairing request", approved),
+        ("pairing_clear_pending_skip", "cancel, then clear the designated pending requests", cleared),
+        ("pairing_revoke_skip", "revoke the designated approved user", revoked),
+    ):
+        h.run(P, control, action, callback if fixture_profile else fixture_only, confirmed=True)
 
 
 def audit_system(h: Harness) -> None:
