@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Terminal model profile selection (2026-12-10).** The remaining Models audit skip now has browser, API and file evidence. The active profile reapplied successfully, and confirmed switches survived reload. Continue the other item 13 controls. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Models analytics period order (2026-12-10).** The latest period owns the displayed totals and error state. A seeded browser audit verified seven controls, including opening the model assignment menu and restoring focus on Escape. Active-profile reapply needs a fixture with an active terminal profile. Continue the other item 13 controls. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Profiles controls (2026-12-10).** All five profile audit checks passed with a disposable home and explicitly enabled fixture mutations. The default audit exercises four controls and skips create/delete. Continue the other item 13 controls. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
