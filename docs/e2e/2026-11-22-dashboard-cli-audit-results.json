@@ -1,4 +1,122 @@
 {
+  "dashboard_mcp_loopback_controls_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "baseline_source": "79dced69d",
+    "product_fix": "9a5dd86c5",
+    "audit_fix": "1fe3430cd",
+    "defects": [
+      "The dashboard expected tool objects where the probe returned tool names.",
+      "MCP invocation settlement held the approval journal lock while the journal attempted to acquire it."
+    ],
+    "scope": "Production Vite bundle built with the fix, disposable VoiceBridge home and loopback HTTP echo MCP server. The general audit uses the connection, toggle and invocation checks only with a designated fixture.",
+    "browser": [
+      {
+        "width_css_px": 1440,
+        "controls": [
+          {
+            "control": "mcp_add_server_modal",
+            "disposition": "E2E_PASS",
+            "detail": "client-side control; DOM state changed (no network)"
+          },
+          {
+            "control": "mcp_test_connection",
+            "disposition": "E2E_PASS",
+            "detail": "real backend request"
+          },
+          {
+            "control": "mcp_toggle_enabled",
+            "disposition": "E2E_PASS",
+            "detail": "staged typed gate then confirmed (settled)"
+          },
+          {
+            "control": "mcp_invoke_tool",
+            "disposition": "E2E_PASS",
+            "detail": "staged typed gate then confirmed (settled)"
+          },
+          {
+            "control": "mcp_delete_cancel",
+            "disposition": "E2E_PASS",
+            "detail": "real backend request"
+          },
+          {
+            "control": "mcp_catalog_bootstrap_details",
+            "disposition": "E2E_PASS",
+            "detail": "client-side control; DOM state changed (no network)"
+          }
+        ],
+        "independent_registry_states": [
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true
+        ],
+        "echo_endpoint_receipt": true,
+        "no_uncaught_page_errors": true
+      },
+      {
+        "width_css_px": 390,
+        "controls": [
+          {
+            "control": "mcp_add_server_modal",
+            "disposition": "E2E_PASS",
+            "detail": "client-side control; DOM state changed (no network)"
+          },
+          {
+            "control": "mcp_test_connection",
+            "disposition": "E2E_PASS",
+            "detail": "real backend request"
+          },
+          {
+            "control": "mcp_toggle_enabled",
+            "disposition": "E2E_PASS",
+            "detail": "staged typed gate then confirmed (settled)"
+          },
+          {
+            "control": "mcp_invoke_tool",
+            "disposition": "E2E_PASS",
+            "detail": "staged typed gate then confirmed (settled)"
+          },
+          {
+            "control": "mcp_delete_cancel",
+            "disposition": "E2E_PASS",
+            "detail": "real backend request"
+          },
+          {
+            "control": "mcp_catalog_bootstrap_details",
+            "disposition": "E2E_PASS",
+            "detail": "client-side control; DOM state changed (no network)"
+          }
+        ],
+        "independent_registry_states": [
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          true
+        ],
+        "echo_endpoint_receipt": true,
+        "no_uncaught_page_errors": true
+      }
+    ],
+    "independent_readback": "Registry file matched HTTP enabled state and URL at each read. The echo endpoint received exactly one call per viewport. The browser received HTTP 409 for the stage and HTTP 200 on settlement.",
+    "checks": {
+      "frontend_api_passed": 69,
+      "python_passed": 58,
+      "python_live_deselected": 1,
+      "typescript_passed": true,
+      "production_vite_passed": true
+    },
+    "limits": "Remote MCP authentication remains open under item 25. This run used a disposable build.",
+    "completed_checklist_rows": 24
+  },
   "dashboard_sessions_source_import_restore_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
