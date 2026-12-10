@@ -335,7 +335,7 @@ function ProfileSystemPage({ profile }: { profile: string }) {
           setGatewayProcess(undefined);
           setGatewayRefusal("Gateway supervision status could not be loaded.");
         }
-        if (pw.status === "fulfilled") setPower(pw.value);
+        setPower(pw.status === "fulfilled" ? pw.value : null);
       })
       .finally(() => setLoading(false));
   }, [profile]);
@@ -441,7 +441,7 @@ function ProfileSystemPage({ profile }: { profile: string }) {
       } else {
         showToast(`${label} ✓`, "success");
       }
-      setPower(await api.getPowerStatus());
+      setPower(await api.getPowerStatus().catch(() => null));
       loadAll();
     } catch (e) {
       showToast(`${label} failed: ${e}`, "error");
@@ -450,8 +450,12 @@ function ProfileSystemPage({ profile }: { profile: string }) {
     }
   };
 
-  const estopLatched = Boolean(power?.control?.emergency_stop);
-  const globallyDisabled = Boolean(power?.control?.global_disable);
+  const powerControl = power?.control;
+  const powerStatusKnown = power?.state === "OK" &&
+    typeof powerControl?.emergency_stop === "boolean" &&
+    typeof powerControl.global_disable === "boolean";
+  const estopLatched = powerStatusKnown && powerControl.emergency_stop;
+  const globallyDisabled = powerStatusKnown && powerControl.global_disable;
 
   // ── Curator ────────────────────────────────────────────────────────
   const toggleCuratorPaused = async () => {
@@ -1316,19 +1320,25 @@ function ProfileSystemPage({ profile }: { profile: string }) {
         <Card>
           <CardContent className="flex flex-col gap-4 py-4">
             <div className="flex flex-wrap items-center gap-3">
-              <Badge tone={estopLatched ? "destructive" : "success"}>
-                {estopLatched ? "emergency stop latched" : "operational"}
-              </Badge>
-              {globallyDisabled && <Badge tone="warning">globally disabled</Badge>}
+              {!powerStatusKnown ? (
+                <Badge tone="warning">Power status unavailable</Badge>
+              ) : (
+                <Badge tone={estopLatched ? "destructive" : globallyDisabled ? "warning" : "success"}>
+                  {estopLatched ? "emergency stop latched" : globallyDisabled ? "globally disabled" : "operational"}
+                </Badge>
+              )}
+              {estopLatched && globallyDisabled && <Badge tone="warning">globally disabled</Badge>}
               {power?.control?.persisted && (
                 <span className="text-xs text-muted-foreground">
                   durable across restarts
                 </span>
               )}
-              <span className="text-xs text-muted-foreground">
-                {power?.control?.active ?? 0} active ·{" "}
-                {power?.control?.max_concurrency ?? "—"} max concurrency
-              </span>
+              {powerStatusKnown && (
+                <span className="text-xs text-muted-foreground">
+                  {powerControl.active ?? 0} active ·{" "}
+                  {powerControl.max_concurrency ?? "—"} max concurrency
+                </span>
+              )}
             </div>
             <p className="text-xs text-muted-foreground">
               The emergency stop is the single shared latch the CLI, voice
