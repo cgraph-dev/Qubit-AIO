@@ -620,19 +620,34 @@ def _policy_of(reqs: List[Dict[str, Any]]) -> str:
 # ---------------------------------------------------------------------------
 # Page audits
 # ---------------------------------------------------------------------------
-def audit_skills(h: Harness) -> None:
+def audit_skills(h: Harness, *, fixture_skill: Optional[str] = None,
+                 other_category_skill: Optional[str] = None) -> None:
+    from playwright.sync_api import expect
+
     P = "/skills"
     h.goto(P)
 
     def search():
-        inp = h.input_with_placeholder("Search...")
-        inp.fill("voice")
-        h.page.wait_for_timeout(400)
-        txt = h.page.locator("body").inner_text()
-        return {"dom_changed": "result" in txt.lower() or "voice" in txt.lower(),
-                "state": "skill list filtered by search term"}
+        inp = h.page.get_by_role("textbox", name="Search...", exact=True)
+        expect(inp).to_be_visible()
+        edit_buttons = h.btn(r"^Edit ")
+        names = [name.removeprefix("Edit ") for name in edit_buttons.evaluate_all(
+            "(buttons) => buttons.map(button => button.getAttribute('aria-label'))")]
+        if not names:
+            return {"disposition": "E2E_SKIP", "detail": "no installed skills to search"}
+        name = fixture_skill or min(names, key=len)
+        inp.fill(name)
+        expect(h.page.get_by_role("button", name=f"Edit {name}", exact=True)).to_be_visible()
+        if other_category_skill:
+            expect(h.page.get_by_role("button", name=f"Edit {other_category_skill}",
+                                      exact=True)).to_have_count(0)
+        inp.fill("no-skill-matches-this-audit-token")
+        expect(edit_buttons).to_have_count(0)
+        h.page.get_by_role("button", name="Clear", exact=True).click()
+        expect(edit_buttons).to_have_count(len(names))
+        return {"dom_changed": True, "state": "matching, empty and cleared skill search verified"}
 
-    h.run(P, "skills_search", "fill the header Search with 'voice'", search,
+    h.run(P, "skills_search", "search installed skills and clear the search", search,
           client_only=True)
 
     h.goto(P)
@@ -641,9 +656,21 @@ def audit_skills(h: Harness) -> None:
         if not h.btn(r"^Security").count():
             return {"disposition": "E2E_SKIP",
                     "detail": "no installed skills in the Security category"}
-        h.click(r"^Security")
-        h.page.get_by_role("heading", name="Security", exact=True).wait_for(state="visible")
-        return {"dom_changed": True, "state": "Security category heading visible"}
+        filter_button = h.btn(r"^Security")
+        filter_button.click()
+        expect(filter_button).to_have_attribute("aria-pressed", "true")
+        expect(h.page.get_by_role("heading", name="Security", exact=True)).to_be_visible()
+        if fixture_skill and other_category_skill:
+            expect(h.page.get_by_role("button", name=f"Edit {fixture_skill}",
+                                      exact=True)).to_be_visible()
+            expect(h.page.get_by_role("button", name=f"Edit {other_category_skill}",
+                                      exact=True)).to_have_count(0)
+        filter_button.click()
+        expect(filter_button).to_have_attribute("aria-pressed", "false")
+        if other_category_skill:
+            expect(h.page.get_by_role("button", name=f"Edit {other_category_skill}",
+                                      exact=True)).to_be_visible()
+        return {"dom_changed": True, "state": "Security category selected and cleared"}
 
     h.run(P, "skills_category_filter", "click the 'Security' category filter", category,
           client_only=True)
@@ -671,22 +698,39 @@ def audit_skills(h: Harness) -> None:
     h.goto(P)
 
     def hub():
-        h.click(r"BROWSE HUB")
-        h.page.wait_for_timeout(1200)
-        txt = h.page.locator("body").inner_text()
-        return {"dom_changed": "hub" in txt.lower(),
-                "state": "hub browser landing rendered"}
+        nonlocal featured
+        with h.page.expect_response(lambda response: response.request.method == "GET"
+                                    and urllib.parse.urlparse(response.url).path.endswith(
+                                        "/api/skills/hub/sources")) as response:
+            h.click(r"BROWSE HUB")
+        assert response.value.ok, response.value.status
+        featured = response.value.json()["featured"]
+        expect(h.page.get_by_role("textbox", name="Search the skill hub", exact=True)).to_be_visible()
+        return {"dom_changed": True, "state": f"hub listed {len(featured)} local featured skills"}
 
+    featured = []
     h.run(P, "skills_browse_hub", "click BROWSE HUB", hub)
 
     def details():
-        loc = h.btn(r"Details")
-        if loc.count() == 0:
+        if not featured:
             return {"disposition": "E2E_SKIP", "state": "no featured result",
                     "detail": "no featured hub result to open"}
-        loc.first.click()
-        h.page.wait_for_timeout(1200)
-        return {"dom_changed": True, "state": "skill detail dialog opened"}
+        item = featured[0]
+        with h.page.expect_response(lambda response: (
+            response.request.method == "GET"
+            and urllib.parse.urlparse(response.url).path.endswith("/api/skills/hub/preview")
+            and urllib.parse.parse_qs(urllib.parse.urlparse(response.url).query).get("identifier")
+            == [item["identifier"]]
+        )) as response:
+            h.btn(r"^Details$").first.click()
+        assert response.value.ok, response.value.status
+        dialog = h.page.get_by_role("dialog", name=re.compile(re.escape(item["name"]), re.I))
+        preview = dialog.locator("pre")
+        expect(preview).to_be_visible()
+        assert preview.text_content() == response.value.json()["skill_md"].strip()
+        h.page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden()
+        return {"dom_changed": True, "state": "local skill preview matched the selected catalog entry"}
 
     h.run(P, "skills_hub_details", "click Details on a hub result", details)
     h.close_overlays()
