@@ -1,4 +1,41 @@
 {
+  "dashboard_sakuga_button_accessibility_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "baseline_source": "d5feb718d8e52427bf21b6d38520804555ff2b74",
+    "fix": "9a8d6c8ce5515ceddc88d4f3a089f9b26ccf4586",
+    "defect": "The custom-element host and its shadow button both exposed the button role. A seeded Keys fixture exposed four Clear roles for two keys.",
+    "scope": "Production Vite bundle built from the fix on top of the baseline, served from a disposable WebUI on loopback. Used synthetic keys and independent HTTP and file read-back.",
+    "browser": [
+      {
+        "width_css_px": 1440,
+        "activation": "Tab and Enter",
+        "keys_and_logs_single_named_buttons": true,
+        "escape_delete_requests": 0,
+        "stale_delete_http": 409,
+        "confirmed_delete_http": 200,
+        "delete_bound_to_reviewed_revision": true,
+        "removed_on_disk_and_after_reload": true,
+        "unrelated_key_preserved": true,
+        "uncaught_page_errors": 0
+      },
+      {
+        "width_css_px": 390,
+        "activation": "touch",
+        "keys_and_logs_single_named_buttons": true,
+        "escape_delete_requests": 0,
+        "stale_delete_http": 409,
+        "confirmed_delete_http": 200,
+        "delete_bound_to_reviewed_revision": true,
+        "removed_on_disk_and_after_reload": true,
+        "unrelated_key_preserved": true,
+        "uncaught_page_errors": 0
+      }
+    ],
+    "frontend_tests_passed": 20,
+    "typecheck": "frontend/qubit-web/node_modules/.bin/tsc -p tsconfig.app.json --noEmit from frontend/qubit-web",
+    "completed_checklist_rows": 24
+  },
   "dashboard_keys_clear_readback_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
