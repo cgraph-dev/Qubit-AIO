@@ -276,7 +276,7 @@ export function listProposalEvents(opts?: {
 
 function curatorMutation(
   verb: "pin" | "unpin" | "restore",
-  skillId: string,
+  fields: { skill_id: string } | { backup_id: string },
   confirm?: ConfirmFn,
 ): Promise<unknown> {
   return runMutationWithConfirm(
@@ -284,7 +284,7 @@ function curatorMutation(
       fetchJSON<unknown>(`/api/qubit/skills-review/curator/${verb}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirm: true, skill_id: skillId }),
+        body: JSON.stringify({ ...fields, confirm: true }),
       }),
     confirm,
   );
@@ -292,17 +292,17 @@ function curatorMutation(
 
 /** skills_extra.py half: owner-gated verified-skill pin. */
 export function curatorPin(skillId: string, confirm?: ConfirmFn): Promise<unknown> {
-  return curatorMutation("pin", skillId, confirm);
+  return curatorMutation("pin", { skill_id: skillId }, confirm);
 }
 
 /** skills_extra.py half: owner-gated verified-skill unpin. */
 export function curatorUnpin(skillId: string, confirm?: ConfirmFn): Promise<unknown> {
-  return curatorMutation("unpin", skillId, confirm);
+  return curatorMutation("unpin", { skill_id: skillId }, confirm);
 }
 
-/** skills_extra.py half: workshop collection restore/rollback. */
-export function curatorRestore(skillId: string, confirm?: ConfirmFn): Promise<unknown> {
-  return curatorMutation("restore", skillId, confirm);
+/** skills_extra.py half: restore a specific workshop collection backup. */
+export function curatorRestore(backupId: string, confirm?: ConfirmFn): Promise<unknown> {
+  return curatorMutation("restore", { backup_id: backupId }, confirm);
 }
 
 /**

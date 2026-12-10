@@ -88,6 +88,7 @@ export default function SkillsReviewPage() {
   const [revisionSession, setRevisionSession] = useState("qubit");
   const [revisionText, setRevisionText] = useState("");
   const [curatorSkill, setCuratorSkill] = useState("");
+  const [backupId, setBackupId] = useState("");
 
   const refresh = useCallback(async (status: string) => {
     appliedFilter.current = status;
@@ -608,8 +609,7 @@ export default function SkillsReviewPage() {
         <div className="settings-section__copy">
           <h2 className="settings-section__heading">Curator</h2>
           <p className="settings-section__desc">
-            Owner-gated pin primitives for the verified-skill collection. Button press
-            confirms.
+            Pin verified skills or restore saved skill records from a workshop backup.
           </p>
         </div>
         <div className="settings-group">
@@ -651,17 +651,33 @@ export default function SkillsReviewPage() {
               >
                 Unpin
               </Button>
+            </div>
+          </div>
+          <div className="settings-row">
+            <div className="settings-row__text">
+              <label htmlFor="sr-backup-id" className="settings-row__title">Backup id</label>
+              <p className="settings-row__desc">Restore the entire skill collection from this backup.</p>
+            </div>
+            <div className="settings-row__control">
+              <Input
+                id="sr-backup-id"
+                label="Backup id"
+                className="qsk-field font-mono"
+                value={backupId}
+                onChange={setBackupId}
+              />
               <Button
                 variant="secondary"
                 data-testid="sr-curator-restore"
-                disabled={busy !== null || !curatorSkill.trim()}
-                onClick={() =>
-                  void runVerdict(`curator restore ${curatorSkill.trim()}`, () =>
-                    curatorRestore(curatorSkill.trim(), CONFIRM_YES),
-                  )
-                }
+                disabled={busy !== null || !backupId.trim()}
+                onClick={() => {
+                  const target = backupId.trim();
+                  if (window.confirm(`Restore the entire skill collection from backup ${target}?`)) {
+                    void runVerdict(`curator restore ${target}`, () => curatorRestore(target, CONFIRM_YES));
+                  }
+                }}
               >
-                Restore
+                Restore collection
               </Button>
             </div>
           </div>
