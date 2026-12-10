@@ -1158,182 +1158,110 @@ def audit_models(h: Harness) -> None:
 
 
 def audit_profiles(h: Harness) -> None:
+    from playwright.sync_api import expect
+
     P = "/profiles"
-    if not ALLOW_LIVE_MUTATIONS:
-        h.run(P, "profiles_create_delete",
-              "create/delete a temp profile (refused: live mutations disabled)",
-              lambda: {"disposition": "E2E_SKIP",
-                       "detail": "live mutations disabled; rerun with "
-                                 "--allow-live-mutations on a scratch dashboard"})
-        return
     h.goto(P)
-    # Pre-clean any temp profile left by a prior interrupted run (canonical
-    # confirm-gated delete of our own e2e artifact only), outside any control
-    # window so it is never attributed to a control.
-    h.browser_fetch("DELETE", f"/api/profiles/{TEMP_PROFILE}")
-    h.browser_fetch("DELETE", f"/api/profiles/{TEMP_PROFILE}",
-                    {"confirm": True})
 
     def build_nav():
-        h.click(r"^BUILD$")
-        h.page.wait_for_timeout(900)
-        url = h.page.url
+        h.btn(r"^Build$").click()
+        h.page.wait_for_url("**/profiles/new")
         h.goto(P)
-        return {"dom_changed": "/profiles/new" in url,
-                "state": f"navigated to {url.split('8890')[-1]} then returned"}
+        return {"dom_changed": True, "state": "opened the profile builder and returned"}
 
-    h.run(P, "profiles_build_navigate", "click BUILD (profile builder)", build_nav,
-          client_only=True)
+    h.run(P, "profiles_build_navigate", "open the profile builder", build_nav, client_only=True)
+
+    def profile_names():
+        response = h.browser_fetch("GET", "/api/profiles")
+        if response["status"] != 200:
+            raise RuntimeError("could not read the profile registry")
+        return {row["name"] for row in response["body"]["profiles"]}
 
     def create_delete():
-        h.click(r"^CREATE$")
-        h.page.wait_for_timeout(700)
-        name = h.page.locator("input#profile-name, #profile-name input")
-        dialog = h.page.locator('[role="dialog"]').first
-        if name.count() == 0:
-            h.close_overlays()
-            return {"disposition": "E2E_FAIL", "state": "create modal missing",
-                    "detail": "profile name input not found"}
-        name.first.fill(TEMP_PROFILE)
-        # Do not clone the default profile (keeps the round-trip fast and
-        # non-destructive): pick the "None (blank)" clone source.
-        clone = h.page.locator("#clone-from")
-        if clone.count():
-            try:
-                clone.first.click()
-                h.page.wait_for_timeout(400)
-                opt = h.page.get_by_role(
-                    "option", name=re.compile("None|blank", re.I))
-                if opt.count():
-                    opt.first.click()
-                    h.page.wait_for_timeout(300)
-            except Exception:  # noqa: BLE001
-                try:
-                    h.page.keyboard.press("Escape")
-                except Exception:  # noqa: BLE001
-                    pass
-        # Submit the modal's Create (scope to the dialog so the header CREATE
-        # button is never re-hit).
-        h.click(r"^Create$", root=dialog)
-        listed = False
-        for _ in range(20):
-            h.page.wait_for_timeout(500)
-            created = h.browser_fetch("GET", "/api/profiles")
-            if TEMP_PROFILE in [p.get("name") for p in
-                                (created.get("body") or {}).get("profiles", [])]:
-                listed = True
-                break
-        # reload and confirm persistence
+        before = profile_names()
+        if TEMP_PROFILE in before:
+            raise RuntimeError("the temporary profile name is already in use")
+        h.btn(r"^Create$").click()
+        dialog = h.page.get_by_role("dialog")
+        dialog.locator("input#profile-name, #profile-name input").fill(TEMP_PROFILE)
+        h.select_choice(h.select_trigger("Clone config from"), "None (blank)")
+        h.btn(r"^Create$", dialog).click()
+        expect(dialog).to_have_count(0)
+        card = h.page.locator("div.py-4").filter(
+            has=h.page.locator("[data-profile-actions]")
+        ).filter(
+            has=h.page.get_by_text(TEMP_PROFILE, exact=True)
+        )
+        actions = card.get_by_role("button", name="Actions", exact=True)
+        expect(actions).to_be_visible()
         h.goto(P)
-        check = h.browser_fetch("GET", "/api/profiles")
-        persisted = TEMP_PROFILE in [p.get("name") for p in
-                                     (check.get("body") or {}).get("profiles", [])]
-        # delete the temp profile via the actions menu + confirm dialog
-        removed = False
-        for _ in range(2):
-            name_el = h.page.get_by_text(TEMP_PROFILE, exact=False).first
-            card = name_el.locator(
-                "xpath=ancestor::div[.//button[@aria-haspopup='menu']][1]")
-            menu = card.locator('button[aria-haspopup="menu"]')
-            if menu.count() == 0:
-                h.close_overlays()
-                break
-            try:
-                h.click_loc(menu)
-            except Exception:  # noqa: BLE001
-                h.close_overlays()
-                break
-            h.page.wait_for_timeout(400)
-            dele = h.page.get_by_role("menuitem", name=re.compile("^Delete$", re.I))
-            if dele.count() == 0:
-                h.close_overlays()
-                break
-            h.click_loc(dele)
-            h.page.wait_for_timeout(500)
-            if not h.confirm_present():
-                h.close_overlays()
-                break
-            h.click_confirm()
-            h.page.wait_for_timeout(2000)
-            after = h.browser_fetch("GET", "/api/profiles")
-            removed = TEMP_PROFILE not in [p.get("name") for p in
-                                           (after.get("body") or {}).get("profiles", [])]
-            if removed:
-                break
-        if not removed:
-            # last-resort cleanup of our own temp artifact (never user data)
-            h.browser_fetch("DELETE", f"/api/profiles/{TEMP_PROFILE}")
-            h.browser_fetch("DELETE", f"/api/profiles/{TEMP_PROFILE}",
-                            {"confirm": True})
-        if not listed:
-            return {"disposition": "E2E_FAIL", "state": "created profile not listed",
-                    "detail": "create handler did not register the temp profile"}
-        return {"state": "temp profile created, verified on reload, deleted",
-                "reload_persist": persisted,
-                "notes": f"cleaned up: {removed}"}
+        expect(actions).to_be_visible()
+        if profile_names() != before | {TEMP_PROFILE}:
+            raise RuntimeError("profile creation did not persist exactly one new entry")
 
-    h.run(P, "profiles_create_delete",
-          f"create '{TEMP_PROFILE}' via CREATE, reload, delete via actions menu",
-          create_delete, confirmed=True)
+        actions.click()
+        h.page.get_by_role("menuitem", name="Delete", exact=True).click()
+        confirmation = h.page.get_by_role("alertdialog")
+        expect(confirmation).to_contain_text(TEMP_PROFILE)
+        confirmation.get_by_role("button", name="Delete", exact=True).click()
+        expect(confirmation).to_have_count(0)
+        expect(actions).to_have_count(0)
+        if profile_names() != before:
+            raise RuntimeError("profile deletion did not restore the original registry membership")
+        return {"dom_changed": True, "state": "created, reloaded and deleted only the temporary profile",
+                "reload_persist": True}
+
+    if ALLOW_LIVE_MUTATIONS:
+        h.run(P, "profiles_create_delete",
+              f"create '{TEMP_PROFILE}', reload and delete it from the actions menu",
+              create_delete, confirmed=True)
+    else:
+        h.run(P, "profiles_create_delete", "create and delete a disposable profile",
+              lambda: {"disposition": "E2E_SKIP",
+                       "detail": "the create/delete check requires a scratch dashboard with mutations enabled"})
+
+    def open_actions():
+        trigger = h.page.get_by_role("button", name="Actions", exact=True).first
+        trigger.click()
+        menu = h.page.get_by_role("menu", name="Actions", exact=True)
+        expect(menu).to_be_visible()
+        return trigger, menu
 
     def actions_menu():
-        menu = h.page.locator('button[aria-haspopup="menu"]')
-        if menu.count() == 0:
-            return {"disposition": "E2E_SKIP", "state": "no profile actions menu",
-                    "detail": "no profile card present"}
-        h.click_loc(menu)
-        h.page.wait_for_timeout(400)
-        opened = h.page.get_by_role("menuitem").count() > 0
-        h.close_overlays()
-        return {"dom_changed": opened, "state": "profile actions menu opened"}
+        trigger, menu = open_actions()
+        items = menu.get_by_role("menuitem")
+        expect(items.first).to_be_focused()
+        h.page.keyboard.press("End")
+        expect(items.last).to_be_focused()
+        h.page.keyboard.press("Home")
+        expect(items.first).to_be_focused()
+        h.page.keyboard.press("Escape")
+        expect(menu).to_have_count(0)
+        expect(trigger).to_be_focused()
+        return {"dom_changed": True, "state": "menu supported Home, End and Escape with focus restoration"}
 
-    h.run(P, "profiles_actions_menu", "open a profile's actions menu", actions_menu,
-          client_only=True)
+    h.run(P, "profiles_actions_menu", "navigate the profile actions menu with the keyboard",
+          actions_menu, client_only=True)
 
-    def soul_editor():
-        menu = h.page.locator('button[aria-haspopup="menu"]')
-        if menu.count() == 0:
-            return {"disposition": "E2E_SKIP", "state": "no profile actions menu",
-                    "detail": "no profile card present"}
-        h.click_loc(menu)
-        h.page.wait_for_timeout(300)
-        item = h.page.get_by_role("menuitem", name=re.compile("soul", re.I))
-        if item.count() == 0:
-            h.close_overlays()
-            return {"disposition": "E2E_SKIP", "state": "no SOUL menu item",
-                    "detail": "SOUL editor not offered"}
-        h.click_loc(item)
-        h.page.wait_for_timeout(1200)
-        opened = h.page.locator("#profile-soul-editor").count() > 0
-        h.close_overlays()
-        return {"dom_changed": opened,
-                "state": "SOUL editor opened (read) then cancelled"}
+    def editor_cancel(item_name, field_id):
+        _, menu = open_actions()
+        mark = h.mark()
+        menu.get_by_role("menuitem", name=re.compile(item_name, re.I)).click()
+        dialog = h.page.get_by_role("dialog")
+        field = dialog.locator(f"textarea#{field_id}")
+        expect(field).to_be_visible()
+        field.fill("Unsaved audit draft")
+        h.page.keyboard.press("Escape")
+        expect(dialog).to_have_count(0)
+        if any(row["method"] == "PUT" and row["path"].startswith("/agent/api/profiles/")
+               for row in h.since(mark)):
+            raise RuntimeError("closing the profile editor issued a write")
+        return {"dom_changed": True, "state": "Escape discarded the edited draft without a profile write"}
 
-    h.run(P, "profiles_soul_editor", "open the profile SOUL editor, then cancel",
-          soul_editor)
-
-    def desc_editor():
-        menu = h.page.locator('button[aria-haspopup="menu"]')
-        if menu.count() == 0:
-            return {"disposition": "E2E_SKIP", "state": "no profile actions menu",
-                    "detail": "no profile card present"}
-        h.click_loc(menu)
-        h.page.wait_for_timeout(300)
-        item = h.page.get_by_role("menuitem", name=re.compile("description", re.I))
-        if item.count() == 0:
-            h.close_overlays()
-            return {"disposition": "E2E_SKIP", "state": "no description menu item",
-                    "detail": "description editor not offered"}
-        h.click_loc(item)
-        h.page.wait_for_timeout(700)
-        opened = h.page.locator("#profile-desc-editor").count() > 0
-        h.close_overlays()
-        return {"dom_changed": opened,
-                "state": "description editor opened then cancelled"}
-
-    h.run(P, "profiles_desc_editor",
-          "open the profile description editor, then cancel", desc_editor,
-          client_only=True)
+    h.run(P, "profiles_soul_editor", "open and cancel a SOUL draft",
+          lambda: editor_cancel("soul", "profile-soul-editor"), client_only=True)
+    h.run(P, "profiles_desc_editor", "open and cancel a description draft",
+          lambda: editor_cancel("description", "profile-desc-editor"), client_only=True)
 
 
 def audit_config(h: Harness) -> None:
