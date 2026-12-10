@@ -1345,7 +1345,9 @@ def _approval_journal(cfg: Any):
 def _invocation_approval_lock(cfg: Any):
     from qubit_cli.config import _env_write_lock
 
-    return _env_write_lock(Path(cfg.state_dir()) / "approvals.jsonl")
+    # Serialize MCP settlement separately from ApprovalJournal's own lock.
+    # Journal writes acquire approvals.jsonl.lock while this guard is held.
+    return _env_write_lock(Path(cfg.state_dir()) / "mcp-invocation-approvals")
 
 
 def _consume_journal_approval(cfg: Any, capability: str, confirmation_id: str,

@@ -2473,11 +2473,18 @@ export const api = {
         ),
       confirm,
     ),
-  testMcpServer: (name: string, profile?: string) =>
-    fetchJSON<McpTestResult>(
+  testMcpServer: async (name: string, profile?: string): Promise<McpTestResult> => {
+    const result = await fetchJSON<Omit<McpTestResult, "tools"> & {
+      tools: Array<string | McpTestResult["tools"][number]>;
+    }>(
       appendProfileParam(`/api/mcp/servers/${encodeURIComponent(name)}/test`, profile),
       { method: "POST" },
-    ),
+    );
+    return {
+      ...result,
+      tools: result.tools.map((tool) => typeof tool === "string" ? { name: tool, description: "" } : tool),
+    };
+  },
   setMcpServerEnabled: (
     name: string,
     enabled: boolean,

@@ -60,6 +60,21 @@ function jsonFetchMock(body: unknown = { ok: true }) {
   );
 }
 
+it("normalizes MCP probe tool names alongside tool descriptions", async () => {
+  vi.stubGlobal("fetch", jsonFetchMock({
+    ok: true,
+    tools: ["echo", { name: "describe", description: "Return a description" }],
+  }));
+
+  await expect(api.testMcpServer("fixture")).resolves.toEqual({
+    ok: true,
+    tools: [
+      { name: "echo", description: "" },
+      { name: "describe", description: "Return a description" },
+    ],
+  });
+});
+
 describe("fetchJSON", () => {
   it("tries the one-shot reload path for loopback 401s", async () => {
     vi.stubGlobal(
