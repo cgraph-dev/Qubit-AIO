@@ -1550,6 +1550,7 @@ function ProfileModelsPage({ profile, named }: { profile: string; named: boolean
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saveKey, setSaveKey] = useState(0);
+  const loadRequest = useRef(0);
   // Gate the token/cost UI on `dashboard.show_token_analytics`.  See
   // qubit_cli/config.py for the rationale: the numbers exclude auxiliary
   // calls and retries, so they're misleading next to provider billing.
@@ -1571,6 +1572,7 @@ function ProfileModelsPage({ profile, named }: { profile: string; named: boolean
   }, []);
 
   const load = useCallback(() => {
+    const request = ++loadRequest.current;
     setLoading(true);
     setError(null);
     Promise.all([
@@ -1579,6 +1581,7 @@ function ProfileModelsPage({ profile, named }: { profile: string; named: boolean
       named ? Promise.resolve(null) : api.getActiveTerminalProfile().catch(() => null),
     ])
       .then(([models, auxData, active]) => {
+        if (request !== loadRequest.current) return;
         // A backend response missing `totals`/`models` must not blank the
         // stats row (React read `undefined.distinct_models`); fold in the
         // empty shape so the page renders zeros instead of crashing.
@@ -1590,8 +1593,12 @@ function ProfileModelsPage({ profile, named }: { profile: string; named: boolean
         setAux(auxData);
         setActiveProfile(active);
       })
-      .catch((err) => setError(String(err)))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (request === loadRequest.current) setError(String(err));
+      })
+      .finally(() => {
+        if (request === loadRequest.current) setLoading(false);
+      });
   }, [days, named, profile]);
 
   const refreshAux = useCallback(() => {
@@ -1628,6 +1635,7 @@ function ProfileModelsPage({ profile, named }: { profile: string; named: boolean
             key={p.label}
             type="button"
             variant={days === p.days ? "primary" : "secondary"}
+            aria-pressed={days === p.days}
             onClick={() => setDays(p.days)}
             className="uppercase"
           >
@@ -1657,6 +1665,7 @@ function ProfileModelsPage({ profile, named }: { profile: string; named: boolean
 
   useEffect(() => {
     load();
+    return () => { loadRequest.current++; };
   }, [load]);
 
   // Model assignments can change outside this page (config editor, chat
