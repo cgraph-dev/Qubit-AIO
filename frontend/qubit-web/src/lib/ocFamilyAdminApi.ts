@@ -407,17 +407,18 @@ export function callMcpTool(
 }
 
 /** mcp_app.py `listResources`: live `resources/list` for a configured server. */
-export function listMcpResources(server: string): Promise<McpResourcesResponse> {
+export function listMcpResources(server: string, signal?: AbortSignal): Promise<McpResourcesResponse> {
+  const q = new URLSearchParams({ server, confirm: "true" });
   return fetchJSON<McpResourcesResponse>(
-    `/api/qubit/mcp-calls/resources?server=${encodeURIComponent(server)}`,
+    `/api/qubit/mcp-calls/resources?${q}`, { signal },
   );
 }
 
 /** mcp_app.py `readResource`: live `resources/read` for one URI. */
-export function readMcpResource(server: string, uri: string): Promise<McpResourceReadResponse> {
-  const q = new URLSearchParams({ server, uri });
+export function readMcpResource(server: string, uri: string, signal?: AbortSignal): Promise<McpResourceReadResponse> {
+  const q = new URLSearchParams({ server, uri, confirm: "true" });
   return fetchJSON<McpResourceReadResponse>(
-    `/api/qubit/mcp-calls/resources/read?${q.toString()}`,
+    `/api/qubit/mcp-calls/resources/read?${q}`, { signal },
   );
 }
 

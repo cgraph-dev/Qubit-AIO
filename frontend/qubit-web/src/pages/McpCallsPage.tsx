@@ -12,7 +12,7 @@
  * Resource templates and model-context updates are policy-refused backend
  * operations: they render disabled with the exact prerequisite.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DISABLED_MCP_ACTIONS,
   callMcpTool,
@@ -43,6 +43,13 @@ function errText(e: unknown, fallback: string): string {
   return refusalOrError(e, `${fallback}: ${e instanceof Error ? e.message : String(e)}`);
 }
 
+function requireMcpSuccess(result: McpCallResponse | McpResourcesResponse | McpResourceReadResponse) {
+  if (result.state === "OK") return;
+  const detail = [result.operator_prerequisite, result.detail, result.text, result.code, result.state]
+    .find((value) => typeof value === "string" && value.trim());
+  throw new Error(typeof detail === "string" ? detail : "The server returned no outcome");
+}
+
 export default function McpCallsPage() {
   const [server, setServer] = useState("");
   const [tool, setTool] = useState("");
@@ -53,13 +60,36 @@ export default function McpCallsPage() {
   const [resServer, setResServer] = useState("");
   const [resources, setResources] = useState<McpResourcesResponse | null>(null);
   const [resLoading, setResLoading] = useState(false);
+  const listRequest = useRef<AbortController | null>(null);
 
   const [readUri, setReadUri] = useState("");
   const [readResult, setReadResult] = useState<McpResourceReadResponse | null>(null);
   const [readLoading, setReadLoading] = useState(false);
+  const readRequest = useRef<AbortController | null>(null);
 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => () => {
+    listRequest.current?.abort();
+    readRequest.current?.abort();
+  }, []);
+
+  const changeReadUri = (value: string) => {
+    readRequest.current?.abort();
+    setReadUri(value);
+    setReadLoading(false);
+    setReadResult(null);
+    setError(null);
+  };
+
+  const changeResourceServer = (value: string) => {
+    listRequest.current?.abort();
+    setResServer(value);
+    setResLoading(false);
+    setResources(null);
+    changeReadUri(readUri);
+  };
 
   const parseArgs = (): Record<string, unknown> | null => {
     try {
@@ -92,8 +122,9 @@ export default function McpCallsPage() {
         { server: server.trim(), tool: tool.trim(), args },
         CONFIRM_YES,
       );
+      requireMcpSuccess(res);
       setCallResult(res);
-      setNotice(`${server.trim()}/${tool.trim()}: ${res.state ?? "OK"}`);
+      setNotice(`${server.trim()}/${tool.trim()}: OK`);
       emitFx("success");
     } catch (e) {
       setError(errText(e, "Tool call failed"));
@@ -111,14 +142,21 @@ export default function McpCallsPage() {
     setResLoading(true);
     setError(null);
     setResources(null);
+    listRequest.current?.abort();
+    const request = new AbortController();
+    listRequest.current = request;
     try {
-      setResources(await listMcpResources(resServer.trim()));
+      const result = await listMcpResources(resServer.trim(), request.signal);
+      if (request.signal.aborted) return;
+      requireMcpSuccess(result);
+      setResources(result);
       emitFx("success");
     } catch (e) {
+      if (request.signal.aborted) return;
       setError(errText(e, "Resource list failed"));
       emitFx("error");
     } finally {
-      setResLoading(false);
+      if (!request.signal.aborted) setResLoading(false);
     }
   };
 
@@ -130,14 +168,21 @@ export default function McpCallsPage() {
     setReadLoading(true);
     setError(null);
     setReadResult(null);
+    readRequest.current?.abort();
+    const request = new AbortController();
+    readRequest.current = request;
     try {
-      setReadResult(await readMcpResource(resServer.trim(), readUri.trim()));
+      const result = await readMcpResource(resServer.trim(), readUri.trim(), request.signal);
+      if (request.signal.aborted) return;
+      requireMcpSuccess(result);
+      setReadResult(result);
       emitFx("success");
     } catch (e) {
+      if (request.signal.aborted) return;
       setError(errText(e, "Resource read failed"));
       emitFx("error");
     } finally {
-      setReadLoading(false);
+      if (!request.signal.aborted) setReadLoading(false);
     }
   };
 
@@ -155,7 +200,7 @@ export default function McpCallsPage() {
           </p>
         </div>
         <span className="text-xs text-muted-foreground" data-testid="mc-summary">
-          {resourceRows.length > 0
+          {resources
             ? `${resourceRows.length} resource${resourceRows.length === 1 ? "" : "s"} listed`
             : "no listing yet"}
         </span>
@@ -266,7 +311,7 @@ export default function McpCallsPage() {
             className="font-mono text-xs"
             placeholder="server name"
             value={resServer}
-            onChange={(value) => setResServer(value)}
+            onChange={changeResourceServer}
           />
           <Button variant="secondary"
             type="button"
@@ -287,8 +332,6 @@ export default function McpCallsPage() {
           <ul data-testid="mc-resources-list" className="flex flex-col gap-1">
             {resourceRows.length === 0 ? (
               <li className="text-xs text-muted-foreground">
-                {resources.code ? `${resources.code}: ` : ""}
-                {typeof resources.state === "string" ? `${resources.state} — ` : ""}
                 No resources exposed.
               </li>
             ) : (
@@ -312,7 +355,7 @@ export default function McpCallsPage() {
               className="font-mono text-xs"
               placeholder="resource URI"
               value={readUri}
-              onChange={(value) => setReadUri(value)}
+              onChange={changeReadUri}
             />
           </div>
           <Button variant="secondary"
