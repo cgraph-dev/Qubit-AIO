@@ -1,4 +1,47 @@
 {
+  "dashboard_devices_identity_and_decline_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "fix_commit": "327b5752bada1c48f28d2456082f893d7cd6b82a",
+    "scope": "Desktop and mobile Chromium using a disposable production dashboard and real named-profile pairing and approval handlers. Identity read timing and a temporary HTTP 503 were controlled in the browser. Confirmed rejection changed only the selected disposable pairing. No physical device or external account was used.",
+    "baseline": [
+      {
+        "width_css_px": 1440,
+        "late_identity_replaced_selected": true,
+        "escape_closed_dialog": false,
+        "journal_state_after_dismissal": "in_progress"
+      },
+      {
+        "width_css_px": 390,
+        "late_identity_replaced_selected": true,
+        "escape_closed_dialog": false,
+        "journal_state_after_dismissal": "in_progress"
+      }
+    ],
+    "browser": [
+      {
+        "width_css_px": 1440,
+        "late_identity_replaced_selected": false,
+        "identity_error_recovers": true,
+        "journal_state_after_dismissal": "denied",
+        "exact_rejection_replay_preserved_other_profiles": true
+      },
+      {
+        "width_css_px": 390,
+        "late_identity_replaced_selected": false,
+        "identity_error_recovers": true,
+        "journal_state_after_dismissal": "denied",
+        "exact_rejection_replay_preserved_other_profiles": true
+      }
+    ],
+    "checks": {
+      "frontend_passed": 24,
+      "python_passed": 31,
+      "typescript": true,
+      "production_build": true
+    },
+    "row_status": "open"
+  },
   "dashboard_nodes_revoke_and_registry_recovery_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
