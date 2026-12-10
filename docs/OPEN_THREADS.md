@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Sessions source filter, import and restore (2026-12-10).** The source and file-picker selectors now pass. The archived restore, successful imports and duplicate-ID behavior have separate browser and SQLite evidence from disposable records. Continue the other item 13 control families. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Sessions export, rename and pagination (2026-12-10).** Downloaded transcript JSON, cancelled rename, and the next and previous page controls now have stronger audit assertions. The 25-session fixture has desktop and mobile read-back evidence. Continue the other item 13 control families. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Files control audit (2026-12-10).** The browser audit now handles registered and unregistered projects. Both produced three passes and the expected Path policy gate. The approved-root fixture has keyboard and touch navigation, refresh, approval, and exact binary read-back. Continue the other item 13 control families. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)

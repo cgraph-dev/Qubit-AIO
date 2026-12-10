@@ -1,4 +1,107 @@
 {
+  "dashboard_sessions_source_import_restore_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "dashboard_source": "5ea94f168",
+    "harness_fix": "b5858f41162990f3a7e5b480e403d439f4f64d27",
+    "scope": "Production Vite bundle served by an isolated source WebUI. Chromium exercised synthetic sessions from Dashboard and CLI, two archived fixtures, and synthetic JSON and JSONL imports. Separate authenticated API and SQLite reads verified results.",
+    "browser": [
+      {
+        "width_css_px": 1440,
+        "source_filter_matches_independent_list": true,
+        "clear_restores_history": true,
+        "no_import_without_file": true,
+        "format": "JSON",
+        "imported_sessions": 1,
+        "duplicate_import_skips": 1,
+        "restore_http": 200,
+        "restore_preserved_messages": true,
+        "restored_row_found_after_reload": true
+      },
+      {
+        "width_css_px": 390,
+        "source_filter_matches_independent_list": true,
+        "clear_restores_history": true,
+        "no_import_without_file": true,
+        "format": "JSONL",
+        "imported_sessions": 2,
+        "duplicate_import_skips": 2,
+        "restore_http": 200,
+        "restore_preserved_messages": true,
+        "restored_row_found_after_reload": true
+      }
+    ],
+    "harness": [
+      {
+        "control": "sessions_overview",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "sessions_history_view",
+        "disposition": "E2E_PASS",
+        "detail": "client-side control; DOM state changed (no network)"
+      },
+      {
+        "control": "sessions_search",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "sessions_category_radio",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "sessions_source_filter",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "sessions_expand_row",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "sessions_export",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "sessions_rename_cancel",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "sessions_delete_cancel",
+        "disposition": "E2E_PASS",
+        "detail": "client-side control; DOM state changed (no network)"
+      },
+      {
+        "control": "sessions_prune_cancel",
+        "disposition": "E2E_PASS",
+        "detail": "client-side control; DOM state changed (no network)"
+      },
+      {
+        "control": "sessions_pagination",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "sessions_import_cancel",
+        "disposition": "E2E_PASS",
+        "detail": "real backend request"
+      },
+      {
+        "control": "sessions_restore_skip",
+        "disposition": "E2E_SKIP",
+        "detail": "restoring an archived row would mutate user data with no temp session available"
+      }
+    ],
+    "archive_scope": "The general audit skips archived-session mutations. Restore was exercised through the UI against the disposable archive records.",
+    "tests": "25 focused Sessions and audit tests passed, with one live test deselected",
+    "completed_checklist_rows": 24
+  },
   "dashboard_sessions_pagination_export_rename_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
