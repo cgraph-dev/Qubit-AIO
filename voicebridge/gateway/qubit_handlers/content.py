@@ -288,7 +288,8 @@ def _cnt_skills_proposals_create(cfg: Any, params: Dict[str, Any]
                                                   dict) else params
     out = SM.handle_skill_mutation(cfg, "create", payload,
                                    confirmation_id=_cnt_cid(params),
-                                   actor="web:user", session="gateway")
+                                   actor="web:user",
+                                   session=SM.proposal_approval_session.get())
     return {"state": str(out.get("state", "")), **out,
             "authority": "voicebridge.verified_skills.mutations (shared "
                          "confirmation journal)"}

@@ -456,7 +456,8 @@ export default function SkillsReviewPage() {
                   Revision payload
                 </label>
                 <p className="settings-row__desc">
-                  JSON object — used by Revise and Update-staged.
+                  Enter a reviewed manifest as JSON. Revise and Update-staged ask for
+                  confirmation before installing it into the skill library.
                 </p>
               </div>
               <div className="settings-row__control">
@@ -487,7 +488,7 @@ export default function SkillsReviewPage() {
                       return;
                     }
                     void runVerdict(`revise ${selectedId}`, () =>
-                      reviseProposal(selectedId, payload, CONFIRM_YES),
+                      reviseProposal(selectedId, payload),
                     );
                   }}
                 >
@@ -504,7 +505,7 @@ export default function SkillsReviewPage() {
                       return;
                     }
                     void runVerdict(`update-staged ${selectedId}`, () =>
-                      updateStagedProposal(selectedId, payload, CONFIRM_YES),
+                      updateStagedProposal(selectedId, payload),
                     );
                   }}
                 >
@@ -518,7 +519,7 @@ export default function SkillsReviewPage() {
                 <label htmlFor="sr-rev-session" className="settings-row__title">
                   Request revision
                 </label>
-                <p className="settings-row__desc">Instructions are required.</p>
+                <p className="settings-row__desc">Save instructions in the named chat session for its next turn.</p>
               </div>
               <div className="settings-row__control">
                 <Input

@@ -29,6 +29,7 @@ from __future__ import annotations
 import hashlib
 import re
 import time
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
@@ -38,6 +39,8 @@ SKILL_MUTATION_CAPABILITY = "skill.mutation"
 MUTATION_SCHEMA = "qubit-skill-mutation/1"
 DEFAULT_TTL_S = 300.0
 MAX_TTL_S = 86400.0
+proposal_approval_session: ContextVar[str] = ContextVar(
+    "proposal_approval_session", default="gateway")
 
 # Typed codes returned in the ``needs-confirm``/failed envelopes. These are the
 # route layer's contract, stable across the CLI/voice/dashboard surfaces.

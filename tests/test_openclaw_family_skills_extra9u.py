@@ -218,6 +218,8 @@ def test_proposals_update_stages_on_the_confirmation_journal(tmp_path,
 
 def test_proposals_request_revision_appends_to_the_session(tmp_path,
                                                            monkeypatch):
+    from voicebridge import chat_transport
+
     cfg = _cfg(tmp_path, monkeypatch)
     out = _registry().handle(cfg, "skills.proposals.requestRevision", {
         "sessionKey": "sess-rev", "proposalId": "p-1",
@@ -225,6 +227,9 @@ def test_proposals_request_revision_appends_to_the_session(tmp_path,
     assert out["code"] == SAFE["skills.proposals.requestRevision"], out
     assert out["appended"]["state"] == "OK", out
     assert out["appended"]["message_count"] == 1, out
+    message, = chat_transport.store(cfg).messages("sess-rev")["messages"]
+    assert message["content"] == "please tighten the acceptance test"
+    assert message["meta"]["skillProposalRevision"] == "p-1"
 
 
 # --------------------------------------------------------- proposals history

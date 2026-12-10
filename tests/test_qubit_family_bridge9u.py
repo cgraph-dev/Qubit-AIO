@@ -49,6 +49,44 @@ def test_allowlisted_read_executes(tmp_path, monkeypatch):
     assert out.get("effectiveMode") == "local-stt-tts", out
 
 
+@pytest.mark.parametrize("action", ["proposals", "proposals/example/revise", "proposals/example/update"])
+def test_skill_review_draft_uses_the_canonical_http_confirmation(tmp_path, monkeypatch, action):
+    from voicebridge import qubit_compat as HC
+    from voicebridge.permissions import permissions_store
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    path = f"/api/qubit/skills-review/{action}"
+    manifest = {"name": "reviewed-demo", "content": "Fixture skill instructions"}
+    store = permissions_store(cfg)
+
+    invalid = {"confirm": True, "payload": manifest}
+    status, rejected = HC.dispatch(cfg, "POST", path, {}, invalid)
+    assert status == 400 and rejected["code"] == "LICENSE_REQUIRED"
+
+    body = {"confirm": True, "payload": {**manifest, "license": "MIT"}}
+    status, staged = HC.dispatch(cfg, "POST", path, {}, body)
+    assert status == 409 and staged["code"] == "CONFIRM_REQUIRED"
+    assert store.skill("reviewed-demo") is None
+
+    status, cancelled = HC.dispatch(cfg, "POST", "/api/ops/cancel", {},
+                                    {"confirmation_id": staged["confirmation_id"]})
+    assert status == 200 and cancelled["receipt"]["cancelled"] == 1
+    status, denied = HC.dispatch(cfg, "POST", path, {},
+                                  {**body, "confirmation_id": staged["confirmation_id"]})
+    assert status == 409 and denied["state"] == "failed"
+    assert permissions_store(cfg).skill("reviewed-demo") is None
+
+    status, staged = HC.dispatch(cfg, "POST", path, {}, body)
+    assert status == 409 and staged["code"] == "CONFIRM_REQUIRED"
+    replay = {**body, "confirmation_id": staged["confirmation_id"]}
+    status, settled = HC.dispatch(cfg, "POST", path, {}, replay)
+    assert status == 200 and settled["state"] == "executed"
+    assert permissions_store(cfg).skill("reviewed-demo").manifest.license == "MIT"
+
+    status, repeated = HC.dispatch(cfg, "POST", path, {}, replay)
+    assert status == 409 and repeated["state"] == "failed"
+
+
 def test_unknown_action_is_typed_404(tmp_path, monkeypatch):
     """A path under a known family with no allowlist row is a typed 404."""
     from voicebridge import qubit_compat as HC
