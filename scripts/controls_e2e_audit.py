@@ -907,117 +907,132 @@ def audit_plugins(h: Harness) -> None:
           modal_provider_select, client_only=True)
 
 
-def audit_mcp(h: Harness) -> None:
+def audit_mcp(h: Harness, *, fixture_name: Optional[str] = None) -> None:
+    from playwright.sync_api import expect
+
     P = "/mcp"
     h.goto(P)
 
     def add_modal():
-        h.click(r"ADD SERVER")
-        h.page.wait_for_timeout(600)
-        opened = h.page.locator('[role="dialog"]').count() > 0
-        h.close_overlays()
-        return {"dom_changed": opened, "state": "Add Server modal opened then closed"}
+        h.click(r"^Add server$")
+        dialog = h.page.get_by_role("dialog", name=re.compile(r"Add MCP server", re.I))
+        expect(dialog).to_be_visible()
+        h.page.keyboard.press("Escape")
+        expect(dialog).to_have_count(0)
+        return {"dom_changed": True, "state": "Add Server dialog opened and closed with Escape"}
 
-    h.run(P, "mcp_add_server_modal",
-          "click ADD SERVER, then cancel the modal", add_modal, client_only=True)
+    h.run(P, "mcp_add_server_modal", "open Add Server and cancel with Escape",
+          add_modal, client_only=True)
+
+    def read_fixture():
+        response = h.browser_fetch("GET", "/api/mcp/servers")
+        if response["status"] != 200:
+            raise RuntimeError("could not read the MCP registry")
+        matches = [row for row in response["body"]["servers"] if row["name"] == fixture_name]
+        if len(matches) != 1:
+            raise RuntimeError("the designated echo fixture is absent from the registry")
+        host = urllib.parse.urlparse(matches[0].get("url") or "").hostname
+        if host not in LOOPBACK_HOSTS:
+            raise RuntimeError("the echo fixture must use a loopback URL")
+        return matches[0]
+
+    def fixture_row():
+        read_fixture()
+        return h.page.get_by_text(fixture_name, exact=True).locator(
+            "xpath=ancestor::div[contains(@class,'py-4')][1]"
+        )
+
+    def fixture_skip():
+        return {"disposition": "E2E_SKIP",
+                "state": "no audit echo fixture selected",
+                "detail": "this check requires a designated disposable loopback echo server"}
+
+    def mcp_response(response, suffix, method):
+        path = f"/agent/api/mcp/servers/{urllib.parse.quote(fixture_name or '', safe='')}/{suffix}"
+        return response.request.method == method and urllib.parse.urlparse(response.url).path == path
 
     def test_conn():
-        loc = h.page.locator('button[aria-label="Test connection"]')
-        if loc.count() == 0:
-            return {"disposition": "E2E_SKIP", "state": "no server row",
-                    "detail": "no MCP server configured"}
-        mark0 = h.mark()
-        loc.first.click()
-        h.page.wait_for_timeout(2500)
-        code = None
-        for r in h.since(mark0):
-            if "/test" in r["path"] and r.get("code"):
-                code = r["code"]
-        return {"state": "connection test requested for cgraph-graft "
-                         f"(verdict={code or 'ok'})",
-                "notes": (f"backend verdict {code}" if code and code != "OK"
-                          else "")}
+        if fixture_name is None:
+            return fixture_skip()
+        row = fixture_row()
+        with h.page.expect_response(lambda response: mcp_response(response, "test", "POST")) as probe:
+            h.btn(r"^Test connection$", row).click()
+        body = probe.value.json()
+        tools = {tool if isinstance(tool, str) else tool["name"] for tool in body["tools"]}
+        if not probe.value.ok or not body["ok"] or "echo" not in tools:
+            raise RuntimeError("connection test did not discover the fixture echo tool")
+        expect(row.get_by_text(re.compile(r"Tools:.*echo"))).to_be_visible()
+        return {"dom_changed": True, "state": "the fixture test discovered echo and displayed it"}
 
-    h.run(P, "mcp_test_connection",
-          "click Test connection on the cgraph-graft server", test_conn)
+    h.run(P, "mcp_test_connection", "test the designated echo server and verify discovery", test_conn)
 
     def toggle():
-        # Only a registry-backed row is editable. A config.yaml-declared row
-        # renders its toggle disabled (`editable: false`, read-only inventory),
-        # so clicking it would probe a control the product deliberately does not
-        # offer. Target an enabled toggle instead; when every row is
-        # config-declared there is no editable row and this is honestly SKIP.
-        loc = h.page.locator('button[aria-label="Disable"]:not([disabled])')
-        if loc.count() == 0:
-            loc = h.page.locator('button[aria-label="Enable"]:not([disabled])')
-        if loc.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no editable server row",
-                    "detail": "every listed MCP server is declared in config.yaml "
-                              "(read-only); add one to the registry to toggle it"}
-        was_disable = (
-            h.page.locator(
-                'button[aria-label="Disable"]:not([disabled])').count() > 0)
-        loc.first.click()
-        h.page.wait_for_timeout(1500)
-        if was_disable:
-            en = h.page.locator('button[aria-label="Enable"]:not([disabled])')
-            if en.count():
-                en.first.click()
-        else:
-            dis = h.page.locator('button[aria-label="Disable"]:not([disabled])')
-            if dis.count():
-                dis.first.click()
-        h.page.wait_for_timeout(1200)
-        return {"state": "MCP server enable toggled then restored",
-                "reload_persist": True,
-                "notes": "disable/enable round-trip (net-zero)"}
+        if fixture_name is None:
+            return fixture_skip()
+        row = fixture_row()
+        enabled = read_fixture()["enabled"]
+        for target in (not enabled, enabled):
+            with h.page.expect_response(
+                lambda response: mcp_response(response, "enabled", "PUT") and response.status != 409
+            ) as applied:
+                h.btn(r"^Enable$" if target else r"^Disable$", row).click()
+            if not applied.value.ok or read_fixture()["enabled"] != target:
+                raise RuntimeError("the fixture toggle did not persist the requested state")
+            expect(h.btn(r"^Disable$" if target else r"^Enable$", row)).to_be_enabled()
+        return {"dom_changed": True, "state": "both fixture toggle states matched independent registry reads"}
 
-    h.run(P, "mcp_toggle_enabled",
-          "click Disable then Enable on the MCP server", toggle, confirmed=True)
+    h.run(P, "mcp_toggle_enabled", "toggle the designated fixture and verify both stored states",
+          toggle, confirmed=True)
 
     def invoke():
-        loc = h.page.locator('button[aria-label="Invoke a tool"]')
-        if loc.count() == 0:
-            return {"disposition": "E2E_SKIP", "state": "no server row",
-                    "detail": "no MCP server configured"}
-        loc.first.click()
-        h.page.wait_for_timeout(700)
-        # tool select defaults to first capability (graft_find_code)
-        args = h.page.locator("#invoke-args")
-        if args.count():
-            args.first.fill('{"query":"Harness"}')
-        h.click(r"^Invoke$")
-        h.page.wait_for_timeout(4000)
-        result = h.page.locator("pre")
-        got = result.count() > 0
-        h.close_overlays()
-        return {"dom_changed": got,
-                "state": "tool invoke attempted (result panel present)"
-                if got else "tool invoke returned no result panel"}
+        if fixture_name is None:
+            return fixture_skip()
+        row = fixture_row()
+        h.btn(r"^Invoke a tool$", row).click()
+        dialog = h.page.get_by_role("dialog", name=re.compile(r"^Invoke"))
+        expect(dialog).to_be_visible()
+        tool = dialog.get_by_role("textbox", name="Tool", exact=True)
+        if tool.count():
+            tool.fill("echo")
+        else:
+            expect(h.select_trigger("Tool")).to_contain_text("echo")
+        payload = "qubit-mcp-audit-echo"
+        dialog.locator("textarea#invoke-args").fill(json.dumps({"text": payload}))
+        with h.page.expect_response(
+            lambda response: mcp_response(response, "invoke", "POST") and response.status != 409
+        ) as called:
+            h.btn(r"^Invoke$", dialog).click()
+        if not called.value.ok or not called.value.json().get("ok"):
+            raise RuntimeError("fixture echo invocation failed")
+        expect(dialog.locator("pre")).to_contain_text(payload)
+        h.page.keyboard.press("Escape")
+        expect(dialog).to_have_count(0)
+        return {"dom_changed": True, "state": "approved echo call rendered the submitted text"}
 
-    h.run(P, "mcp_invoke_tool",
-          "open Invoke, run graft_find_code, then close", invoke, confirmed=True)
+    h.run(P, "mcp_invoke_tool", "invoke echo on the designated fixture and verify the result",
+          invoke, confirmed=True)
 
     def delete_cancel():
-        loc = h.page.locator('button[aria-label="Delete"]')
-        if loc.count() == 0:
-            return {"disposition": "E2E_SKIP", "state": "no server row",
-                    "detail": "no MCP server configured"}
-        loc.first.click()
-        h.page.wait_for_timeout(500)
-        cancel = h.btn(r"^Cancel$")
-        if cancel.count():
-            cancel.first.click()
-            h.page.wait_for_timeout(300)
-            return {"dom_changed": True,
-                    "state": "delete confirmation cancelled (no deletion)"}
-        h.close_overlays()
-        return {"dom_changed": True, "state": "delete dialog dismissed"}
+        target = h.btn(r"^Delete$", fixture_row()) if fixture_name else h.btn(r"^Delete$")
+        target = target.filter(visible=True).first
+        if not target.count() or not target.is_enabled():
+            return {"disposition": "E2E_SKIP", "state": "no editable server row",
+                    "detail": "Delete requires an editable MCP registration"}
+        mark = h.mark()
+        target.click()
+        dialog = h.page.get_by_role("alertdialog", name="Remove MCP server", exact=True)
+        expect(dialog).to_be_visible()
+        h.btn(r"^Cancel$", dialog).click()
+        expect(dialog).to_have_count(0)
+        if any(row["method"] == "DELETE" and row["path"].startswith("/agent/api/mcp/servers/")
+               for row in h.since(mark)):
+            raise RuntimeError("cancelling removal issued an MCP DELETE")
+        if fixture_name is not None:
+            read_fixture()
+        return {"dom_changed": True, "state": "removal cancellation preserved the server"}
 
-    h.run(P, "mcp_delete_cancel",
-          "click Delete then Cancel the confirmation", delete_cancel,
-          client_only=True)
+    h.run(P, "mcp_delete_cancel", "open MCP removal confirmation and cancel it",
+          delete_cancel, client_only=True)
 
     def catalog_bootstrap():
         det = h.page.locator("details").first
