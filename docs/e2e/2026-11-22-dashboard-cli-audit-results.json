@@ -1,4 +1,229 @@
 {
+  "dashboard_logs_control_fixture_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "fix_commit": "96e01a86241e81d934f912921999b19db462e8a4",
+    "scope": "Production frontend bundle, authenticated loopback dashboard, and synthetic logs in a disposable home. Auto-refresh was paused during the control audit so polls could not count as clicks.",
+    "baseline": "Enter expanded the line but Escape left it open at both viewport widths.",
+    "browser": [
+      {
+        "width_css_px": 1440,
+        "escape_closed": true,
+        "focus_restored": true,
+        "controls": [
+          {
+            "control": "logs_search",
+            "disposition": "E2E_PASS",
+            "state_change": "search returned 65 matching lines and cleared"
+          },
+          {
+            "control": "logs_file_tab",
+            "disposition": "E2E_PASS",
+            "state_change": "error and agent tabs matched their log responses"
+          },
+          {
+            "control": "logs_level_filter",
+            "disposition": "E2E_PASS",
+            "state_change": "warning filter was sent and then cleared"
+          },
+          {
+            "control": "logs_page_size",
+            "disposition": "E2E_PASS",
+            "state_change": "selected 200 lines, then 50, and matched the response counts"
+          },
+          {
+            "control": "logs_older_newer",
+            "disposition": "E2E_PASS",
+            "state_change": "paged using the exact snapshot and returned to the newest lines"
+          },
+          {
+            "control": "logs_line_detail",
+            "disposition": "E2E_PASS",
+            "state_change": "line detail matched the row and closed with Escape"
+          },
+          {
+            "control": "logs_export",
+            "disposition": "E2E_PASS",
+            "state_change": "download matched the displayed response (3224 bytes)"
+          },
+          {
+            "control": "logs_refresh",
+            "disposition": "E2E_PASS",
+            "state_change": "refresh requested the current page and returned 50 lines"
+          }
+        ],
+        "refreshed_rows_match_disk_and_independent_api": 50
+      },
+      {
+        "width_css_px": 390,
+        "escape_closed": true,
+        "focus_restored": true,
+        "controls": [
+          {
+            "control": "logs_search",
+            "disposition": "E2E_PASS",
+            "state_change": "search returned 65 matching lines and cleared"
+          },
+          {
+            "control": "logs_file_tab",
+            "disposition": "E2E_PASS",
+            "state_change": "error and agent tabs matched their log responses"
+          },
+          {
+            "control": "logs_level_filter",
+            "disposition": "E2E_PASS",
+            "state_change": "warning filter was sent and then cleared"
+          },
+          {
+            "control": "logs_page_size",
+            "disposition": "E2E_PASS",
+            "state_change": "selected 200 lines, then 50, and matched the response counts"
+          },
+          {
+            "control": "logs_older_newer",
+            "disposition": "E2E_PASS",
+            "state_change": "paged using the exact snapshot and returned to the newest lines"
+          },
+          {
+            "control": "logs_line_detail",
+            "disposition": "E2E_PASS",
+            "state_change": "line detail matched the row and closed with Escape"
+          },
+          {
+            "control": "logs_export",
+            "disposition": "E2E_PASS",
+            "state_change": "download matched the displayed response (3224 bytes)"
+          },
+          {
+            "control": "logs_refresh",
+            "disposition": "E2E_PASS",
+            "state_change": "refresh requested the current page and returned 50 lines"
+          }
+        ],
+        "refreshed_rows_match_disk_and_independent_api": 50
+      }
+    ],
+    "tests": {
+      "frontend_passed": 11,
+      "python_passed": 29,
+      "python_deselected": 1,
+      "typescript": true
+    },
+    "row_status": "open"
+  },
+  "dashboard_sampled_controls_after_logs_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "scope": "The 96 controls of the original 14-page browser audit. Includes historical passes, targeted later checks and intentional policy outcomes that were verified. This is a conservative evidence count across revisions.",
+    "method": "Use one count per page to avoid adding overlapping runs. Use the original pass count where no stronger complete sample is recorded. Keys adds only the two specifically failed controls from the original audit that later passed. Files includes one verified path policy refusal. The Session Restore skip was covered in the isolated restore fixture.",
+    "sampled_controls": 96,
+    "documented_minimum": 89,
+    "unreconciled_maximum": 7,
+    "full_item_percentage": null,
+    "by_page": {
+      "/skills": {
+        "sampled_controls": 9,
+        "documented_minimum": 6,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07"
+        ]
+      },
+      "/plugins": {
+        "sampled_controls": 9,
+        "documented_minimum": 9,
+        "evidence": [
+          "dashboard_plugins_catalog_order_and_controls_2026_12_10"
+        ]
+      },
+      "/mcp": {
+        "sampled_controls": 6,
+        "documented_minimum": 6,
+        "evidence": [
+          "dashboard_mcp_loopback_controls_2026_12_10"
+        ]
+      },
+      "/models": {
+        "sampled_controls": 8,
+        "documented_minimum": 8,
+        "evidence": [
+          "dashboard_terminal_model_profile_reapply_2026_12_10"
+        ]
+      },
+      "/profiles": {
+        "sampled_controls": 5,
+        "documented_minimum": 5,
+        "evidence": [
+          "dashboard_profiles_keyboard_lifecycle_2026_12_10"
+        ]
+      },
+      "/config": {
+        "sampled_controls": 6,
+        "documented_minimum": 6,
+        "evidence": [
+          "dashboard_config_control_skips_2026_12_10"
+        ]
+      },
+      "/env": {
+        "sampled_controls": 6,
+        "documented_minimum": 5,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07",
+          "dashboard_sakuga_input_accessibility_2026_12_10"
+        ]
+      },
+      "/sessions": {
+        "sampled_controls": 13,
+        "documented_minimum": 13,
+        "evidence": [
+          "dashboard_sessions_source_import_restore_2026_12_10"
+        ]
+      },
+      "/files": {
+        "sampled_controls": 4,
+        "documented_minimum": 4,
+        "evidence": [
+          "dashboard_files_controls_registered_project_2026_12_10"
+        ]
+      },
+      "/logs": {
+        "sampled_controls": 8,
+        "documented_minimum": 8,
+        "evidence": [
+          "dashboard_logs_control_fixture_2026_12_10"
+        ]
+      },
+      "/channels": {
+        "sampled_controls": 5,
+        "documented_minimum": 4,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07"
+        ]
+      },
+      "/webhooks": {
+        "sampled_controls": 3,
+        "documented_minimum": 2,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07"
+        ]
+      },
+      "/pairing": {
+        "sampled_controls": 4,
+        "documented_minimum": 4,
+        "evidence": [
+          "dashboard_pairing_disposable_roster_audit_2026_12_10"
+        ]
+      },
+      "/system": {
+        "sampled_controls": 10,
+        "documented_minimum": 9,
+        "evidence": [
+          "dashboard_controls_inventory_and_mobile_focus_2026_12_07"
+        ]
+      }
+    },
+    "row_status": "open",
+    "previous_reconciliation": "dashboard_sampled_controls_reconciliation_2026_12_10"
+  },
   "dashboard_pairing_disposable_roster_audit_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
