@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Config control audit (2026-12-10).** Scoped reset, JSON export and timezone selection have browser and independent config read-back. The audit verifies the unchanged Save action and all six Config controls pass. Continue the remaining item 13 control families. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Sakuga input accessibility (2026-12-10).** The duplicate textbox roles found during the Keys audit are fixed in the shared input wrapper. The isolated production build has desktop and touch evidence for Keys and Logs. Continue the other item 13 control families. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Sakuga button accessibility (2026-12-10).** The duplicate roles observed during the Keys audit are fixed in the shared button wrapper. Keys and Logs have keyboard or touch and accessible-name evidence from the isolated production build. Continue the other item 13 control families. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
