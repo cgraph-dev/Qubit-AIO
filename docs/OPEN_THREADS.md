@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Keys Clear read-back (2026-12-10).** The remaining Keys skip from the December 9 Keys and Logs replay has browser, HTTP and disk evidence. The custom key action wrapper exposes duplicate button roles, which the browser audit narrowed to the actual button in the selected row. Continue the other item 13 control families. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Installed Linux sustained resource check (2026-12-09).** The installed dashboard wheel has six measured load bursts, database integrity and checkpoint evidence, and exact read-back after listener restart. Item 30 still needs native macOS and Windows qualification, including the direct historical Windows upgrade over a running gateway. Hosted CI is deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Installed Linux dashboard wheel (2026-12-09).** The Linux dashboard-enabled wheel has clean-install, HTTP and Chromium evidence. Item 30 still needs native macOS and Windows qualification, including the historical Windows transition over a running gateway, and sustained resource checks. Hosted CI remains deferred. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)

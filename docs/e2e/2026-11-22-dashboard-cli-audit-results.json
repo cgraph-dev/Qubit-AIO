@@ -1,4 +1,37 @@
 {
+  "dashboard_keys_clear_readback_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "source": "c0fab7f7bcf8d7308c384880fc886b213f3147d2",
+    "route": "/env",
+    "control": "env_clear_cancel",
+    "scope": "Production Vite bundle built to an isolated directory and served by the source WebUI on loopback. Used Chromium, a disposable Qubit home and two synthetic custom keys.",
+    "readback": "Separate authenticated HTTP requests compared redacted metadata and revision. Direct file reads confirmed the stored values and removal. The page was then reloaded.",
+    "browser": [
+      {
+        "width_css_px": 1440,
+        "escape_delete_requests": 0,
+        "stale_delete_http": 409,
+        "confirmed_delete_http": 200,
+        "delete_bound_to_reviewed_revision": true,
+        "removed_on_disk_and_after_reload": true,
+        "unrelated_key_preserved": true,
+        "uncaught_page_errors": 0
+      },
+      {
+        "width_css_px": 390,
+        "escape_delete_requests": 0,
+        "stale_delete_http": 409,
+        "confirmed_delete_http": 200,
+        "delete_bound_to_reviewed_revision": true,
+        "removed_on_disk_and_after_reload": true,
+        "unrelated_key_preserved": true,
+        "uncaught_page_errors": 0
+      }
+    ],
+    "observation": "The custom key rows expose nested button roles through the control wrapper. The audit scoped the click to the inner control in the row named for the selected key and verified the dialog named the same key.",
+    "completed_checklist_rows": 24
+  },
   "installed_linux_sustained_resource_load_2026_12_09": {
     "date": "2026-12-09",
     "checklist_row": 30,
