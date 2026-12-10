@@ -1,4 +1,369 @@
 {
+  "dashboard_plugins_catalog_order_and_controls_2026_12_10": {
+    "date": "2026-12-10",
+    "checklist_row": 13,
+    "frontend_fix": "34595aff0bf8d39b5171f91d1ea0712ef5863a24",
+    "control_audit_fix": "c74798193b44cefd4f91170451a7af6b50a09e37",
+    "scope": "Production frontend build served by a disposable loopback dashboard. Responses for the catalog race were deliberately reordered in Chromium. The other sampled controls used the genuine local routes. A separate disposable profile verified enable and disable for a single bundled plugin using keyboard and touch, with independent catalog read-back. The cold setup exceeded the first 25-second probe deadline and the provisioned fixture passed the full round trip. Hosted CI and live services were outside the run.",
+    "catalog_response_order": {
+      "before": [
+        {
+          "width": 1440,
+          "late_status": 200,
+          "latest_result_kept": false,
+          "stale_result_visible": true,
+          "stale_error_visible": false
+        },
+        {
+          "width": 1440,
+          "late_status": 503,
+          "latest_result_kept": false,
+          "stale_result_visible": false,
+          "stale_error_visible": true
+        },
+        {
+          "width": 390,
+          "late_status": 200,
+          "latest_result_kept": false,
+          "stale_result_visible": true,
+          "stale_error_visible": false
+        },
+        {
+          "width": 390,
+          "late_status": 503,
+          "latest_result_kept": false,
+          "stale_result_visible": false,
+          "stale_error_visible": true
+        }
+      ],
+      "after": [
+        {
+          "width": 1440,
+          "late_status": 200,
+          "latest_result_kept": true,
+          "stale_result_visible": false,
+          "stale_error_visible": false
+        },
+        {
+          "width": 1440,
+          "late_status": 503,
+          "latest_result_kept": true,
+          "stale_result_visible": false,
+          "stale_error_visible": false
+        },
+        {
+          "width": 390,
+          "late_status": 200,
+          "latest_result_kept": true,
+          "stale_result_visible": false,
+          "stale_error_visible": false
+        },
+        {
+          "width": 390,
+          "late_status": 503,
+          "latest_result_kept": true,
+          "stale_result_visible": false,
+          "stale_error_visible": false
+        }
+      ]
+    },
+    "local_controls": [
+      {
+        "width_css_px": 1440,
+        "results": [
+          {
+            "control": "plugins_catalog_source_filter",
+            "disposition": "E2E_PASS",
+            "state": "bundled catalog and facet reset both returned HTTP 200",
+            "requests": [
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/catalog",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/catalog",
+                "status": 200
+              }
+            ]
+          },
+          {
+            "control": "plugins_catalog_search",
+            "disposition": "E2E_PASS",
+            "state": "catalog search returned 2 entries",
+            "requests": [
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/catalog",
+                "status": 200
+              }
+            ]
+          },
+          {
+            "control": "plugins_catalog_details",
+            "disposition": "E2E_PASS",
+            "state": "catalog manifest validation ok shown and dismissed",
+            "requests": [
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/catalog/kanban",
+                "status": 200
+              }
+            ]
+          },
+          {
+            "control": "plugins_reload",
+            "disposition": "E2E_PASS",
+            "state": "plugin store + catalog reload requested",
+            "requests": [
+              {
+                "method": "POST",
+                "path": "/agent/api/dashboard/plugins/reload",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/catalog",
+                "status": null
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/hub",
+                "status": null
+              }
+            ]
+          },
+          {
+            "control": "plugins_pinned_search",
+            "disposition": "E2E_PASS",
+            "state": "pinned index filtered",
+            "requests": []
+          },
+          {
+            "control": "plugins_rescan",
+            "disposition": "E2E_PASS",
+            "state": "dashboard rescan reported 12 extensions",
+            "requests": [
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/rescan",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/hub",
+                "status": null
+              }
+            ]
+          },
+          {
+            "control": "plugins_install_empty_validation",
+            "disposition": "E2E_PASS",
+            "state": "empty-identifier install validated client-side",
+            "requests": []
+          },
+          {
+            "control": "plugins_memory_provider_select",
+            "disposition": "E2E_PASS",
+            "state": "memory provider picker opened and dismissed",
+            "requests": []
+          }
+        ]
+      },
+      {
+        "width_css_px": 390,
+        "results": [
+          {
+            "control": "plugins_catalog_source_filter",
+            "disposition": "E2E_PASS",
+            "state": "bundled catalog and facet reset both returned HTTP 200",
+            "requests": [
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/catalog",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/catalog",
+                "status": 200
+              }
+            ]
+          },
+          {
+            "control": "plugins_catalog_search",
+            "disposition": "E2E_PASS",
+            "state": "catalog search returned 2 entries",
+            "requests": [
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/catalog",
+                "status": 200
+              }
+            ]
+          },
+          {
+            "control": "plugins_catalog_details",
+            "disposition": "E2E_PASS",
+            "state": "catalog manifest validation ok shown and dismissed",
+            "requests": [
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/catalog/kanban",
+                "status": 200
+              }
+            ]
+          },
+          {
+            "control": "plugins_reload",
+            "disposition": "E2E_PASS",
+            "state": "plugin store + catalog reload requested",
+            "requests": [
+              {
+                "method": "POST",
+                "path": "/agent/api/dashboard/plugins/reload",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/catalog",
+                "status": null
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/hub",
+                "status": null
+              }
+            ]
+          },
+          {
+            "control": "plugins_pinned_search",
+            "disposition": "E2E_PASS",
+            "state": "pinned index filtered",
+            "requests": []
+          },
+          {
+            "control": "plugins_rescan",
+            "disposition": "E2E_PASS",
+            "state": "dashboard rescan reported 12 extensions",
+            "requests": [
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/rescan",
+                "status": 200
+              },
+              {
+                "method": "GET",
+                "path": "/agent/api/dashboard/plugins/hub",
+                "status": null
+              }
+            ]
+          },
+          {
+            "control": "plugins_install_empty_validation",
+            "disposition": "E2E_PASS",
+            "state": "empty-identifier install validated client-side",
+            "requests": []
+          },
+          {
+            "control": "plugins_memory_provider_select",
+            "disposition": "E2E_PASS",
+            "state": "memory provider picker opened and dismissed",
+            "requests": []
+          }
+        ]
+      }
+    ],
+    "plugin_toggle": [
+      {
+        "width_css_px": 1440,
+        "plugin": "security-guidance",
+        "observations": [
+          {
+            "action": "enable",
+            "request_statuses": [
+              200
+            ],
+            "independent_catalog_status": "enabled"
+          },
+          {
+            "action": "disable",
+            "request_statuses": [
+              200
+            ],
+            "independent_catalog_status": "disabled"
+          }
+        ],
+        "restored_after_reload": true
+      },
+      {
+        "width_css_px": 390,
+        "plugin": "security-guidance",
+        "observations": [
+          {
+            "action": "enable",
+            "request_statuses": [
+              200
+            ],
+            "independent_catalog_status": "enabled"
+          },
+          {
+            "action": "disable",
+            "request_statuses": [
+              200
+            ],
+            "independent_catalog_status": "disabled"
+          }
+        ],
+        "restored_after_reload": true
+      }
+    ],
+    "checks": {
+      "frontend_passed": 19,
+      "typescript": true,
+      "python_passed": 49,
+      "python_skipped": 1,
+      "python_deselected": 1,
+      "python_audit_checks_repeated_after_selector_edit": 19
+    },
+    "row_status": "open",
+    "frozen_source_progress": {
+      "rev": "088f657ecf77674c7b8e2ededf4e3576d82e042c",
+      "baseline": {
+        "absent": 1058,
+        "short_port_files": 1,
+        "short_port_symbols": 1,
+        "behind_head_files": 871,
+        "behind_head_symbols": 2817,
+        "total_missing": 2818
+      },
+      "now": {
+        "absent": 0,
+        "short_port_files": 4,
+        "short_port_symbols": 12,
+        "behind_head_files": 0,
+        "behind_head_symbols": 0,
+        "total_missing": 12
+      },
+      "split": {
+        "absent_prod": 0,
+        "absent_test": 0,
+        "sp_files_prod": 0,
+        "sp_files_test": 4,
+        "sp_symbols_prod": 0,
+        "sp_symbols_test": 12,
+        "bh_files_prod": 0,
+        "bh_files_test": 0,
+        "bh_symbols_prod": 0,
+        "bh_symbols_test": 0
+      },
+      "production_missing": 0,
+      "test_missing": 12,
+      "delta_total": -2806,
+      "verdict": "AT_TARGET"
+    }
+  },
   "dashboard_terminal_model_profile_reapply_2026_12_10": {
     "date": "2026-12-10",
     "checklist_row": 13,
