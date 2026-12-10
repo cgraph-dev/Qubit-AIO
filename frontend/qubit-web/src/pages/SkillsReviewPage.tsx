@@ -14,7 +14,7 @@
  * history-scan, and remote security verdicts are policy-refused backend
  * operations: they render disabled with the exact prerequisite.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DISABLED_SKILLS_ACTIONS,
   applyProposal,
@@ -41,24 +41,20 @@ import { Button, Input, Textarea, Tabs, SakugaLoading, emitFx } from "@/sakuga/u
 const CONFIRM_YES = () => true;
 
 /**
- * Lifecycle tabs mirror the workshop board tabs. "all" maps to the
- * empty filter (unfiltered queue).
+ * Match the verified skill store's lifecycle values. All uses an empty filter.
  */
 const STATUS_TABS = [
   { id: "all", label: "All", status: "" },
-  { id: "pending", label: "Pending", status: "pending" },
-  { id: "applied", label: "Applied", status: "applied" },
-  { id: "rejected", label: "Rejected", status: "rejected" },
   { id: "quarantined", label: "Quarantined", status: "quarantined" },
-  { id: "stale", label: "Stale", status: "stale" },
+  { id: "verified", label: "Verified", status: "verified" },
+  { id: "refuted", label: "Refuted", status: "refuted" },
+  { id: "archived", label: "Archived", status: "archived" },
 ] as const;
 
 function statusChipClass(status: unknown): string {
-  if (status === "applied") return "text-success";
-  if (status === "pending") return "text-warning";
-  if (status === "rejected" || status === "quarantined" || status === "stale") {
-    return "text-destructive";
-  }
+  if (status === "verified") return "text-success";
+  if (status === "quarantined") return "text-warning";
+  if (status === "refuted") return "text-destructive";
   return "text-muted-foreground";
 }
 
@@ -73,6 +69,9 @@ export default function SkillsReviewPage() {
   const [proposals, setProposals] = useState<SkillProposal[]>([]);
   const [count, setCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [queueError, setQueueError] = useState<string | null>(null);
+  const queueRequest = useRef<AbortController | null>(null);
+  const appliedFilter = useRef("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selected, setSelected] = useState<SkillProposal | null>(null);
   const [inspecting, setInspecting] = useState(false);
@@ -90,18 +89,22 @@ export default function SkillsReviewPage() {
   const [curatorSkill, setCuratorSkill] = useState("");
 
   const refresh = useCallback(async (status: string) => {
+    appliedFilter.current = status;
+    queueRequest.current?.abort();
+    const request = new AbortController();
+    queueRequest.current = request;
     setLoading(true);
-    setError(null);
+    setQueueError(null);
     try {
-      const res = await listProposals(status || undefined);
+      const res = await listProposals(status || undefined, request.signal);
+      if (request.signal.aborted) return;
       setProposals(res.proposals ?? []);
       setCount(res.count ?? (res.proposals ?? []).length);
     } catch (e) {
-      setError(errText(e, "Proposals queue failed to load"));
-      setProposals([]);
-      setCount(0);
+      if (request.signal.aborted) return;
+      setQueueError(errText(e, "Proposals queue failed to load"));
     } finally {
-      setLoading(false);
+      if (!request.signal.aborted) setLoading(false);
     }
   }, []);
 
@@ -110,6 +113,7 @@ export default function SkillsReviewPage() {
     proposalsHistoryStatus()
       .then((r) => setJournal(JSON.stringify(r.journal ?? r)))
       .catch(() => setJournal(null));
+    return () => queueRequest.current?.abort();
   }, [refresh]);
 
   const handleFilter = () => void refresh(statusFilter.trim());
@@ -147,7 +151,7 @@ export default function SkillsReviewPage() {
       await fn();
       setNotice(`${verb} settled ✓`);
       emitFx("success");
-      await refresh(statusFilter.trim());
+      await refresh(appliedFilter.current);
       if (selectedId) await handleInspect(selectedId);
     } catch (e) {
       setError(errText(e, `${verb} failed`));
@@ -189,7 +193,7 @@ export default function SkillsReviewPage() {
   return (
     <div className="settings-page settings-page--wide" data-testid="skills-review-page">
       <p className="settings-page__intro">
-        Pending verified-skill proposals: inspect, then Apply / Reject / Quarantine.
+        Verified-skill proposals: inspect, then Apply / Reject / Quarantine.
         Reads via the content half; verdicts via the mutations half (owner-gated,
         button press confirms).
       </p>
@@ -206,7 +210,7 @@ export default function SkillsReviewPage() {
         <div className="settings-section__header">
           <div className="settings-section__copy">
             <h2 className="settings-section__heading">
-              Proposals <span className="settings-count">{loading ? "…" : count}</span>
+              Proposals {!queueError && <span className="settings-count">{loading ? "…" : count}</span>}
             </h2>
             <p className="settings-section__desc">
               Filter the queue by lifecycle status. Inspect a row to act on it.
@@ -245,14 +249,14 @@ export default function SkillsReviewPage() {
               <label htmlFor="sr-status" className="settings-row__title">
                 Status filter
               </label>
-              <p className="settings-row__desc">e.g. pending (empty = all)</p>
+              <p className="settings-row__desc">e.g. quarantined (empty = all)</p>
             </div>
             <div className="settings-row__control">
               <Input
                 id="sr-status"
                 data-testid="sr-status-filter"
                 label="Status filter"
-                placeholder="e.g. pending (empty = all)"
+                placeholder="e.g. quarantined (empty = all)"
                 value={statusFilter}
                 onChange={setStatusFilter}
                 className="qsk-field"
@@ -261,7 +265,7 @@ export default function SkillsReviewPage() {
                 Filter
               </Button>
               <span className="text-xs text-muted-foreground" data-testid="sr-count">
-                {loading ? "Loading…" : `${count} shown`}
+                {loading ? "Loading…" : queueError ? "Queue unavailable" : `${count} shown`}
               </span>
               {journal && (
                 <span className="text-xs text-muted-foreground" title={journal}>
@@ -273,6 +277,8 @@ export default function SkillsReviewPage() {
 
           {loading ? (
             <div className="settings-empty"><SakugaLoading label="Loading proposals…" /></div>
+          ) : queueError ? (
+            <p role="alert" className="callout danger">{queueError}</p>
           ) : proposals.length === 0 ? (
             <div className="settings-empty" data-testid="sr-empty">
               No proposals in the queue.

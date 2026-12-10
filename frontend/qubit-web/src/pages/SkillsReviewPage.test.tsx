@@ -76,15 +76,15 @@ beforeEach(() => {
   apiMocks.listProposals.mockResolvedValue({
     state: "OK",
     proposals: [
-      { id: "skill-a", status: "pending" },
-      { id: "skill-b", status: "pending" },
+      { id: "skill-a", status: "quarantined" },
+      { id: "skill-b", status: "quarantined" },
     ],
     count: 2,
   });
   apiMocks.proposalsHistoryStatus.mockResolvedValue({ state: "OK", journal: {} });
   apiMocks.inspectProposal.mockResolvedValue({
     state: "OK",
-    proposal: { id: "skill-a", status: "pending" },
+    proposal: { id: "skill-a", status: "quarantined" },
   });
   apiMocks.listProposalEvents.mockResolvedValue({ state: "OK", events: [], count: 0 });
   for (const fn of [
@@ -167,20 +167,20 @@ describe("SkillsReviewPage", () => {
     await waitForSakuga(tabs);
     const tabText = sakugaInnerAll<HTMLButtonElement>(tabs, "button").map((b) => b.textContent ?? "");
     expect(tabText).toContain("All");
-    expect(tabText).toContain("Pending");
+    expect(tabText).toContain("Verified");
     expect(tabText).toContain("Quarantined");
-    expect(tabText).toContain("Stale");
+    expect(tabText).toContain("Archived");
     const callsBefore = apiMocks.listProposals.mock.calls.length;
-    const pendingTab = sakugaInnerAll<HTMLButtonElement>(tabs, "button").find(
-      (b) => b.textContent === "Pending",
+    const quarantineTab = sakugaInnerAll<HTMLButtonElement>(tabs, "button").find(
+      (b) => b.textContent === "Quarantined",
     );
     await act(async () => {
-      pendingTab?.click();
+      quarantineTab?.click();
     });
     await waitFor(() => apiMocks.listProposals.mock.calls.length > callsBefore);
     const last =
       apiMocks.listProposals.mock.calls[apiMocks.listProposals.mock.calls.length - 1];
-    expect(last[0]).toBe("pending");
+    expect(last[0]).toBe("quarantined");
   });
 
   it("refresh re-reads the queue through the same list endpoint", async () => {
@@ -193,6 +193,33 @@ describe("SkillsReviewPage", () => {
       );
     });
     await waitFor(() => apiMocks.listProposals.mock.calls.length > callsBefore);
+  });
+
+  it("keeps the newest filter when an older queue read completes late", async () => {
+    let finishOld!: (result: { proposals: { id: string }[]; count: number }) => void;
+    const old = new Promise<{ proposals: { id: string }[]; count: number }>((resolve) => {
+      finishOld = resolve;
+    });
+    apiMocks.listProposals.mockImplementation((status) => {
+      if (status === "quarantined") return old;
+      return Promise.resolve({ proposals: [{ id: "current" }], count: 1 });
+    });
+    await renderPage();
+    const tabs = byTestId("sr-tabs");
+    await waitForSakuga(tabs);
+    const select = async (label: string) => {
+      const tab = sakugaInnerAll<HTMLButtonElement>(tabs, "button")
+        .find((button) => button.textContent === label);
+      await act(async () => tab?.click());
+    };
+
+    await select("Quarantined");
+    const request = apiMocks.listProposals.mock.calls.at(-1)?.[1];
+    await select("Refuted");
+    expect(request?.aborted).toBe(true);
+    await act(async () => finishOld({ proposals: [{ id: "stale" }], count: 1 }));
+    expect(byTestId("sr-row-current")).not.toBeNull();
+    expect(byTestId("sr-row-stale")).toBeNull();
   });
 
   it("refusal rows are disabled and show the exact prerequisite", async () => {
