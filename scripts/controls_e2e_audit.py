@@ -1871,80 +1871,90 @@ def audit_sessions(h: Harness) -> None:
 
 
 def audit_files(h: Harness) -> None:
+    from playwright.sync_api import expect
+
     P = "/files"
     h.goto(P)
 
+    def is_listing(response):
+        req = response.request
+        return req.method == "GET" and urllib.parse.urlparse(req.url).path == "/agent/api/files"
+
+    def read_listing():
+        response = h.browser_fetch("GET", "/api/files")
+        listing = response.get("body")
+        if response["status"] != 200 or not isinstance(listing, dict) or not listing.get("ok"):
+            raise RuntimeError("could not read the active Files listing")
+        return listing
+
     def refresh():
-        btn = h.page.locator('button[aria-label="Refresh files"]')
-        if btn.count() == 0:
-            return {"disposition": "E2E_SKIP",
-                    "state": "no Refresh control",
-                    "detail": "Refresh files button not rendered"}
-        btn.first.click()
-        h.page.wait_for_timeout(1200)
+        with h.page.expect_response(is_listing) as pending:
+            h.btn(r"^Refresh files$").click()
+        response = pending.value
+        if not response.ok or not response.json().get("ok"):
+            raise RuntimeError(f"Refresh files returned HTTP {response.status}")
+        return {"dom_changed": True, "state": "Refresh requested and received a Files listing"}
+
+    h.run(P, "files_refresh", "click Refresh files and wait for its listing response", refresh)
+
+    def upload_create():
+        listing = read_listing()
+        create = h.btn(r"^Create$")
+        dropzone = h.btn(r"^Upload files$")
+        if not listing["path"]:
+            expect(create).to_be_disabled()
+            expect(dropzone).to_be_disabled()
+            detail = listing.get("detail")
+            if not detail:
+                raise RuntimeError("missing explanation for the unavailable project folder")
+            expect(h.page.get_by_text(detail, exact=True).last).to_be_visible()
+            return {"dom_changed": True,
+                    "state": "Create and Upload are disabled with a project-folder explanation"}
+
+        expect(create).to_be_enabled()
+        expect(dropzone).to_be_enabled()
+        create.click()
+        dialog = h.page.get_by_role("dialog", name="Create folder", exact=True)
+        expect(dialog).to_contain_text(listing["path"])
+        h.page.keyboard.press("Escape")
+        dialog.wait_for(state="hidden")
         return {"dom_changed": True,
-                "state": "file listing re-requested"}
+                "state": "Upload is available and the create dialog named the project folder before cancellation"}
 
-    h.run2(P, "files_refresh", "click Refresh files", refresh,
-           fallback={
-               "requests": [("GET", "/api/files", None)],
-               "state": "file listing read via HTTP",
-               "reason": "Refresh control missing"})
-
-    def no_project():
-        txt = h.page.locator("body").inner_text()
-        honest = "no active project folder" in txt
-        create = h.page.get_by_role("button", name=re.compile("^CREATE$"))
-        create_disabled = create.count() > 0 and not \
-            create.first.is_enabled()
-        if not honest:
-            return {"disposition": "E2E_FAIL",
-                    "state": "expected no-project notice absent",
-                    "detail": "empty-state honesty text not rendered"}
-        return {"disposition": "E2E_SKIP",
-                "state": "upload/create correctly disabled: no active "
-                         "project folder (registering one would mutate "
-                         "user config)",
-                "detail": f"honest empty state; CREATE disabled="
-                          f"{create_disabled}"}
-
-    h.run2(P, "files_upload_create_withheld",
-           "upload/create (withheld: no approved project root)",
-           no_project, client_only=True)
+    h.run(P, "files_upload_create_withheld",
+          "verify availability against the active project and cancel the create dialog", upload_create,
+          client_only=True)
 
     def path_refusal():
-        # The path navigator is absent while no project root is registered, so
-        # exercise the same confinement read the navigator performs and expect
-        # the typed policy refusal.
-        cur = h.browser_fetch("GET", "/api/files?path=%2F")
-        body = cur.get("body") or {}
-        code = body.get("code")
-        if code == "FILES_OUTSIDE_ROOT":
-            return {"disposition": "E2E_GATED",
-                    "detail": "path outside approved roots refused with typed "
-                              "code FILES_OUTSIDE_ROOT (browser-context read)",
-                    "state": "filesystem confinement enforced; no listing "
-                             "outside the approved root returned"}
-        if cur.get("status") == 200:
-            return {"disposition": "E2E_FAIL",
-                    "state": "path outside root was served",
-                    "detail": "expected FILES_OUTSIDE_ROOT, listing returned"}
-        return {"disposition": "E2E_SKIP",
-                "state": "no Path navigator and no typed confinement read",
-                "detail": f"files path read returned {cur.get('status')}"}
+        h.input_with_placeholder("Path").fill("/")
+        with h.page.expect_response(is_listing) as pending:
+            h.btn(r"^Go$").click()
+        response = pending.value
+        body = response.json()
+        if response.status != 400 or body.get("code") != "FILES_OUTSIDE_ROOT":
+            raise RuntimeError(f"unapproved path returned HTTP {response.status} ({body.get('code')})")
+        expect(h.page.get_by_role("alert").filter(has_text=re.compile("root|project|folder", re.I))).to_be_visible()
+        return {"disposition": "E2E_GATED",
+                "detail": "the Path form received HTTP 400 FILES_OUTSIDE_ROOT",
+                "state": "the browser showed the refused path instead of an outside listing"}
 
-    h.run2(P, "files_path_policy",
-           "read a path outside the approved root (expect FILES_OUTSIDE_ROOT)",
-           path_refusal)
+    h.run(P, "files_path_policy", "submit an unapproved path using the Path form", path_refusal)
 
-    def dropzone():
-        txt = h.page.locator("body").inner_text()
-        ok = "DROP FILES HERE" in txt or "No files" in txt
-        return {"dom_changed": ok,
-                "state": "dropzone + empty listing rendered honestly"}
+    h.goto(P)
 
-    h.run2(P, "files_empty_state",
-           "verify the honest empty listing", dropzone, client_only=True)
+    def listing_contents():
+        listing = read_listing()
+        entries = listing["entries"]
+        if not entries:
+            expect(h.page.get_by_text("No files", exact=True)).to_be_visible()
+            return {"dom_changed": True, "state": "empty listing matched the server response"}
+        names = {entries[0]["name"], entries[-1]["name"]}
+        for name in sorted(names):
+            expect(h.page.get_by_role("button", name=name, exact=True)).to_be_visible()
+        return {"dom_changed": True, "state": "visible first and last entries matched a separate Files read"}
+
+    h.run(P, "files_empty_state", "compare the visible listing or empty state with a separate read",
+          listing_contents, client_only=True)
 
 
 def audit_logs(h: Harness) -> None:
