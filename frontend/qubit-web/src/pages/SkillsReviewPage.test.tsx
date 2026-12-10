@@ -222,6 +222,21 @@ describe("SkillsReviewPage", () => {
     expect(byTestId("sr-row-stale")).toBeNull();
   });
 
+  it("reports failed journal verification and rechecks it on refresh", async () => {
+    apiMocks.proposalsHistoryStatus.mockResolvedValueOnce({
+      state: "OK",
+      journal: { state: "failed", exists: true },
+    });
+    await renderPage();
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("Journal verification failed");
+    apiMocks.proposalsHistoryStatus.mockResolvedValue({
+      state: "OK",
+      journal: { state: "OK", exists: true, torn_tail: false },
+    });
+    await act(async () => byTestId("sr-refresh")?.click());
+    expect(container.querySelector('[role="status"]')?.textContent).toBe("Journal verified");
+  });
+
   it("refusal rows are disabled and show the exact prerequisite", async () => {
     await renderPage();
     await waitFor(() => byTestId("sr-row-skill-a") !== null);

@@ -78,7 +78,8 @@ export default function SkillsReviewPage() {
   const [eventsOpen, setEventsOpen] = useState(false);
   const [events, setEvents] = useState<ProposalEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
-  const [journal, setJournal] = useState<string | null>(null);
+  const [journal, setJournal] = useState<"verified" | "empty" | "incomplete" | "failed" | "unavailable" | null>(null);
+  const journalRequest = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -108,13 +109,33 @@ export default function SkillsReviewPage() {
     }
   }, []);
 
+  const checkJournal = useCallback(async () => {
+    journalRequest.current?.abort();
+    const request = new AbortController();
+    journalRequest.current = request;
+    setJournal(null);
+    try {
+      const { journal: report } = await proposalsHistoryStatus(request.signal);
+      if (request.signal.aborted) return;
+      if (report?.state === "failed") setJournal("failed");
+      else if (report?.state !== "OK") setJournal("unavailable");
+      else if (report.torn_tail) setJournal("incomplete");
+      else if (report.exists === false) setJournal("empty");
+      else if (report.exists === true) setJournal("verified");
+      else setJournal("unavailable");
+    } catch {
+      if (!request.signal.aborted) setJournal("unavailable");
+    }
+  }, []);
+
   useEffect(() => {
     void refresh("");
-    proposalsHistoryStatus()
-      .then((r) => setJournal(JSON.stringify(r.journal ?? r)))
-      .catch(() => setJournal(null));
-    return () => queueRequest.current?.abort();
-  }, [refresh]);
+    void checkJournal();
+    return () => {
+      queueRequest.current?.abort();
+      journalRequest.current?.abort();
+    };
+  }, [checkJournal, refresh]);
 
   const handleFilter = () => void refresh(statusFilter.trim());
 
@@ -151,6 +172,7 @@ export default function SkillsReviewPage() {
       await fn();
       setNotice(`${verb} settled ✓`);
       emitFx("success");
+      void checkJournal();
       await refresh(appliedFilter.current);
       if (selectedId) await handleInspect(selectedId);
     } catch (e) {
@@ -220,7 +242,10 @@ export default function SkillsReviewPage() {
             <Button
               data-testid="sr-refresh"
               disabled={loading}
-              onClick={() => void refresh(statusFilter.trim())}
+              onClick={() => {
+                void refresh(statusFilter.trim());
+                void checkJournal();
+              }}
             >
               {loading ? "Loading…" : "Refresh"}
             </Button>
@@ -268,8 +293,9 @@ export default function SkillsReviewPage() {
                 {loading ? "Loading…" : queueError ? "Queue unavailable" : `${count} shown`}
               </span>
               {journal && (
-                <span className="text-xs text-muted-foreground" title={journal}>
-                  journal verified
+                <span role="status" className={`text-xs ${journal === "failed" || journal === "incomplete"
+                  ? "text-destructive" : "text-muted-foreground"}`}>
+                  Journal {journal === "failed" ? "verification failed" : journal}
                 </span>
               )}
             </div>

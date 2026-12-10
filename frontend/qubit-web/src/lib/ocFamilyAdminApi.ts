@@ -142,10 +142,10 @@ export function inspectProposal(id: string): Promise<ProposalInspectResponse> {
 }
 
 /** content.py half: hash-chain journal verification status. */
-export function proposalsHistoryStatus(): Promise<{ state?: string; journal?: unknown }> {
-  return fetchJSON<{ state?: string; journal?: unknown }>(
-    "/api/qubit/skills-review/history-status",
-  );
+export function proposalsHistoryStatus(signal?: AbortSignal): Promise<{
+  journal?: { state?: string; exists?: boolean; torn_tail?: boolean };
+}> {
+  return fetchJSON("/api/qubit/skills-review/history-status", { signal });
 }
 
 /** content.py half: stage a reviewed skill draft (shared confirmation journal). */
