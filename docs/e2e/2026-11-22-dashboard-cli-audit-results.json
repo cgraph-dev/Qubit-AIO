@@ -1,4 +1,48 @@
 {
+  "dashboard_skills_review_revisions_and_drafts_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "b7c7897b5ed0c7d2a331b3926e98ae0482369e33",
+    "scope": "Production builds on an isolated loopback dashboard with a real approval journal, permissions store and SQLite session history. Chromium at 390 and 1440 CSS pixels.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "stage_status": 200,
+        "false_success": true
+      },
+      {
+        "width_css_px": 390,
+        "stage_status": 200,
+        "false_success": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "revision_session": "pass",
+        "confirm_and_cancel": "pass",
+        "manifest_readback": "pass",
+        "invalid_license": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "revision_session": "pass",
+        "confirm_and_cancel": "pass",
+        "manifest_readback": "pass",
+        "invalid_license": "pass"
+      }
+    ],
+    "approval": "Revise and Update-staged exposed the canonical 409 confirmation including the manifest target. Declining Revise denied the exact journal entry and installed nothing. Accepting replayed the same ID on the original route, settled the entry and installed the manifest confirmed by a fresh store read. Missing licenses returned HTTP 400 with no installation. The direct HTTP tests also verify repeated confirmation is rejected.",
+    "session": "Request-revision saved the instructions and the exact proposal ID in the named chat transcript. The persisted transcript was read through the session store. No model turn was started.",
+    "checks": {
+      "frontend_passed": 8,
+      "backend_passed": 75,
+      "typecheck": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "row_status": "open"
+  },
   "dashboard_skills_review_verdicts_journal_and_restore_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
