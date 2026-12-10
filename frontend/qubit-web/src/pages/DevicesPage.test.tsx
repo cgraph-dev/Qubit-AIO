@@ -82,6 +82,10 @@ function stubFetch() {
       }
       if ((init?.method ?? "GET") === "POST") {
         postCalls.push(u);
+        if (u.endsWith("/api/ops/cancel")) {
+          expect(JSON.parse(String(init?.body))).toEqual({ confirmation_id: "cid-9" });
+          return jsonResponse({ ok: true, state: "executed" });
+        }
         if (u.includes("confirmation_id=cid-9")) {
           if (u.includes("setup-code-mint")) {
             // Even when the backend echoes a code value, the page must not
@@ -135,6 +139,20 @@ function dialogButton(text: string): HTMLElement | null {
     ) ?? null
   );
 }
+
+it("cancels the staged device rejection on Escape", async () => {
+  await renderDevicesPage();
+  const reject = container.querySelector<HTMLElement>('[aria-label="Reject pairing pair-1"]');
+  await act(async () => reject!.click());
+  await waitFor(() => Boolean(dialogButton("Cancel")));
+
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  });
+  await waitFor(() => (container.textContent ?? "").includes("Reject cancelled."));
+  expect(postCalls).toEqual(["/agent/api/qubit/devices/reject", "/agent/api/ops/cancel"]);
+  expect(container.querySelector('[aria-label="Confirm device action"]')).toBeNull();
+});
 
 async function setInput(input: Element | null, value: string) {
   await act(async () => typeIntoSakuga(input, value));

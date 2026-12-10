@@ -342,6 +342,7 @@ export function mintDeviceSetupCode(
         body: JSON.stringify(input),
       }),
     confirm,
+    true,
   );
 }
 
@@ -363,6 +364,7 @@ export function approveDevicePairing(
         body: JSON.stringify({ pairing_id: pairingId }),
       }),
     confirm,
+    true,
   );
 }
 
@@ -379,6 +381,7 @@ export function rejectDevicePairing(
         body: JSON.stringify({ pairing_id: pairingId }),
       }),
     confirm,
+    true,
   );
 }
 
@@ -395,6 +398,7 @@ export function removeDevicePairing(
         body: JSON.stringify({ pairing_id: pairingId }),
       }),
     confirm,
+    true,
   );
 }
 
@@ -411,6 +415,7 @@ export function rotateDeviceToken(
         body: JSON.stringify({ pairing_id: pairingId }),
       }),
     confirm,
+    true,
   );
 }
 
@@ -427,6 +432,7 @@ export function revokeDeviceToken(
         body: JSON.stringify({ pairing_id: pairingId }),
       }),
     confirm,
+    true,
   );
 }
 
@@ -443,6 +449,7 @@ export function enrollDevice(
         body: JSON.stringify(input),
       }),
     confirm,
+    true,
   );
 }
 
