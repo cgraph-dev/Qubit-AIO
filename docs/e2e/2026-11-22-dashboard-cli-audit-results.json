@@ -1,4 +1,45 @@
 {
+  "dashboard_tv_player_and_favorites_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "42c89fca7781b982bc5802e983d2e7aaa4086b71",
+    "scope": "Production frontend and real browser storage on an isolated loopback dashboard. Provider pages were intercepted with local fixtures.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "open_tab_missed_saved_favorite": true,
+        "invalid_entry_unmounted_player": true
+      },
+      {
+        "width_css_px": 390,
+        "open_tab_missed_saved_favorite": true,
+        "invalid_entry_unmounted_player": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "keyboard_embed_invalid_input_fallback_clear": "pass",
+        "service_filter_and_isolated_new_window": "pass",
+        "favorite_cross_tab_and_reload_readback": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "keyboard_embed_invalid_input_fallback_clear": "pass",
+        "service_filter_and_isolated_new_window": "pass",
+        "favorite_cross_tab_and_reload_readback": "pass"
+      }
+    ],
+    "read_back": "A second open tab observed favorite changes, and reload matched local storage. The existing iframe remained mounted after invalid input. Browser popups reached the expected YouTube and service URLs with no opener.",
+    "verification": {
+      "frontend_focused_passed": 9,
+      "backend_focused_passed": 13,
+      "typescript": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "limits": "Provider playback, DRM and accounts were not exercised. Live deployment and CI were not run."
+  },
   "dashboard_system_portal_profile_and_retry_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
