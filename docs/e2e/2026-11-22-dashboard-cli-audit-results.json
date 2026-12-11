@@ -1,4 +1,45 @@
 {
+  "dashboard_system_portal_profile_and_retry_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "2010e7557dc54c8ba0c77aff71bc7cf9868e5b1c",
+    "scope": "Production frontend, real portal status handler, multiplexed credentials, two disposable named profiles and the listener profile.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "request_omitted_profile": true,
+        "returned_listener_provider": true,
+        "feature_rows_lost": false
+      },
+      {
+        "width_css_px": 390,
+        "request_omitted_profile": true,
+        "returned_listener_provider": true,
+        "feature_rows_lost": false
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "named_current_and_invalid_profile_http_readback": "pass",
+        "portal_error_retry_and_missing_url": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "named_current_and_invalid_profile_http_readback": "pass",
+        "portal_error_retry_and_missing_url": "pass"
+      }
+    ],
+    "read_back": "The browser requested its selected profile. Independent authenticated HTTP reads saw distinct providers, credential-derived status only in the owning profile, listener-scope status, and a typed unknown-profile error.",
+    "verification": {
+      "frontend_focused_passed": 12,
+      "backend_focused_passed": 25,
+      "typescript": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "limits": "Credentials were synthetic. No provider sign-in, subscription action, live deployment or CI was exercised."
+  },
   "dashboard_guide_profile_navigation_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
