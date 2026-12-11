@@ -1,4 +1,53 @@
 {
+  "dashboard_viking_resources_navigation_and_engine_recovery_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "c58522c62af2fa5fab045b8b143b5bc3a069fdb9",
+    "scope": "Open Viking Resources on a disposable loopback dashboard with a production build and an on-disk context file.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "real_failed_status_http": 400,
+        "failure_shown_as_reachable": true,
+        "retry_missing": true,
+        "context_documentation_opened_studio": true
+      },
+      {
+        "width_css_px": 390,
+        "real_failed_status_http": 400,
+        "failure_shown_as_reachable": true,
+        "retry_missing": true,
+        "context_documentation_opened_studio": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "real_failed_status_http": 400,
+        "real_engine_failure_and_retry": "pass",
+        "timeout_unknown_missing_and_recovery": "pass",
+        "nine_links_and_back": "pass",
+        "context_store_file_readback": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "real_failed_status_http": 400,
+        "real_engine_failure_and_retry": "pass",
+        "timeout_unknown_missing_and_recovery": "pass",
+        "nine_links_and_back": "pass",
+        "context_store_file_readback": "pass"
+      }
+    ],
+    "read_back": "Renaming the disposable context directory and replacing it with a file produced the real handler error. Restoring the directory and clicking Retry returned the native local status. Documentation led to the context tree and displayed exact fixture text from disk.",
+    "verification": {
+      "frontend_focused_passed": 11,
+      "backend_focused_passed": 15,
+      "typescript": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "limits": "Timeout, unknown status, and a missing endpoint used controlled responses. The Studio link was exercised locally; external Studio connection and CI were not run."
+  },
   "dashboard_viking_agent_hub_sessions_and_recovery_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
