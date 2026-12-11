@@ -574,7 +574,7 @@ export default function QubitBotPage() {
         }
         const message = kind === "pause" ? "Pause requested."
           : kind === "resume" ? `Worker resumed as ${outcome?.session}.`
-          : kind === "cancel" ? "Task cancelled." : "Task retried.";
+          : kind === "cancel" ? "Cancellation requested." : "Task retried.";
         setTaskControlResult({ message });
         await loadAll();
         if (taskDetail) await lookUpTask(id);

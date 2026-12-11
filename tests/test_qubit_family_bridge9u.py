@@ -765,6 +765,59 @@ def test_bot_task_receipts_are_scoped(tmp_path, monkeypatch):
     assert out["code"] == "TASK_NOT_FOUND"
 
 
+def test_bot_cancels_the_broker_owning_a_live_receipt(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from dataclasses import replace
+    from threading import Event
+
+    from voicebridge import actions as A, qubit_compat as HC, task_ledger as TL
+    from voicebridge.opencode.runner import opencode_runner
+    from voicebridge.permissions import permissions_store
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    action = "act.opencode.plan"
+    entered, finish = Event(), Event()
+
+    def fixture_executor(_envelope):
+        entered.set()
+        assert finish.wait(10)
+        return "fixture finished"
+
+    permissions_store(cfg).grant(action, requested_by="user", confirmed=True, scopes=("code",))
+    runner = opencode_runner(cfg, executors={action: fixture_executor})
+    route = "/api/qubit/bot/tasks-cancel"
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        run = pool.submit(runner.execute, action, args={"project": str(tmp_path), "task": "fixture"},
+                          target=str(tmp_path), scope="code")
+        try:
+            assert entered.wait(5), "executor did not start"
+            receipt = runner.store.receipts(1)[0]
+            assert A.actions_store(cfg).receipt(receipt.receipt_id).state == "running"
+            body = {"taskId": f"opencode:{receipt.receipt_id}"}
+            status, approval = HC.dispatch(cfg, "POST", route, {}, body)
+            assert status == 409, approval
+            assert TL.show(cfg, body["taskId"])["task"]["state"] == "running"
+            status, outcome = HC.dispatch(cfg, "POST", route, {}, {
+                **body, "confirmation_id": approval["confirmation_id"]})
+            assert status == 200 and outcome["cancelled"] is True, outcome
+            assert outcome["receipt_id"] == receipt.receipt_id
+            assert TL.show(cfg, body["taskId"])["task"]["state"] == "running"
+        finally:
+            finish.set()
+        assert run.result(5)["state"] == A.ST_CANCELLED
+    assert TL.show(cfg, body["taskId"])["task"]["state"] == "cancelled"
+    status, outcome = HC.dispatch(cfg, "POST", route, {}, {**body, "confirm": True})
+    assert status == 200 and outcome["cancelled"] is False, outcome
+
+    runner.store.save_receipt(replace(receipt, receipt_id="orphan"))
+    orphan = {"taskId": "opencode:orphan", "confirm": True}
+    status, outcome = HC.dispatch(cfg, "POST", route, {}, orphan)
+    assert status == 200 and outcome["cancelled"] is False, outcome
+    assert "no active worker" in outcome["result"]["detail"]
+    assert TL.show(cfg, orphan["taskId"])["task"]["state"] == "running"
+    assert A.actions_store(cfg).receipt("orphan").state == A.ST_INTERRUPTED
+
+
 def test_bot_inbox_console_rows_live(tmp_path, monkeypatch):
     """Bot ideas-list/goals-list/alerts-list/computer-status are live."""
     from voicebridge import qubit_compat as HC

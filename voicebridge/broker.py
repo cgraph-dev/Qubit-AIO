@@ -561,8 +561,17 @@ class CapabilityBroker:
         immediately;
         for argv tools the sandbox poll loop performs the group kill.
         """
+        return bool(self._cancel_run(correlation_id, active_only=False))
+
+    def cancel_active(self, correlation_id: str) -> Optional[bool]:
+        """Request cancellation only if this broker still owns the live run."""
+        return self._cancel_run(correlation_id, active_only=True)
+
+    def _cancel_run(self, correlation_id: str, *, active_only: bool) -> Optional[bool]:
         with self._lock:
             active = self._active.get(correlation_id)
+            if active_only and active is None:
+                return None
             already = correlation_id in self._cancelled
             if active is not None:
                 first = active.request_cancel()
