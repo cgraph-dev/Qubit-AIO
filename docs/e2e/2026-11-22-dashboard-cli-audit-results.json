@@ -1,4 +1,43 @@
 {
+  "dashboard_kitchen_folder_and_source_results_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "e36f6be56f8a2ff35f685fe97aaf00f843539683",
+    "scope": "Production frontend and the real Kitchen HTTP handler on a disposable loopback dashboard.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "selected_folder_sent_only_name": true
+      },
+      {
+        "width_css_px": 390,
+        "selected_folder_sent_only_name": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "folder_bytes_nested_paths_and_cleanup": "pass",
+        "source_selection_and_real_repo_validation": "pass",
+        "remove_pending_analysis": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "folder_bytes_nested_paths_and_cleanup": "pass",
+        "source_selection_and_real_repo_validation": "pass",
+        "remove_pending_analysis": "pass"
+      }
+    ],
+    "read_back": "The two uploaded fixture files preserved their nested paths, extensions and byte total. The temporary server-side staging directory was empty after analysis. Changing the selected source hid the previous inventory, and removing a pending source cleared its analysis.",
+    "verification": {
+      "frontend_focused_passed": 3,
+      "backend_focused_passed": 6,
+      "typescript": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "limits": "Repo validation used a deliberately invalid local fixture. No remote clone or JavaScript analyzer engine was exercised. External analysis, production deployment and CI were not run."
+  },
   "dashboard_profile_builder_hub_and_mcp_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,

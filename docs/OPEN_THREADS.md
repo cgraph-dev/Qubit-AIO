@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Kitchen folder and source controls (2026-12-11).** Browser, HTTP and disk evidence cover folder selection, staging, analysis, result ownership, pending removal, and repo input validation. Remote cloning and external analysis were outside this pass. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Profile Builder Hub and MCP controls (2026-12-11).** Browser, scoped launch and disk read-back cover Hub search and staged selection, unfinished server protection, profile-scoped MCP persistence and partial-result feedback. Third-party Hub installation and live MCP connections remain separately scoped. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Profile Builder identity, model and skill controls (2026-12-11).** Browser, journal and saved profile settings cover catalog retry, model selection and reset, zero optional skills, create and cancel. Hub installation and MCP configuration in the builder still need separate control evidence. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
