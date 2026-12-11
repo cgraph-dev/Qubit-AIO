@@ -2115,7 +2115,7 @@ def widget_move(cfg: Any, widget_id: int, *, x: Optional[int] = None,
         conn.close()
 
 
-def widget_remove(cfg: Any, widget_id: int, *,
+def widget_remove(cfg: Any, widget_id: int, *, board: Optional[str] = None,
                   requested_by: str = "cli:user",
                   confirmed: bool = False) -> Dict[str, Any]:
     """Remove a widget (confirmed; auto-snapshots first)."""
@@ -2126,7 +2126,7 @@ def widget_remove(cfg: Any, widget_id: int, *,
         _migrate_canvas(conn)
         row = conn.execute("SELECT * FROM canvas_widgets WHERE id=?",
                            (int(widget_id),)).fetchone()
-        if row is None:
+        if row is None or (board is not None and row["board"] != _check_board_slug(board)):
             raise KanbanError(NOT_FOUND_CODE, f"no widget #{widget_id}")
         snap_id = _snapshot_canvas(conn, row["board"])
         conn.execute("DELETE FROM canvas_widgets WHERE id=?", (row["id"],))

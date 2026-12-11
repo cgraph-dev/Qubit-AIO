@@ -21176,6 +21176,27 @@ def _device_dashboard_result(cfg: Any, action: str,
     return 200, result
 
 
+def _board_admin_write(cfg: Any, action: str, params: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+    from . import kanban as K
+
+    board = str(params.get("board") or "main")
+    try:
+        if action == "widget_remove":
+            widget_id = str(params.get("id") or "")
+            if not widget_id.isascii() or not widget_id.isdecimal() or len(widget_id) > 18:
+                return 400, {"ok": False, "code": "BAD_INPUT", "detail": "A numeric widget ID is required."}
+            result = K.widget_remove(cfg, int(widget_id), board=board,
+                                     requested_by="dashboard:user", confirmed=True)
+        else:
+            result = K.role_grant(cfg, board, str(params.get("subject") or ""),
+                                  str(params.get("role") or ""),
+                                  requested_by="dashboard:user", confirmed=True)
+    except K.KanbanError as exc:
+        return _qubit_family_http(exc.code), {"ok": False, "code": exc.code,
+                                              "detail": _redact(exc.detail)}
+    return _ok(**result)
+
+
 def _qubit_family_gateway_call(cfg: Any, entry: Dict[str, Any],
                                params: Dict[str, Any]
                                ) -> Tuple[int, Dict[str, Any]]:
@@ -21289,7 +21310,8 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     scope = cfg
     scoped_devices = family == "devices"
     bind_payload = (
-        family == "nodes" and entry["action"] in ("rename", "dispatch")
+        family == "board"
+        or family == "nodes" and entry["action"] in ("rename", "dispatch")
         or family == "harness" and entry["action"] == "task_submit"
         or family == "computer" and entry["action"] in ("files/write", "files/mkdir")
         or family == "bot" and entry["action"] in ("ideas-edit", "ideas-dismiss", "ideas-accept", "watches-set")
@@ -21358,7 +21380,20 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         params["requested_by"] = "dashboard:user"
     else:
         params.setdefault("requested_by", "dashboard:user")
-    return _qubit_family_gateway_call(scope, entry, params)
+    if family == "board" and entry["action"] in ("widget_remove", "role_grant"):
+        response = _board_admin_write(scope, entry["action"], params)
+    else:
+        response = _qubit_family_gateway_call(scope, entry, params)
+    if family == "board" and kind == "mutation":
+        cid = str((b or {}).get("confirmation_id") or q.get("confirmation_id") or "").strip()
+        if cid:
+            from .dashboard_ops import finish_board_approval
+
+            status, body = response
+            finish_board_approval(scope, cid, applied=200 <= status < 300 and (
+                body.get("ok") is True or body.get("state") == "OK"
+            ))
+    return response
 
 
 def h_qubit_family_get(cfg: Any, q: Dict[str, str], b: Dict[str, Any],

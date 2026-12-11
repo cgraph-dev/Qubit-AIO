@@ -90,7 +90,10 @@ export default function BoardAdminPage() {
   const [roles, setRoles] = useState<BoardRole[]>([]);
   const [events, setEvents] = useState<BoardEvent[]>([]);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [mutating, setMutating] = useState(false);
+  const [loadedBoard, setLoadedBoard] = useState<string | null>(null);
+  const boardRead = useRef(0);
+  const busy = mutating || loading || loadedBoard !== board;
   const [error, setError] = useState("");
   const { toast, showToast } = useToast();
 
@@ -137,6 +140,7 @@ export default function BoardAdminPage() {
 
   const load = useCallback(
     async (slug: string) => {
+      const request = ++boardRead.current;
       setLoading(true);
       setError("");
       try {
@@ -146,31 +150,35 @@ export default function BoardAdminPage() {
           getBoardRoster(slug),
           getBoardLog(slug),
         ]);
+        if (request !== boardRead.current) return;
         setTabs(normalizeTabs(t));
         setWidgets(normalizeWidgets(w));
         setRoles(normalizeRoles(r));
         setEvents(normalizeEvents(l));
+        setLoadedBoard(slug);
         setLastRefreshAt(Date.now());
       } catch (e) {
+        if (request !== boardRead.current) return;
         const message = refusalOrError(e, "Failed to load board state.");
         setError(message);
         showToast(message, "error");
         emitFx("error");
       } finally {
-        setLoading(false);
+        if (request === boardRead.current) setLoading(false);
       }
     },
     [showToast],
   );
 
   useEffect(() => {
-    load(board);
+    void load(board);
+    return () => { boardRead.current += 1; };
   }, [board, load]);
 
   const mutate = useCallback(
     async (title: string, call: () => Promise<unknown>) => {
       if (busy) return;
-      setBusy(true);
+      setMutating(true);
       setError("");
       try {
         await call();
@@ -183,7 +191,7 @@ export default function BoardAdminPage() {
         showToast(message, "error");
         emitFx("error");
       } finally {
-        setBusy(false);
+        setMutating(false);
       }
     },
     [board, busy, load, showToast],
@@ -197,10 +205,10 @@ export default function BoardAdminPage() {
   const q = query.trim().toLowerCase();
   const matches = (...parts: Array<string | undefined>) =>
     q === "" || parts.filter(Boolean).join(" ").toLowerCase().includes(q);
-  const visibleTabs = tabs.filter((t) => matches(t.slug, t.name));
-  const visibleWidgets = widgets.filter((w) => matches(w.id, w.kind, w.title));
-  const visibleRoles = roles.filter((r) => matches(r.subject, r.role, r.scope));
-  const visibleEvents = events.filter((e) => matches(e.kind, e.detail));
+  const visibleTabs = loadedBoard === board ? tabs.filter((t) => matches(t.slug, t.name)) : [];
+  const visibleWidgets = loadedBoard === board ? widgets.filter((w) => matches(w.id, w.kind, w.title)) : [];
+  const visibleRoles = loadedBoard === board ? roles.filter((r) => matches(r.subject, r.role, r.scope)) : [];
+  const visibleEvents = loadedBoard === board ? events.filter((e) => matches(e.kind, e.detail)) : [];
 
   const allColumns = [
     { key: "tabs" as const, title: "Tabs", count: visibleTabs.length },
@@ -220,10 +228,10 @@ export default function BoardAdminPage() {
     q !== "" && (viewPreset === "all" ? totalVisibleRows === 0 : visibleColumns.every((c) => c.count === 0));
 
   const healthItems: Array<{ key: BoardViewPreset; label: string; count: number }> = [
-    { key: "tabs", label: "Tabs", count: tabs.length },
-    { key: "widgets", label: "Widgets", count: widgets.length },
-    { key: "roles", label: "Grants", count: roles.length },
-    { key: "log", label: "Events", count: events.length },
+    { key: "tabs", label: "Tabs", count: loadedBoard === board ? tabs.length : 0 },
+    { key: "widgets", label: "Widgets", count: loadedBoard === board ? widgets.length : 0 },
+    { key: "roles", label: "Grants", count: loadedBoard === board ? roles.length : 0 },
+    { key: "log", label: "Events", count: loadedBoard === board ? events.length : 0 },
   ];
 
   const showColumn = (key: BoardViewPreset) => visibleColumns.some((c) => c.key === key);
@@ -248,6 +256,7 @@ export default function BoardAdminPage() {
               <Input
                 id="board-admin-board"
                 label="Board"
+                disabled={mutating}
                 value={board}
                 onChange={(value) => setBoard(value.trim() || "main")}
                 placeholder="main"
@@ -322,7 +331,7 @@ export default function BoardAdminPage() {
             </div>
           </div>
           <div className="workboard-toolbar__actions">
-            <Button variant="secondary" onClick={() => load(board)} disabled={loading}>
+            <Button variant="secondary" onClick={() => load(board)} disabled={loading || mutating}>
               Reload
             </Button>
           </div>

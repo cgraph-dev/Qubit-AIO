@@ -174,7 +174,7 @@ export function normalizeWidgets(payload: unknown): BoardWidget[] {
   const env = payload as Record<string, unknown>;
   const inner = (env.result ?? env) as Record<string, unknown>;
   return asArray(inner.widgets).map((w) => ({
-    id: str(w.id ?? w.widget_id ?? w.name),
+    id: typeof w.id === "number" ? String(w.id) : str(w.id ?? w.widget_id ?? w.name),
     kind: str(w.kind),
     title: str(w.title ?? w.name ?? ""),
     tab: str(w.tab ?? w.tabId ?? ""),
@@ -185,6 +185,9 @@ export function normalizeRoles(payload: unknown): BoardRole[] {
   if (!payload || typeof payload !== "object") return [];
   const env = payload as Record<string, unknown>;
   const inner = (env.result ?? env) as Record<string, unknown>;
+  if (inner.roles && typeof inner.roles === "object" && !Array.isArray(inner.roles)) {
+    return Object.entries(inner.roles).map(([subject, role]) => ({ subject, role: str(role) }));
+  }
   return asArray(inner.roles).map((r) => ({
     subject: str(r.subject ?? r.user ?? r.id),
     role: str(r.role ?? r.capability ?? ""),
@@ -259,7 +262,7 @@ export function normalizeMentions(payload: unknown): MentionRow[] {
 export type ConfirmPrompt = (detail: string) => boolean | Promise<boolean>;
 
 function mutate(path: string, body: Record<string, unknown>, confirm?: ConfirmPrompt): Promise<unknown> {
-  return runMutationWithConfirm(() => post(path, body), confirm);
+  return runMutationWithConfirm(() => post(path, body), confirm, path.includes("/board/"));
 }
 
 // ── board family ─────────────────────────────────────────────────────────
