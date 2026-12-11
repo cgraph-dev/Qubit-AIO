@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Qubit Bot task approvals and outcomes (2026-12-11).** Fixture evidence covers exact approvals and real journal transitions, cooperative pause, kept-prompt transfer on resume, and accurate feedback for unsupported task controls. Live action receipt cancellation still needs an active-run path. A fresh action store applies restart recovery before cancellation can read a running receipt. Receipt retry still needs the original arguments and exact scope. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Qubit Bot workspace task reads (2026-12-11).** The browser and canonical Kanban ledger cover task selection, scoped receipts, missing IDs and retry after a failed read. Confirmation and saved effects of Bot workspace task actions still need separate browser coverage. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Qubit TV dashboard controls (2026-12-11).** Browser storage and intercepted provider pages cover favorite sync, filtering, load and clear, invalid input and new window destinations. Live provider playback and account behavior were outside this pass. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)

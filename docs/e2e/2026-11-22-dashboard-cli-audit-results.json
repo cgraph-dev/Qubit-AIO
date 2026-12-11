@@ -1,4 +1,50 @@
 {
+  "dashboard_bot_task_approvals_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "35f3725a6a29cf89849fa48003687425ead26842",
+    "scope": "Production frontend and loopback dashboard with a deterministic headless-worker launch fixture, disposable Kanban tasks and a synthetic action receipt. The previous frontend was exercised against the same compatibility server.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "declined_approval_stayed_pending": true,
+        "no_effect_missing_from_task_panel": true
+      },
+      {
+        "width_css_px": 390,
+        "declined_approval_stayed_pending": true,
+        "no_effect_missing_from_task_panel": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "decline_denies_exact_id_without_change": "pass",
+        "worker_pause_resume_prompt_readback": "pass",
+        "unsupported_task_actions_show_actual_outcome": "pass",
+        "unsupported_receipt_cancel_preserves_live_row": "pass",
+        "switching_tasks_clears_previous_outcome": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "decline_denies_exact_id_without_change": "pass",
+        "worker_pause_resume_prompt_readback": "pass",
+        "unsupported_task_actions_show_actual_outcome": "pass",
+        "unsupported_receipt_cancel_preserves_live_row": "pass",
+        "switching_tasks_clears_previous_outcome": "pass"
+      }
+    ],
+    "independent_readback": "The original approval ID was denied without touching the worker. Pause set its cooperative stop flag and persisted the prompt. Resume passed that prompt to the fixture launcher and transferred the kept prompt to the new worker ID. The approval journal recorded complete or aborted as appropriate. The Kanban row and action receipt retained their original state after a refused operation.",
+    "checks": [
+      "12 Bot page tests",
+      "51 compatibility bridge tests",
+      "23 dashboard operations tests",
+      "TypeScript",
+      "production build",
+      "regenerated gap ledger"
+    ],
+    "limits": "Live model execution, cancelling a live action receipt, retrying a receipt with its original arguments, CI and deployment were outside the verified behavior. An exploratory fixture showed that a fresh ActionStore converts running receipts to interrupted before the cancel call can act on them."
+  },
   "dashboard_bot_workspace_task_lookup_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
