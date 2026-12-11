@@ -372,8 +372,8 @@ function get(action: Extract<VikingFamilyAction, "status" | "context_tree" | "fi
 }
 
 /** Local engine status: always present once the bridge row lands. */
-export async function getVikingStatus(): Promise<unknown> {
-  return get("status");
+export async function getVikingStatus(signal?: AbortSignal): Promise<unknown> {
+  return get("status", undefined, signal);
 }
 
 /** Full context tree grouped for the console tree. */

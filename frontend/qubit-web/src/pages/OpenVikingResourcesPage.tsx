@@ -14,7 +14,7 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { Blocks, BookOpen, ChevronRight, Code, FolderUp, Info, Search } from "lucide-react";
+import { Blocks, BookOpen, ChevronRight, Code, Info } from "lucide-react";
 import { Button } from "@/sakuga/ui";
 import {
   SettingsEmpty,
@@ -27,6 +27,7 @@ import {
   getVikingStatus,
   isBridgeRowMissing,
   normalizeVikingStatus,
+  refusalOrError,
 } from "@/lib/ocFamilyVikingApi";
 
 interface ResourceSection {
@@ -43,15 +44,15 @@ const SECTIONS: ResourceSection[] = [
     key: "documentation",
     label: "Documentation",
     icon: BookOpen,
-    body: "Start with the Playground, then Retrieval: pick a context-tree node, preview it, and use Find related context before adding anything new.",
-    to: "/open-viking",
-    cta: "Open Playground",
+    body: "Open the Context Store to browse local files, preview a file, or find related context.",
+    to: "/open-viking/context-store",
+    cta: "Open Context Store",
   },
   {
     key: "about",
     label: "About",
     icon: Info,
-    body: "Open Viking runs on Qubit's local context engine — sessions, skills, memory, and resources served by this dashboard's own bridge. No external server is involved.",
+    body: "Retrieval searches the local context store and saved session history.",
     to: "/open-viking/retrieval",
     cta: "Search the engine",
   },
@@ -59,7 +60,7 @@ const SECTIONS: ResourceSection[] = [
     key: "sdk-api",
     label: "SDK & API",
     icon: Code,
-    body: "Every action on this console runs against the local context engine — nothing leaves this machine. If a control can't reach the engine it shows as unavailable with the reason.",
+    body: "Uploads saves a resource reference or a memory note in the local context store after confirmation.",
     to: "/open-viking/uploads",
     cta: "Ingest a resource",
   },
@@ -67,54 +68,68 @@ const SECTIONS: ResourceSection[] = [
     key: "agent-integrations",
     label: "Agent Integrations",
     icon: Blocks,
-    body: "Bot sessions and skills live under Agent Hub. Writes (resources, memories) are staged and confirm-gated — nothing sends silently.",
+    body: "Agent Hub lists saved bot sessions and locally installed skills.",
     to: "/open-viking/agent-hub",
     cta: "Open Agent Hub",
   },
 ];
 
-/** Green-path entry rows: the four console views this index links to. */
 const CONSOLE_LINKS = [
-  { label: "Playground", desc: "Browse the context tree and preview files.", to: "/open-viking", icon: BookOpen },
-  { label: "Retrieval", desc: "Keyword search over the context store.", to: "/open-viking/retrieval", icon: Search },
-  { label: "Uploads", desc: "Stage a resource or memory (confirm-gated).", to: "/open-viking/uploads", icon: FolderUp },
-  { label: "Agent Hub", desc: "Bot sessions and the skills catalog.", to: "/open-viking/agent-hub", icon: Blocks },
+  { label: "Context Store", desc: "Browse the local context tree and preview files.", to: "/open-viking/context-store" },
+  { label: "Studio", desc: "Open the separate OpenViking Studio.", to: "/open-viking" },
+  { label: "Retrieval", desc: "Search the context store and saved session history.", to: "/open-viking/retrieval" },
+  { label: "Uploads", desc: "Save a resource reference or memory note.", to: "/open-viking/uploads" },
+  { label: "Agent Hub", desc: "Browse bot sessions and installed skills.", to: "/open-viking/agent-hub" },
 ];
+
+const ENGINE_STATUS_TIMEOUT_MS = 10000;
+type EngineStatus = {
+  connection: "connected" | "unknown" | "checking" | "unavailable";
+  detail?: string;
+};
 
 export default function OpenVikingResourcesPage() {
   const navigate = useNavigate();
-  const [connection, setConnection] = useState<"connected" | "unknown" | "checking" | "unavailable">(
-    "checking",
-  );
+  const [engine, setEngine] = useState<EngineStatus>({ connection: "checking" });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const payload = await getVikingStatus();
-        if (cancelled) return;
-        const status = normalizeVikingStatus(payload);
-        setConnection(status.connection === "connected" ? "connected" : "unknown");
-      } catch (e) {
-        if (cancelled) return;
-        setConnection(isBridgeRowMissing(e) ? "unavailable" : "unknown");
-      }
-    })();
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      setEngine({ connection: "unavailable", detail: "The local engine status check timed out." });
+    }, ENGINE_STATUS_TIMEOUT_MS);
+
+    void getVikingStatus(controller.signal).then((payload) => {
+      if (!controller.signal.aborted) setEngine(normalizeVikingStatus(payload));
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      const fallback = "Could not read the local engine status.";
+      setEngine({
+        connection: "unavailable",
+        detail: isBridgeRowMissing(error) ? "Status endpoint unavailable." : refusalOrError(error, fallback),
+      });
+    }).finally(() => window.clearTimeout(timeout));
+
     return () => {
-      cancelled = true;
+      controller.abort();
+      window.clearTimeout(timeout);
     };
-  }, []);
+  }, [attempt]);
+
+  function retryStatus() {
+    setEngine({ connection: "checking" });
+    setAttempt((previous) => previous + 1);
+  }
 
   return (
     <div className="qb-upstream viking-settings settings-page settings-page--wide" data-testid="open-viking-resources-page">
       <SettingsPageIntro currentPath="/open-viking/resources" showSubnav>
-        Orientation for the local context engine console — start here before the
-        Playground.
+        Open the local context views or the separate OpenViking Studio.
       </SettingsPageIntro>
 
       <SettingsSection
         title="Console map"
-        description="The four views this index covers. Pick one to jump straight in."
         count={CONSOLE_LINKS.length}
         ariaLabel="Console map"
       >
@@ -159,34 +174,29 @@ export default function OpenVikingResourcesPage() {
         description="Live status of the local context engine backing this console."
         ariaLabel="Engine status"
       >
-        {connection === "checking" ? (
-          <SettingsEmpty>Checking the local engine…</SettingsEmpty>
+        {engine.connection === "checking" ? (
+          <SettingsEmpty><span role="status">Checking the local engine…</span></SettingsEmpty>
         ) : (
           <SettingsRow
             title="Local context engine"
             description={
-              connection === "connected"
-                ? "Connected — reads and confirm-gated writes are served locally."
-                : connection === "unavailable"
-                  ? "Status bridge row missing — the engine isn't reachable from this dashboard yet."
-                  : "Reachable but reported an unknown state."
+              engine.connection === "connected"
+                ? "The local engine is responding."
+                : <span role={engine.connection === "unavailable" ? "alert" : "status"}>
+                    {engine.detail || "The local engine reported an unknown state."}
+                  </span>
             }
             control={
-              <SettingsStatus
-                tone={
-                  connection === "connected"
-                    ? "ok"
-                    : connection === "unavailable"
-                      ? "danger"
-                      : "warn"
-                }
-              >
-                {connection === "connected"
-                  ? "connected"
-                  : connection === "unavailable"
-                    ? "unavailable"
-                    : "unknown"}
-              </SettingsStatus>
+              <div className="flex flex-wrap items-center gap-2">
+                <SettingsStatus tone={
+                  engine.connection === "connected" ? "ok" : engine.connection === "unavailable" ? "danger" : "warn"
+                }>
+                  {engine.connection}
+                </SettingsStatus>
+                {engine.connection !== "connected" && (
+                  <Button aria-label="Retry engine status" onClick={retryStatus}>Retry</Button>
+                )}
+              </div>
             }
           />
         )}
