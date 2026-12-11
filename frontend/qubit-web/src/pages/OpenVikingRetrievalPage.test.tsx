@@ -74,7 +74,7 @@ describe("OpenVikingRetrievalPage", () => {
       container.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
     await waitFor(() => container.textContent?.includes("memory note") ?? false);
-    expect(vikingMocks.searchVikingRetrieval).toHaveBeenCalledWith("dark mode", 25);
+    expect(vikingMocks.searchVikingRetrieval).toHaveBeenCalledWith("dark mode", 25, expect.any(AbortSignal));
     expect(container.querySelector('[data-testid="viking-retrieval-hits"]')).not.toBeNull();
   });
 

@@ -308,6 +308,7 @@ export interface VikingSearchHit {
   snippet?: string;
   path?: string;
   score?: number;
+  source?: string;
 }
 
 function num(value: unknown): number | undefined {
@@ -323,6 +324,7 @@ export function normalizeSearchHits(payload: unknown): VikingSearchHit[] {
     snippet: str(row.snippet || row.excerpt || row.preview) || undefined,
     path: str(row.path || row.uri) || undefined,
     score: num(row.score),
+    source: str(row.source) || undefined,
   }));
 }
 
@@ -387,10 +389,10 @@ export async function getVikingFile(
 }
 
 /** Retrieval find/search. */
-export async function searchVikingRetrieval(query: string, limit?: number): Promise<unknown> {
+export async function searchVikingRetrieval(query: string, limit?: number, signal?: AbortSignal): Promise<unknown> {
   const params: Record<string, string> = { q: query };
   if (limit !== undefined) params.limit = String(limit);
-  return get("retrieval_search", params);
+  return get("retrieval_search", params, signal);
 }
 
 /** Related-context lookup for the Quick start action. */

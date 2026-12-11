@@ -13,7 +13,7 @@
  * (see ROUTE_TITLES) — no `h1` here.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bot, Database, FileText, FolderUp, Search, Wrench } from "lucide-react";
 import { Badge } from "@nous-research/ui/ui/components/badge";
 import { Button, Input, emitFx } from "@/sakuga/ui";
@@ -30,6 +30,7 @@ import {
   isBridgeRowMissing,
   normalizeVikingStatus,
   normalizeSearchHits,
+  refusalOrError,
   searchVikingRetrieval,
   type VikingSearchHit,
 } from "@/lib/ocFamilyVikingApi";
@@ -39,16 +40,19 @@ type SearchState = "idle" | "loading" | "done" | "unavailable" | "error";
 /** The context groups a retrieval query fans out across. Each is a real
  *  engine section; the list is shown so the operator knows what is searched. */
 const SEARCH_SCOPES = [
-  { key: "memories", label: "User memories", icon: Database },
-  { key: "bot", label: "Bot notes", icon: Bot },
+  { key: "user", label: "User memories", icon: Database },
+  { key: "agent", label: "Agent notes", icon: Bot },
   { key: "skills", label: "Skills", icon: Wrench },
   { key: "resources", label: "Uploaded resources", icon: FolderUp },
+  { key: "session-fts", label: "Session history", icon: FileText },
 ] as const;
 
 function sourceOf(hit: VikingSearchHit): string {
-  const path = hit.path ?? "";
-  if (path.includes("/")) return path.split("/")[0];
-  return path || hit.id || "context";
+  if (hit.source === "session-fts" || hit.id.startsWith("session:")) return "session-fts";
+  const group = hit.path?.replace(/^viking:\/\//, "").split("/")[0];
+  if (group === "memories") return "user";
+  if (group === "bot") return "agent";
+  return group || "context";
 }
 
 export default function OpenVikingRetrievalPage() {
@@ -57,6 +61,7 @@ export default function OpenVikingRetrievalPage() {
   const [hits, setHits] = useState<VikingSearchHit[]>([]);
   const [state, setState] = useState<SearchState>("idle");
   const [error, setError] = useState("");
+  const activeSearch = useRef<AbortController | null>(null);
   const [connection, setConnection] = useState<"connected" | "unknown" | "checking" | "unavailable">(
     "checking",
   );
@@ -79,28 +84,36 @@ export default function OpenVikingRetrievalPage() {
     };
   }, []);
 
-  const onSearch = useCallback(async () => {
-    const q = query.trim();
+  useEffect(() => () => activeSearch.current?.abort(), []);
+
+  const onSearch = useCallback(async (value: string) => {
+    const q = value.trim();
     if (!q) return;
+    activeSearch.current?.abort();
+    const request = new AbortController();
+    activeSearch.current = request;
     setState("loading");
     setError("");
+    setHits([]);
     setSubmitted(q);
     try {
-      const payload = await searchVikingRetrieval(q, 25);
+      const payload = await searchVikingRetrieval(q, 25, request.signal);
+      if (request.signal.aborted) return;
       setHits(normalizeSearchHits(payload));
       setState("done");
       emitFx("success");
     } catch (e) {
+      if (request.signal.aborted) return;
       if (isBridgeRowMissing(e)) {
         setHits([]);
         setState("unavailable");
       } else {
         setState("error");
-        setError(e instanceof Error ? e.message : "search failed");
+        setError(refusalOrError(e, "The context store couldn't be queried."));
       }
       emitFx("error");
     }
-  }, [query]);
+  }, []);
 
   // Source breakdown for the result set (real data only — no invented rows).
   const sources = useMemo(() => {
@@ -115,9 +128,7 @@ export default function OpenVikingRetrievalPage() {
   return (
     <div className="qb-upstream viking-settings settings-page settings-page--wide" data-testid="open-viking-retrieval-page">
       <SettingsPageIntro currentPath="/open-viking/retrieval" showSubnav>
-        Find related context across the local engine — user memory, bot notes,
-        skills, and uploaded resources. One-shot keyword search; nothing leaves
-        this machine.
+        Search local memories, agent notes, skills, resources, and session history.
       </SettingsPageIntro>
 
       <SettingsSection
@@ -128,7 +139,7 @@ export default function OpenVikingRetrievalPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void onSearch();
+            void onSearch(query);
           }}
         >
           <SettingsRow
@@ -142,6 +153,7 @@ export default function OpenVikingRetrievalPage() {
                 className="qsk-field font-courier"
                 placeholder="Find related context…"
                 value={query}
+                maxLength={256}
                 onChange={setQuery}
               />
             }
@@ -149,7 +161,7 @@ export default function OpenVikingRetrievalPage() {
           <SettingsRow
             className="settings-row--actions"
             control={
-              <Button type="submit" className="uppercase">
+              <Button type="submit" className="uppercase" disabled={!query.trim()}>
                 <Search className="h-4 w-4" aria-hidden /> Find
               </Button>
             }
@@ -173,8 +185,8 @@ export default function OpenVikingRetrievalPage() {
             }
             description={
               state === "done"
-                ? "Searched in this run."
-                : "Searched when a query runs."
+                ? "Matches in the returned results."
+                : undefined
             }
             control={
               state === "done" ? (
@@ -215,7 +227,8 @@ export default function OpenVikingRetrievalPage() {
         {state === "error" && (
           <SettingsRow
             title="Search failed"
-            description={error || "The context store couldn't be queried."}
+            description={<span role="alert">{error}</span>}
+            control={<Button variant="secondary" onClick={() => void onSearch(submitted)}>Retry search</Button>}
             className="settings-row--stacked"
           />
         )}
@@ -265,7 +278,7 @@ export default function OpenVikingRetrievalPage() {
               key={source}
               title={
                 <span className="flex items-center gap-2">
-                  <FileText className="h-4 w-4" aria-hidden /> {source}
+                  <FileText className="h-4 w-4" aria-hidden /> {SEARCH_SCOPES.find(({ key }) => key === source)?.label ?? source}
                 </span>
               }
               control={

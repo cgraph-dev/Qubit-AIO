@@ -548,6 +548,7 @@ def _snippet(text: str, needle: str, width: int = 80) -> str:
 def _walk_hits(cfg: Any, needle: str, limit: int) -> List[Dict[str, Any]]:
     hits: List[Dict[str, Any]] = []
     base = root(cfg)
+    term = needle.lower()
     try:
         files = sorted(base.rglob("*.md"))
     except OSError:
@@ -564,9 +565,9 @@ def _walk_hits(cfg: Any, needle: str, limit: int) -> List[Dict[str, Any]]:
             text = target.read_text(encoding="utf-8", errors="replace")
         except (ContextError, OSError, RuntimeError):
             continue
-        if needle.lower() not in text.lower():
-            continue
         rel = target.relative_to(base.resolve()).as_posix()
+        if term not in text.lower() and term not in rel.lower():
+            continue
         hits.append({"id": rel, "title": path.name,
                      "snippet": _snippet(text, needle),
                      "path": rel, "viking_uri": to_viking_uri(rel),
@@ -576,8 +577,10 @@ def _walk_hits(cfg: Any, needle: str, limit: int) -> List[Dict[str, Any]]:
 
 def _fts_hits(cfg: Any, needle: str, limit: int) -> List[Dict[str, Any]]:
     """One-shot keyword over the existing session FTS table (fail-soft)."""
+    from .qubit_session_store import qubit_state_db_path
+
     try:
-        db_path = Path(cfg.state_dir()) / "state.db"
+        db_path = qubit_state_db_path(cfg)
     except Exception:
         return []
     if not db_path.is_file():
@@ -586,18 +589,19 @@ def _fts_hits(cfg: Any, needle: str, limit: int) -> List[Dict[str, Any]]:
         db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         try:
             rows = db.execute(
-                "SELECT session_id, content FROM messages_fts "
+                "SELECT m.session_id, snippet(messages_fts, 0, '', '', ' … ', 24) "
+                "FROM messages_fts "
+                "JOIN messages AS m ON m.id = messages_fts.rowid "
                 "WHERE messages_fts MATCH ? LIMIT ?",
-                (needle, limit)).fetchall()
+                ('content : "' + needle.replace('"', '""') + '"', limit)).fetchall()
         finally:
             db.close()
     except Exception:
         return []
     hits = []
-    for sid, content in rows:
-        text = str(content or "")
+    for sid, snippet in rows:
         hits.append({"id": f"session:{sid}", "title": f"session {sid}",
-                     "snippet": _snippet(text, needle),
+                     "snippet": str(snippet or "")[:160],
                      "path": "", "viking_uri": "",
                      "score": 0.5, "source": "session-fts"})
     return hits
