@@ -1,4 +1,50 @@
 {
+  "dashboard_viking_retrieval_search_order_and_sources_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "9412310c6f49c354ba15ce84c12e45ad8cfba264",
+    "scope": "Production frontend on an isolated loopback dashboard with real context files and canonical SQLite session history. Chromium at 390 and 1440 CSS pixels.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "older_response_replaced_current_results": true,
+        "previous_results_survived_failure": true
+      },
+      {
+        "width_css_px": 390,
+        "older_response_replaced_current_results": true,
+        "previous_results_survived_failure": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "latest_query_owns_results": "pass",
+        "canonical_source_counts": "pass",
+        "path_only_and_history_matches": "pass",
+        "error_and_exact_retry": "pass",
+        "empty_and_blank": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "latest_query_owns_results": "pass",
+        "canonical_source_counts": "pass",
+        "path_only_and_history_matches": "pass",
+        "error_and_exact_retry": "pass",
+        "empty_and_blank": "pass"
+      }
+    ],
+    "read_back": "A filename-only lookup matched the resource on disk. A matching message was read through the canonical session FTS projection, and the dashboard source counts matched the independent store results. User memory, resources and session history were exercised.",
+    "recovery": "The latest query retained its results after a held earlier response. A controlled HTTP 503 removed stale results and displayed the backend error. Retry ran the failed submitted query while preserving a different query typed in the form. Empty results and blank input were verified.",
+    "checks": {
+      "frontend_passed": 6,
+      "backend_passed": 27,
+      "typecheck": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "row_status": "open"
+  },
   "dashboard_viking_uploads_exact_approvals_and_navigation_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,

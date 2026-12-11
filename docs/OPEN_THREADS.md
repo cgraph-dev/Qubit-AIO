@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Open Viking Retrieval (2026-12-11).** Browser and independent store reads cover keyword, filename and session-history search, source counts, pending response ordering, failed-query retry and empty results. Other dashboard actions remain in the item 13 audit. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Open Viking Uploads (2026-12-11).** Browser, journal and independent file reads cover Add resource and Add memory, cancellation, failure recovery and tab navigation. Other dashboard actions remain in the item 13 audit. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Context Store controls (2026-12-11).** Browser and independent file reads cover Preview, Source, Refresh, Retry, related-file navigation and the memory Uploads handoff. Upload submissions have separate browser and store evidence. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
