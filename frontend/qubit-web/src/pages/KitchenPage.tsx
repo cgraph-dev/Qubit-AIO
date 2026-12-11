@@ -19,7 +19,7 @@
  * button or a fake result.
  */
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Boxes,
   ChefHat,
@@ -36,6 +36,7 @@ import { Toast } from "@nous-research/ui/ui/components/toast";
 import { useToast } from "@nous-research/ui/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { fetchJSON } from "@/lib/api";
+import { refusalOrError } from "@/lib/policy-refusal";
 
 type Mode = "repo" | "folder";
 
@@ -89,6 +90,7 @@ interface StagedSource {
   name: string;
   source: string;
   fileCount: number;
+  files?: FolderEntry[];
   at: string;
 }
 
@@ -125,31 +127,47 @@ function id() {
   return Math.random().toString(36).slice(2, 10);
 }
 
-/** Recursively collect files from a drag-drop, walking directory entries. */
-async function collectDroppedFiles(items: DataTransferItemList): Promise<File[]> {
-  const out: File[] = [];
+interface FolderEntry {
+  path: string;
+  file: File;
+}
+
+const MAX_FOLDER_FILES = 4000;
+const MAX_FOLDER_BYTES = 2 * 1024 * 1024;
+
+function encodeFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] ?? "");
+    reader.onerror = () => reject(new Error("Could not read the selected folder."));
+    reader.readAsDataURL(file);
+  });
+}
+
+/** Recursively collect files from a drag-drop, preserving their paths. */
+async function collectDroppedFiles(items: DataTransferItemList): Promise<FolderEntry[]> {
+  const out: FolderEntry[] = [];
   const walk = async (entry: FileSystemEntry): Promise<void> => {
     if (entry.isFile) {
-      const file = await new Promise<File | null>((resolve) =>
-        (entry as FileSystemFileEntry).file(resolve, () => resolve(null)),
+      const file = await new Promise<File>((resolve, reject) =>
+        (entry as FileSystemFileEntry).file(resolve, reject),
       );
-      if (file) out.push(file);
+      out.push({ file, path: entry.fullPath.replace(/^\//, "") });
       return;
     }
     if (entry.isDirectory) {
       const reader = (entry as FileSystemDirectoryEntry).createReader();
-      const entries = await new Promise<FileSystemEntry[]>((resolve) =>
-        reader.readEntries(resolve, () => resolve([])),
-      );
-      for (const child of entries) await walk(child);
+      while (true) {
+        const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+        if (batch.length === 0) break;
+        for (const child of batch) await walk(child);
+      }
     }
   };
-  const roots: FileSystemEntry[] = [];
   for (const item of Array.from(items)) {
     const entry = item.webkitGetAsEntry?.();
-    if (entry) roots.push(entry);
+    if (entry) await walk(entry);
   }
-  for (const root of roots) await walk(root);
   return out;
 }
 
@@ -157,21 +175,21 @@ export default function KitchenPage() {
   const [mode, setMode] = useState<Mode>("repo");
   const [repoUrl, setRepoUrl] = useState("");
   const [repoName, setRepoName] = useState("");
-  const [folderFiles, setFolderFiles] = useState<File[]>([]);
+  const [folderFiles, setFolderFiles] = useState<FolderEntry[]>([]);
   const [dragging, setDragging] = useState(false);
   const [staged, setStaged] = useState<StagedSource[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
-  // Analysis state (stages 1-2). Real backend result, real errors.
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<KitchenResult | null>(null);
+  const [analysis, setAnalysis] = useState<{ id: string; busy?: boolean; result?: KitchenResult; error?: string }>();
+  const request = useRef<AbortController | null>(null);
   const dirInputRef = useRef<HTMLInputElement>(null);
   const { toast, showToast } = useToast();
 
+  useEffect(() => () => request.current?.abort(), []);
+
   const folderName = useMemo(() => {
-    const first = folderFiles[0] as (File & { webkitRelativePath?: string }) | undefined;
-    const rel = first?.webkitRelativePath ?? "";
-    return rel.includes("/") ? rel.split("/")[0] : "uploaded folder";
+    const first = folderFiles[0]?.path.split("/");
+    if (first && first.length > 1 && folderFiles.every(({ path }) => path.startsWith(`${first[0]}/`))) return first[0];
+    return "uploaded folder";
   }, [folderFiles]);
 
   const record = useCallback(
@@ -201,11 +219,17 @@ export default function KitchenPage() {
 
   function stageFolder() {
     if (folderFiles.length === 0) return;
+    if (folderFiles.length > MAX_FOLDER_FILES || folderFiles.reduce((sum, { file }) => sum + file.size, 0) > MAX_FOLDER_BYTES) {
+      showToast("Choose a folder with at most 4,000 files and 2 MiB.", "error");
+      return;
+    }
+    const prefix = folderName === "uploaded folder" ? "" : `${folderName}/`;
     record({
       kind: "folder",
       name: folderName,
       source: folderName,
       fileCount: folderFiles.length,
+      files: folderFiles.map(({ path, file }) => ({ path: path.slice(prefix.length), file })),
     });
     showToast(`Folder staged — ${folderFiles.length} files.`, "success");
     emitFx("success");
@@ -213,40 +237,51 @@ export default function KitchenPage() {
     if (dirInputRef.current) dirInputRef.current.value = "";
   }
 
-  /** Stages 1-2: call the backend and hold its real result. */
-  async function analyze(s: StagedSource) {
-    setSelected(s.id);
-    setBusy(true);
-    setError(null);
-    setResult(null);
+  async function analyze(source: StagedSource) {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setSelected(source.id);
+    setAnalysis({ id: source.id, busy: true });
     try {
-      const r = await fetchJSON<KitchenResult>("/api/qubit/kitchen/analyze", {
+      const files = source.files && await Promise.all(source.files.map(async ({ path, file }) => ({
+        path, content: await encodeFile(file),
+      })));
+      if (controller.signal.aborted) return;
+      const result = await fetchJSON<KitchenResult>("/api/qubit/kitchen/analyze", {
         method: "POST",
-        body: JSON.stringify({ mode: s.kind, source: s.source }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: source.kind, source: source.source, files }),
+        signal: controller.signal,
       });
-      setResult(r);
-      showToast(`Decomposed ${r.stage1_decompose.inventory.file_count} files.`, "success");
+      if (controller.signal.aborted) return;
+      setAnalysis({ id: source.id, result });
+      showToast(`Decomposed ${result.stage1_decompose.inventory.file_count} files.`, "success");
       emitFx("success");
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setError(msg);
+    } catch (failure) {
+      if (controller.signal.aborted) return;
+      setAnalysis({ id: source.id, error: refusalOrError(failure, "Could not analyze the selected source.") });
       emitFx("error");
-    } finally {
-      setBusy(false);
     }
   }
 
   async function onDrop(e: React.DragEvent) {
     e.preventDefault();
     setDragging(false);
-    const files = await collectDroppedFiles(e.dataTransfer.items);
-    if (files.length) {
-      setMode("folder");
-      setFolderFiles(files);
+    try {
+      const files = await collectDroppedFiles(e.dataTransfer.items);
+      if (files.length) {
+        setMode("folder");
+        setFolderFiles(files);
+      }
+    } catch {
+      showToast("Could not read the dropped folder.", "error");
     }
   }
 
   const active = staged.find((s) => s.id === selected) ?? null;
+  const activeAnalysis = analysis?.id === selected ? analysis : undefined;
+  const { result, error } = activeAnalysis ?? {};
 
   return (
     <div className="qb-upstream kitchen-page settings-page settings-page--wide" data-testid="kitchen-page">
@@ -334,7 +369,7 @@ export default function KitchenPage() {
             >
               <FolderUp className="h-7 w-7 text-midground" aria-hidden />
               <p className="mt-2 text-sm text-text-secondary">
-                Drop a folder here, or pick one.
+                Drop a folder here, or pick one. Up to 4,000 files and 2 MiB.
               </p>
               <div className="mt-3">
                 <FileField
@@ -345,7 +380,9 @@ export default function KitchenPage() {
                   directory
                   showList={false}
                   inputProps={{ "data-testid": "kitchen-folder-input" } as Record<string, unknown>}
-                  onFiles={setFolderFiles}
+                  onFiles={(files) => setFolderFiles(files.map((file) => ({
+                    path: file.webkitRelativePath || file.name, file,
+                  })))}
                 >
                   <FolderUp className="h-4 w-4" /> Choose folder
                 </FileField>
@@ -388,6 +425,7 @@ export default function KitchenPage() {
                   type="button"
                   variant="secondary"
                   className={cn("kitchen-item", s.id === selected && "is-selected")}
+                  aria-pressed={s.id === selected}
                   onClick={() => setSelected(s.id)}
                 >
                   {s.kind === "repo" ? (
@@ -405,10 +443,10 @@ export default function KitchenPage() {
                   variant="secondary"
                   className="kitchen-item__analyze"
                   aria-label={`Analyze ${s.name}`}
-                  disabled={busy}
+                  disabled={analysis?.busy}
                   onClick={() => void analyze(s)}
                 >
-                  {busy && s.id === selected ? (
+                  {analysis?.busy && analysis.id === s.id ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
                   ) : (
                     <Boxes className="h-3.5 w-3.5" aria-hidden />
@@ -422,6 +460,11 @@ export default function KitchenPage() {
                   aria-label={`Remove ${s.name}`}
                   onClick={() => {
                     emitFx("warning");
+                    if (analysis?.id === s.id) {
+                      request.current?.abort();
+                      setAnalysis(undefined);
+                    }
+                    if (selected === s.id) setSelected(null);
                     setStaged((prev) => prev.filter((x) => x.id !== s.id));
                   }}
                 >
@@ -441,6 +484,7 @@ export default function KitchenPage() {
         </div>
         {active ? (
           <>
+            {activeAnalysis?.busy && <p role="status">Analyzing {active.name}…</p>}
             {error && (
               <p className="kitchen-error" role="alert">
                 Analysis failed: {error}

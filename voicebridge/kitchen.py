@@ -9,9 +9,9 @@ Qubit capability.
 
 Two intake modes, matching Kitchen's UI:
   * repo   — a git URL, cloned to a confined temp dir first
-  * folder — a path already on disk
+  * folder — files supplied by the browser or a path already on disk
 
-Nothing is uploaded anywhere. All analysis is local.
+Browser files are staged temporarily on the dashboard host for local analysis.
 
 Honest limits (surfaced in the response, never hidden):
   * Native binary RE needs Ghidra/Hopper/IDA — NOT installed here. JS/Electron,
@@ -22,6 +22,8 @@ Honest limits (surfaced in the response, never hidden):
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import os
 import re
@@ -189,6 +191,42 @@ def _capabilities() -> Dict[str, Any]:
     }
 
 
+
+_MAX_UPLOAD_FILES = 4000
+_MAX_UPLOAD_BYTES = 2 * 1024 * 1024
+MAX_UPLOAD_BODY_BYTES = 6 * 1024 * 1024
+
+
+def _stage_folder(root: Path, files: Any) -> None:
+    if not isinstance(files, list) or not 1 <= len(files) <= _MAX_UPLOAD_FILES:
+        raise ValueError(f"Choose between 1 and {_MAX_UPLOAD_FILES} files.")
+    total = 0
+    for entry in files:
+        if not isinstance(entry, dict):
+            raise ValueError("Invalid folder entry.")
+        path, content = entry.get("path"), entry.get("content")
+        if not isinstance(path, str) or not isinstance(content, str) or len(path) > 1024:
+            raise ValueError("Invalid folder entry.")
+        parts = path.split("/")
+        if any(
+            not part or part.endswith((".", " "))
+            or re.search(r'[\\:\x00-\x1f]', part)
+            or re.fullmatch(r"(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\..*)?", part, re.IGNORECASE)
+            for part in parts
+        ):
+            raise ValueError("Folder entries must use relative paths.")
+        if len(content) > 4 * ((_MAX_UPLOAD_BYTES + 2) // 3):
+            raise ValueError("Selected folder exceeds 2 MiB.")
+        data = base64.b64decode(content, validate=True)
+        total += len(data)
+        if total > _MAX_UPLOAD_BYTES:
+            raise ValueError("Selected folder exceeds 2 MiB.")
+        target = root.joinpath(*parts)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("xb") as stream:
+            stream.write(data)
+
+
 def handle(
     cfg: Any = None,
     q: Optional[Dict[str, str]] = None,
@@ -211,6 +249,7 @@ def handle(
         return _fail("source is required")
 
     cloned = False
+    uploaded = mode == "folder" and "files" in b
     root: Path
     if mode == "repo":
         cloned_root, err = _clone_repo(source)
@@ -218,6 +257,9 @@ def handle(
             return _fail(err or "clone produced no directory", code="KITCHEN_CLONE_FAILED")
         root = cloned_root
         cloned = True
+    elif uploaded:
+        CLONE_ROOT.mkdir(parents=True, exist_ok=True)
+        root = Path(tempfile.mkdtemp(prefix="folder-", dir=str(CLONE_ROOT)))
     else:
         root = Path(source).expanduser()
         if not root.is_absolute():
@@ -226,6 +268,13 @@ def handle(
             return _fail(f"not a directory: {root}", code="KITCHEN_NO_SOURCE")
 
     try:
+        if uploaded:
+            try:
+                _stage_folder(root, b["files"])
+            except (OSError, binascii.Error):
+                return _fail("Invalid or duplicate folder entry.", code="KITCHEN_BAD_FOLDER")
+            except ValueError as exc:
+                return _fail(str(exc), code="KITCHEN_BAD_FOLDER")
         inv = _inventory(root)
         entries = _entry_points(root)
         rea_caps = _capabilities()
@@ -250,7 +299,7 @@ def handle(
             "ok": True,
             "mode": mode,
             "source": source,
-            "root": str(root),
+            "root": "" if uploaded else str(root),
             "cloned": cloned,
             "stage1_decompose": {
                 "inventory": inv,
@@ -269,5 +318,5 @@ def handle(
             "stage4_absorb": {"implemented": False, "detail": stage3_note},
         }
     finally:
-        if cloned:
+        if cloned or uploaded:
             shutil.rmtree(root, ignore_errors=True)

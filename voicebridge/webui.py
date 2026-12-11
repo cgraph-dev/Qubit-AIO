@@ -3498,6 +3498,19 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 length = int(self.headers.get("Content-Length", 0))
             except ValueError:
                 length = 0
+            if api_path.rstrip("/") == "/api/qubit/kitchen/analyze":
+                from .kitchen import MAX_UPLOAD_BODY_BYTES
+
+                if length < 0:
+                    self.close_connection = True
+                    self._json({"ok": False, "code": "KITCHEN_BAD_LENGTH",
+                                "detail": "Invalid Kitchen request length."}, 400)
+                    return
+                if length > MAX_UPLOAD_BODY_BYTES:
+                    self.close_connection = True
+                    self._json({"ok": False, "code": "KITCHEN_BODY_TOO_LARGE",
+                                "detail": "The Kitchen request is too large."}, 413)
+                    return
             # A ``multipart/form-data`` upload (the SPA's /files uploader) is
             # parsed into the same dict the JSON path produces; only a JSON
             # body that fails to parse is the typed 400. Without this branch
