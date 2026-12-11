@@ -1,4 +1,49 @@
 {
+  "dashboard_board_admin_lifecycle_and_approvals_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "167892c519864423ac1be59a7cb3f44ec5db2c4f",
+    "scope": "Production frontend on an isolated loopback dashboard with real SQLite boards and approval journal. Chromium at 390 and 1440 CSS pixels.",
+    "baseline_backend": {
+      "widget_remove": {
+        "http": 400,
+        "state": null,
+        "code": "BOARD_UPDATE_UNSUPPORTED_OP"
+      },
+      "role_grant": {
+        "http": 200,
+        "state": "UNAVAILABLE",
+        "code": "BOARD_WIDGET_GRANT_LOCAL_ROLES"
+      }
+    },
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "tab_lifecycle_and_cancellation": "pass",
+        "widget_lifecycle": "pass",
+        "role_readback": "pass",
+        "late_board_discarded": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "tab_lifecycle_and_cancellation": "pass",
+        "widget_lifecycle": "pass",
+        "role_readback": "pass",
+        "late_board_discarded": "pass"
+      }
+    ],
+    "read_back": "The kanban store confirmed tab create, rename, move and delete, widget add and remove, and role grant. Numeric widget IDs and the canonical role map displayed correctly. The sibling board kept its seeded widget and had no role change.",
+    "approval": "Escape denied the exact staged approval. Confirm replayed the same ID on the original route and recorded completion. Focused HTTP tests verified that a different board cannot remove a widget, a changed role target cannot replay a staged request, and the shared Approvals endpoint uses the original intent.",
+    "request_order": "A delayed board response did not replace the board selected most recently.",
+    "checks": {
+      "frontend_passed": 19,
+      "backend_passed": 58,
+      "typecheck": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "row_status": "open"
+  },
   "dashboard_users_admin_prefs_credentials_and_models_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
