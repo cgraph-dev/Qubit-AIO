@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Guide links (2026-12-11).** Browser and real Config HTTP evidence cover all 18 destinations, profile preservation, keyboard, Back and reload. The System visit surfaced a portal feature lookup that needs profile scoping. The Guide links themselves are covered. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Kitchen HTTPS and JavaScript analysis (2026-12-11).** Browser, Git transport logs and direct REA reads cover the successful clone, unavailable repository, content inventory, JavaScript analysis and temporary directory cleanup. SSH and external services were outside this pass. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Kitchen folder and source controls (2026-12-11).** Browser, HTTP and disk evidence cover folder selection, staging, analysis, result ownership, pending removal, and repo input validation. Remote cloning and external analysis were outside this pass. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
