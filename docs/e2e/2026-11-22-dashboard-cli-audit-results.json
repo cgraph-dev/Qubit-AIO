@@ -1,4 +1,35 @@
 {
+  "dashboard_bot_exact_receipt_retry_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "2df5a2d01d7ee2258f88778c0c4a4e208e53280e",
+    "scope": "Production frontend and isolated loopback dashboard with a real action runner using an injected read-only OpenCode planning executor.",
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "malformed_json_stays_local": "pass",
+        "changed_args_fail_without_execution": "pass",
+        "decline_denies_exact_approval": "pass",
+        "original_args_produce_new_receipt": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "malformed_json_stays_local": "pass",
+        "changed_args_fail_without_execution": "pass",
+        "decline_denies_exact_approval": "pass",
+        "original_args_produce_new_receipt": "pass"
+      }
+    ],
+    "independent_readback": "The original receipt remained failed. A matching retry ran once through the adapter and produced a distinct successful receipt with the same action hash. Malformed JSON sent no request. A mismatched argument or scope triggered no execution. The approval journal retained only an argument digest, rejected a changed replay, and recorded denied, aborted, and complete states for their respective outcomes.",
+    "checks": [
+      "155 Python action, compatibility, and operations tests",
+      "21 frontend tests",
+      "TypeScript",
+      "production build",
+      "regenerated gap ledger"
+    ],
+    "limits": "The verified action was read-only. Actions requiring a separate human confirmation still require that authorization. External OpenCode execution, cross-process cancellation, CI, and live deployment were outside this pass."
+  },
   "dashboard_bot_live_receipt_cancellation_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
