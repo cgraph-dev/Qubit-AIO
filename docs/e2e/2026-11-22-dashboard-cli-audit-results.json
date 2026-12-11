@@ -1,4 +1,51 @@
 {
+  "dashboard_viking_agent_hub_sessions_and_recovery_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "f062da03e5fdeeeb0d005c6331fb4c16f9595137",
+    "scope": "Open Viking Agent Hub on the isolated loopback dashboard with a production build, on-disk skill fixtures and canonical SQLite session history.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "successful_skills_panel_hidden": true,
+        "canonical_session_missing": true
+      },
+      {
+        "width_css_px": 390,
+        "successful_skills_panel_hidden": true,
+        "canonical_session_missing": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "independent_panel_recovery": "pass",
+        "skill_filter_pagination_selection_clipboard": "pass",
+        "exact_session_and_transcript": "pass",
+        "skills_failure_preserves_sessions": "pass",
+        "memory_link_and_back": "pass",
+        "playground_and_retrieval_links": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "independent_panel_recovery": "pass",
+        "skill_filter_pagination_selection_clipboard": "pass",
+        "exact_session_and_transcript": "pass",
+        "skills_failure_preserves_sessions": "pass",
+        "memory_link_and_back": "pass",
+        "playground_and_retrieval_links": "pass"
+      }
+    ],
+    "read_back": "Native session title read independently from SQLite and transcript from the exact session messages response. Catalog showed 27 matching disk fixtures; pagination, selection and clipboard matched the expected ID.",
+    "verification": {
+      "frontend_focused_passed": 9,
+      "backend_focused_passed": 15,
+      "typescript": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "limits": "Viking lists use the serving dashboard's local stores. Checks used an isolated dashboard and controlled per-panel HTTP 503 responses. Live deployment and CI were not run."
+  ,
   "dashboard_viking_retrieval_search_order_and_sources_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
