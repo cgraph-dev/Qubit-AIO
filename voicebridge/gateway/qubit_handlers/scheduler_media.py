@@ -383,18 +383,22 @@ def _task_suggestions_dismiss(cfg: Any, params: Dict[str, Any]
 def _tasks_cancel(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
     from ... import chat_transport as CT
     from ... import task_ledger as TL
-    from ...actions import action_runner
+    from ...actions import cancel_action_receipt
 
     receipt_id = _sm_str(params, "receiptId", "receipt_id", "runId", "run_id")
     session = _sm_str(params, "session", "sessionKey", "session_key")
     task_id = _sm_str(params, "taskId", "task_id", "id")
+    if not receipt_id and not session and task_id.startswith("opencode:"):
+        row = TL.show(cfg, task_id).get("task")
+        if row and row["source"] == "opencode":
+            receipt_id = row["native_id"]
     if receipt_id:
-        out = action_runner(cfg).cancel(receipt_id)
+        out = cancel_action_receipt(cfg, receipt_id)
         return {"state": str(out.get("state", "OK")),
                 "code": TASKS_CANCEL_LOCAL_RECEIPT,
                 "cancelled": bool(out.get("cancelled")),
                 "receipt_id": receipt_id, "result": out,
-                "authority": "voicebridge.actions.ActionStore.cancel"}
+                "authority": "voicebridge.actions.cancel_action_receipt"}
     if session:
         out = CT.cancel(session)
         return {"state": "OK" if out.get("ok") else "UNAVAILABLE",

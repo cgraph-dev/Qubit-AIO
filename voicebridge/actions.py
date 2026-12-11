@@ -1045,6 +1045,12 @@ class ActionReceipt:
                    runtime=str(d.get("runtime", "qubit-broker")))
 
 
+# A persisted receipt records progress. The owning broker holds the live
+# cancellation handle, which is valid only in this process and store.
+_ACTIVE_ACTIONS: dict[tuple[Path, str], tuple[CapabilityBroker, str]] = {}
+_ACTIVE_ACTIONS_LOCK = threading.RLock()
+
+
 class ActionStore:
     """Persistent receipts + audit for the action layer (private atomic JSON).
 
@@ -1055,13 +1061,24 @@ class ActionStore:
     """
 
     def __init__(self, path: Path | str, *, private_files: bool = True,
-                 clock: Callable[[], float] = time.time) -> None:
-        self._path = Path(path)
+                 clock: Callable[[], float] = time.time,
+                 recover_interrupted: bool = True) -> None:
+        self._path = Path(path).resolve()
         self._private_files = bool(private_files)
         self._clock = clock
         self._lock = threading.RLock()
         self._state: Dict[str, Any] = {"schema": SCHEMA_VERSION,
                                        "receipts": {}, "audit": []}
+        if self._private_files:
+            try:
+                self._path.parent.mkdir(parents=True, exist_ok=True)
+                os.chmod(self._path.parent, 0o700)
+            except OSError:
+                pass
+        with _ACTIVE_ACTIONS_LOCK:
+            self._load(recover_interrupted)
+
+    def _load(self, recover_interrupted: bool) -> None:
         if self._path.exists():
             try:
                 loaded = json.loads(self._path.read_text())
@@ -1069,13 +1086,8 @@ class ActionStore:
                     self._state = loaded
             except Exception:
                 pass   # corrupt file -> fail closed to empty defaults
-        if self._private_files:
-            try:
-                self._path.parent.mkdir(parents=True, exist_ok=True)
-                os.chmod(self._path.parent, 0o700)
-            except OSError:
-                pass
-        self._recover_interrupted()
+        if recover_interrupted:
+            self._recover_interrupted()
 
     # ------------------------------------------------------------ accessors
     @property
@@ -1115,9 +1127,9 @@ class ActionStore:
     def _recover_interrupted(self) -> None:
         """Mark stale running receipts as interrupted (crash recovery)."""
         changed = False
-        with self._lock:
+        with _ACTIVE_ACTIONS_LOCK, self._lock:
             for rid, raw in list(self._state.get("receipts", {}).items()):
-                if raw.get("state") == "running":
+                if raw.get("state") == "running" and (self.path, rid) not in _ACTIVE_ACTIONS:
                     raw["state"] = ST_INTERRUPTED
                     raw["code"] = "INTERRUPTED_RESTART"
                     raw["detail"] = "action left running across restart; " \
@@ -1235,11 +1247,39 @@ class ActionStore:
                     for c in self._state.get("confirmations", {}).values()]
 
 
-def actions_store(cfg) -> ActionStore:
+def actions_store(cfg, *, clock: Callable[[], float] = time.time,
+                  private_files: bool = True,
+                  recover_interrupted: bool = True) -> ActionStore:
     """Open (or create) the action receipt store at the configured path."""
     path = cfg.get("actions", "state_path", default="") or \
         (cfg.state_dir() / "actions.json")
-    return ActionStore(Path(path).expanduser())
+    return ActionStore(Path(path).expanduser(), clock=clock, private_files=private_files,
+                       recover_interrupted=recover_interrupted)
+
+
+def _cancel_action_receipt(store: ActionStore, receipt_id: str) -> Dict[str, Any]:
+    key = (store.path, receipt_id)
+    with _ACTIVE_ACTIONS_LOCK:
+        active = _ACTIVE_ACTIONS.get(key)
+        if active:
+            broker, correlation_id = active
+            first = broker.cancel_active(correlation_id)
+            if first is not None:
+                return {"state": ST_CANCELLED, "receipt_id": receipt_id,
+                        "first": first, "cancelled": True,
+                        "detail": "cancellation requested"}
+        receipt = store.receipt(receipt_id)
+    if receipt is None:
+        raise ActionError(f"unknown receipt {receipt_id}")
+    return {"state": receipt.state, "receipt_id": receipt_id, "cancelled": False,
+            "detail": (f"no active worker owns receipt {receipt_id} in this process"
+                       if receipt.state == "running"
+                       else f"receipt is not running (state={receipt.state}); nothing to cancel")}
+
+
+def cancel_action_receipt(cfg, receipt_id: str) -> Dict[str, Any]:
+    store = actions_store(cfg, private_files=False, recover_interrupted=False)
+    return _cancel_action_receipt(store, receipt_id)
 
 
 class PersistentConfirmationStore(ConfirmationStore):
@@ -1395,10 +1435,8 @@ class ActionRunner:
         self.store = store
         self.perms = perms
         if self.store is None:
-            self.store = ActionStore(
-                Path(cfg.state_dir() / "actions.json")
-                if cfg is not None else Path("/tmp/vb-actions.json"),
-                clock=clock)
+            self.store = (actions_store(cfg, clock=clock) if cfg is not None
+                          else ActionStore("/tmp/vb-actions.json", clock=clock))
         if self.perms is None:
             if cfg is None:
                 raise ActionError("a 7E permission store is required")
@@ -1603,15 +1641,32 @@ class ActionRunner:
                     "detail": "live action adapter is not enabled; enabling a "
                               "real adapter is a separate approved rollout step"}
 
-        receipt = self._begin_receipt(spec, env, confirmation_id)
-        cid = receipt.correlation_id
+        receipt = self._new_receipt(spec, env, confirmation_id)
+        key = (self.store.path, receipt.receipt_id)
+        with _ACTIVE_ACTIONS_LOCK:
+            self.store.save_receipt(receipt)
+            _ACTIVE_ACTIONS[key] = (self.broker, receipt.correlation_id)
+        try:
+            return self._execute_receipt(spec, env, receipt, source=source,
+                                         confirmation_id=confirmation_id,
+                                         timeout_s=timeout_s, owner=owner,
+                                         session=session, device=device)
+        finally:
+            with _ACTIVE_ACTIONS_LOCK:
+                _ACTIVE_ACTIONS.pop(key, None)
+
+    def _execute_receipt(self, spec: ActionSpec, env: Dict[str, Any],
+                         receipt: ActionReceipt, *, source: str,
+                         confirmation_id: Optional[str], timeout_s: Optional[float],
+                         owner: Optional[str], session: Optional[str],
+                         device: Optional[str]) -> Dict[str, Any]:
         # Forward the FULL request binding to the broker so the scoped-autonomy
         # authority can containment-check target/owner/session/device. Dropping
         # these silently disabled the autonomy seam on every live surface.
         _owner = owner if owner is not None else (
             HUMAN_PRINCIPAL if source in HUMAN_CHANNELS else None)
         res = self.broker.execute(
-            action_id, env, source=source, correlation_id=cid,
+            spec.action_id, env, source=source, correlation_id=receipt.correlation_id,
             confirmation_id=confirmation_id,
             timeout_s=min(float(timeout_s) if timeout_s is not None
                           else spec.timeout_s, spec.timeout_s),
@@ -1627,12 +1682,13 @@ class ActionRunner:
                                          spec.rollback_kind),
             "finished_at": self.clock(),
             "duration_ms": outcome.get("duration_ms", res.duration_ms)})
-        self.store.save_receipt(updated)
+        with _ACTIVE_ACTIONS_LOCK:
+            self.store.save_receipt(updated)
         return updated.to_dict()
 
-    def _begin_receipt(self, spec: ActionSpec, env: Dict[str, Any],
+    def _new_receipt(self, spec: ActionSpec, env: Dict[str, Any],
                        confirmation_id: Optional[str]) -> ActionReceipt:
-        receipt = ActionReceipt(
+        return ActionReceipt(
             receipt_id=_new_id("actr"), correlation_id=uuid.uuid4().hex[:16],
             action_id=spec.action_id, version=spec.version,
             adapter=spec.adapter, action_hash=env["action_hash"],
@@ -1647,8 +1703,6 @@ class ActionRunner:
             rollback_kind=spec.rollback_kind, compensation="",
             runtime=self.runtime_label,
             created_at=self.clock(), finished_at=None, duration_ms=0.0)
-        self.store.save_receipt(receipt)
-        return receipt
 
     def _gate_denial_state(self, code: str) -> str:
         """Map a gate/policy denial code to the typed action state vocabulary
@@ -1736,26 +1790,7 @@ class ActionRunner:
 
     # ------------------------------------------------------------- cancel
     def cancel(self, receipt_id: str) -> Dict[str, Any]:
-        receipt = self.store.receipt(receipt_id)
-        if receipt is None:
-            raise ActionError(f"unknown receipt {receipt_id}")
-        if receipt.state == "running":
-            first = self.broker.cancel(receipt.correlation_id)
-            finished = self.store.receipt(receipt_id)
-            if finished is not None and finished.state == "running":
-                updated = ActionReceipt.from_dict({
-                    **finished.to_dict(),
-                    "state": ST_CANCELLED, "code": "CANCELLED",
-                    "detail": "action cancelled by operator",
-                    "finished_at": self.clock()})
-                self.store.save_receipt(updated)
-                finished = updated
-            return {"state": ST_CANCELLED, "receipt_id": receipt_id,
-                    "first": first, "cancelled": True,
-                    "detail": "cancel requested (idempotent)"}
-        return {"state": receipt.state, "receipt_id": receipt_id, "cancelled": False,
-                "detail": f"receipt is not running (state={receipt.state}); "
-                          "nothing to cancel"}
+        return _cancel_action_receipt(self.store, receipt_id)
 
     # ------------------------------------------------------- receipt access
     def receipt(self, receipt_id: str) -> Dict[str, Any]:
