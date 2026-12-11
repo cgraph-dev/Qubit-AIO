@@ -64,7 +64,7 @@ function stubFetch() {
       const u = String(url);
       if (u.includes("/nodes/list")) return jsonResponse(NODES);
       if (u.includes("/canvas/get")) {
-        return jsonResponse({ path: "index.html", content: "<!doctype html><h1>hi</h1>" });
+        return jsonResponse({ path: "index.html", mime: "text/html", content: "<!doctype html><h1>hi</h1>" });
       }
       if ((init?.method ?? "GET") === "POST" && u.includes("/canvas/")) {
         postCalls.push(u);
@@ -145,7 +145,7 @@ describe("CanvasPage roster + preview", () => {
     );
   });
 
-  it("opens a file into the preview frame via the mirrored entry shape", async () => {
+  it("previews stored HTML in a sandbox without requesting a missing host URL", async () => {
     await renderCanvasPage();
     const open = container.querySelector(
       '[aria-label="Open canvas file index.html"]',
@@ -153,7 +153,9 @@ describe("CanvasPage roster + preview", () => {
     await act(async () => open.click());
     await waitFor(() => Boolean(container.querySelector('[aria-label="Canvas preview"]')));
     const frame = container.querySelector('[aria-label="Canvas preview"]') as HTMLIFrameElement;
-    expect(frame.getAttribute("src")).toContain("/__qubit__/canvas/index.html");
+    expect(frame.getAttribute("srcdoc")).toContain("<h1>hi</h1>");
+    expect(frame.getAttribute("srcdoc")).toContain("default-src 'none'");
+    expect(frame.getAttribute("sandbox")).toBe("");
   });
 });
 

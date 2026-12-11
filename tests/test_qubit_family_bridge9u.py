@@ -49,6 +49,31 @@ def test_allowlisted_read_executes(tmp_path, monkeypatch):
     assert out.get("effectiveMode") == "local-stt-tts", out
 
 
+def test_canvas_approval_only_writes_the_staged_content(tmp_path, monkeypatch):
+    from voicebridge import qubit_compat as HC
+    from voicebridge.dashboard_ops import _journal
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    path = "/api/qubit/canvas/add"
+    original = {"path": "draft.html", "content": "<p>Staged content</p>"}
+    status, staged = HC.dispatch(cfg, "POST", path, {}, original)
+    assert status == 409
+    cid = staged["confirmation_id"]
+    status, _ = HC.dispatch(cfg, "POST", path, {}, {
+        **original, "content": "different", "confirmation_id": cid,
+    })
+    assert status == 409
+    file = HC._canvas_host_module().root(cfg) / "draft.html"
+    assert not file.exists()
+
+    status, settled = HC.dispatch(cfg, "POST", "/api/ops/confirm", {}, {
+        "confirmation_id": cid, "args": {"content": "different again"},
+    })
+    assert status == 200, settled
+    assert file.read_text() == original["content"]
+    assert _journal(cfg).get(cid).state == "complete"
+
+
 def test_board_admin_widget_remove_and_role_grant_use_the_selected_board(tmp_path, monkeypatch):
     from voicebridge import kanban as K, qubit_compat as HC
     from voicebridge.dashboard_ops import _journal
