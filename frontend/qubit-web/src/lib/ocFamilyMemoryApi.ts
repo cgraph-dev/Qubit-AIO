@@ -37,7 +37,7 @@ import { refusalOrError } from "@/lib/policy-refusal";
 // manifest marker: the `/api/qubit/memory/*` rows are bridge aliases that the
 // Qubit namespace must resolve, matching the sibling `ocFamily*Api` manifests
 // (canvas, harness). This is an annotation only — the page never reads it and
-// always dials the working canonical `via` path.
+// uses the canonical `via` paths for reads and the family route for selection.
 
 export type MemoryAction =
   | "status"
@@ -188,14 +188,6 @@ export async function getProviderConfig(name: string): Promise<unknown> {
 
 export type ConfirmPrompt = (detail: string) => boolean | Promise<boolean>;
 
-function put(path: string, body: Record<string, unknown>): Promise<unknown> {
-  return fetchJSON<unknown>(path, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-}
-
 /**
  * Select the memory provider. Confirm-gated, local-only: the gate persists
  * only `"qubit-local"` and answers any other name with the typed
@@ -206,8 +198,13 @@ export async function setMemoryProvider(
   confirm?: ConfirmPrompt,
 ): Promise<unknown> {
   return runMutationWithConfirm(
-    () => put("/api/memory/provider", { provider }),
+    () => fetchJSON<unknown>("/api/qubit/memory/provider-set", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider }),
+    }),
     confirm,
+    true,
   );
 }
 

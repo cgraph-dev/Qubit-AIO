@@ -44,6 +44,7 @@ import {
   SettingsSummary,
   SettingsValue,
 } from "@/components/console-ui";
+import { ConfirmRequiredError } from "@/lib/api";
 import { Button, emitFx } from "@/sakuga/ui";
 
 type LoadState = "loading" | "ready" | "failed";
@@ -76,7 +77,7 @@ export default function MemoryBackendsPage() {
     } catch (e) {
       setStatus(null);
       setProbe(null);
-      setLoadError(e instanceof Error ? e.message : String(e));
+      setLoadError(refusalOrError(e, "Could not read memory status."));
       setLoadState("failed");
       emitFx("error");
     }
@@ -95,8 +96,12 @@ export default function MemoryBackendsPage() {
       emitFx("success");
       await refresh();
     } catch (e) {
-      setActionMessage(refusalOrError(e, "Selecting Qubit local memory failed."));
-      emitFx("error");
+      if (e instanceof ConfirmRequiredError) {
+        setActionMessage("Memory provider selection cancelled.");
+      } else {
+        setActionMessage(refusalOrError(e, "Selecting Qubit local memory failed."));
+        emitFx("error");
+      }
     } finally {
       setSelecting(false);
     }
