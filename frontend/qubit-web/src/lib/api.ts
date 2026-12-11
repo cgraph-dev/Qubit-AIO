@@ -1440,8 +1440,8 @@ export const api = {
     fetchJSON<ModelsAnalyticsResponse>(
       appendProfileParam(`/api/analytics/models?days=${days}`, profile),
     ),
-  getConfig: (profile = getManagementProfile()) =>
-    fetchJSON<Record<string, unknown>>(appendProfileParam("/api/config", profile)),
+  getConfig: (profile = getManagementProfile(), signal?: AbortSignal) =>
+    fetchJSON<Record<string, unknown>>(appendProfileParam("/api/config", profile), signal ? { signal } : undefined),
   getConfigDraft: (profile: string) =>
     fetchJSON<ConfigDraft>(appendProfileParam("/api/config?draft=1", profile)),
   getBrowserDetected: (profile = getManagementProfile()) =>

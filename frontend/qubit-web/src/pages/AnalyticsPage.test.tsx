@@ -136,6 +136,26 @@ describe("AnalyticsPage settings structure", () => {
     expect(page()?.textContent ?? "").not.toMatch(/[0-9]+\s*K\b/);
   });
 
+  it("reports failed settings reads and retries before exposing analytics", async () => {
+    apiMocks.getConfig
+      .mockRejectedValueOnce(new Error('503: {"detail":"Settings unavailable"}'))
+      .mockResolvedValueOnce({ dashboard: { show_token_analytics: false } });
+    await renderPage();
+
+    const alert = document.querySelector('[data-testid="analytics-page"] [role="alert"]');
+    expect(alert?.textContent).toBe("Settings unavailable");
+    expect(apiMocks.getAnalytics).not.toHaveBeenCalled();
+
+    const page = document.querySelector('[data-testid="analytics-page"]');
+    const retry = Array.from(page?.querySelectorAll<HTMLElement>("button, sakuga-button") ?? [])
+      .find((button) => button.textContent?.trim() === "Retry settings");
+    expect(retry).toBeDefined();
+    await act(async () => retry?.click());
+    expect(document.querySelector('[data-testid="analytics-page"]')?.textContent).toContain("Token analytics are hidden");
+    expect(apiMocks.getConfig).toHaveBeenCalledTimes(2);
+    expect(apiMocks.getAnalytics).not.toHaveBeenCalled();
+  });
+
   it("renders summary tiles and sections when analytics data is present", async () => {
     apiMocks.getConfig.mockResolvedValue({
       dashboard: { show_token_analytics: true },
