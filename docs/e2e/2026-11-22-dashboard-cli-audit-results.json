@@ -1,4 +1,49 @@
 {
+  "dashboard_bot_workspace_task_lookup_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "14873f258b37485c69199595a0d94f8ad3312df0",
+    "scope": "Production frontend and authenticated loopback dashboard with disposable Kanban tasks. The baseline uses the previous frontend against the same test server.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "starter_opened_unregistered_route": true,
+        "missing_task_became_a_detail": true,
+        "edited_lookup_retained_old_detail": true
+      },
+      {
+        "width_css_px": 390,
+        "starter_opened_unregistered_route": true,
+        "missing_task_became_a_detail": true,
+        "edited_lookup_retained_old_detail": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "starter_opens_workspace": "pass",
+        "scoped_receipt_and_missing_task": "pass",
+        "latest_lookup_owns_detail_and_receipts": "pass",
+        "task_http_error_and_retry": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "starter_opens_workspace": "pass",
+        "scoped_receipt_and_missing_task": "pass",
+        "latest_lookup_owns_detail_and_receipts": "pass",
+        "task_http_error_and_retry": "pass"
+      }
+    ],
+    "independent_readback": "The scoped receipt events and task ID matched task_ledger.timeline for the selected Kanban task. A separate queued task was absent from the response.",
+    "checks": [
+      "12 Bot page tests",
+      "51 compatibility bridge tests",
+      "TypeScript",
+      "production build",
+      "regenerated gap ledger"
+    ],
+    "limits": "Live provider inference, approved task mutations in the browser, Qubit Office, CI, and deployment were outside this pass."
+  },
   "dashboard_tv_player_and_favorites_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
