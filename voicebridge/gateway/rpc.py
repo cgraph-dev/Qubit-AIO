@@ -138,10 +138,12 @@ def _environments_prepare(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
 def _task_history(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
     from .. import task_ledger as TL
 
-    out = TL.list_tasks(cfg, source=params.get("source"),
-                        state=params.get("state"),
-                        limit=params.get("limit", 50))
-    return out
+    task_id = str(params.get("taskId") or "").strip()
+    if task_id:
+        return TL.timeline(cfg, task_id, source=params.get("source"))
+    return TL.list_tasks(cfg, source=params.get("source"),
+                         state=params.get("state"),
+                         limit=params.get("limit", 50))
 
 
 #: Upstream Idea kinds (domain/agent.ts AgentTask["kind"]).

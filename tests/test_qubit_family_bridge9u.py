@@ -743,6 +743,28 @@ def test_bot_task_rows_live(tmp_path, monkeypatch):
     assert staged.get("confirmation_id"), staged
 
 
+def test_bot_task_receipts_are_scoped(tmp_path, monkeypatch):
+    from voicebridge import kanban as K, qubit_compat as HC, task_ledger as TL
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    for title in ("First task", "Second task"):
+        K.create(cfg, title, confirmed=True)
+    tasks = {row["title"]: row["id"] for row in TL.list_tasks(cfg)["tasks"]}
+    route = "/api/qubit/bot/tasks-receipts"
+
+    code, out = HC.dispatch(cfg, "GET", route, {"task": tasks["First task"]}, {})
+    assert code == 200, out
+    expected = TL.timeline(cfg, tasks["First task"])
+    assert expected["events"]
+    assert out["task_id"] == expected["task_id"]
+    assert out["events"] == expected["events"]
+    assert "tasks" not in out
+
+    code, out = HC.dispatch(cfg, "GET", route, {"task": "missing"}, {})
+    assert code == 200, out
+    assert out["code"] == "TASK_NOT_FOUND"
+
+
 def test_bot_inbox_console_rows_live(tmp_path, monkeypatch):
     """Bot ideas-list/goals-list/alerts-list/computer-status are live."""
     from voicebridge import qubit_compat as HC

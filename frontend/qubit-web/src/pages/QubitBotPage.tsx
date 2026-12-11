@@ -21,7 +21,6 @@
  */
 import { ChevronDown, FileText, Plus, RotateCcw, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
 import { Badge } from "@nous-research/ui/ui/components/badge";
 import { Button, Checkbox, Input, Select, Textarea, emitFx, showSakugaToast } from "@/sakuga/ui";
 import { Card, CardContent } from "@nous-research/ui/ui/components/card";
@@ -179,6 +178,8 @@ export default function QubitBotPage() {
   const [attachments, setAttachments] = useState<string[]>([]);
   const [showResults, setShowResults] = useState(false);
   const [showWorkspace, setShowWorkspace] = useState(false);
+  const [focusWorkspace, setFocusWorkspace] = useState(false);
+  const workspaceHeading = useRef<HTMLHeadingElement>(null);
   const [stopping, setStopping] = useState(false);
   const [followLatest, setFollowLatest] = useState(true);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
@@ -208,6 +209,9 @@ export default function QubitBotPage() {
   const [taskLookup, setTaskLookup] = useState("");
   const [taskDetail, setTaskDetail] = useState<BotTaskDetail | null>(null);
   const [taskMissing, setTaskMissing] = useState(false);
+  const [taskLoading, setTaskLoading] = useState(false);
+  const [taskError, setTaskError] = useState("");
+  const taskRequest = useRef<AbortController | null>(null);
   const [receipts, setReceipts] = useState("");
   const [launchTitle, setLaunchTitle] = useState("");
   const [launchPrompt, setLaunchPrompt] = useState("");
@@ -443,13 +447,16 @@ export default function QubitBotPage() {
     el.style.height = `${next}px`;
   }, [composer]);
 
-  const navigate = useNavigate();
-
-  // The starter "Keep an eye on a website" and the workspace link both open the
-  // durable-work surface, which upstream keeps off the chat screen.
   const openWorkspace = useCallback(() => {
-    navigate("/qubit-bot/workspace");
-  }, [navigate]);
+    setShowWorkspace(true);
+    setFocusWorkspace(true);
+  }, []);
+
+  useEffect(() => {
+    if (!showWorkspace || !focusWorkspace) return;
+    workspaceHeading.current?.focus();
+    setFocusWorkspace(false);
+  }, [focusWorkspace, showWorkspace]);
 
   const jumpToLatest = useCallback(() => {
     setFollowLatest(true);
@@ -458,36 +465,53 @@ export default function QubitBotPage() {
   }, []);
 
   // ── task / idea / goal / watch / card actions ─────────────────────────
+  const resetTaskDetail = useCallback(() => {
+    taskRequest.current?.abort();
+    taskRequest.current = null;
+    setTaskLoading(false);
+    setTaskError("");
+    setTaskDetail(null);
+    setTaskMissing(false);
+    setShowTaskInline(false);
+    setReceipts("");
+  }, []);
+
+  useEffect(() => () => taskRequest.current?.abort(), []);
+
   const lookUpTask = useCallback(
     async (id?: string) => {
       const q = (id ?? taskLookup).trim();
       if (busy || !q) return;
-      setBusy(true);
-      setError("");
-      setTaskDetail(null);
-      setTaskMissing(false);
-      setReceipts("");
+      if (id !== undefined) setTaskLookup(q);
+      resetTaskDetail();
+      const request = new AbortController();
+      taskRequest.current = request;
+      setTaskLoading(true);
+      let errorMessage = "Task lookup failed.";
       try {
-        const payload = await getBotTask(q);
+        const payload = await getBotTask(q, request.signal);
+        if (request.signal.aborted) return;
         const row = normalizeBotTaskDetail(payload);
         if (!row) {
           setTaskMissing(true);
-        } else {
-          setTaskDetail(row);
-          try {
-            const receiptPayload = await getBotTaskReceipts(row.id);
-            setReceipts(JSON.stringify(receiptPayload));
-          } catch {
-            setReceipts("");
-          }
+          return;
         }
+        setTaskDetail(row);
+        errorMessage = "Task receipts could not be loaded.";
+        const receiptPayload = await getBotTaskReceipts(row.id, request.signal);
+        if (!request.signal.aborted) setReceipts(JSON.stringify(receiptPayload));
       } catch (e) {
-        fail(e, "Task lookup failed.");
+        if (!request.signal.aborted) {
+          setTaskError(e instanceof Error && e.message ? e.message : errorMessage);
+        }
       } finally {
-        setBusy(false);
+        if (!request.signal.aborted) {
+          taskRequest.current = null;
+          setTaskLoading(false);
+        }
       }
     },
-    [busy, fail, setError, taskLookup],
+    [busy, resetTaskDetail, taskLookup],
   );
 
   const launchTask = useCallback(async () => {
@@ -514,7 +538,7 @@ export default function QubitBotPage() {
   const runTaskControl = useCallback(
     async (kind: "pause" | "resume" | "cancel" | "retry") => {
       const id = (taskDetail?.id ?? taskLookup.trim()).trim();
-      if (busy || !id) return;
+      if (busy || taskLoading || !id) return;
       setBusy(true);
       setError("");
       const title = kind === "pause" ? "Pause" : kind === "resume" ? "Resume" : kind === "cancel" ? "Cancel" : "Retry";
@@ -536,7 +560,7 @@ export default function QubitBotPage() {
         setBusy(false);
       }
     },
-    [askBrokerConfirm, busy, fail, loadAll, setError, showToast, taskDetail, taskLookup],
+    [askBrokerConfirm, busy, fail, loadAll, setError, showToast, taskDetail, taskLoading, taskLookup],
   );
 
   const runIdea = useCallback(
@@ -644,7 +668,6 @@ export default function QubitBotPage() {
 
   const viewAlertTask = useCallback(
     (taskId: string) => {
-      setTaskLookup(taskId);
       void lookUpTask(taskId);
     },
     [lookUpTask],
@@ -1003,7 +1026,7 @@ export default function QubitBotPage() {
         </Button>
         <div className="qb-below-body" hidden={!showWorkspace}>
         <div className="qb-thread-bar">
-          <h2 className="text-xl font-semibold">Qubit Bot workspace</h2>
+          <h2 className="text-xl font-semibold" ref={workspaceHeading} tabIndex={-1}>Qubit Bot workspace</h2>
           <div className="qb-actions-row">
             <Button variant="secondary" onClick={() => loadAll()} disabled={loading}>
               Reload
@@ -1122,10 +1145,8 @@ export default function QubitBotPage() {
                     <Button variant="secondary"
                       type="button"
                       className="underline underline-offset-2"
-                      onClick={() => {
-                        setTaskLookup(t.id);
-                        void lookUpTask(t.id);
-                      }}
+                      disabled={busy}
+                      onClick={() => lookUpTask(t.id)}
                     >
                       {t.title ?? t.id}
                     </Button>
@@ -1143,11 +1164,14 @@ export default function QubitBotPage() {
                   id="bot-task-lookup"
                     label="Task lookup"
                   value={taskLookup}
-                  onChange={setTaskLookup}
+                  onChange={(value) => {
+                    setTaskLookup(value);
+                    resetTaskDetail();
+                  }}
                   placeholder="task, receipt, or session id"
                 />
               </div>
-              <Button disabled={busy || !taskLookup.trim()} onClick={() => lookUpTask()}>
+              <Button disabled={busy || taskLoading || !taskLookup.trim()} onClick={() => lookUpTask()}>
                 Look up
               </Button>
               {taskDetail ? (
@@ -1160,6 +1184,8 @@ export default function QubitBotPage() {
                 </Button>
               ) : null}
             </div>
+            {taskLoading ? <p role="status" className="text-sm">Loading task…</p> : null}
+            {taskError ? <p role="alert" className="text-sm text-destructive">{taskError}</p> : null}
             {taskMissing ? (
               <p className="text-sm text-muted-foreground">No task matches that lookup.</p>
             ) : null}
@@ -1219,16 +1245,16 @@ export default function QubitBotPage() {
               </dl>
             ) : null}
             <div className="flex items-end gap-2 flex-wrap">
-              <Button variant="secondary" disabled={busy || (!taskDetail && !taskLookup.trim())} onClick={() => runTaskControl("pause")}>
+              <Button variant="secondary" disabled={busy || taskLoading || (!taskDetail && !taskLookup.trim())} onClick={() => runTaskControl("pause")}>
                 Pause
               </Button>
-              <Button variant="secondary" disabled={busy || (!taskDetail && !taskLookup.trim())} onClick={() => runTaskControl("resume")}>
+              <Button variant="secondary" disabled={busy || taskLoading || (!taskDetail && !taskLookup.trim())} onClick={() => runTaskControl("resume")}>
                 Resume
               </Button>
-              <Button disabled={busy || (!taskDetail && !taskLookup.trim())} onClick={() => runTaskControl("cancel")}>
+              <Button disabled={busy || taskLoading || (!taskDetail && !taskLookup.trim())} onClick={() => runTaskControl("cancel")}>
                 Cancel
               </Button>
-              <Button variant="secondary" disabled={busy || (!taskDetail && !taskLookup.trim())} onClick={() => runTaskControl("retry")}>
+              <Button variant="secondary" disabled={busy || taskLoading || (!taskDetail && !taskLookup.trim())} onClick={() => runTaskControl("retry")}>
                 Retry
               </Button>
             </div>

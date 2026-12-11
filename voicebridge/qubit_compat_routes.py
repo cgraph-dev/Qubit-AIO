@@ -1720,7 +1720,7 @@ _QUBIT_FAMILY_BRIDGE: List[Dict[str, Any]] = [
     {"family": "bot", "action": "tasks-retry", "methods": ["POST"],
      "gateway": "tasks.retry", "kind": "mutation"},
     {"family": "bot", "action": "tasks-receipts", "methods": ["GET"],
-     "gateway": "task.history", "kind": "read"},
+     "gateway": "task.history", "kind": "read", "aliases": {"task": "taskId"}},
     {"family": "bot", "action": "ideas-list", "methods": ["GET"],
      "gateway": "bot.ideas_list", "kind": "read"},
     {"family": "bot", "action": "ideas-accept", "methods": ["POST"],
