@@ -16,6 +16,7 @@ import type {
   AnalyticsModelEntry,
   AnalyticsSkillEntry,
 } from "@/lib/api";
+import { refusalOrError } from "@/lib/policy-refusal";
 import { timeAgo } from "@/lib/utils";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { Button, HoverTooltip, SakugaLoading, emitFx } from "@/sakuga/ui";
@@ -41,6 +42,7 @@ const PERIODS = [
 ] as const;
 
 const CHART_HEIGHT_PX = 160;
+const SETTINGS_TIMEOUT_MS = 8000;
 
 function formatTokens(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
@@ -73,10 +75,10 @@ function useTableSort<T>(
     return [...data].sort((a, b) => {
       const aVal = a[sortKey as keyof T];
       const bVal = b[sortKey as keyof T];
+      if (aVal === bVal) return 0;
       // Nulls always last regardless of direction
       if (aVal === null || aVal === undefined) return 1;
       if (bVal === null || bVal === undefined) return -1;
-      if (aVal === bVal) return 0;
       const cmp = aVal > bVal ? 1 : -1;
       return sortDir === "asc" ? cmp : -cmp;
     });
@@ -115,21 +117,26 @@ function SortHeader({
   const active = col === sortKey;
   return (
     <th
-      onClick={() => toggle(col)}
-      className={`cursor-pointer select-none ${className ?? ""}`}
+      scope="col"
+      aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
+      className={className}
     >
-      <span className="inline-flex items-center gap-1.5 rounded px-1 -mx-1 py-0.5 hover:bg-muted/40 transition-colors">
+      <button
+        type="button"
+        onClick={() => toggle(col)}
+        className="inline-flex cursor-pointer select-none items-center gap-1.5 rounded px-1 -mx-1 py-0.5 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-current transition-colors"
+      >
         {label}
         {active ? (
           sortDir === "asc" ? (
-            <ArrowUp className="h-3.5 w-3.5 text-foreground/80 shrink-0" />
+            <ArrowUp aria-hidden className="h-3.5 w-3.5 text-foreground/80 shrink-0" />
           ) : (
-            <ArrowDown className="h-3.5 w-3.5 text-foreground/80 shrink-0" />
+            <ArrowDown aria-hidden className="h-3.5 w-3.5 text-foreground/80 shrink-0" />
           )
         ) : (
-          <ArrowUpDown className="h-3 w-3 text-text-tertiary shrink-0" />
+          <ArrowUpDown aria-hidden className="h-3 w-3 text-text-tertiary shrink-0" />
         )}
-      </span>
+      </button>
     </th>
   );
 }
@@ -308,7 +315,11 @@ function DailyTable({ daily }: { daily: AnalyticsDailyEntry[] }) {
 
 function ModelTable({ models }: { models: AnalyticsModelEntry[] }) {
   const { t } = useI18n();
-  const { sorted, sortKey, sortDir, toggle } = useTableSort(models, "input_tokens", "desc");
+  const modelTotals = useMemo(() => models.map((model) => ({
+    ...model,
+    total_tokens: model.input_tokens + model.output_tokens,
+  })), [models]);
+  const { sorted, sortKey, sortDir, toggle } = useTableSort(modelTotals, "total_tokens", "desc");
 
   if (models.length === 0) return null;
 
@@ -329,7 +340,7 @@ function ModelTable({ models }: { models: AnalyticsModelEntry[] }) {
               <tr className="border-b border-border text-muted-foreground text-xs">
                 <SortHeader label={t.analytics.model} col="model" sortKey={sortKey} sortDir={sortDir} toggle={toggle} className="text-left py-2 pr-4 font-medium" />
                 <SortHeader label={t.sessions.title} col="sessions" sortKey={sortKey} sortDir={sortDir} toggle={toggle} className="text-right py-2 px-4 font-medium" />
-                <SortHeader label={t.analytics.tokens} col="input_tokens" sortKey={sortKey} sortDir={sortDir} toggle={toggle} className="text-right py-2 pl-4 font-medium" />
+                <SortHeader label={t.analytics.tokens} col="total_tokens" sortKey={sortKey} sortDir={sortDir} toggle={toggle} className="text-right py-2 pl-4 font-medium" />
               </tr>
             </thead>
             <tbody>
@@ -427,7 +438,7 @@ function SkillTable({ skills }: { skills: AnalyticsSkillEntry[] }) {
 // Config page where the flag can be flipped. No numbers are fabricated.
 // ---------------------------------------------------------------------------
 
-function HiddenState() {
+function HiddenState({ profile }: { profile: string }) {
   return (
     <SettingsSection
       title="Token analytics"
@@ -471,7 +482,7 @@ function HiddenState() {
         }
         control={
           <Link
-            to="/config"
+            to={profile ? `/config?profile=${encodeURIComponent(profile)}` : "/config"}
             className="btn"
             aria-label="Open Config to enable token analytics"
           >
@@ -502,24 +513,39 @@ export default function AnalyticsPage() {
   // page renders a settings section explaining the gate instead of fetching
   // analytics — the local token counts exclude auxiliary calls and provider
   // retries, so they diverge from provider billing in ways that mislead users.
-  const [visibility, setVisibility] = useState<{ profile: string; enabled: boolean }>();
-  const showTokens = visibility?.profile === profile ? visibility.enabled : null;
+  const [visibility, setVisibility] = useState<{ profile: string; enabled?: boolean; error?: string }>();
+  const [settingsAttempt, setSettingsAttempt] = useState(0);
+  const settings = visibility?.profile === profile ? visibility : undefined;
+  const showTokens = settings?.enabled;
   const { t } = useI18n();
   const { setAfterTitle, setEnd } = usePageHeader();
 
   useEffect(() => {
-    let cancelled = false;
-    api
-      .getConfig(profile)
-      .then((cfg) => {
-        const dash = (cfg?.dashboard ?? {}) as { show_token_analytics?: unknown };
-        if (!cancelled) setVisibility({ profile, enabled: dash.show_token_analytics === true });
-      })
-      .catch(() => {
-        if (!cancelled) setVisibility({ profile, enabled: false });
-      });
-    return () => { cancelled = true; };
-  }, [profile]);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      setVisibility({ profile, error: "Loading analytics settings timed out." });
+    }, SETTINGS_TIMEOUT_MS);
+    void api.getConfig(profile, controller.signal).then((cfg) => {
+      const dash = (cfg?.dashboard ?? {}) as { show_token_analytics?: unknown };
+      if (!controller.signal.aborted) {
+        setVisibility({ profile, enabled: dash.show_token_analytics === true });
+      }
+    }).catch((failure: unknown) => {
+      if (!controller.signal.aborted) {
+        setVisibility({ profile, error: refusalOrError(failure, "Could not read analytics settings.") });
+      }
+    }).finally(() => window.clearTimeout(timeout));
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [profile, settingsAttempt]);
+
+  function retrySettings() {
+    setVisibility(undefined);
+    setSettingsAttempt((n) => n + 1);
+  }
 
   const load = useCallback(() => {
     if (!showTokens) return;
@@ -534,7 +560,7 @@ export default function AnalyticsPage() {
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
-        setResult({ profile, days, error: String(err) });
+        setResult({ profile, days, error: refusalOrError(err, "Could not read usage data.") });
         emitFx("error");
       })
       .finally(() => {
@@ -548,7 +574,7 @@ export default function AnalyticsPage() {
     // the far-right `end` slot. The active period is conveyed by the
     // filled (non-outlined) button — no redundant period badge.
     setAfterTitle(
-      showTokens === false ? null : (
+      showTokens !== true ? null : (
         <div className="qm-header-periods flex flex-wrap items-center gap-1.5">
           {PERIODS.map((p) => (
             <Button
@@ -599,7 +625,7 @@ export default function AnalyticsPage() {
     return (
       <div className="settings-page settings-page--wide" data-testid="analytics-page">
         <PluginSlot name="analytics:top" />
-        <HiddenState />
+        <HiddenState profile={profile} />
         <PluginSlot name="analytics:bottom" />
       </div>
     );
@@ -609,6 +635,22 @@ export default function AnalyticsPage() {
     <SettingsPage wide>
       <div data-testid="analytics-page" className="contents">
         <PluginSlot name="analytics:top" />
+
+        {showTokens === undefined && (
+          <SettingsSection title="Token analytics">
+            {settings?.error ? (
+              <SettingsRow
+                title="Could not read analytics settings"
+                description={<span role="alert">{settings.error}</span>}
+                control={<Button onClick={retrySettings}>Retry settings</Button>}
+              />
+            ) : (
+              <div className="flex items-center justify-center py-8" aria-busy="true">
+                <SakugaLoading label="Loading analytics settings…" />
+              </div>
+            )}
+          </SettingsSection>
+        )}
 
         {showTokens && loading && !data && (
           <SettingsSection title={t.analytics.period}>
@@ -622,12 +664,8 @@ export default function AnalyticsPage() {
           <SettingsSection title="Token analytics">
             <SettingsRow
               title="Analytics failed to load"
-              description={error}
-              control={
-                <SettingsStatus tone="error" title={error}>
-                  Error
-                </SettingsStatus>
-              }
+              description={<span role="alert">{error}</span>}
+              control={<Button onClick={load}>Retry analytics</Button>}
             />
           </SettingsSection>
         )}
