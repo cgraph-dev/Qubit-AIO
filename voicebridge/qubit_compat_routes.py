@@ -14,6 +14,8 @@ Route = Tuple[str, str, str]
 
 ROUTES: List[Dict[str, Any]] = []
 
+BOT_TASK_CONTROLS = frozenset(("tasks-pause", "tasks-resume", "tasks-cancel", "tasks-retry"))
+
 def _r(method: str, pattern: str, handler: str, disp: str = "implemented",
        gate: Optional[Dict[str, str]] = None) -> None:
     ROUTES.append({"method": method, "pattern": pattern, "handler": handler,

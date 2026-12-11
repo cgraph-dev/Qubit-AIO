@@ -977,8 +977,10 @@ def test_bot_pause_resume_worker_box(tmp_path, monkeypatch):
     """Pause flags a live worker box; resume relaunches the kept prompt."""
     import threading
 
+    from voicebridge import family_bot_harness as bot
     from voicebridge import orchestrator as ORCH
     from voicebridge import qubit_compat as HC
+    from voicebridge.dashboard_ops import _journal, confirm_compat_op
 
     cfg = _cfg(tmp_path, monkeypatch)
     box = {"event": threading.Event(), "result": None, "cancel": False}
@@ -992,13 +994,32 @@ def test_bot_pause_resume_worker_box(tmp_path, monkeypatch):
         return HC.dispatch(cfg, "POST", path, {},
                            dict(body, confirm=True, confirmation_id=cid))
 
-    code, out = stage_exec(
-        "/api/qubit/bot/tasks-pause",
-        {"session": "probe-worker-1", "prompt": "do the thing",
-         "title": "Thing"})
+    pause = "/api/qubit/bot/tasks-pause"
+    body = {"session": "probe-worker-1", "prompt": "do the thing", "title": "Thing"}
+    other = {"event": threading.Event(), "result": None, "cancel": False}
+    monkeypatch.setitem(ORCH._TASK_BOXES, "probe-other", other)
+    code, out = HC.dispatch(cfg, "POST", pause, {}, body)
+    assert code == 409, out
+    approval = out["confirmation_id"]
+    code, out = HC.dispatch(cfg, "POST", pause, {}, {
+        **body, "session": "probe-other", "confirmation_id": approval})
+    assert code == 409, out
+    assert other["cancel"] is False
+    assert box["cancel"] is False
+    other_approval = out["confirmation_id"]
+    settled = confirm_compat_op(cfg, other_approval, args={"session": "probe-worker-1"})
+    assert settled["state"] == "executed", settled
+    assert _journal(cfg).get(other_approval).state == "complete"
+    assert other["cancel"] is True
+    assert box["cancel"] is False
+
+    code, out = HC.dispatch(cfg, "POST", pause, {}, {**body, "confirmation_id": approval})
     assert code == 200, out
     assert out.get("result", out).get("paused") is True, out
     assert box["cancel"] is True
+    assert _journal(cfg).get(approval).state == "complete"
+    code, out = HC.dispatch(cfg, "POST", pause, {}, {**body, "confirmation_id": approval})
+    assert code == 409, out
 
     launched = {}
 
@@ -1014,6 +1035,9 @@ def test_bot_pause_resume_worker_box(tmp_path, monkeypatch):
     assert res.get("session") == "probe-worker-2", out
     assert res.get("resumed_from") == "probe-worker-1", out
     assert launched.get("prompt") == "do the thing", launched
+    kept = bot._console_load(cfg)["paused"]
+    assert "probe-worker-1" not in kept
+    assert kept["probe-worker-2"] == {"prompt": "do the thing", "title": "Thing"}
 
 
 def test_memory_checkpoints_flows_devices_rows_live(tmp_path, monkeypatch):

@@ -70,6 +70,8 @@ import {
   type ThreadEvent,
   type Watch,
 } from "@/lib/ocFamilyBotApi";
+import { ConfirmRequiredError } from "@/lib/api";
+import { taskControlIssue } from "@/lib/ocFamilyTasksApi";
 import { refusalOrError } from "@/lib/policy-refusal";
 import { Markdown } from "@/components/Markdown";
 import {
@@ -211,6 +213,7 @@ export default function QubitBotPage() {
   const [taskMissing, setTaskMissing] = useState(false);
   const [taskLoading, setTaskLoading] = useState(false);
   const [taskError, setTaskError] = useState("");
+  const [taskControlResult, setTaskControlResult] = useState<{ message: string; error?: boolean } | null>(null);
   const taskRequest = useRef<AbortController | null>(null);
   const [receipts, setReceipts] = useState("");
   const [launchTitle, setLaunchTitle] = useState("");
@@ -540,27 +543,50 @@ export default function QubitBotPage() {
       const id = (taskDetail?.id ?? taskLookup.trim()).trim();
       if (busy || taskLoading || !id) return;
       setBusy(true);
-      setError("");
+      setTaskControlResult(null);
       const title = kind === "pause" ? "Pause" : kind === "resume" ? "Resume" : kind === "cancel" ? "Cancel" : "Retry";
+      let declined = false;
+      const confirm = async (detail: string) => {
+        const approved = await askBrokerConfirm(`${title} delegated task`, `${id}\n\n${detail}`);
+        declined = !approved;
+        return approved;
+      };
       try {
         const call =
           kind === "pause"
-            ? pauseBotTask(id, (d) => askBrokerConfirm(`${title} delegated task`, d))
+            ? pauseBotTask(id, confirm)
             : kind === "resume"
-              ? resumeBotTask(id, (d) => askBrokerConfirm(`${title} delegated task`, d))
+              ? resumeBotTask(id, confirm)
               : kind === "cancel"
-                ? cancelBotTask({ taskId: id }, (d) => askBrokerConfirm(`${title} delegated task`, d))
-                : retryBotTask({ taskId: id }, (d) => askBrokerConfirm(`${title} delegated task`, d));
-        await call;
-        showToast(`${title} accepted`, "success");
+                ? cancelBotTask({ taskId: id }, confirm)
+                : retryBotTask({ taskId: id }, confirm);
+        const outcome = await call as {
+          state?: string; paused?: boolean; session?: string; resumed_from?: string; detail?: string;
+        } | null;
+        const issue = kind === "cancel" || kind === "retry"
+          ? taskControlIssue(outcome, kind)
+          : (outcome?.state === "OK" && (kind === "pause" ? outcome.paused : outcome.resumed_from && outcome.session))
+            ? null
+            : outcome?.detail || `${title} failed.`;
+        if (issue) {
+          setTaskControlResult({ message: issue, error: true });
+          return;
+        }
+        const message = kind === "pause" ? "Pause requested."
+          : kind === "resume" ? `Worker resumed as ${outcome?.session}.`
+          : kind === "cancel" ? "Task cancelled." : "Task retried.";
+        setTaskControlResult({ message });
         await loadAll();
+        if (taskDetail) await lookUpTask(id);
       } catch (e) {
-        fail(e, `${title} failed.`);
+        setTaskControlResult(declined && e instanceof ConfirmRequiredError
+          ? { message: "Approval declined." }
+          : { message: refusalOrError(e, `${title} failed.`), error: true });
       } finally {
         setBusy(false);
       }
     },
-    [askBrokerConfirm, busy, fail, loadAll, setError, showToast, taskDetail, taskLoading, taskLookup],
+    [askBrokerConfirm, busy, loadAll, lookUpTask, taskDetail, taskLoading, taskLookup],
   );
 
   const runIdea = useCallback(
@@ -668,6 +694,7 @@ export default function QubitBotPage() {
 
   const viewAlertTask = useCallback(
     (taskId: string) => {
+      setTaskControlResult(null);
       void lookUpTask(taskId);
     },
     [lookUpTask],
@@ -1146,7 +1173,10 @@ export default function QubitBotPage() {
                       type="button"
                       className="underline underline-offset-2"
                       disabled={busy}
-                      onClick={() => lookUpTask(t.id)}
+                      onClick={() => {
+                        setTaskControlResult(null);
+                        void lookUpTask(t.id);
+                      }}
                     >
                       {t.title ?? t.id}
                     </Button>
@@ -1164,8 +1194,10 @@ export default function QubitBotPage() {
                   id="bot-task-lookup"
                     label="Task lookup"
                   value={taskLookup}
+                  disabled={busy}
                   onChange={(value) => {
                     setTaskLookup(value);
+                    setTaskControlResult(null);
                     resetTaskDetail();
                   }}
                   placeholder="task, receipt, or session id"
@@ -1243,6 +1275,11 @@ export default function QubitBotPage() {
                   </div>
                 ) : null}
               </dl>
+            ) : null}
+            {taskControlResult ? (
+              <p role={taskControlResult.error ? "alert" : "status"} className={taskControlResult.error ? "text-sm text-destructive" : "text-sm"}>
+                {taskControlResult.message}
+              </p>
             ) : null}
             <div className="flex items-end gap-2 flex-wrap">
               <Button variant="secondary" disabled={busy || taskLoading || (!taskDetail && !taskLookup.trim())} onClick={() => runTaskControl("pause")}>

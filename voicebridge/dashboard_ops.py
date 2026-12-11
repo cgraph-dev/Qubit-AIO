@@ -1273,6 +1273,7 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     """Settle one ``qubit.*`` journal entry once and run its real backend."""
     from .approvals import EXECUTING
     from .mcp_servers import DASHBOARD_INVOKE_APPROVAL
+    from .qubit_compat_routes import BOT_TASK_CONTROLS
 
     capability = str(getattr(item, "capability", "") or "")
     if capability == DASHBOARD_INVOKE_APPROVAL:
@@ -1280,16 +1281,23 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
                 "detail": "Confirm the call in its MCP invocation form."}
     meta = getattr(item, "meta", {}) or {}
     action = str(meta.get("action") or capability[len("qubit."):] or "")
+    bot_action = action.removeprefix("family.bot.")
+    bot_task_control = bot_action != action and bot_action in BOT_TASK_CONTROLS
+    finish_family_approval = bot_task_control or action.startswith(
+        ("family.board.", "family.canvas.", "family.viking."))
     runner = _compat_runner(action)
     if runner is None:
         return {"state": "failed", "code": "CONFIRM_UNSUPPORTED",
                 "detail": f"No executable Qubit backend for {action!r}; "
                           "cancel it instead."}
     payload = dict(meta.get("payload") or meta.get("args") or {})
+    if bot_task_control and payload.get("args_digest"):
+        return {"state": "failed", "code": "BOT_TASK_RECONFIRM_IN_FORM",
+                "detail": "Confirm the task with its original arguments in the task form."}
     if action.startswith("family.devices.") and payload.get("device_code_proof"):
         return {"state": "failed", "code": "DEVICE_RECONFIRM_IN_FORM",
                 "detail": "Confirm the one-time setup code in its Devices form."}
-    if isinstance(supplied, dict) and not (
+    if isinstance(supplied, dict) and not bot_task_control and not (
             action.startswith(("cron.", "mcp_server_", "skills_", "sessions.", "webhook_", "kanban.", "obsidian.",
                                "family.devices.", "family.board.", "family.canvas.", "family.viking."))
             or action in {"config.write", "mcp.catalog_install", "messaging.platform_update", "agent_plugin_update",
@@ -1317,7 +1325,7 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     try:
         outcome = runner(cfg, payload)
     except Exception as exc:
-        if action.startswith(("family.board.", "family.canvas.", "family.viking.")):
+        if finish_family_approval:
             finish_local_family_approval(cfg, item.id, applied=False)
         code = getattr(exc, "code", None) or type(exc).__name__
         _audit("confirmed_failed", actor,
@@ -1334,7 +1342,11 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     _b = body if isinstance(body, dict) else {}
     ok = bool(_b.get("ok")) if "ok" in _b else \
         str(_b.get("state", "")).upper() in ("OK", "EXECUTED", "DONE")
-    if action.startswith(("family.board.", "family.canvas.", "family.viking.")):
+    if bot_task_control:
+        from .qubit_compat import _bot_task_control_applied
+
+        ok = _bot_task_control_applied(bot_action, _b)
+    if finish_family_approval:
         finish_local_family_approval(cfg, item.id, applied=200 <= http < 300 and ok)
     if not ok:
         code = str((body or {}).get("code") or "BACKEND_REFUSED")[:60]

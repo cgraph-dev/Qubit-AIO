@@ -68,7 +68,7 @@ from .qubit_compat_responses import (  # noqa: E402
     _fail, _gate, _mutation_envelope, _ok, _redact, _res, _staged,
 )
 from .qubit_compat_routes import GATED as GATED, ROUTES as ROUTES, Route as Route  # noqa: E402
-from .qubit_compat_routes import _QUBIT_FAMILY_BRIDGE, _r  # noqa: E402
+from .qubit_compat_routes import BOT_TASK_CONTROLS, _QUBIT_FAMILY_BRIDGE, _r  # noqa: E402
 OVERLAY_DIR = _resources.resource_path("frontend/qubit-app")
 
 Handler = Callable[..., Tuple[int, Dict[str, Any]]]
@@ -21304,6 +21304,14 @@ def _device_confirmation_payload(scope: Any, action: str,
     return {"profile": profile, **intent}
 
 
+def _bot_task_control_applied(action: str, body: Dict[str, Any]) -> bool:
+    if action == "tasks-cancel":
+        return body.get("cancelled") is True
+    if action == "tasks-retry":
+        return body.get("state") in ("OK", "PARTIAL")
+    return body.get("state") == "OK"
+
+
 def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                            p: Dict[str, str], http_method: str
                            ) -> Tuple[int, Dict[str, Any]]:
@@ -21330,12 +21338,14 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     params = _qubit_family_params(entry, q, b, pid)
     scope = cfg
     scoped_devices = family == "devices"
+    bot_task_control = family == "bot" and entry["action"] in BOT_TASK_CONTROLS
     bind_payload = (
         family in ("board", "canvas", "viking", "memory")
         or family == "nodes" and entry["action"] in ("rename", "dispatch")
         or family == "harness" and entry["action"] == "task_submit"
         or family == "computer" and entry["action"] in ("files/write", "files/mkdir")
         or family == "bot" and entry["action"] in ("ideas-edit", "ideas-dismiss", "ideas-accept", "watches-set")
+        or bot_task_control
     )
     if scoped_devices:
         try:
@@ -21365,6 +21375,10 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
             elif bind_payload:
                 safe = {k: v for k, v in safe.items()
                         if k not in ("confirm", "confirmed", "confirmation_id", "confirmationId")}
+            if bot_task_control and isinstance(params.get("args"), dict) and params["args"]:
+                from .actions import args_digest
+
+                safe["args_digest"] = args_digest(params["args"])
             # An empty CALLER body cannot be replayed: `_confirm_compat_one`
             # settles by re-issuing this action with the STAGED scalars, so
             # staging with nothing creates a Confirm button guaranteed to fail
@@ -21405,15 +21419,16 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         response = _board_admin_write(scope, entry["action"], params)
     else:
         response = _qubit_family_gateway_call(scope, entry, params)
-    if family in ("board", "canvas", "viking", "memory") and kind == "mutation":
+    if kind == "mutation" and (family in ("board", "canvas", "viking", "memory") or bot_task_control):
         cid = str((b or {}).get("confirmation_id") or q.get("confirmation_id") or "").strip()
         if cid:
             from .dashboard_ops import finish_local_family_approval
 
             status, body = response
-            finish_local_family_approval(scope, cid, applied=200 <= status < 300 and (
-                body.get("ok") is True or body.get("state") == "OK"
-            ))
+            applied = body.get("ok") is True or body.get("state") == "OK"
+            if bot_task_control:
+                applied = _bot_task_control_applied(entry["action"], body)
+            finish_local_family_approval(scope, cid, applied=200 <= status < 300 and applied)
     return response
 
 
