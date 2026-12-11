@@ -27,7 +27,7 @@
  * and offers an "open in new tab" escape. Nothing is faked.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { Badge } from "@nous-research/ui/ui/components/badge";
 import { Button } from "@/sakuga/ui";
@@ -39,8 +39,10 @@ import {
   SettingsValue,
 } from "@/components/console-ui";
 import { fetchJSON } from "@/lib/api";
+import { refusalOrError } from "@/lib/policy-refusal";
 
 const STUDIO_HOME = "/studio/home";
+const STUDIO_CHECK_TIMEOUT_MS = 5000;
 
 /** The studio's own top-level groups, shown as a jump bar (its real routes). */
 const STUDIO_GROUPS: Array<{ label: string; items: Array<{ label: string; path: string }> }> = [
@@ -88,83 +90,74 @@ type Health = "checking" | "running" | "unreachable";
 export default function OpenVikingStudioPage() {
   const [health, setHealth] = useState<Health>("checking");
   const [detail, setDetail] = useState<string>("");
+  const [attempt, setAttempt] = useState(0);
   const [studioBase, setStudioBase] = useState("");
   const [route, setRoute] = useState<string>(STUDIO_HOME);
   const [nonce, setNonce] = useState<number>(0);
   const [wiring, setWiring] = useState<string>("");
   const studioUrl = studioBase ? `${studioBase}${route}` : "";
 
-  const probe = useCallback(async () => {
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    let healthPending = true;
+    let wiringPending = true;
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      if (healthPending) {
+        setHealth("unreachable");
+        setDetail("Studio health check timed out.");
+      }
+      if (wiringPending) setWiring("Configuration check timed out");
+    }, STUDIO_CHECK_TIMEOUT_MS);
+
+    // Probe through Qubit so the browser only contacts Studio for the frame.
+    const checkHealth = fetchJSON<{
+      result?: {
+        ok?: boolean;
+        version?: string;
+        auth_mode?: string;
+        studio_base?: string;
+        error?: string;
+      };
+    }>("/api/qubit/viking/studio-health", { signal }).then(({ result }) => {
+      if (signal.aborted) return;
+      const base = result?.studio_base || "";
+      setStudioBase(base && new URL(base).origin !== window.location.origin ? base : "");
+      setHealth(result?.ok ? "running" : "unreachable");
+      setDetail(result?.ok
+        ? [result.version && `v${result.version}`, result.auth_mode && `auth: ${result.auth_mode}`].filter(Boolean).join(" · ")
+        : result?.error || "Could not read Studio health.");
+    }).catch((error: unknown) => {
+      if (signal.aborted) return;
+      setHealth("unreachable");
+      setDetail(refusalOrError(error, "Could not read Studio health."));
+    }).finally(() => { healthPending = false; });
+
+    // This reports the configured provider, independently of Studio health.
+    const checkWiring = fetchJSON<{
+      result?: { memory?: { provider?: string }; error?: string };
+      memory?: { provider?: string };
+    }>("/api/qubit/viking/studio-wiring", { signal }).then((config) => {
+      if (signal.aborted) return;
+      const provider = config.result?.memory?.provider ?? config.memory?.provider;
+      setWiring(config.result?.error ? "Configuration unavailable" : provider || "Not configured");
+    }).catch(() => {
+      if (!signal.aborted) setWiring("Configuration unavailable");
+    }).finally(() => { wiringPending = false; });
+
+    void Promise.allSettled([checkHealth, checkWiring]).then(() => window.clearTimeout(timeout));
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [attempt]);
+
+  function recheck() {
     setHealth("checking");
     setDetail("");
-    setStudioBase("");
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 5000);
-    try {
-      // The served CSP blocks a cross-origin fetch to Studio from this origin,
-      // so probe through the Qubit backend (same-origin) instead. The route
-      // returns the health payload at { result: {...} } per the family
-      // convention (see ocFamilyVikingApi). A missing route surfaces as a
-      // normal error, which we render honestly rather than faking.
-      const res = await fetchJSON<{
-        result?: {
-          ok?: boolean;
-          version?: string;
-          auth_mode?: string;
-          studio_base?: string;
-          error?: string;
-        };
-      }>("/api/qubit/viking/studio-health", { signal: ctrl.signal });
-      const r = res?.result;
-      const base = r?.studio_base || "";
-      if (base && new URL(base).origin !== window.location.origin) setStudioBase(base);
-      if (r?.ok) {
-        setHealth("running");
-        setDetail(
-          [
-            r.version ? `v${r.version}` : "",
-            r.auth_mode ? `auth: ${r.auth_mode}` : "",
-          ]
-            .filter(Boolean)
-            .join(" · "),
-        );
-      } else {
-        setHealth("unreachable");
-        setDetail(r?.error ?? "health check failed");
-      }
-    } catch (err) {
-      setHealth("unreachable");
-      setDetail(err instanceof Error ? err.message : "health check failed");
-    } finally {
-      clearTimeout(timer);
-    }
-  }, []);
-
-  useEffect(() => {
-    void probe();
-  }, [probe]);
-
-  // Report the memory wiring from the dashboard side, so the page shows WHY the
-  // studio matters to Qubit (memory.provider = openviking).
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      try {
-        const cfg = await fetchJSON<{
-          result?: { memory?: { provider?: string } };
-          memory?: { provider?: string };
-        }>("/api/qubit/viking/studio-wiring");
-        const provider =
-          cfg?.result?.memory?.provider ?? cfg?.memory?.provider ?? "";
-        if (alive && typeof provider === "string" && provider) setWiring(provider);
-      } catch {
-        /* non-fatal: the row simply shows nothing */
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
+    setAttempt((previous) => previous + 1);
+  }
 
   const statusBadge = useMemo(() => {
     if (health === "checking") return <Badge tone="secondary">checking…</Badge>;
@@ -185,7 +178,7 @@ export default function OpenVikingStudioPage() {
         <SettingsRow
           title="Status"
           control={
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2" role="status">
               {statusBadge}
               {detail ? <span className="text-xs opacity-70">{detail}</span> : null}
             </div>
@@ -207,7 +200,7 @@ export default function OpenVikingStudioPage() {
           title="Actions"
           control={
             <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={() => void probe()} disabled={health === "checking"}>
+              <Button onClick={recheck} disabled={health === "checking"}>
                 <RefreshCw className="mr-1 h-3.5 w-3.5" aria-hidden /> Recheck
               </Button>
               {/* A plain anchor, not a Button: ButtonProps has no `asChild`
@@ -244,7 +237,8 @@ export default function OpenVikingStudioPage() {
                       key={item.path}
                       variant="secondary"
                       onClick={() => setRoute(item.path)}
-                      disabled={!studioBase}
+                      disabled={health !== "running" || !studioUrl}
+                      aria-pressed={active}
                       className={"text-left text-xs " + (active ? "font-semibold" : "opacity-80")}
                     >
                       {item.label}
@@ -266,7 +260,7 @@ export default function OpenVikingStudioPage() {
           <div className="px-1 py-3 text-sm opacity-80">
             Studio requires an OpenViking server on a separate loopback origin.
           </div>
-        ) : health === "running" && (
+        ) : studioUrl && (
           <div className="overflow-hidden rounded-md border border-[var(--border)]">
             <iframe
               key={nonce}
