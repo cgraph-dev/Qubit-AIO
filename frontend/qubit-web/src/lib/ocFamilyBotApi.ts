@@ -593,6 +593,7 @@ export function normalizeBotTasks(payload: unknown): BotTask[] {
 
 export function normalizeBotTaskDetail(payload: unknown): BotTaskDetail | null {
   const inner = innerOf(payload);
+  if (inner.state === "NOT_FOUND" || inner.code === "TASK_NOT_FOUND") return null;
   const row = (inner.task ?? inner) as Record<string, unknown>;
   if (!row || typeof row !== "object" || Array.isArray(row)) return null;
   const task = normalizeBotTask(row);
@@ -782,8 +783,8 @@ export async function listBotTasks(filter?: { status?: string; limit?: number })
 }
 
 /** Port of the upstream task inspect (plan + progress + receipts). */
-export async function getBotTask(lookup: string): Promise<unknown> {
-  return fetchJSON<unknown>(url("tasks-get", { lookup }));
+export async function getBotTask(lookup: string, signal?: AbortSignal): Promise<unknown> {
+  return fetchJSON<unknown>(url("tasks-get", { lookup }), signal ? { signal } : undefined);
 }
 
 /**
@@ -849,8 +850,8 @@ export async function retryBotTask(
 }
 
 /** Read the run receipts for one task (read-only). */
-export async function getBotTaskReceipts(taskId: string): Promise<unknown> {
-  return fetchJSON<unknown>(url("tasks-receipts", { task: taskId }));
+export async function getBotTaskReceipts(taskId: string, signal?: AbortSignal): Promise<unknown> {
+  return fetchJSON<unknown>(url("tasks-receipts", { task: taskId }), signal ? { signal } : undefined);
 }
 
 // ── ideas ────────────────────────────────────────────────────────────────

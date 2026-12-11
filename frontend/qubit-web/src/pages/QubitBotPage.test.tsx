@@ -301,7 +301,7 @@ describe("QubitBotPage", () => {
     await flush();
     clickButton("Look up");
     await flush();
-    expect(botMocks.getBotTask).toHaveBeenCalledWith("task-1");
+    expect(botMocks.getBotTask).toHaveBeenCalledWith("task-1", expect.any(AbortSignal));
     expect(text()).toContain("Read");
   });
 
