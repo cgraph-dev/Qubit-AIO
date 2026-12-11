@@ -1,4 +1,34 @@
 {
+  "dashboard_bot_approved_disposable_retry_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "7e76e544590d9cbfc6feef70df67a4ae9654a109",
+    "scope": "Production frontend from the preceding pass and current isolated dashboard with the OpenCode run capability, a real broker and confirmation stores, and a synthetic child executor.",
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "malformed_json_stays_local": "pass",
+        "changed_args_fail_without_execution": "pass",
+        "decline_denies_exact_approval": "pass",
+        "human_approval_consumed_and_new_receipt_saved": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "malformed_json_stays_local": "pass",
+        "changed_args_fail_without_execution": "pass",
+        "decline_denies_exact_approval": "pass",
+        "human_approval_consumed_and_new_receipt_saved": "pass"
+      }
+    ],
+    "independent_readback": "Only settling the exact Bot approval permitted the runner to mint a second, action-bound confirmation. The broker consumed that confirmation, and the new receipt kept the original action hash. Decline, changed arguments, a replayed approval, and a direct gateway call with a forged flag did not run the fixture.",
+    "checks": [
+      "157 Python action, compatibility, and operations tests",
+      "2 focused retry regressions on final source",
+      "Chromium at 1440 and 390 CSS pixels",
+      "regenerated gap ledger"
+    ],
+    "limits": "Bot approval applies to the original inline task in a disposable worktree. The test used an injected executor rather than a live OpenCode binary. CI and live deployment remain deferred."
+  },
   "dashboard_bot_cross_process_receipt_cancellation_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
