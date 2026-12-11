@@ -174,6 +174,31 @@ def test_context_tree_and_related_skip_entries_outside_the_store(tmp_path, monke
     assert all(row["path"] != "resources/linked.md" for row in related)
 
 
+def test_context_search_finds_a_path_without_a_content_match(tmp_path, monkeypatch):
+    from voicebridge import context_store as CS
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    CS.ensure(cfg)
+    (CS.group_dir(cfg, "resources") / "Calendar-Archive.md").write_text("Saved reference")
+
+    hits = CS.search(cfg, "calendar-archive")["hits"]
+    assert [row["path"] for row in hits] == ["resources/Calendar-Archive.md"]
+
+
+def test_context_search_reads_matching_session_history(tmp_path, monkeypatch):
+    from voicebridge import chat_transport, context_store as CS
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    session = chat_transport.store(cfg)
+    session.ensure("retrieval-fixture")
+    session.append("retrieval-fixture", "user", "The porcelain lighthouse is blue.")
+
+    hits = CS.search(cfg, "porcelain lighthouse")["hits"]
+    assert [row["id"] for row in hits] == ["session:retrieval-fixture"]
+    assert hits[0]["source"] == "session-fts"
+    assert "porcelain lighthouse is blue" in hits[0]["snippet"]
+
+
 def test_viking_bridge_reads_execute(tmp_path, monkeypatch):
     """GET viking/status + context-tree execute through the bridge."""
     from voicebridge import qubit_compat as HC
