@@ -252,6 +252,30 @@ def test_profile_create_approval_keeps_the_form_and_private_fields_bound(tmp_pat
     assert not any((home / "skills").rglob("SKILL.md"))
 
 
+def test_profile_create_persists_stdio_environment_in_the_new_profile(tmp_path, monkeypatch):
+    from voicebridge import qubit_compat as QC
+    import yaml
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    name = "builder-mcp-env"
+    fixture = "builder-synthetic-credential"
+    code, out = QC.h_profile_create(cfg, {}, {
+        "name": name, "no_skills": True, "confirm": True,
+        "mcp_servers": [{
+            "name": "builder-mcp", "transport": "stdio", "command": "printf",
+            "env_values": {"EXAMPLE_VALUE": fixture},
+        }],
+    }, {})
+    assert code == 200 and out["mcp_written"] == 1, out
+    home = QC._profiles_module(cfg).get_profile_dir(name)
+    config = (home / "config.yaml").read_text()
+    assert fixture not in config
+    reference = yaml.safe_load(config)["mcp_servers"]["builder-mcp"]["env"]["EXAMPLE_VALUE"]
+    key = reference[6:-1]
+    assert key.startswith("QUBIT_MCP_")
+    assert f"{key}={fixture}" in (home / ".env").read_text()
+
+
 def test_profile_create_empty_skill_selection_disables_seeded_skills(tmp_path, monkeypatch):
     from voicebridge import qubit_compat as QC
     from qubit_cli import profiles
