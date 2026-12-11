@@ -12598,11 +12598,19 @@ def _scrub_portal_urls(value: Any) -> Any:
 def h_portal(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
              p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """GET /api/portal -> the vendored Qubit Labs routing snapshot, de-branded."""
+    from . import qubit_runtime
+
     try:
+        qubit_runtime.ensure_path()
+        qubit_runtime.use_qubit_home(cfg)
         from qubit_cli.web_routers.status import _get_portal_status_sync
-        payload = _get_portal_status_sync()
+        from qubit_constants import get_process_qubit_home
+
+        home = settings_profile_home(cfg, q) or get_process_qubit_home()
+        with _settings_config_scope(home):
+            payload = _get_portal_status_sync()
     except Exception as exc:
-        return _fail(exc)
+        return _settings_profile_error(exc)
     return _ok(**_scrub_portal_urls(payload or {}))
 
 

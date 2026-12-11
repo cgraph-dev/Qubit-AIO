@@ -2921,7 +2921,8 @@ export const api = {
     fetchJSON<ActionResponse>("/api/curator/run", { method: "POST" }),
 
   // ── Admin: Portal ───────────────────────────────────────────────────
-  getPortal: () => fetchJSON<PortalStatus>("/api/portal"),
+  getPortal: (profile = getManagementProfile(), signal?: AbortSignal) =>
+    fetchJSON<PortalStatus>(appendProfileParam("/api/portal", profile), signal ? { signal } : undefined),
 
   // ── Admin: Diagnostics (backgrounded) ───────────────────────────────
   runPromptSize: () =>
