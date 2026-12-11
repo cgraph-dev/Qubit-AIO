@@ -1,4 +1,35 @@
 {
+  "dashboard_harness_router_session_and_task_approvals_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "d94f5a06c339f5c29e6351aacb1d830f62575cd1",
+    "scope": "Production frontend and isolated loopback dashboard with a real session store, action broker and approval journal. The turn handler used deterministic replies.",
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "create_decline_and_saved_session": "pass",
+        "resume_preserves_history_and_missing_creates_nothing": "pass",
+        "task_submit_success_and_failed_session_readback": "pass",
+        "cancel_uses_exact_receipt_and_reports_no_effect": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "create_decline_and_saved_session": "pass",
+        "resume_preserves_history_and_missing_creates_nothing": "pass",
+        "task_submit_success_and_failed_session_readback": "pass",
+        "cancel_uses_exact_receipt_and_reports_no_effect": "pass"
+      }
+    ],
+    "independent_readback": "Declining creation denied the exact approval and did not add a session. Approved creation added a saved session, and resume retained saved history without creating a row for an unknown ID. The submitted fixture reply was read back from SQLite, and a failed submission kept its session and prompt visible. An unsupported cancellation left the queue row unchanged, and the active receipt reached the broker and recorded a terminal cancellation.",
+    "checks": [
+      "79 Python compatibility and dashboard operations tests",
+      "7 frontend Harness Router tests",
+      "TypeScript",
+      "production build",
+      "regenerated gap ledger"
+    ],
+    "limits": "Browser verification covered canonical task turns using a fixture and did not exercise live model inference or selection of different runtime adapters. Custom harness creation, CI, and live deployment were outside the pass."
+  },
   "dashboard_harness_router_sessions_and_mobile_navigation_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
