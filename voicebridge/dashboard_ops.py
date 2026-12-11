@@ -1273,7 +1273,7 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     """Settle one ``qubit.*`` journal entry once and run its real backend."""
     from .approvals import EXECUTING
     from .mcp_servers import DASHBOARD_INVOKE_APPROVAL
-    from .qubit_compat_routes import BOT_TASK_CONTROLS
+    from .qubit_compat_routes import BOT_TASK_CONTROLS, HARNESS_WORKSPACE_MUTATIONS
 
     capability = str(getattr(item, "capability", "") or "")
     if capability == DASHBOARD_INVOKE_APPROVAL:
@@ -1282,7 +1282,9 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     meta = getattr(item, "meta", {}) or {}
     action = str(meta.get("action") or capability[len("qubit."):] or "")
     bot_action = action.removeprefix("family.bot.")
+    harness_action = action.removeprefix("family.harness.")
     task_control = ((bot_action != action and bot_action in BOT_TASK_CONTROLS)
+                    or (harness_action != action and harness_action in HARNESS_WORKSPACE_MUTATIONS)
                     or action == "family.tasks.retry")
     finish_family_approval = task_control or action.startswith(
         ("family.board.", "family.canvas.", "family.viking."))
@@ -1344,10 +1346,11 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     ok = bool(_b.get("ok")) if "ok" in _b else \
         str(_b.get("state", "")).upper() in ("OK", "EXECUTED", "DONE")
     if task_control:
-        from .qubit_compat import _bot_task_control_applied
+        from .qubit_compat import _task_control_applied
 
-        ok = _bot_task_control_applied(
-            "tasks-retry" if action == "family.tasks.retry" else bot_action, _b)
+        operation = "tasks-retry" if action == "family.tasks.retry" else (
+            harness_action if harness_action != action else bot_action)
+        ok = _task_control_applied(operation, _b)
     if finish_family_approval:
         finish_local_family_approval(cfg, item.id, applied=200 <= http < 300 and ok)
     if not ok:

@@ -98,7 +98,7 @@ beforeEach(() => {
         const body = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>;
         posted.push({ url, body });
         if (url.includes("/task_submit")) return jsonResponse({ session: "task-9", turn: { ok: true } });
-        if (url.includes("/task_cancel")) return jsonResponse({ result: { ok: true } });
+        if (url.includes("/task_cancel")) return jsonResponse({ state: "cancelled", cancelled: true });
         return jsonResponse({ result: {} });
       }
       if (url.includes("/starter_kits")) return jsonResponse(KITS);

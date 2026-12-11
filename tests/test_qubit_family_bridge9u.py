@@ -1399,6 +1399,7 @@ def test_harness_session_rows_live(tmp_path, monkeypatch):
                                {"harness": "local", "title": "lane3-probe"})
     assert code == 409, staged
     assert staged.get("confirmation_id"), staged
+
     code, out = HC.dispatch(cfg, "POST",
                             "/api/qubit/harness/session_create", {},
                             {"harness": "local", "title": "lane3-probe",
@@ -1426,6 +1427,30 @@ def test_harness_session_rows_live(tmp_path, monkeypatch):
                                {"session": "bridge-probe-nosuch"})
     assert code == 409, staged
     assert staged.get("confirmation_id"), staged
+
+
+def test_harness_resume_preserves_existing_session_and_exact_approval(tmp_path, monkeypatch):
+    from voicebridge import chat_transport as CT, qubit_compat as HC
+    from voicebridge.dashboard_ops import _journal
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    store = CT.store(cfg)
+    store.create(session_id="original")
+    store.append("original", "user", "saved history")
+    route = "/api/qubit/harness/session_resume"
+    code, staged = HC.dispatch(cfg, "POST", route, {}, {"session": "original"})
+    assert code == 409, staged
+    approval = staged["confirmation_id"]
+    code, out = HC.dispatch(cfg, "POST", route, {}, {
+        "session": "wrong", "confirmation_id": approval})
+    assert code == 409 and store.show("wrong")["state"] == "MISSING", out
+    code, out = HC.dispatch(cfg, "POST", route, {}, {
+        "session": "original", "confirmation_id": approval})
+    assert code == 200 and out["messages"] == store.show("original")["messages"], out
+    assert _journal(cfg).get(approval).state == "complete"
+    code, out = HC.dispatch(cfg, "POST", route, {}, {"session": "wrong", "confirm": True})
+    assert code == 200 and out["state"] == "MISSING", out
+    assert store.show("wrong")["state"] == "MISSING"
 
 
 def test_harness_gate_and_typed_rows(tmp_path, monkeypatch):

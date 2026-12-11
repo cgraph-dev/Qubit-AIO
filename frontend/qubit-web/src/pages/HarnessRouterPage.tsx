@@ -20,6 +20,7 @@ import {
   createHarness,
   createHarnessSession,
   getHarnessArtifact,
+  HarnessTaskFailedError,
   inspectHarnessSession,
   listCustomHarnesses,
   listHarnessPlugins,
@@ -41,6 +42,9 @@ import {
   type QubitHarnessSession,
   type QubitHarnessTask,
 } from "@/lib/ocFamilyHarnessApi";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { ConfirmRequiredError } from "@/lib/api";
+import { taskControlIssue } from "@/lib/ocFamilyTasksApi";
 import { refusalOrError } from "@/lib/policy-refusal";
 import { Button, Checkbox, Input, Select, emitFx } from "@/sakuga/ui";
 import "./HarnessRouterPage.manga.css";
@@ -174,6 +178,9 @@ export default function HarnessRouterPage() {
   const [harness, setHarness] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
+  const actionLock = useRef(false);
+  const [approval, setApproval] = useState<{ title: string; detail: string; respond: (approved: boolean) => void } | null>(null);
   const [session, setSession] = useState<QubitHarnessSession | null>(null);
   const [sessionId, setSessionId] = useState("");
   const [live, setLive] = useState(false);
@@ -356,74 +363,82 @@ export default function HarnessRouterPage() {
     };
   }, [live, sessionId]);
 
-  async function onSubmit() {
+  async function runAction(title: string, operation: (confirm: (detail: string) => Promise<boolean>) => Promise<void>) {
+    if (actionLock.current) return;
+    actionLock.current = true;
+    setActionBusy(true);
     setNotice("");
     setError("");
+    let declined = false;
+    const confirm = (detail: string) => new Promise<boolean>((resolve) => {
+      setApproval({ title, detail, respond(approved) {
+        declined = !approved;
+        setApproval(null);
+        resolve(approved);
+      } });
+    });
     try {
-      const created = await submitHarnessTask({ prompt, harness });
-      const row = normalizeHarnessTasks({ tasks: [created] })[0];
-      setNotice(row?.id ? `Submitted ${row.id} on ${harness}` : `Submitted on ${harness}`);
-      emitFx("success");
-      setPrompt("");
-      await refreshLists();
+      await operation(confirm);
     } catch (e) {
-      setError(errText(e));
-      emitFx("error");
+      if (declined && e instanceof ConfirmRequiredError) {
+        setNotice("Approval declined.");
+      } else {
+        setError(errText(e));
+        emitFx("error");
+      }
+    } finally {
+      actionLock.current = false;
+      setActionBusy(false);
     }
   }
 
-  async function onCancel(taskId: string) {
-    setNotice("");
-    setError("");
-    try {
-      await cancelHarnessTask({ taskId });
-      setNotice(`Cancelled ${taskId}`);
+  function onSubmit() {
+    return runAction(`Submit task for ${harness}`, async (confirm) => {
+      try {
+        const created = await submitHarnessTask({ prompt, harness }, confirm);
+        selectSession(created.session);
+        setNotice(`Task completed in session ${created.session}.`);
+        emitFx("success");
+        setPrompt("");
+        await refreshLists();
+      } catch (e) {
+        if (e instanceof HarnessTaskFailedError) selectSession(e.session);
+        throw e;
+      }
+    });
+  }
+
+  function onCancel(taskId: string) {
+    return runAction(`Cancel task ${taskId}`, async (confirm) => {
+      const issue = taskControlIssue(await cancelHarnessTask({ taskId }, confirm), "cancel");
+      if (issue) throw new Error(issue);
+      setNotice(`Cancellation requested for ${taskId}.`);
       emitFx("warning");
       await refreshLists();
-    } catch (e) {
-      setError(errText(e));
-      emitFx("error");
-    }
+    });
   }
 
-  async function onCreateSession() {
-    const read = sessionRead.current;
-    setNotice("");
-    setError("");
-    try {
-      const created = await createHarnessSession({ harness });
-      if (read !== sessionRead.current) return;
-      const next = normalizeHarnessSession(created);
-      if (next) {
-        selectSession(next.id);
-        setSession(next);
-        setNotice(`Session ${next.id} created on ${harness}`);
-        emitFx("success");
-      }
-    } catch (e) {
-      setError(errText(e));
-      emitFx("error");
-    }
+  function onCreateSession() {
+    return runAction("Create session", async (confirm) => {
+      const next = normalizeHarnessSession(await createHarnessSession({ harness }, confirm));
+      if (!next) throw new Error("Session creation did not return a session.");
+      selectSession(next.id);
+      setSession(next);
+      setNotice(`Session ${next.id} created.`);
+      emitFx("success");
+    });
   }
 
-  async function onResume() {
-    const read = sessionRead.current;
-    setNotice("");
-    setError("");
-    try {
-      const resumed = await resumeHarnessSession(sessionId);
-      if (read !== sessionRead.current) return;
-      const next = normalizeHarnessSession(resumed);
-      if (next) {
-        if (next.id !== sessionId) selectSession(next.id);
-        setSession(next);
-        setNotice(`Session ${next.id} resumed`);
-        emitFx("success");
-      }
-    } catch (e) {
-      setError(errText(e));
-      emitFx("error");
-    }
+  function onResume() {
+    const id = sessionId.trim();
+    return runAction(`Resume session ${id}`, async (confirm) => {
+      const next = normalizeHarnessSession(await resumeHarnessSession(id, confirm));
+      if (!next) throw new Error("Session not found.");
+      if (next.id !== sessionId) selectSession(next.id);
+      setSession(next);
+      setNotice(`Session ${next.id} resumed.`);
+      emitFx("success");
+    });
   }
 
   async function onInspect() {
@@ -924,7 +939,7 @@ export default function HarnessRouterPage() {
                     type="button"
                     className="hx-primary"
                     data-testid="harness-submit"
-                    disabled={!prompt.trim() || !harness}
+                    disabled={actionBusy || !prompt.trim() || !harness}
                     onClick={() => void onSubmit()}
                   >
                     Submit
@@ -951,6 +966,7 @@ export default function HarnessRouterPage() {
                           className="hx-task-x"
                           data-testid={`cancel-${t.id}`}
                           aria-label={`Cancel ${t.id}`}
+                          disabled={actionBusy}
                           onClick={() => void onCancel(t.id)}
                         >
                           &#215;
@@ -968,7 +984,7 @@ export default function HarnessRouterPage() {
                     type="button"
                     className="hx-primary"
                     data-testid="session-create"
-                    disabled={!harness}
+                    disabled={actionBusy || !harness}
                     onClick={() => void onCreateSession()}
                   >
                     Create session
@@ -978,6 +994,7 @@ export default function HarnessRouterPage() {
                     data-testid="harness-session-id"
                     label="Session"
                     value={sessionId}
+                    disabled={actionBusy}
                     onChange={selectSession}
                     placeholder="session id"
                   />
@@ -985,7 +1002,7 @@ export default function HarnessRouterPage() {
                     type="button"
                     className="hx-secondary"
                     data-testid="session-resume"
-                    disabled={!sessionId.trim()}
+                    disabled={actionBusy || !sessionId.trim()}
                     onClick={() => void onResume()}
                   >
                     Resume
@@ -994,7 +1011,7 @@ export default function HarnessRouterPage() {
                     type="button"
                     className="hx-secondary"
                     data-testid="session-inspect"
-                    disabled={!sessionId.trim()}
+                    disabled={actionBusy || !sessionId.trim()}
                     onClick={() => void onInspect()}
                   >
                     Inspect
@@ -1071,6 +1088,13 @@ export default function HarnessRouterPage() {
           </div>
         </div>
       </div>
+      <ConfirmDialog
+        open={approval !== null}
+        title={approval?.title ?? "Confirm Harness Router action"}
+        description={approval?.detail}
+        onCancel={() => approval?.respond(false)}
+        onConfirm={() => approval?.respond(true)}
+      />
     </section>
   );
 }
