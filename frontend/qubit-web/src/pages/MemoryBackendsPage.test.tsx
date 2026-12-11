@@ -18,7 +18,8 @@ const runMutationWithConfirm = vi.hoisted(() =>
   vi.fn((call: () => Promise<unknown>) => call()),
 );
 
-vi.mock("@/lib/api", () => ({
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/api")>(),
   fetchJSON,
   runMutationWithConfirm,
 }));
@@ -139,7 +140,7 @@ describe("MemoryBackendsPage", () => {
       if (url === "/api/memory") return Promise.resolve(statusPayload());
       if (url === "/api/memory/providers/qubit-local")
         return Promise.resolve(probePayload());
-      if (url === "/api/memory/provider" && init?.method === "PUT") {
+      if (url === "/api/qubit/memory/provider-set" && init?.method === "POST") {
         const body = JSON.parse(String(init.body)) as Record<string, unknown>;
         expect(body.provider).toBe("qubit-local");
         return Promise.resolve({ ok: true, active: "qubit-local" });
@@ -154,7 +155,7 @@ describe("MemoryBackendsPage", () => {
       localSelect.click();
     });
     await flush();
-    expect(runMutationWithConfirm).toHaveBeenCalledTimes(1);
+    expect(runMutationWithConfirm).toHaveBeenCalledExactlyOnceWith(expect.any(Function), undefined, true);
     expect(byTestId("memory-action-message")?.textContent).toMatch(/qubit local memory confirmed/i);
   });
 
