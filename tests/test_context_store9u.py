@@ -208,6 +208,38 @@ def test_viking_bridge_staged_then_executes(tmp_path, monkeypatch):
     assert inner.get("path") == "user/memories.md", out
 
 
+@pytest.mark.parametrize(("action", "intent", "different", "path", "expected"), [
+    ("resource-add", {"uri": "https://example.test/original", "title": "Original"},
+     {"uri": "https://example.test/different"}, "resources/Original.md", "https://example.test/original"),
+    ("memory-add", {"text": "original note"}, {"text": "different note"},
+     "user/memories.md", "original note"),
+])
+def test_viking_approval_preserves_exact_upload(tmp_path, monkeypatch, action, intent, different, path, expected):
+    from voicebridge import context_store as CS, qubit_compat as HC
+    from voicebridge.dashboard_ops import _journal
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    endpoint = f"/api/qubit/viking/{action}"
+    status, staged = HC.dispatch(cfg, "POST", endpoint, {}, intent)
+    assert status == 409
+    approval = staged["confirmation_id"]
+    status, _ = HC.dispatch(cfg, "POST", endpoint, {}, {
+        **intent, **different, "confirmation_id": approval,
+    })
+    assert status == 409
+    assert not (CS.root(cfg) / path).exists()
+    status, _ = HC.dispatch(cfg, "POST", "/api/ops/confirm", {}, {
+        "confirmation_id": approval, "args": different,
+    })
+    assert status == 200
+    assert _journal(cfg).get(approval).state == "complete"
+    assert CS.read_file(cfg, path, mode="source")["content"].count(expected) == 1
+    assert HC.dispatch(cfg, "POST", endpoint, {}, {
+        **intent, "confirmation_id": approval,
+    })[0] == 409
+    assert CS.read_file(cfg, path, mode="source")["content"].count(expected) == 1
+
+
 def test_viking_unknown_action_is_typed_404(tmp_path, monkeypatch):
     """Unknown viking actions (and wrong methods) never execute."""
     from voicebridge import qubit_compat as HC

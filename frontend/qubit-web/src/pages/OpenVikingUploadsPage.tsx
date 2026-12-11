@@ -29,6 +29,7 @@ import {
   addVikingMemory,
   addVikingResource,
   isBridgeRowMissing,
+  refusalOrError,
 } from "@/lib/ocFamilyVikingApi";
 
 type Tab = "resource" | "memory";
@@ -47,10 +48,8 @@ interface StagedWrite {
 }
 
 export default function OpenVikingUploadsPage() {
-  const [searchParams] = useSearchParams();
-  const [tab, setTab] = useState<Tab>(
-    searchParams.get("tab") === "memory" ? "memory" : "resource",
-  );
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: Tab = searchParams.get("tab") === "memory" ? "memory" : "resource";
   const [uri, setUri] = useState("");
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -83,12 +82,12 @@ export default function OpenVikingUploadsPage() {
     try {
       const input = { uri: value, title: title.trim() || undefined };
       const ok = await askConfirm(
-        `Stage ${value} into the local context engine? Nothing is sent until you confirm.`,
+        `Save a local reference to ${value}? A resource with the same filename will be replaced.`,
       );
       if (!ok) return;
       await addVikingResource(input, () => true);
-      setNotice("Resource staged and confirmed.");
-      showSakugaToast("Resource staged and confirmed.");
+      setNotice("Resource reference saved.");
+      showSakugaToast("Resource reference saved.");
       emitFx("success");
       recordStaged("resource", title.trim() || value);
       setUri("");
@@ -96,9 +95,7 @@ export default function OpenVikingUploadsPage() {
     } catch (e) {
       const message = isBridgeRowMissing(e)
         ? "Bridge row missing — resource ingest isn't served by the local engine yet."
-        : e instanceof Error
-          ? e.message
-          : "resource add failed";
+        : refusalOrError(e, "Could not save the resource reference.");
       setFailed(message);
       showSakugaToast(message);
         emitFx("error");
@@ -119,17 +116,15 @@ export default function OpenVikingUploadsPage() {
       );
       if (!ok) return;
       await addVikingMemory({ text: value }, () => true);
-      setNotice("Memory staged and confirmed.");
-      showSakugaToast("Memory staged and confirmed.");
+      setNotice("Memory saved.");
+      showSakugaToast("Memory saved.");
       emitFx("success");
       recordStaged("memory", value.length > 60 ? `${value.slice(0, 57)}…` : value);
       setText("");
     } catch (e) {
       const message = isBridgeRowMissing(e)
         ? "Bridge row missing — memory writes aren't served by the local engine yet."
-        : e instanceof Error
-          ? e.message
-          : "memory add failed";
+        : refusalOrError(e, "Could not save the memory.");
       setFailed(message);
       showSakugaToast(message);
         emitFx("error");
@@ -141,20 +136,25 @@ export default function OpenVikingUploadsPage() {
   return (
     <div className="qb-upstream viking-settings settings-page settings-page--wide" data-testid="open-viking-uploads-page">
       <SettingsPageIntro currentPath="/open-viking/uploads" showSubnav>
-        Stage a resource or a memory into the local context engine. Every write
-        asks for confirmation first — nothing sends silently.
+        Save a resource reference or append a note to local memory.
       </SettingsPageIntro>
 
       <SettingsSection
         title="Write mode"
-        description="Pick what this session is staging. Both writes are confirm-gated."
         ariaLabel="Upload type"
       >
         <Tabs
           label="Write mode"
           options={TABS.map((t) => ({ value: t.key, label: t.label }))}
           selected={tab === "memory" ? 1 : 0}
-          onChange={(detail) => setTab(detail.value === "memory" ? "memory" : "resource")}
+          onChange={(detail) => {
+            const next: Tab = detail.value === "memory" ? "memory" : "resource";
+            if (next === tab) return;
+            const query = new URLSearchParams(searchParams);
+            if (next === "memory") query.set("tab", "memory");
+            else query.delete("tab");
+            setSearchParams(query);
+          }}
         />
       </SettingsSection>
 
@@ -173,8 +173,8 @@ export default function OpenVikingUploadsPage() {
         title={tab === "resource" ? "Add resource" : "Add memory"}
         description={
           tab === "resource"
-            ? "Ingest a document or URI into the context store. Confirm-gated; nothing is written until you approve."
-            : "Append a note to the user memory. Confirm-gated; nothing is written until you approve."
+            ? "Save the URI and title as a local reference. Linked content stays at its original location."
+            : "Append a note to user memory."
         }
         ariaLabel={tab === "resource" ? "Add resource" : "Add memory"}
       >
@@ -188,7 +188,7 @@ export default function OpenVikingUploadsPage() {
             <SettingsRow
               stacked
               title="Resource URI"
-              description="A viking:// path or an https:// link to ingest."
+              description="A viking:// path or an https:// link."
               control={
                 <Input
                   id="viking-upload-uri"
@@ -197,6 +197,7 @@ export default function OpenVikingUploadsPage() {
                   placeholder="viking://… or https://…"
                   value={uri}
                   onChange={setUri}
+                  disabled={busy}
                 />
               }
             />
@@ -211,6 +212,7 @@ export default function OpenVikingUploadsPage() {
                   className="qsk-field"
                   value={title}
                   onChange={setTitle}
+                  disabled={busy}
                 />
               }
             />
@@ -242,6 +244,7 @@ export default function OpenVikingUploadsPage() {
                   rows={4}
                   value={text}
                   onChange={(v) => setText(v)}
+                  disabled={busy}
                 />
               }
             />
@@ -259,15 +262,14 @@ export default function OpenVikingUploadsPage() {
       </SettingsSection>
 
       <SettingsSection
-        title="Staged this session"
-        description="Writes this page confirmed into the local engine, newest first. Cleared on reload."
+        title="Saved this session"
+        description="Recent writes from this page. Cleared on reload."
         count={staged.length}
-        ariaLabel="Staged this session"
+        ariaLabel="Saved this session"
       >
         {staged.length === 0 ? (
           <SettingsEmpty>
-            Nothing staged yet — a failed write or a declined confirm never
-            appears here.
+            No saved items yet.
           </SettingsEmpty>
         ) : (
           <div data-testid="viking-staged">
@@ -287,23 +289,6 @@ export default function OpenVikingUploadsPage() {
         )}
       </SettingsSection>
 
-      <SettingsSection
-        title="Write flow"
-        description="How a staged write reaches the local engine."
-      >
-        <SettingsRow
-          title="1 · Stage"
-          description="Enter the URI or note; the form holds your input locally."
-        />
-        <SettingsRow
-          title="2 · Confirm"
-          description="A prompt asks for explicit approval before anything is sent."
-        />
-        <SettingsRow
-          title="3 · Write"
-          description="On confirm, the bridge row runs the write against the state-home context store."
-        />
-      </SettingsSection>
     </div>
   );
 }
