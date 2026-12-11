@@ -722,7 +722,9 @@ export function normalizeRichCard(payload: unknown): RichCard | null {
 export type ConfirmPrompt = (detail: string) => boolean | Promise<boolean>;
 
 function mutate(action: WriteAction, body: Record<string, unknown>, confirm?: ConfirmPrompt): Promise<unknown> {
-  return runMutationWithConfirm(() => post(action, body), confirm);
+  const taskControl = action === "tasks-pause" || action === "tasks-resume" ||
+    action === "tasks-cancel" || action === "tasks-retry";
+  return runMutationWithConfirm(() => post(action, body), confirm, taskControl);
 }
 
 // ── thread / turns ───────────────────────────────────────────────────────

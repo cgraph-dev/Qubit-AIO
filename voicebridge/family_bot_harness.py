@@ -552,10 +552,10 @@ def _gw_bot_tasks_resume(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
     paused = state.get("paused")
     entry = (paused.get(sid) if isinstance(paused, dict) else None) or {}
     prompt = str(entry.get("prompt", "") or "").strip()
-    if not prompt:
+    if not prompt or entry.get("paused") is not True:
         raise _gateway_error(
             "BOT_RESUME_NO_PROMPT",
-            f"no kept prompt for {sid!r}; relaunch via tasks-launch "
+            f"no paused worker with a kept prompt for {sid!r}; relaunch via tasks-launch "
             "with an explicit prompt")
     try:
         new_key = ORCH.launch_task(prompt, cfg=cfg)
@@ -564,6 +564,7 @@ def _gw_bot_tasks_resume(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
     try:
         if isinstance(paused, dict):
             paused.pop(sid, None)
+            paused[new_key] = {"prompt": prompt, "title": entry.get("title", "")}
             state["paused"] = paused
             _console_save(cfg, state)
     except Exception:
