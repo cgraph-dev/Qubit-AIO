@@ -49,6 +49,55 @@ def test_allowlisted_read_executes(tmp_path, monkeypatch):
     assert out.get("effectiveMode") == "local-stt-tts", out
 
 
+def test_board_admin_widget_remove_and_role_grant_use_the_selected_board(tmp_path, monkeypatch):
+    from voicebridge import kanban as K, qubit_compat as HC
+    from voicebridge.dashboard_ops import _journal
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    K.boards_create(cfg, "sibling", confirmed=True)
+    widget = K.widget_add(cfg, "sibling", "note", "Sibling note", confirmed=True)["widget"]["id"]
+    path = "/api/qubit/board/widget_remove"
+    status, refused = HC.dispatch(cfg, "POST", path, {}, {
+        "board": "main", "id": str(widget), "confirm": True,
+    })
+    assert status == 404, refused
+    assert K.show_widget(cfg, widget)["widget"]["title"] == "Sibling note"
+
+    payload = {"board": "sibling", "id": str(widget)}
+    status, staged = HC.dispatch(cfg, "POST", path, {}, payload)
+    assert status == 409, staged
+    replay = {**payload, "confirmation_id": staged["confirmation_id"]}
+    assert HC.dispatch(cfg, "POST", path, {}, replay)[0] == 200
+    assert _journal(cfg).get(staged["confirmation_id"]).state == "complete"
+    assert HC.dispatch(cfg, "POST", path, {}, replay)[0] == 409
+    assert not K.widget_list(cfg, "sibling")["widgets"]
+
+    grant = "/api/qubit/board/role_grant"
+    principal = {"board": "sibling", "subject": "fixture-reader", "role": "viewer"}
+    status, staged = HC.dispatch(cfg, "POST", grant, {}, principal)
+    assert status == 409, staged
+    status, _ = HC.dispatch(cfg, "POST", grant, {}, {
+        **principal, "subject": "another-reader", "confirmation_id": staged["confirmation_id"],
+    })
+    assert status == 409
+    assert not K.roles_list(cfg, "sibling")["roles"]
+    status, _ = HC.dispatch(cfg, "POST", grant, {}, {
+        **principal, "confirmation_id": staged["confirmation_id"],
+    })
+    assert status == 200
+    assert K.roles_list(cfg, "sibling")["roles"] == {"fixture-reader": "viewer"}
+
+    status, staged = HC.dispatch(cfg, "POST", grant, {}, {**principal, "role": "editor"})
+    assert status == 409
+    status, settled = HC.dispatch(cfg, "POST", "/api/ops/confirm", {}, {
+        "confirmation_id": staged["confirmation_id"],
+        "args": {"subject": "another-reader"},
+    })
+    assert status == 200, settled
+    assert _journal(cfg).get(staged["confirmation_id"]).state == "complete"
+    assert K.roles_list(cfg, "sibling")["roles"] == {"fixture-reader": "editor"}
+
+
 @pytest.mark.parametrize("action", ["proposals", "proposals/example/revise", "proposals/example/update"])
 def test_skill_review_draft_uses_the_canonical_http_confirmation(tmp_path, monkeypatch, action):
     from voicebridge import qubit_compat as HC
