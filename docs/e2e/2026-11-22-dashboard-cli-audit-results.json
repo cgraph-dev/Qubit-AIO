@@ -1,4 +1,49 @@
 {
+  "dashboard_profile_builder_hub_and_mcp_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "1d43b1592a99155c6008061226a1efec316e0384",
+    "scope": "Production frontend, profile approvals and the canonical MCP writer on a disposable loopback dashboard.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "hub_failure_silent": true,
+        "previous_results_visible_after_edit": true,
+        "unfinished_server_silent": true,
+        "environment_value_dropped": true
+      },
+      {
+        "width_css_px": 390,
+        "hub_failure_silent": true,
+        "previous_results_visible_after_edit": true,
+        "unfinished_server_silent": true,
+        "environment_value_dropped": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "hub_recovery_selection_and_scoped_launch": "pass",
+        "draft_guard_and_config_readback": "pass",
+        "partial_result_stays_visible": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "hub_recovery_selection_and_scoped_launch": "pass",
+        "draft_guard_and_config_readback": "pass",
+        "partial_result_stays_visible": "pass"
+      }
+    ],
+    "read_back": "The child profile config contained both server entries and an environment reference. The synthetic value was in the child profile's credential store. The controlled Hub launcher captured only the selected identifier with the new profile's scope.",
+    "verification": {
+      "frontend_focused_passed": 3,
+      "backend_focused_passed": 24,
+      "typescript": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "limits": "Hub search and launcher failure used fixtures. No third-party install or MCP connection was made. Live deployment and CI were not exercised."
+  },
   "dashboard_profile_builder_catalog_retry_and_empty_skills_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
