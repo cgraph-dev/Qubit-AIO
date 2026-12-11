@@ -292,6 +292,17 @@ async function renderChatWithProbe(path: string, pickId?: string) {
   );
 }
 
+it("keeps the active page query intact when Chat is mounted in the background", async () => {
+  const { default: ChatPage } = await import("./ChatPage");
+  await render(
+    <MemoryRouter initialEntries={["/guide?profile=work"]}>
+      <ChatPage isActive={false} />
+      <SessionPickProbe />
+    </MemoryRouter>,
+  );
+  expect(container.querySelector('[data-testid="location"]')?.textContent).toBe("profile=work");
+});
+
 function textarea(): HTMLTextAreaElement {
   return container.querySelector("textarea") as HTMLTextAreaElement;
 }

@@ -1,20 +1,5 @@
-/**
- * /guide — how to actually use Qubit.
- *
- * This replaces the old sidebar "Documentation" entry, which pointed at
- * /docs. That page is not broken — it renders the served OpenAPI document
- * (450 paths / 520 operations) as a searchable endpoint dump — but it answers
- * a question only a developer consuming the HTTP API asks. A person opening
- * the sidebar wants to know where to type, how to talk to Qubit, how to make
- * it do something later, and how to give it a memory.
- *
- * /docs stays mounted as the API reference (linked from the footer of this
- * page and from the copy in the docs row); /guide is the human entry point.
- *
- * Every claim here is one the dashboard backs: the routes named in the "Where
- * things live" rows are the sidebar's own paths, and the voice claims match
- * the Voice & Speech surface.
- */
+import { Link } from "react-router";
+import { useProfileScope } from "@/contexts/useProfileScope";
 import {
   SettingsPage,
   SettingsPageHeader,
@@ -24,10 +9,12 @@ import {
 } from "@/components/console-ui";
 
 function RouteLink({ to, children }: { to: string; children?: React.ReactNode }) {
+  const { profile } = useProfileScope();
+  const search = profile ? new URLSearchParams({ profile }).toString() : "";
   return (
-    <a href={to} className="btn btn--ghost btn--sm">
+    <Link to={{ pathname: to, search }} className="btn btn--ghost btn--sm">
       {children ?? to}
-    </a>
+    </Link>
   );
 }
 
@@ -145,7 +132,7 @@ export default function GuidePage() {
         />
         <SettingsRow
           title="Analytics"
-          description="Token usage and cost over time, per day and per model. Use it to see which model your routine work actually lands on."
+          description="Optional local token and session estimates by day and model. For billing totals, use your provider dashboard."
           control={<RouteLink to="/analytics">Open analytics</RouteLink>}
           testId="guide-row-analytics"
         />
@@ -195,7 +182,7 @@ export default function GuidePage() {
       >
         <SettingsRow
           title="API reference"
-          description="Every HTTP endpoint Qubit serves, generated from the live route table. It is a browseable endpoint dump — accurate, but not a how-to. Start with this guide for usage."
+          description="Search the OpenAPI reference for Qubit endpoints, methods and response details."
           control={<RouteLink to="/docs">Open API reference</RouteLink>}
           testId="guide-row-docs"
         />
