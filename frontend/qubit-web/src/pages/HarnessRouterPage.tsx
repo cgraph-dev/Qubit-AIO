@@ -191,7 +191,6 @@ export default function HarnessRouterPage() {
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState("");
   const [newBase, setNewBase] = useState("");
-  const [newBusy, setNewBusy] = useState(false);
   // Console shell state: which harness is open ("" = the Dashboard/index view)
   // and the sidebar search needle. Mirrors the console's `view`/`q`.
   const [openHarnessId, setOpenHarnessId] = useState<string>("");
@@ -313,7 +312,10 @@ export default function HarnessRouterPage() {
         listStarterKits(),
         listHarnessPlugins(),
         listHarnessTasks(),
-        listCustomHarnesses().catch(() => ({ harnesses: [] })),
+        listCustomHarnesses().then(
+          (payload) => ({ rows: normalizeHarnesses(payload) }),
+          (error: unknown) => ({ error: errText(error) }),
+        ),
       ]);
       const hs = normalizeHarnesses(h);
       setHarnesses(hs.filter((r) => r.kind === "agent"));
@@ -322,9 +324,8 @@ export default function HarnessRouterPage() {
       setTasks(normalizeHarnessTasks(t));
       // User-created harnesses are their own group (the console's "Your
       // harnesses" folder); they run on the runtime roster named in `backend`.
-      setCustomHarnesses(
-        normalizeHarnesses(c).map((row) => ({ ...row, kind: "agent" as const })),
-      );
+      if ("rows" in c && c.rows) setCustomHarnesses(c.rows);
+      if ("error" in c && c.error) setError(c.error);
       setHarness((prev) => prev || hs.filter((r) => r.kind === "agent")[0]?.id || "");
     } catch (e) {
       setError(errText(e));
@@ -488,24 +489,25 @@ export default function HarnessRouterPage() {
     }
   }
 
-  async function onCreateHarness() {
-    setNotice("");
-    setError("");
-    if (!newName.trim()) return;
-    setNewBusy(true);
-    try {
-      await createHarness({ name: newName.trim(), base: newBase || undefined });
-      setNotice(`Created harness ${newName.trim()}`);
+  function onCreateHarness() {
+    const name = newName.trim();
+    if (!name) return;
+    return runAction(`Create harness ${name}`, async (confirm) => {
+      const payload = await createHarness({ name, base: newBase || undefined }, confirm) as {
+        state?: string; harness?: unknown; detail?: string;
+      };
+      const created = normalizeHarnesses({ harnesses: payload.harness ? [payload.harness] : [] })[0];
+      if (payload.state !== "OK" || !created) {
+        throw new Error(payload.detail || "Harness creation did not return a saved harness.");
+      }
+      setCustomHarnesses((rows) => [...rows.filter((row) => row.id !== created.id), created]);
+      setNotice(`Created harness ${created.id}.`);
       emitFx("success");
       setAdding(false);
       setNewName("");
       setNewBase("");
       await refreshLists();
-    } catch (e) {
-      setError(errText(e));
-    } finally {
-      setNewBusy(false);
-    }
+    });
   }
 
   return (
@@ -779,6 +781,7 @@ export default function HarnessRouterPage() {
                       data-testid="harness-new-name"
                       label="Harness name"
                       value={newName}
+                      disabled={actionBusy}
                       onChange={(value) => setNewName(value)}
                       placeholder="Harness name"
                     />
@@ -787,11 +790,12 @@ export default function HarnessRouterPage() {
                       data-testid="harness-new-base"
                       label="Base runtime"
                       value={newBase}
+                      disabled={actionBusy}
                       options={[
                         { value: "", label: "Default runtime" },
                         ...harnesses.map((h) => ({
-                          value: h.backend || h.id,
-                          label: h.backend || h.id,
+                          value: h.id,
+                          label: h.id,
                         })),
                       ]}
                       onChange={(value) => setNewBase(value)}
@@ -800,16 +804,16 @@ export default function HarnessRouterPage() {
                       type="button"
                       className="hx-primary"
                       data-testid="harness-create"
-                      disabled={newBusy || !newName.trim()}
+                      disabled={actionBusy || !newName.trim()}
                       onClick={() => void onCreateHarness()}
                     >
-                      {newBusy ? "Creating…" : "Create"}
+                      {actionBusy ? "Creating…" : "Create"}
                     </Button>
                     <Button variant="secondary"
                       type="button"
                       className="hx-secondary"
                       data-testid="harness-create-cancel"
-                      disabled={newBusy}
+                      disabled={actionBusy}
                       onClick={() => setAdding(false)}
                     >
                       Cancel

@@ -615,6 +615,7 @@ export async function createHarness(
         }),
       }),
     confirm,
+    true,
   );
 }
 
