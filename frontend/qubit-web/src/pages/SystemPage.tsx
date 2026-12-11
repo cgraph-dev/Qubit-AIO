@@ -217,6 +217,9 @@ function ProfileSystemPage({ profile }: { profile: string }) {
   const [hooks, setHooks] = useState<HooksResponse | null>(null);
   const [curator, setCurator] = useState<CuratorStatus | null>(null);
   const [portal, setPortal] = useState<PortalStatus | null>(null);
+  const [portalError, setPortalError] = useState("");
+  const portalRequest = useRef<AbortController | null>(null);
+  const subscriptionUrl = portal?.subscription_url || (portal?.portal_url ? `${portal.portal_url}/manage-subscription` : "");
   const [power, setPower] = useState<PowerStatusResponse | null>(null);
   const [powerBusy, setPowerBusy] = useState(false);
   const [confirmEStop, setConfirmEStop] = useState(false);
@@ -293,7 +296,26 @@ function ProfileSystemPage({ profile }: { profile: string }) {
   const [gatewayProcess, setGatewayProcess] = useState<GatewayStatusResponse["process"]>();
   const [gatewayBusy, setGatewayBusy] = useState(false);
 
+  const loadPortal = useCallback(() => {
+    portalRequest.current?.abort();
+    const controller = new AbortController();
+    portalRequest.current = controller;
+    setPortal(null);
+    setPortalError("");
+
+    void api.getPortal(profile, controller.signal).then((snapshot) => {
+      if (!controller.signal.aborted) setPortal(snapshot);
+    }).catch((failure: unknown) => {
+      if (!controller.signal.aborted) {
+        setPortalError(refusalOrError(failure, "Could not read the portal status."));
+      }
+    });
+  }, [profile]);
+
+  useEffect(() => () => portalRequest.current?.abort(), []);
+
   const loadAll = useCallback(() => {
+    loadPortal();
     Promise.allSettled([
       api.getStatus(),
       api.getSystemStats(),
@@ -302,7 +324,6 @@ function ProfileSystemPage({ profile }: { profile: string }) {
       api.getCheckpoints(),
       api.getHooks(),
       api.getCurator(),
-      api.getPortal(),
       // Cached (non-forced) check so the version row shows update status on
       // load without a separate effect / a forced network round-trip.
       api.checkQubitUpdate(false),
@@ -312,7 +333,7 @@ function ProfileSystemPage({ profile }: { profile: string }) {
       // CLI/voice/dashboard).
       api.getPowerStatus(),
     ])
-      .then(([s, st, m, p, c, h, cur, prt, upd, gw, pw]) => {
+      .then(([s, st, m, p, c, h, cur, upd, gw, pw]) => {
         if (s.status === "fulfilled") setStatus(s.value);
         if (st.status === "fulfilled") setStats(st.value);
         if (m.status === "fulfilled") setMemory(m.value);
@@ -327,7 +348,6 @@ function ProfileSystemPage({ profile }: { profile: string }) {
         if (c.status === "fulfilled") setCheckpoints(c.value);
         if (h.status === "fulfilled") setHooks(h.value);
         if (cur.status === "fulfilled") setCurator(cur.value);
-        if (prt.status === "fulfilled") setPortal(prt.value);
         if (upd.status === "fulfilled") setUpdateInfo(upd.value);
         if (gw.status === "fulfilled") {
           setGatewayProcess(gw.value?.process);
@@ -339,7 +359,7 @@ function ProfileSystemPage({ profile }: { profile: string }) {
         setPower(pw.status === "fulfilled" ? pw.value : null);
       })
       .finally(() => setLoading(false));
-  }, [profile]);
+  }, [loadPortal, profile]);
 
   useEffect(() => {
     loadAll();
@@ -1186,24 +1206,33 @@ function ProfileSystemPage({ profile }: { profile: string }) {
         </H2>
         <Card>
           <CardContent className="flex flex-col gap-3 py-4">
-            <div className="flex items-center gap-3">
-              <Badge tone={portal?.logged_in ? "success" : "secondary"}>
-                {portal?.logged_in ? "logged in" : "not logged in"}
-              </Badge>
-              {portal?.provider && (
-                <span className="text-sm text-muted-foreground">
-                  inference provider: {portal.provider}
-                </span>
-              )}
-              <a
-                href={portal?.subscription_url || (portal?.portal_url ? `${portal.portal_url}/manage-subscription` : "")}
-                target="_blank"
-                rel="noreferrer"
-                className="ml-auto text-xs text-primary underline"
-              >
-                Manage subscription
-              </a>
-            </div>
+            {portalError && (
+              <div className="flex flex-wrap items-center gap-2">
+                <p role="alert">{portalError}</p>
+                <Button variant="secondary" onClick={loadPortal}>Retry portal status</Button>
+              </div>
+            )}
+            {!portal && !portalError && <p role="status">Loading portal status…</p>}
+            {portal && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Badge tone={portal.logged_in ? "success" : "secondary"}>
+                  {portal.logged_in ? "logged in" : "not logged in"}
+                </Badge>
+                {portal.provider && (
+                  <span className="text-sm text-muted-foreground">
+                    inference provider: {portal.provider}
+                  </span>
+                )}
+                {subscriptionUrl && <a
+                  href={subscriptionUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="ml-auto text-xs text-primary underline"
+                >
+                  Manage subscription
+                </a>}
+              </div>
+            )}
             {portal?.features && portal.features.length > 0 && (
               <div className="flex flex-col gap-1 border-t border-border pt-3">
                 <span className="text-xs uppercase tracking-wider text-muted-foreground">
@@ -1217,7 +1246,7 @@ function ProfileSystemPage({ profile }: { profile: string }) {
                 ))}
               </div>
             )}
-            {!portal?.logged_in && (
+            {portal && !portal.logged_in && (
               <p className="text-xs text-muted-foreground">
                 Log in with <span className="font-mono">qubit portal</span>.
               </p>

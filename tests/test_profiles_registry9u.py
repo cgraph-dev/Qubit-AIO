@@ -330,3 +330,36 @@ def test_profile_rename_and_delete_approvals_keep_the_original_target(tmp_path, 
 
     code, _ = QC.profile_delete(cfg, {}, {}, {"name": "default"})
     assert code == 400
+
+
+def test_portal_status_uses_only_the_selected_profile_credentials(tmp_path, monkeypatch):
+    from agent import secret_scope
+    from voicebridge import qubit_compat as QC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    first, second = "portal-first", "portal-second"
+    fixture = "portal-fixture-secret"
+    base = QC._profiles_module(cfg)
+    for name, provider in ((first, "anthropic"), (second, "openrouter")):
+        home = base.get_profile_dir(name)
+        home.mkdir(parents=True)
+        (home / "config.yaml").write_text(f"model:\n  provider: {provider}\nweb:\n  backend: firecrawl\n")
+        if name == first:
+            (home / ".env").write_text(f"FIRECRAWL_API_KEY={fixture}\n")
+
+    prior = secret_scope.is_multiplex_active()
+    secret_scope.set_multiplex_active(True)
+    try:
+        first_status, first_snapshot = QC.h_portal(cfg, {"profile": first}, {}, {})
+        second_status, second_snapshot = QC.h_portal(cfg, {"profile": second}, {}, {})
+        assert first_status == second_status == 200
+        assert first_snapshot["provider"] == "anthropic"
+        assert second_snapshot["provider"] == "openrouter"
+        assert any(row["state"] == "firecrawl" for row in first_snapshot["features"])
+        assert all(row["state"] != "firecrawl" for row in second_snapshot["features"])
+        assert fixture not in repr(first_snapshot)
+        assert not first_snapshot["subscription_url"]
+        invalid, error = QC.h_portal(cfg, {"profile": "missing-portal-profile"}, {}, {})
+        assert invalid == 404 and error["code"] == "SETTINGS_PROFILE_INVALID"
+    finally:
+        secret_scope.set_multiplex_active(prior)
