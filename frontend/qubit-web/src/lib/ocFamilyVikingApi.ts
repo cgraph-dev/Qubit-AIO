@@ -401,13 +401,13 @@ export async function findVikingRelated(path: string, signal?: AbortSignal): Pro
 }
 
 /** Bot sessions for the Agent Hub page. */
-export async function listVikingBotSessions(): Promise<unknown> {
-  return get("bot_sessions");
+export async function listVikingBotSessions(signal?: AbortSignal): Promise<unknown> {
+  return get("bot_sessions", undefined, signal);
 }
 
 /** Skills catalog for the Agent Hub page. */
-export async function listVikingSkills(): Promise<unknown> {
-  return get("skills_list");
+export async function listVikingSkills(signal?: AbortSignal): Promise<unknown> {
+  return get("skills_list", undefined, signal);
 }
 
 // ── confirm-gated mutations ──────────────────────────────────────────────

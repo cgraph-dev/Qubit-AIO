@@ -6,7 +6,7 @@
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const vikingMocks = vi.hoisted(() => ({
@@ -19,6 +19,7 @@ vi.mock("@/lib/ocFamilyVikingApi", () => ({
   listVikingSkills: vikingMocks.listVikingSkills,
   isBridgeRowMissing: (e: unknown) =>
     e instanceof Error && (e.message.includes("404") || e.message.toLowerCase().includes("not found")),
+  refusalOrError: (e: Error) => e.message,
   normalizeBotSessions: (p: unknown) => (p as { sessions: unknown[] }).sessions ?? [],
   normalizeVikingSkills: (p: unknown) => (p as { skills: unknown[] }).skills ?? [],
 }));
@@ -50,7 +51,7 @@ afterEach(async () => {
     root.unmount();
   });
   container.remove();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 describe("OpenVikingAgentHubPage", () => {
@@ -72,6 +73,30 @@ describe("OpenVikingAgentHubPage", () => {
     expect(container.querySelector('[data-testid="viking-bot-sessions"]')).not.toBeNull();
     expect(container.textContent).toContain("summarize");
     expect(container.querySelector('[data-testid="viking-skills"]')).not.toBeNull();
+  });
+
+  it("retries a failed panel without reloading skills and opens the exact session", async () => {
+    vikingMocks.listVikingBotSessions
+      .mockRejectedValueOnce(new Error("bot sessions temporarily unavailable"))
+      .mockResolvedValueOnce({ sessions: [{ id: "s1", title: "evening chat" }] });
+    vikingMocks.listVikingSkills.mockResolvedValue({ skills: [{ id: "sk1", title: "summarize" }] });
+    function Location() {
+      const { pathname, search } = useLocation();
+      return <output>{pathname}{search}</output>;
+    }
+    await act(async () => {
+      root.render(<MemoryRouter><OpenVikingAgentHubPage /><Location /></MemoryRouter>);
+    });
+    await waitFor(() => container.querySelector('[role="alert"]') !== null);
+    expect(container.textContent).toContain("summarize");
+    const retry = container.querySelector<HTMLButtonElement>('[aria-label="Retry bot sessions"]');
+    expect(retry).not.toBeNull();
+    await act(async () => retry?.click());
+    await waitFor(() => container.querySelector('[aria-label="Open session evening chat in Chat"]') !== null);
+    expect(vikingMocks.listVikingSkills).toHaveBeenCalledTimes(1);
+    const session = container.querySelector<HTMLButtonElement>('[aria-label="Open session evening chat in Chat"]');
+    await act(async () => session?.click());
+    expect(container.querySelector("output")?.textContent).toBe("/qubit-chat?resume=s1&profile=default");
   });
 
   it("renders honestly disabled panels when bridge rows 404", async () => {

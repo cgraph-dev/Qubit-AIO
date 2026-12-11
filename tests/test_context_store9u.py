@@ -275,3 +275,20 @@ def test_viking_unknown_action_is_typed_404(tmp_path, monkeypatch):
     assert out.get("code") == "FAMILY_UNKNOWN_ACTION", out
     code, out = HC.dispatch(cfg, "POST", "/api/qubit/viking/status", {}, {})
     assert code == 404, out
+
+
+def test_bot_sessions_read_the_canonical_runtime_database(tmp_path, monkeypatch):
+    from voicebridge import chat_transport, context_store
+    from voicebridge.qubit_session_store import qubit_state_db_path
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    assert qubit_state_db_path(cfg).parent != cfg.state_dir()
+    store = chat_transport.store(cfg)
+    store.ensure("viking-hub-conversation")
+    store.rename("viking-hub-conversation", "Recorded conversation")
+    store.append("viking-hub-conversation", "user", "Stored in the runtime database.")
+
+    rows = context_store.bot_sessions(cfg)["sessions"]
+    assert [(row["id"], row["title"]) for row in rows] == [
+        ("viking-hub-conversation", "Recorded conversation"),
+    ]

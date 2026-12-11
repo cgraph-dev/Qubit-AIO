@@ -684,13 +684,12 @@ def bot_sessions(cfg: Any, limit: int = 50) -> Dict[str, Any]:
     except (TypeError, ValueError):
         count = 50
     sessions: List[Dict[str, Any]] = []
-    try:
-        db_path = Path(cfg.state_dir()) / "state.db"
-    except Exception:
-        db_path = None
-    if db_path is not None and db_path.is_file():
+    from .qubit_session_store import qubit_state_db_path
+
+    db_path = qubit_state_db_path(cfg)
+    if db_path.is_file():
         try:
-            db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+            db = sqlite3.connect(f"{db_path.absolute().as_uri()}?mode=ro", uri=True)
             try:
                 cols = [r[1] for r in db.execute(
                     "PRAGMA table_info(sessions)").fetchall()]
@@ -701,7 +700,7 @@ def bot_sessions(cfg: Any, limit: int = 50) -> Dict[str, Any]:
                         ("title", ("title", "name", "label")),
                         ("state", ("state", "status")),
                         ("updated", ("updated_at", "updated", "timestamp",
-                                     "last_active"))):
+                                     "last_active", "last_activity_at", "started_at"))):
                     for key in keys:
                         if key in cols:
                             pick[cand] = key
@@ -710,8 +709,9 @@ def bot_sessions(cfg: Any, limit: int = 50) -> Dict[str, Any]:
                     sel = ", ".join(c for c in
                                     (pick["id"], pick["title"], pick["state"],
                                      pick["updated"]) if c)
+                    order_by = (f"{pick['updated']} DESC, " if pick["updated"] else "") + pick["id"]
                     for row in db.execute(
-                            f"SELECT {sel} FROM sessions LIMIT ?",
+                            f"SELECT {sel} FROM sessions ORDER BY {order_by} LIMIT ?",
                             (count,)).fetchall():
                         entry: Dict[str, Any] = {
                             "id": str(row[0] if row else "")}
@@ -727,10 +727,10 @@ def bot_sessions(cfg: Any, limit: int = 50) -> Dict[str, Any]:
                         sessions.append(entry)
             finally:
                 db.close()
-        except Exception:
-            sessions = []
+        except sqlite3.Error as exc:
+            raise ContextError(IO_CODE, "could not read bot sessions") from exc
     return {"state": "OK", "sessions": sessions, "count": len(sessions),
-            "authority": "qubit local context engine (state-home context/)"}
+            "authority": "qubit canonical session store (state.db)"}
 
 
 def skills_list(cfg: Any) -> Dict[str, Any]:
