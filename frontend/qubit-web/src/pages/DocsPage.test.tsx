@@ -139,10 +139,12 @@ describe("DocsPage OpenAPI reference (drift A23)", () => {
 
     // Collapsed by default — the alias operations are not yet in the DOM.
     const aliasToggle = container.querySelector<HTMLButtonElement>(
-      '[aria-controls="docs-group-compatibility aliases"]',
+      '[aria-controls="docs-group-compatibility%20aliases"]',
     );
     expect(aliasToggle).not.toBeNull();
     expect(aliasToggle!.getAttribute("aria-expanded")).toBe("false");
+    const target = document.getElementById(aliasToggle!.getAttribute("aria-controls")!);
+    expect(target?.hidden).toBe(true);
     expect(container.textContent).not.toContain("/api/hermes/update");
 
     // Expanding reveals them, still badged as aliases.
@@ -151,6 +153,16 @@ describe("DocsPage OpenAPI reference (drift A23)", () => {
     expect(
       container.querySelectorAll('[data-testid="docs-compat-alias"]').length,
     ).toBe(2);
+  });
+
+  it("keeps the last schema visible when refresh returns an invalid document", async () => {
+    await renderDocsPage();
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ paths: null })));
+    const refresh = container.querySelector<HTMLElement>('[aria-label="Refresh API reference"]');
+    expect(refresh).not.toBeNull();
+    await act(async () => refresh?.click());
+    expect(container.querySelector('[data-state="error"]')?.textContent).toContain("invalid OpenAPI document");
+    expect(container.textContent).toContain("/api/config/schema");
   });
 
   it("filters operations from the reference input", async () => {
