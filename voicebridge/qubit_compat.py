@@ -13576,20 +13576,41 @@ def _prefs(cfg: Any) -> Dict[str, Any]:
     return _load_json_store(_prefs_read_path(cfg))
 
 
+def update_dashboard_prefs(cfg: Any, entries: Dict[str, Any]) -> Tuple[int, Dict[str, Any]]:
+    changes: Dict[str, str] = {}
+    if "font" in entries:
+        changes["font"] = str(entries.get("font") or "system").strip() or "system"
+    if "theme" in entries:
+        name = str(entries.get("theme") or "").strip()
+        available = {t.get("name") for t in themes_response(cfg).get("themes", [])}
+        if not name or name not in available:
+            return 400, {"ok": False, "code": "NOT_FOUND",
+                         "detail": f"theme {name!r} is not installed"}
+        changes["theme"] = name
+    if changes:
+        from filelock import FileLock
+
+        path = _prefs_path(cfg)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with FileLock(f"{path}.lock", timeout=5):
+                _save_json_store(path, {**_prefs(cfg), **changes})
+        except Exception as exc:
+            return _fail(exc)
+        for key, value in changes.items():
+            _audit(f"dashboard_{key}", "dashboard:user", {key: value})
+    return _ok(applied=changes)
+
+
 def h_font(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
            p: Dict[str, str], setter: bool = False) -> Tuple[int, Dict[str, Any]]:
     """GET/PUT /api/dashboard/font -> real persisted dashboard font pref."""
-    prefs = _prefs(cfg)
     if setter:
-        font = str(b.get("font", "system") or "system").strip() or "system"
-        prefs["font"] = font
-        try:
-            _save_json_store(_prefs_path(cfg), prefs)
-        except Exception as exc:
-            return _fail(exc)
-        _audit("dashboard_font", "dashboard:user", {"font": font})
-        return _ok(font=font, persisted=True)
-    return _ok(font=str(prefs.get("font", "system") or "system"))
+        status, out = update_dashboard_prefs(cfg, {"font": b.get("font")})
+        if status != 200:
+            return status, out
+        return _ok(font=out["applied"]["font"], persisted=True)
+    return _ok(font=str(_prefs(cfg).get("font", "system") or "system"))
 
 
 def h_plugins(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -13648,19 +13669,10 @@ def h_theme_set(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     reference (which writes ``dashboard.theme`` into config). Unknown names
     are a typed refusal, never a silent keep-current.
     """
-    name = str(b.get("theme", "") or "").strip()
-    available = {t.get("name") for t in themes_response(cfg).get("themes", [])}
-    if not name or name not in available:
-        return 400, {"ok": False, "code": "NOT_FOUND",
-                     "detail": f"theme {name!r} is not installed"}
-    prefs = _prefs(cfg)
-    prefs["theme"] = name
-    try:
-        _save_json_store(_prefs_path(cfg), prefs)
-    except Exception as exc:
-        return _fail(exc)
-    _audit("dashboard_theme", "dashboard:user", {"theme": name})
-    return _ok(ok=True, theme=name, persisted=True)
+    status, out = update_dashboard_prefs(cfg, {"theme": b.get("theme")})
+    if status != 200:
+        return status, out
+    return _ok(ok=True, theme=out["applied"]["theme"], persisted=True)
 
 
 def h_theme_get(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -21216,6 +21228,12 @@ def _qubit_family_gateway_call(cfg: Any, entry: Dict[str, Any],
             payload["gateway_code"] = result["code"]
             payload["code"] = result["mutation_code"]
         return int(result.get("http", 200)), payload
+    if method in ("users.prefs.set", "users.linkAuthProfile", "users.unlinkAuthProfile",
+                  "users.selectModelAccount") and result.get("state") != "OK":
+        status = {"MISSING": 404, "denied": 409, "ESTOP": 423, "UNAVAILABLE": 503}
+        return int(result.get("http", status.get(result.get("state"), 400))), {
+            **_jsonable(result), "ok": False,
+        }
     if (entry.get("family") == "agent-workspace" and entry["action"] == "run-status"
             and result.get("state") == "NOT_FOUND"):
         return 404, {"ok": False, **_jsonable(result)}

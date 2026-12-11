@@ -152,6 +152,21 @@ def test_users_auth_links_and_model_accounts(tmp_path, monkeypatch):
     assert accounts["count"] >= 1, accounts
 
 
+def test_users_prefs_rejects_an_invalid_theme_before_saving_font(tmp_path, monkeypatch):
+    from voicebridge import qubit_compat as HC
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    path = "/api/qubit/users/prefs"
+    status, original = HC.dispatch(cfg, "GET", path, {}, {})
+    assert status == 200
+    status, failed = HC.dispatch(cfg, "PUT", path, {}, {
+        "entries": {"font": "mono", "theme": "uninstalled-test-theme"},
+    })
+    assert status == 400
+    assert failed["ok"] is False
+    assert HC.dispatch(cfg, "GET", path, {}, {})[1]["entries"] == original["entries"]
+
+
 def test_users_select_model_account(tmp_path, monkeypatch):
     from voicebridge.gateway.gateway_ws import GatewayError
 
