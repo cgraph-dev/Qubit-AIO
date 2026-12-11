@@ -1,4 +1,50 @@
 {
+  "dashboard_context_store_source_related_and_retry_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "0f0a78e87ba7fa9b2c41bd98f2fe5606ac619ee3",
+    "scope": "Production frontend on an isolated loopback dashboard with real context files and a disposable sibling. Chromium at 390 and 1440 CSS pixels.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "source_requests": 0,
+        "tail_visible": false
+      },
+      {
+        "width_css_px": 390,
+        "source_requests": 0,
+        "tail_visible": false
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "preview_and_full_source": "pass",
+        "stale_mode_response": "pass",
+        "file_and_tree_retry": "pass",
+        "related_navigation": "pass",
+        "uploads_handoff": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "preview_and_full_source": "pass",
+        "stale_mode_response": "pass",
+        "file_and_tree_retry": "pass",
+        "related_navigation": "pass",
+        "uploads_handoff": "pass"
+      }
+    ],
+    "read_back": "Preview identified truncation. Source issued a separate request and displayed the full file, including the end marker that matched the stored text. The response size and digest are derived from the same bounded disk read. Related results matched the store and opened the selected sibling file. A fixture link outside the store was excluded from the visible tree and related results.",
+    "recovery": "An older Source response was ignored after switching back to Preview. Injected file and tree failures recovered from their visible controls. Add memory opened the Uploads memory tab and Back restored Context Store.",
+    "checks": {
+      "frontend_passed": 12,
+      "backend_passed": 23,
+      "typecheck": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "row_status": "open"
+  },
   "dashboard_canvas_preview_file_approvals_and_metadata_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
