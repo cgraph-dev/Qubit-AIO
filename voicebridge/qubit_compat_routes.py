@@ -15,6 +15,7 @@ Route = Tuple[str, str, str]
 ROUTES: List[Dict[str, Any]] = []
 
 BOT_TASK_CONTROLS = frozenset(("tasks-pause", "tasks-resume", "tasks-cancel", "tasks-retry"))
+HARNESS_WORKSPACE_MUTATIONS = frozenset(("task_submit", "task_cancel", "session_create", "session_resume"))
 
 def _r(method: str, pattern: str, handler: str, disp: str = "implemented",
        gate: Optional[Dict[str, str]] = None) -> None:
@@ -1774,7 +1775,8 @@ _QUBIT_FAMILY_BRIDGE: List[Dict[str, Any]] = [
      "gateway": "sessions.create", "kind": "mutation",
      "aliases": {"title": "name"}},
     {"family": "harness", "action": "session_resume", "methods": ["POST"],
-     "gateway": "sessions.catalog.continue", "kind": "mutation"},
+     "gateway": "sessions.get", "kind": "mutation",
+     "aliases": {"session": "session_id"}},
     {"family": "harness", "action": "session_inspect", "methods": ["GET"],
      "gateway": "sessions.get", "kind": "read",
      "aliases": {"session": "session_id"}},

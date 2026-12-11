@@ -440,7 +440,7 @@ function mutate(
   body: Record<string, unknown>,
   confirm?: ConfirmPrompt,
 ): Promise<unknown> {
-  return runMutationWithConfirm(() => post(action, body), confirm);
+  return runMutationWithConfirm(() => post(action, body), confirm, true);
 }
 
 // ── harness family ───────────────────────────────────────────────────────

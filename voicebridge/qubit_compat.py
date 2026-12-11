@@ -68,7 +68,7 @@ from .qubit_compat_responses import (  # noqa: E402
     _fail, _gate, _mutation_envelope, _ok, _redact, _res, _staged,
 )
 from .qubit_compat_routes import GATED as GATED, ROUTES as ROUTES, Route as Route  # noqa: E402
-from .qubit_compat_routes import BOT_TASK_CONTROLS, _QUBIT_FAMILY_BRIDGE, _r  # noqa: E402
+from .qubit_compat_routes import BOT_TASK_CONTROLS, HARNESS_WORKSPACE_MUTATIONS, _QUBIT_FAMILY_BRIDGE, _r  # noqa: E402
 OVERLAY_DIR = _resources.resource_path("frontend/qubit-app")
 
 Handler = Callable[..., Tuple[int, Dict[str, Any]]]
@@ -21309,9 +21309,12 @@ def _device_confirmation_payload(scope: Any, action: str,
     return {"profile": profile, **intent}
 
 
-def _bot_task_control_applied(action: str, body: Dict[str, Any]) -> bool:
-    if action == "tasks-cancel":
+def _task_control_applied(action: str, body: Dict[str, Any]) -> bool:
+    if action in ("tasks-cancel", "task_cancel"):
         return body.get("cancelled") is True
+    if action == "task_submit":
+        turn = body.get("turn")
+        return isinstance(turn, dict) and turn.get("ok") is True
     if action == "tasks-retry":
         return body.get("state") in ("OK", "PARTIAL")
     return body.get("state") == "OK"
@@ -21344,13 +21347,14 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     scope = cfg
     scoped_devices = family == "devices"
     bot_task_control = family == "bot" and entry["action"] in BOT_TASK_CONTROLS
+    harness_control = family == "harness" and entry["action"] in HARNESS_WORKSPACE_MUTATIONS
     receipt_retry = entry["gateway"] == "tasks.retry"
     approval_id = str((b or {}).get("confirmation_id") or q.get("confirmation_id") or "").strip()
     approved_bot_retry = False
     bind_payload = (
         family in ("board", "canvas", "viking", "memory")
         or family == "nodes" and entry["action"] in ("rename", "dispatch")
-        or family == "harness" and entry["action"] == "task_submit"
+        or harness_control
         or family == "computer" and entry["action"] in ("files/write", "files/mkdir")
         or family == "bot" and entry["action"] in ("ideas-edit", "ideas-dismiss", "ideas-accept", "watches-set")
         or bot_task_control or receipt_retry
@@ -21431,14 +21435,14 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     else:
         response = _qubit_family_gateway_call(scope, entry, params, approved_bot_retry=approved_bot_retry)
     if kind == "mutation" and (family in ("board", "canvas", "viking", "memory")
-                               or bot_task_control or receipt_retry):
+                               or bot_task_control or receipt_retry or harness_control):
         if approval_id:
             from .dashboard_ops import finish_local_family_approval
 
             status, body = response
             applied = body.get("ok") is True or body.get("state") == "OK"
-            if bot_task_control or receipt_retry:
-                applied = _bot_task_control_applied(
+            if bot_task_control or receipt_retry or harness_control:
+                applied = _task_control_applied(
                     "tasks-retry" if receipt_retry else entry["action"], body)
             finish_local_family_approval(scope, approval_id, applied=200 <= status < 300 and applied)
     return response
