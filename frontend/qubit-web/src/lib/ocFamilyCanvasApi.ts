@@ -73,8 +73,8 @@ function url(action: string, query?: Record<string, string>): string {
   return qs ? `${route.path}?${qs}` : route.path;
 }
 
-function post(path: string, body: Record<string, unknown>): Promise<unknown> {
-  return fetchJSON<unknown>(path, {
+function post<T>(path: string, body: Record<string, unknown>): Promise<T> {
+  return fetchJSON<T>(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -246,8 +246,8 @@ export function normalizeCanvasList(payload: unknown): CanvasListResponse {
 
 export type ConfirmPrompt = (detail: string) => boolean | Promise<boolean>;
 
-function mutate(path: string, body: Record<string, unknown>, confirm?: ConfirmPrompt): Promise<unknown> {
-  return runMutationWithConfirm(() => post(path, body), confirm);
+function mutate<T>(path: string, body: Record<string, unknown>, confirm?: ConfirmPrompt): Promise<T> {
+  return runMutationWithConfirm(() => post<T>(path, body), confirm, true);
 }
 
 // ── reads ────────────────────────────────────────────────────────────────
@@ -295,7 +295,7 @@ export interface CanvasPresentInput {
 }
 
 /** Show a canvas entry on a node (canvas.present, confirm-gated). */
-export async function presentCanvas(input: CanvasPresentInput, confirm?: ConfirmPrompt): Promise<unknown> {
+export async function presentCanvas(input: CanvasPresentInput, confirm?: ConfirmPrompt): Promise<{ entry: string }> {
   return mutate(url("present"), { ...input }, confirm);
 }
 
@@ -309,12 +309,12 @@ export async function navigateCanvas(
   nodeId: string,
   entry: string,
   confirm?: ConfirmPrompt,
-): Promise<unknown> {
+): Promise<{ entry: string; exists: boolean }> {
   return mutate(url("navigate"), { node_id: nodeId, entry }, confirm);
 }
 
 /** Capture a node canvas screenshot proof (canvas.snapshot, confirm-gated). */
-export async function snapshotCanvas(nodeId: string, confirm?: ConfirmPrompt): Promise<unknown> {
+export async function snapshotCanvas(nodeId: string, confirm?: ConfirmPrompt): Promise<{ count: number }> {
   return mutate(url("snapshot"), { node_id: nodeId }, confirm);
 }
 

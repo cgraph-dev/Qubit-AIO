@@ -21310,7 +21310,7 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     scope = cfg
     scoped_devices = family == "devices"
     bind_payload = (
-        family == "board"
+        family in ("board", "canvas")
         or family == "nodes" and entry["action"] in ("rename", "dispatch")
         or family == "harness" and entry["action"] == "task_submit"
         or family == "computer" and entry["action"] in ("files/write", "files/mkdir")
@@ -21384,13 +21384,13 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         response = _board_admin_write(scope, entry["action"], params)
     else:
         response = _qubit_family_gateway_call(scope, entry, params)
-    if family == "board" and kind == "mutation":
+    if family in ("board", "canvas") and kind == "mutation":
         cid = str((b or {}).get("confirmation_id") or q.get("confirmation_id") or "").strip()
         if cid:
-            from .dashboard_ops import finish_board_approval
+            from .dashboard_ops import finish_local_family_approval
 
             status, body = response
-            finish_board_approval(scope, cid, applied=200 <= status < 300 and (
+            finish_local_family_approval(scope, cid, applied=200 <= status < 300 and (
                 body.get("ok") is True or body.get("state") == "OK"
             ))
     return response

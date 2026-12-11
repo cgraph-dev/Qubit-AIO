@@ -19,11 +19,12 @@
  * `.settings-row__control` is emitted by the helper ONLY when a control is
  * passed — a control-free row never renders an empty wrapper.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 
 import { Button, Input, Select, Textarea, emitFx } from "@/sakuga/ui";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 import {
   CANVAS_ROOT_LABEL,
@@ -31,14 +32,12 @@ import {
   canvasEntryPath,
   canvasNameRefusal,
   getCanvasFile,
-  hideCanvas,
   isCanvasNameSafe,
   listCanvasFiles,
   navigateCanvas,
   normalizeCanvasList,
   presentCanvas,
   removeCanvasFile,
-  resolveCanvasPreviewUrl,
   sanitizeCanvasEntryUrl,
   snapshotCanvas,
   refusalOrError,
@@ -63,6 +62,8 @@ interface PendingConfirm {
   resolve: (value: boolean) => void;
 }
 
+const CANVAS_PREVIEW_POLICY = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; form-action 'none'; base-uri 'none'">`;
+
 const CANVAS_READ_FALLBACK =
   "Canvas list unavailable: the backend canvas route refused the read. Nothing was changed.";
 
@@ -76,10 +77,10 @@ export default function CanvasPage() {
 
   const [nodes, setNodes] = useState<NodeRow[]>([]);
   const [nodeId, setNodeId] = useState<string>("");
-  const [scopedBase, setScopedBase] = useState<string>("");
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [previewContent, setPreviewContent] = useState<string | null>(null);
+  const [htmlPreview, setHtmlPreview] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
 
   const [addName, setAddName] = useState<string>("");
@@ -89,6 +90,7 @@ export default function CanvasPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  const listRequest = useRef(0);
 
   const confirmPrompt = useCallback(
     (detailText: string) =>
@@ -102,10 +104,12 @@ export default function CanvasPage() {
   const confirm: ConfirmPrompt = confirmPrompt;
 
   const refresh = useCallback(async () => {
+    const request = ++listRequest.current;
     setState("loading");
     setError(null);
     try {
       const payload = await listCanvasFiles();
+      if (request !== listRequest.current) return;
       const normalized = normalizeCanvasList(payload);
       setFiles(normalized.files);
       setRoot(normalized.root || CANVAS_ROOT_LABEL);
@@ -113,6 +117,7 @@ export default function CanvasPage() {
       setAuthority(normalized.authority || "");
       setState("ready");
     } catch (e) {
+      if (request !== listRequest.current) return;
       setError(refusalOrError(e, CANVAS_READ_FALLBACK));
       setState("error");
       emitFx("error");
@@ -121,6 +126,7 @@ export default function CanvasPage() {
 
   useEffect(() => {
     void refresh();
+    return () => { listRequest.current += 1; };
   }, [refresh]);
 
   useEffect(() => {
@@ -140,6 +146,7 @@ export default function CanvasPage() {
   async function openPreview(path: string) {
     setSelectedPath(path);
     setPreviewContent(null);
+    setHtmlPreview(false);
     setPreviewError(null);
     setBusy(`open:${path}`);
     try {
@@ -148,6 +155,7 @@ export default function CanvasPage() {
       const inner = (env.result ?? env) as Record<string, unknown>;
       const content = typeof inner.content === "string" ? inner.content : "";
       setPreviewContent(content);
+      setHtmlPreview(inner.mime === "text/html" && inner.truncated !== true);
     } catch (e) {
       setPreviewError(refusalOrError(e, "Canvas open refused: this file is not served."));
     } finally {
@@ -215,37 +223,17 @@ export default function CanvasPage() {
     setBusy("present");
     setNotice(null);
     try {
-      await presentCanvas(
+      const prepared = await presentCanvas(
         {
           node_id: nodeId,
           entry: canvasEntryPath(selectedPath),
-          scoped_base_url: scopedBase.trim() || undefined,
         },
         confirm,
       );
-      setNotice("Present completed.");
+      setNotice(`Presentation entry validated: ${prepared.entry}`);
       emitFx("success");
     } catch (e) {
       setNotice(refusalOrError(e, "Present failed."));
-      emitFx("error");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleHide() {
-    if (!nodeId) {
-      setNotice("Pick a node first: no hide target.");
-      return;
-    }
-    setBusy("hide");
-    setNotice(null);
-    try {
-      await hideCanvas(nodeId, confirm);
-      setNotice("Hide completed.");
-      emitFx("success");
-    } catch (e) {
-      setNotice(refusalOrError(e, "Hide failed."));
       emitFx("error");
     } finally {
       setBusy(null);
@@ -260,8 +248,8 @@ export default function CanvasPage() {
     setBusy("snapshot");
     setNotice(null);
     try {
-      await snapshotCanvas(nodeId, confirm);
-      setNotice("Snapshot completed.");
+      const proof = await snapshotCanvas(nodeId, confirm);
+      setNotice(`Canvas metadata captured for ${proof.count} files.`);
       emitFx("success");
     } catch (e) {
       setNotice(refusalOrError(e, "Snapshot failed."));
@@ -284,9 +272,9 @@ export default function CanvasPage() {
     setBusy("navigate");
     setNotice(null);
     try {
-      await navigateCanvas(nodeId, safe, confirm);
-      setNotice("Navigate completed.");
-      emitFx("success");
+      const result = await navigateCanvas(nodeId, safe, confirm);
+      setNotice(result.exists ? `Canvas entry found: ${result.entry}` : "Canvas entry is missing.");
+      emitFx(result.exists ? "success" : "error");
     } catch (e) {
       setNotice(refusalOrError(e, "Navigate failed."));
       emitFx("error");
@@ -295,9 +283,10 @@ export default function CanvasPage() {
     }
   }
 
-  const previewSrc = selectedPath
-    ? (resolveCanvasPreviewUrl(canvasEntryPath(selectedPath), scopedBase.trim() || undefined) ?? undefined)
-    : undefined;
+  const settleConfirm = (accepted: boolean) => {
+    setPendingConfirm(null);
+    pendingConfirm?.resolve(accepted);
+  };
 
   return (
     <SettingsPage wide>
@@ -334,6 +323,7 @@ export default function CanvasPage() {
                 variant="secondary"
                 className="btn btn--ghost btn--sm"
                 onClick={() => void refresh()}
+                disabled={state === "loading" || busy !== null}
                 aria-label="Refresh canvas files"
               >
                 Refresh
@@ -378,7 +368,7 @@ export default function CanvasPage() {
                         variant="secondary"
                         className="btn btn--ghost btn--sm"
                         aria-label={`Open canvas file ${f.name || f.path}`}
-                        disabled={busy === `open:${f.path}`}
+                        disabled={busy !== null}
                         onClick={() => void openPreview(f.path || f.name)}
                       >
                         {busy === `open:${f.path}` ? <Spinner /> : "Open"}
@@ -388,7 +378,7 @@ export default function CanvasPage() {
                         variant="secondary"
                         className="btn btn--ghost btn--sm"
                         aria-label={`Remove canvas file ${f.name || f.path}`}
-                        disabled={busy === `remove:${f.path}`}
+                        disabled={busy !== null}
                         onClick={() => void handleRemove(f.path || f.name)}
                       >
                         {busy === `remove:${f.path}` ? <Spinner /> : "Remove"}
@@ -447,7 +437,7 @@ export default function CanvasPage() {
                 variant="secondary"
                 className="btn btn--ghost btn--sm"
                 aria-label="Add canvas file"
-                disabled={busy === "add"}
+                disabled={busy !== null}
                 onClick={() => void handleAdd()}
               >
                 {busy === "add" ? <Spinner /> : "Add (confirm)"}
@@ -468,25 +458,28 @@ export default function CanvasPage() {
                 previewError ? (
                   <span role="alert">{previewError}</span>
                 ) : (
-                  "Served through the mirrored canvas host path."
+                  "Preview of the stored file."
                 )
               }
               control={
                 <>
-                  {previewSrc ? (
+                  {htmlPreview && previewContent !== null ? (
                     <iframe
                       aria-label="Canvas preview"
                       title={`Canvas preview of ${selectedPath}`}
-                      src={previewSrc}
-                      sandbox="allow-scripts"
+                      srcDoc={CANVAS_PREVIEW_POLICY + previewContent}
+                      sandbox=""
+                      referrerPolicy="no-referrer"
                       className="w-full"
                     />
                   ) : null}
-                  {previewContent !== null ? (
+                  {htmlPreview && previewContent !== null ? (
                     <details className="settings-row__desc">
                       <summary>Stored content</summary>
                       <pre className="settings-kv w-full whitespace-pre-wrap">{previewContent}</pre>
                     </details>
+                  ) : previewContent !== null ? (
+                    <pre className="settings-kv w-full whitespace-pre-wrap">{previewContent}</pre>
                   ) : null}
                 </>
               }
@@ -496,7 +489,7 @@ export default function CanvasPage() {
 
         <SettingsSection
           title="Show on node"
-          description="Present, hide, snapshot, or navigate the node canvas (each confirm-gated)."
+          description="Validate a presentation entry, check its availability, or capture file metadata. Remote presentation requires a connected Canvas."
         >
           <SettingsRow
             stacked
@@ -517,15 +510,6 @@ export default function CanvasPage() {
                   ]}
                   onChange={(value) => setNodeId(value)}
                 />
-                <div className="qsk-field">
-                  <Input
-                    label="Scoped base URL"
-                    className="settings-input"
-                    value={scopedBase}
-                    placeholder="scoped base URL (optional)"
-                    onChange={(value) => setScopedBase(value)}
-                  />
-                </div>
               </>
             }
           />
@@ -542,42 +526,42 @@ export default function CanvasPage() {
                   type="button"
                   variant="secondary"
                   className="btn btn--ghost btn--sm"
-                  aria-label="Present on node"
-                  disabled={busy === "present"}
+                  aria-label="Validate presentation entry"
+                  disabled={busy !== null || !nodeId || !selectedPath}
                   onClick={() => void handlePresent()}
                 >
-                  {busy === "present" ? <Spinner /> : "Present (confirm)"}
+                  {busy === "present" ? <Spinner /> : "Validate entry"}
                 </Button>
                 <Button
                   type="button"
                   variant="secondary"
                   className="btn btn--ghost btn--sm"
                   aria-label="Hide node canvas"
-                  disabled={busy === "hide"}
-                  onClick={() => void handleHide()}
+                  disabled
+                  title="Requires a connected remote Canvas."
                 >
-                  {busy === "hide" ? <Spinner /> : "Hide (confirm)"}
+                  Hide
                 </Button>
                 <Button
                   type="button"
                   variant="secondary"
                   className="btn btn--ghost btn--sm"
-                  aria-label="Snapshot node canvas"
-                  disabled={busy === "snapshot"}
+                  aria-label="Capture Canvas metadata"
+                  disabled={busy !== null || !nodeId}
                   onClick={() => void handleSnapshot()}
                 >
-                  {busy === "snapshot" ? <Spinner /> : "Snapshot (confirm)"}
+                  {busy === "snapshot" ? <Spinner /> : "Capture metadata"}
                 </Button>
                 {selectedPath ? (
                   <Button
                     type="button"
                     variant="secondary"
                     className="btn btn--ghost btn--sm"
-                    aria-label="Navigate node canvas to open file"
-                    disabled={busy === "navigate"}
+                    aria-label="Check open Canvas entry"
+                    disabled={busy !== null || !nodeId}
                     onClick={() => void handleNavigate(canvasEntryPath(selectedPath))}
                   >
-                    {busy === "navigate" ? <Spinner /> : "Navigate to open file (confirm)"}
+                    {busy === "navigate" ? <Spinner /> : "Check entry"}
                   </Button>
                 ) : null}
               </>
@@ -591,52 +575,19 @@ export default function CanvasPage() {
           </p>
         ) : null}
 
-        {pendingConfirm ? (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Confirm canvas action"
-            className="settings-group"
-          >
-            <SettingsRow
-              title="Confirm action"
-              description={pendingConfirm.detail}
-              control={
-                <>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    className="btn btn--ghost btn--sm"
-                    onClick={() => {
-                      const p = pendingConfirm;
-                      setPendingConfirm(null);
-                      p.resolve(true);
-                    }}
-                  >
-                    Confirm
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="btn btn--ghost btn--sm"
-                    onClick={() => {
-                      const p = pendingConfirm;
-                      setPendingConfirm(null);
-                      p.resolve(false);
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                </>
-              }
-            />
-          </div>
-        ) : null}
+        <ConfirmDialog
+          open={pendingConfirm !== null}
+          title="Confirm canvas action"
+          description={pendingConfirm?.detail}
+          destructive={busy?.startsWith("remove:")}
+          onCancel={() => settleConfirm(false)}
+          onConfirm={() => settleConfirm(true)}
+        />
 
         <SettingsSection title="Host notes">
           <SettingsRow
             title="Canvas host"
-            description="Canvas files live under a server-owned state-home subdirectory (never outside approved roots). Preview URLs mirror the served entry shape; node scoping applies a bridge-supplied capability base when present."
+            description="Canvas files live in the state-home canvas folder. HTML previews use a sandbox with scripts and external resources disabled."
             control={
               <SettingsStatus tone={liveReload ? "ok" : "warn"}>
                 {liveReload === null ? "live reload unknown" : liveReload ? "live" : "static"}

@@ -38,6 +38,7 @@ import hashlib
 import mimetypes
 import os
 import re
+import tempfile
 import time
 from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List
@@ -306,10 +307,13 @@ def add_file(cfg: Any, path: str, content: str, *,
                           f"(limit {MAX_CONTENT_BYTES}); nothing was written")
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_name(f".{target.name}.tmp.{os.getpid()}")
-        tmp.write_bytes(data)
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, target)
+        fd, tmp = tempfile.mkstemp(prefix=".canvas-write-", dir=target.parent)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+            os.replace(tmp, target)
+        finally:
+            Path(tmp).unlink(missing_ok=True)
     except OSError as exc:
         raise CanvasError(IO_CODE, f"cannot write file ({exc})")
     digest = hashlib.sha256(data).hexdigest()

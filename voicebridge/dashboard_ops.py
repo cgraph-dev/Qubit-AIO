@@ -1254,7 +1254,7 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
     return None
 
 
-def finish_board_approval(cfg: Any, confirmation_id: str, *, applied: bool) -> None:
+def finish_local_family_approval(cfg: Any, confirmation_id: str, *, applied: bool) -> None:
     try:
         journal = _journal(cfg)
         if applied:
@@ -1262,7 +1262,7 @@ def finish_board_approval(cfg: Any, confirmation_id: str, *, applied: bool) -> N
         else:
             journal.abort(confirmation_id)
     except Exception as exc:
-        _audit("board_approval_write_failed", "dashboard:user", {
+        _audit("family_approval_write_failed", "dashboard:user", {
             "confirmation_id": confirmation_id,
             "detail": _redact(str(exc))[:160],
         })
@@ -1291,7 +1291,7 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
                 "detail": "Confirm the one-time setup code in its Devices form."}
     if isinstance(supplied, dict) and not (
             action.startswith(("cron.", "mcp_server_", "skills_", "sessions.", "webhook_", "kanban.", "obsidian.",
-                               "family.devices.", "family.board."))
+                               "family.devices.", "family.board.", "family.canvas."))
             or action in {"config.write", "mcp.catalog_install", "messaging.platform_update", "agent_plugin_update",
                           "workspaces.reorder"}):
         payload.update(supplied)
@@ -1317,8 +1317,8 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     try:
         outcome = runner(cfg, payload)
     except Exception as exc:
-        if action.startswith("family.board."):
-            finish_board_approval(cfg, item.id, applied=False)
+        if action.startswith(("family.board.", "family.canvas.")):
+            finish_local_family_approval(cfg, item.id, applied=False)
         code = getattr(exc, "code", None) or type(exc).__name__
         _audit("confirmed_failed", actor,
                {"action": action, "confirmation_id": item.id,
@@ -1334,8 +1334,8 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     _b = body if isinstance(body, dict) else {}
     ok = bool(_b.get("ok")) if "ok" in _b else \
         str(_b.get("state", "")).upper() in ("OK", "EXECUTED", "DONE")
-    if action.startswith("family.board."):
-        finish_board_approval(cfg, item.id, applied=200 <= http < 300 and ok)
+    if action.startswith(("family.board.", "family.canvas.")):
+        finish_local_family_approval(cfg, item.id, applied=200 <= http < 300 and ok)
     if not ok:
         code = str((body or {}).get("code") or "BACKEND_REFUSED")[:60]
         _audit("confirmed_failed", actor,
