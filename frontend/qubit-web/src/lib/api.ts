@@ -2988,9 +2988,10 @@ export const api = {
         }),
       confirm,
     ),
-  searchSkillsHub: (q: string, source = "all", limit = 20, profile?: string) =>
+  searchSkillsHub: (q: string, source = "all", limit = 20, profile?: string, signal?: AbortSignal) =>
     fetchJSON<SkillHubSearchResponse>(
       `/api/skills/hub/search?q=${encodeURIComponent(q)}&source=${encodeURIComponent(source)}&limit=${limit}${profile ? `&profile=${encodeURIComponent(profile)}` : ""}`,
+      signal ? { signal } : undefined,
     ),
   getSkillHubSources: (profile?: string) =>
     fetchJSON<SkillHubSourcesResponse>(

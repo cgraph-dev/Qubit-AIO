@@ -86,14 +86,21 @@ export default function ProfileBuilderPage() {
   const [hubQuery, setHubQuery] = useState("");
   const [hubResults, setHubResults] = useState<SkillHubResult[]>([]);
   const [hubSearching, setHubSearching] = useState(false);
+  const [hubSearchError, setHubSearchError] = useState("");
+  const [hubSearched, setHubSearched] = useState(false);
+  const hubRequest = useRef<AbortController | null>(null);
   const [hubSkills, setHubSkills] = useState<SkillHubResult[]>([]);
 
   // ── Step 4: MCPs ──────────────────────────────────────────────────
   const [mcpServers, setMcpServers] = useState<McpServerCreate[]>([]);
   const [mcpDraft, setMcpDraft] = useState<McpServerDraft>(emptyMcpServerDraft);
+  const [mcpDraftError, setMcpDraftError] = useState("");
+  const hasMcpDraft = [mcpDraft.name, mcpDraft.url, mcpDraft.command, mcpDraft.args, mcpDraft.env, mcpDraft.bearerToken]
+    .some((value) => value.trim());
 
   // ── Submit ────────────────────────────────────────────────────────
   const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState(false);
   const [createFeedback, setCreateFeedback] = useState<{ message: string; error: boolean }>();
 
   const nameValid = PROFILE_NAME_RE.test(name.trim());
@@ -146,16 +153,38 @@ export default function ProfileBuilderPage() {
     if (step === "skills") loadSkills();
   }, [step, loadModels, loadSkills]);
 
-  const runHubSearch = useCallback(() => {
-    const q = hubQuery.trim();
-    if (!q) return;
+  useEffect(() => () => hubRequest.current?.abort(), []);
+
+  function changeHubQuery(value: string) {
+    hubRequest.current?.abort();
+    setHubQuery(value);
+    setHubSearching(false);
+    setHubResults([]);
+    setHubSearchError("");
+    setHubSearched(false);
+  }
+
+  function runHubSearch() {
+    const query = hubQuery.trim();
+    if (!query) return;
+    hubRequest.current?.abort();
+    const controller = new AbortController();
+    hubRequest.current = controller;
     setHubSearching(true);
-    api
-      .searchSkillsHub(q, "all", 20)
-      .then((res) => setHubResults(res.results ?? []))
-      .catch(() => setHubResults([]))
-      .finally(() => setHubSearching(false));
-  }, [hubQuery]);
+    setHubSearchError("");
+    setHubResults([]);
+    setHubSearched(false);
+    void api.searchSkillsHub(query, "all", 20, undefined, controller.signal).then((result) => {
+      if (!controller.signal.aborted) {
+        setHubResults(result.results ?? []);
+        setHubSearched(true);
+      }
+    }).catch((failure: unknown) => {
+      if (!controller.signal.aborted) setHubSearchError(refusalOrError(failure, "Could not search the Skills Hub."));
+    }).finally(() => {
+      if (!controller.signal.aborted) setHubSearching(false);
+    });
+  }
 
   const toggleKeep = (skillName: string) => {
     setKeptSkills((prev) => {
@@ -179,18 +208,19 @@ export default function ProfileBuilderPage() {
     try {
       entry = buildMcpServerCreate(mcpDraft);
     } catch (error) {
-      showToast(
-        error instanceof Error ? error.message : "Invalid MCP server",
-        "error",
-      );
+      setMcpDraftError(error instanceof Error ? error.message : "Invalid MCP server");
       return;
     }
     setMcpServers((prev) => [
       ...prev.filter((server) => server.name !== entry.name),
       entry,
     ]);
-    setMcpDraft(emptyMcpServerDraft());
+    discardMcpDraft();
   };
+  function discardMcpDraft() {
+    setMcpDraft(emptyMcpServerDraft());
+    setMcpDraftError("");
+  }
   const removeMcp = (n: string) =>
     setMcpServers((prev) => prev.filter((s) => s.name !== n));
 
@@ -246,6 +276,7 @@ export default function ProfileBuilderPage() {
   );
 
   const handleCreate = async () => {
+    if (created || creating || hasMcpDraft) return;
     const n = name.trim();
     if (!PROFILE_NAME_RE.test(n)) {
       showToast("Invalid profile name (lowercase, digits, - and _)", "error");
@@ -268,6 +299,16 @@ export default function ProfileBuilderPage() {
           : undefined,
       });
       const pending = (res.hub_installs ?? []).filter((h) => h.pid).length;
+      const warnings = [];
+      if (pickedModel && !res.model_set) warnings.push("The selected model was not saved.");
+      const savedServers = res.mcp_written ?? 0;
+      if (savedServers < mcpServers.length) warnings.push(`Saved ${savedServers} of ${mcpServers.length} MCP servers.`);
+      if (pending < hubSkills.length) warnings.push(`Started ${pending} of ${hubSkills.length} Skills Hub installs.`);
+      if (warnings.length) {
+        setCreated(true);
+        setCreateFeedback({ message: `Profile "${res.name || n}" created. ${warnings.join(" ")}`, error: true });
+        return;
+      }
       showToast(
         pending
           ? `Profile "${n}" created — ${pending} hub skill${pending === 1 ? "" : "s"} installing`
@@ -307,7 +348,7 @@ export default function ProfileBuilderPage() {
             key={s.id}
             variant={s.id === step ? "primary" : "secondary"}
             // Identity must be valid before jumping ahead.
-            disabled={i > 0 && !nameValid}
+            disabled={created || creating || (i > 0 && !nameValid)}
             aria-current={s.id === step ? "step" : undefined}
             onClick={() => setStep(s.id)}
           >
@@ -472,14 +513,16 @@ export default function ProfileBuilderPage() {
                     label="Search the skills hub"
                     placeholder="Search the hub (e.g. linear, hyperliquid)…"
                     value={hubQuery}
-                    onChange={setHubQuery}
+                    onChange={changeHubQuery}
                     onEnter={() => runHubSearch()}
                     className="qsk-field"
                   />
-                  <Button variant="secondary" onClick={runHubSearch} disabled={hubSearching}>
+                  <Button variant="secondary" onClick={runHubSearch} disabled={hubSearching || !hubQuery.trim()}>
                     {hubSearching ? "Searching…" : "Search"}
                   </Button>
                 </div>
+                {hubSearchError && <p className="text-sm text-destructive" role="alert">{hubSearchError}</p>}
+                {hubSearched && hubResults.length === 0 && <p role="status">No Skills Hub results.</p>}
                 {hubResults.length > 0 && (
                   <div className="max-h-48 space-y-1 overflow-y-auto">
                     {hubResults.map((r) => (
@@ -498,7 +541,12 @@ export default function ProfileBuilderPage() {
                             </span>
                           )}
                         </span>
-                        <Button variant="secondary" onClick={() => addHubSkill(r)}>
+                        <Button
+                          variant="secondary"
+                          onClick={() => addHubSkill(r)}
+                          disabled={hubSkills.some((skill) => skill.identifier === r.identifier)}
+                          aria-label={`Add ${r.name}`}
+                        >
                           Add
                         </Button>
                       </div>
@@ -695,7 +743,9 @@ export default function ProfileBuilderPage() {
                   </>
                 )}
 
-                <div className="flex justify-end">
+                {mcpDraftError && <p role="alert" className="text-sm text-destructive">{mcpDraftError}</p>}
+                <div className="flex flex-wrap justify-end gap-2">
+                  {hasMcpDraft && <Button variant="secondary" onClick={discardMcpDraft}>Discard draft</Button>}
                   <Button onClick={addMcpDraft}>Add server</Button>
                 </div>
               </div>
@@ -727,6 +777,7 @@ export default function ProfileBuilderPage() {
                         variant="secondary"
                         className="shrink-0"
                         onClick={() => removeMcp(s.name)}
+                        aria-label={`Remove ${s.name}`}
                       >
                         Remove
                       </Button>
@@ -738,6 +789,9 @@ export default function ProfileBuilderPage() {
           )}
           {step === "review" && (
             <div className="space-y-3 text-sm">
+              {hasMcpDraft && (
+                <p role="alert">Add or discard the unfinished server on the MCPs step before creating this profile.</p>
+              )}
               {createFeedback && (
                 <p role={createFeedback.error ? "alert" : "status"}>{createFeedback.message}</p>
               )}
@@ -787,13 +841,15 @@ export default function ProfileBuilderPage() {
       <div className="flex items-center justify-between">
         <Button
           variant="secondary"
-          disabled={stepIndex === 0}
+          disabled={created || creating || stepIndex === 0}
           onClick={() => setStep(STEPS[Math.max(0, stepIndex - 1)].id)}
         >
           Back
         </Button>
         {step === "review" ? (
-          <Button onClick={handleCreate} disabled={creating || !nameValid}>
+          created ? (
+            <Button onClick={() => navigate("/profiles")}>View profiles</Button>
+          ) : <Button onClick={handleCreate} disabled={creating || !nameValid || hasMcpDraft}>
             {creating ? "Creating…" : "Create profile"}
           </Button>
         ) : (

@@ -11379,23 +11379,36 @@ def h_profile_create(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                 path, [str(s) for s in keep_skills])
         except Exception:  # noqa: BLE001
             skills_disabled = 0
-    # MCP servers submitted by the builder step (reference
-    # ``_write_profile_mcp_servers``): written into the new profile's own
-    # config.yaml. Best-effort, never fatal (the profile already exists).
+    # New builder submissions share the dashboard's credential-aware, scoped
+    # writer. Older callers without a transport still use the native payload.
     mcp_written = 0
     mcp_in = b.get("mcp_servers")
-    if isinstance(mcp_in, list) and mcp_in:
-        try:
-            from qubit_cli.web_models import MCPServerCreate
-            from qubit_cli.web_server_profiles import _write_profile_mcp_servers
-            allowed = {"name", "url", "command", "args", "env", "auth",
-                       "bearer_token", "profile"}
-            models = [MCPServerCreate(**{k: v for k, v in s.items()
-                                         if k in allowed})
-                      for s in mcp_in if isinstance(s, dict)]
-            mcp_written = _write_profile_mcp_servers(path, models)
-        except Exception:  # noqa: BLE001 - reported as 0, never fatal
-            mcp_written = 0
+    if isinstance(mcp_in, list):
+        legacy_servers = []
+        modern_fields = {"name", "transport", "url", "command", "args", "env",
+                         "env_values", "auth", "bearer_token"}
+        for server in mcp_in:
+            if not isinstance(server, dict):
+                continue
+            if "transport" in server or "env_values" in server:
+                request = {key: value for key, value in server.items() if key in modern_fields}
+                status, result = mcp_create(cfg, {"profile": canon}, {**request, "confirm": True}, {})
+                if status == 200 and result.get("ok") is True:
+                    mcp_written += 1
+            else:
+                legacy_servers.append(server)
+        if legacy_servers:
+            try:
+                from qubit_cli.web_models import MCPServerCreate
+                from qubit_cli.web_server_profiles import _write_profile_mcp_servers
+
+                allowed = {"name", "url", "command", "args", "env", "auth",
+                           "bearer_token", "profile"}
+                models = [MCPServerCreate(**{k: v for k, v in server.items() if k in allowed})
+                          for server in legacy_servers]
+                mcp_written += _write_profile_mcp_servers(path, models)
+            except Exception:  # noqa: BLE001 - preserve the completed profile
+                pass
     # Hub skills submitted by the builder step: spawned async, scoped via
     # ``-p <name>`` exactly like the reference; the pid goes back for the UI
     # to poll. Best-effort (a spawn failure leaves pid null).
