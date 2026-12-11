@@ -1,4 +1,35 @@
 {
+  "dashboard_harness_router_sessions_and_mobile_navigation_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "fddb3a43fb1e1ccbaf3caf3b4d0b744fb51d10c8",
+    "scope": "Production frontend and isolated loopback dashboard with two saved sessions and real canonical draft files.",
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "saved_transcript_and_live_update": "pass",
+        "same_named_and_empty_draft": "pass",
+        "stale_poll_cannot_change_selection": "pass",
+        "missing_session_and_recovery": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "saved_transcript_and_live_update": "pass",
+        "same_named_and_empty_draft": "pass",
+        "stale_poll_cannot_change_selection": "pass",
+        "missing_session_and_recovery": "pass"
+      }
+    ],
+    "independent_readback": "The browser matched session text and same-named drafts from the canonical stores, displayed an empty draft, and showed messages appended after Follow live was enabled. A delayed poll for the previous session left the new selection intact. At 390 CSS pixels the browser opened the console, returned to the sidebar, and reopened the same harness.",
+    "checks": [
+      "55 Python compatibility tests",
+      "7 frontend Harness Router tests",
+      "TypeScript",
+      "production build",
+      "regenerated gap ledger"
+    ],
+    "limits": "Browser verification covered existing session reads and navigation. Session creation, resume, task submission and cancellation were outside the browser pass. CI and live deployment remain deferred."
+  },
   "dashboard_bot_approved_disposable_retry_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
