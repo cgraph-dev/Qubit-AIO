@@ -11372,7 +11372,7 @@ def h_profile_create(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
             model_error = _redact(str(exc))[:200]
     skills_disabled = 0
     keep_skills = b.get("keep_skills")
-    if isinstance(keep_skills, list) and keep_skills:
+    if isinstance(keep_skills, list):
         try:
             from qubit_cli.web_routers.profiles import _disable_unselected_skills
             skills_disabled = _disable_unselected_skills(

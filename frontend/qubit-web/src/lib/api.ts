@@ -1820,6 +1820,7 @@ export const api = {
           body: JSON.stringify(body),
         }),
       confirm,
+      true,
     ),
   // ``profile_desc`` (``_profile_field``) is confirm-gated: without ``confirm``
   // it stages a typed 409; the shared round-trip re-issues with it. The handler

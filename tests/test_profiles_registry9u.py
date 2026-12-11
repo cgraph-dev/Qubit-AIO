@@ -252,6 +252,30 @@ def test_profile_create_approval_keeps_the_form_and_private_fields_bound(tmp_pat
     assert not any((home / "skills").rglob("SKILL.md"))
 
 
+def test_profile_create_empty_skill_selection_disables_seeded_skills(tmp_path, monkeypatch):
+    from voicebridge import qubit_compat as QC
+    from qubit_cli import profiles
+    import yaml
+
+    cfg = _cfg(tmp_path, monkeypatch)
+
+    def seed(home, **kwargs):
+        from agent.skill_utils import ESSENTIAL_SKILLS
+
+        for name in {"builder-demo", *ESSENTIAL_SKILLS}:
+            skill = home / "skills" / "test" / name / "SKILL.md"
+            skill.parent.mkdir(parents=True, exist_ok=True)
+            skill.write_text(f"---\nname: {name}\n---\n")
+
+    monkeypatch.setattr(profiles, "seed_profile_skills", seed)
+    code, out = QC.h_profile_create(cfg, {}, {
+        "name": "builder-empty-skills", "keep_skills": [], "confirm": True,
+    }, {})
+    assert code == 200 and out["skills_disabled"] == 1, out
+    home = QC._profiles_module(cfg).get_profile_dir("builder-empty-skills")
+    assert yaml.safe_load((home / "config.yaml").read_text())["skills"]["disabled"] == ["builder-demo"]
+
+
 def test_profile_rename_and_delete_approvals_keep_the_original_target(tmp_path, monkeypatch):
     from voicebridge import qubit_compat as QC
 
