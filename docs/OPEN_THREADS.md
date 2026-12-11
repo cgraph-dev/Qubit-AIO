@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Board Admin controls (2026-12-11).** Browser, journal and kanban read-back cover tab and widget lifecycle, role grants, board switching and cancellation. The item 13 audit continues on other dashboard surfaces. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Users admin controls (2026-12-11).** Chromium and independent stores cover Refresh, preference saves, Link, Unlink and Select account. Live provider sign-in and inference remain separately qualified. The item 13 audit continues on other dashboard surfaces. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **MCP Calls (2026-12-11).** Browser and loopback transport receipts cover Invoke, List resources, Read resource, disabled-server refusal, pending read cancellation and failed-list retry. Remote MCP authentication remains tracked separately. Item 13 still includes other dashboard surfaces. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
