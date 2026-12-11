@@ -1291,7 +1291,7 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
                 "detail": "Confirm the one-time setup code in its Devices form."}
     if isinstance(supplied, dict) and not (
             action.startswith(("cron.", "mcp_server_", "skills_", "sessions.", "webhook_", "kanban.", "obsidian.",
-                               "family.devices.", "family.board.", "family.canvas."))
+                               "family.devices.", "family.board.", "family.canvas.", "family.viking."))
             or action in {"config.write", "mcp.catalog_install", "messaging.platform_update", "agent_plugin_update",
                           "workspaces.reorder"}):
         payload.update(supplied)
@@ -1317,7 +1317,7 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     try:
         outcome = runner(cfg, payload)
     except Exception as exc:
-        if action.startswith(("family.board.", "family.canvas.")):
+        if action.startswith(("family.board.", "family.canvas.", "family.viking.")):
             finish_local_family_approval(cfg, item.id, applied=False)
         code = getattr(exc, "code", None) or type(exc).__name__
         _audit("confirmed_failed", actor,
@@ -1334,7 +1334,7 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     _b = body if isinstance(body, dict) else {}
     ok = bool(_b.get("ok")) if "ok" in _b else \
         str(_b.get("state", "")).upper() in ("OK", "EXECUTED", "DONE")
-    if action.startswith(("family.board.", "family.canvas.")):
+    if action.startswith(("family.board.", "family.canvas.", "family.viking.")):
         finish_local_family_approval(cfg, item.id, applied=200 <= http < 300 and ok)
     if not ok:
         code = str((body or {}).get("code") or "BACKEND_REFUSED")[:60]
