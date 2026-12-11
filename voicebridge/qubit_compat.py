@@ -21219,7 +21219,8 @@ def _board_admin_write(cfg: Any, action: str, params: Dict[str, Any]) -> Tuple[i
 
 
 def _qubit_family_gateway_call(cfg: Any, entry: Dict[str, Any],
-                               params: Dict[str, Any]
+                               params: Dict[str, Any], *,
+                               approved_bot_retry: bool = False
                                ) -> Tuple[int, Dict[str, Any]]:
     """Run one allowlisted gateway method; GatewayErrors become typed HTTP."""
     from .gateway.gateway_ws import GatewayError
@@ -21238,7 +21239,11 @@ def _qubit_family_gateway_call(cfg: Any, entry: Dict[str, Any],
                          "detail": f"gateway method {method!r} is not "
                                    "registered; nothing was executed",
                          "gateway_method": method}
-        if is_skill_draft:
+        if approved_bot_retry:
+            from .gateway.qubit_handlers.scheduler_media import retry_task_receipt
+
+            result = retry_task_receipt(cfg, params, approved_bot_retry=True)
+        elif is_skill_draft:
             from .verified_skills.mutations import proposal_approval_session
 
             # Browser stages belong to the same session as the Ops confirm
@@ -21340,6 +21345,8 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     scoped_devices = family == "devices"
     bot_task_control = family == "bot" and entry["action"] in BOT_TASK_CONTROLS
     receipt_retry = entry["gateway"] == "tasks.retry"
+    approval_id = str((b or {}).get("confirmation_id") or q.get("confirmation_id") or "").strip()
+    approved_bot_retry = False
     bind_payload = (
         family in ("board", "canvas", "viking", "memory")
         or family == "nodes" and entry["action"] in ("rename", "dispatch")
@@ -21410,6 +21417,9 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                 q, b, payload=safe, match_payload=scoped_devices or bind_payload)
             if guard is not None:
                 return guard
+            # Only a successfully claimed, exact dashboard approval can
+            # authorize the action runner to issue its human confirmation.
+            approved_bot_retry = bot_task_control and receipt_retry and bool(approval_id)
         params["confirmed"] = True
         params["confirmation_id"] = str(
             params.get("confirmation_id", "") or "")
@@ -21419,11 +21429,10 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     if family == "board" and entry["action"] in ("widget_remove", "role_grant"):
         response = _board_admin_write(scope, entry["action"], params)
     else:
-        response = _qubit_family_gateway_call(scope, entry, params)
+        response = _qubit_family_gateway_call(scope, entry, params, approved_bot_retry=approved_bot_retry)
     if kind == "mutation" and (family in ("board", "canvas", "viking", "memory")
                                or bot_task_control or receipt_retry):
-        cid = str((b or {}).get("confirmation_id") or q.get("confirmation_id") or "").strip()
-        if cid:
+        if approval_id:
             from .dashboard_ops import finish_local_family_approval
 
             status, body = response
@@ -21431,7 +21440,7 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
             if bot_task_control or receipt_retry:
                 applied = _bot_task_control_applied(
                     "tasks-retry" if receipt_retry else entry["action"], body)
-            finish_local_family_approval(scope, cid, applied=200 <= status < 300 and applied)
+            finish_local_family_approval(scope, approval_id, applied=200 <= status < 300 and applied)
     return response
 
 
