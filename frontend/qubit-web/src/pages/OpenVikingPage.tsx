@@ -101,6 +101,7 @@ export default function OpenVikingPage() {
     Partial<Record<VikingContextGroup, VikingContextNode[]>>
   >({});
   const [treeLoading, setTreeLoading] = useState(true);
+  const [treeRevision, setTreeRevision] = useState(0);
   const [treeError, setTreeError] = useState("");
   const [treeMissing, setTreeMissing] = useState(false);
   const [selectedPath, setSelectedPath] = useState("");
@@ -109,9 +110,10 @@ export default function OpenVikingPage() {
   const [fileUri, setFileUri] = useState("");
   const [fileError, setFileError] = useState("");
   const [fileLoading, setFileLoading] = useState(false);
+  const [fileTruncated, setFileTruncated] = useState(false);
   const [related, setRelated] = useState<{ title: string; path?: string }[]>([]);
   const [relatedState, setRelatedState] = useState<
-    "idle" | "loading" | "error" | "unavailable"
+    "idle" | "loading" | "ready" | "error" | "unavailable"
   >("idle");
   const [relatedError, setRelatedError] = useState("");
   const fileRequest = useRef<AbortController | null>(null);
@@ -123,12 +125,18 @@ export default function OpenVikingPage() {
 
   useEffect(() => {
     let cancelled = false;
+    setTreeLoading(true);
+    setTree({});
+    setTreeError("");
+    setTreeMissing(false);
+    setConnection("loading");
     (async () => {
       try {
         const payload = await getVikingStatus();
         if (cancelled) return;
         const status = normalizeVikingStatus(payload);
         setConnection(status.connection === "connected" ? "connected" : "unknown");
+        setMissingRows((rows) => rows.filter((row) => row !== "status"));
       } catch (e) {
         if (cancelled) return;
         if (isBridgeRowMissing(e)) {
@@ -144,6 +152,7 @@ export default function OpenVikingPage() {
         const payload = await getVikingContextTree();
         if (cancelled) return;
         setTree(normalizeContextTree(payload));
+        setMissingRows((rows) => rows.filter((row) => row !== "context-tree"));
       } catch (e) {
         if (cancelled) return;
         if (isBridgeRowMissing(e)) {
@@ -159,7 +168,7 @@ export default function OpenVikingPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [treeRevision]);
 
   // Console-style connection badge next to the layout title.
   useEffect(() => {
@@ -186,25 +195,23 @@ export default function OpenVikingPage() {
     relatedRequest.current?.abort();
   }, []);
 
-  const openPath = useCallback(async (path: string) => {
+  const readFile = useCallback(async (path: string, mode: ViewerMode) => {
     fileRequest.current?.abort();
-    relatedRequest.current?.abort();
     const request = new AbortController();
     fileRequest.current = request;
-    setSelectedPath(path);
     setFileContent("");
     setFileUri("");
     setFileError("");
     setFileLoading(true);
-    setRelated([]);
-    setRelatedError("");
-    setRelatedState("idle");
+    setFileTruncated(false);
     try {
-      const payload = await getVikingFile(path, request.signal);
+      const payload = await getVikingFile(path, request.signal, mode);
       if (request.signal.aborted) return;
       const file = normalizeVikingFile(payload);
       setFileContent(file?.content ?? "");
       setFileUri(file?.vikingUri ?? toVikingUri(path));
+      setFileTruncated(file?.truncated ?? false);
+      setMissingRows((rows) => rows.filter((row) => row !== "file"));
       if (!file) setFileError("empty file response");
     } catch (e) {
       if (request.signal.aborted) return;
@@ -219,12 +226,28 @@ export default function OpenVikingPage() {
     }
   }, []);
 
+  const openPath = (path: string) => {
+    relatedRequest.current?.abort();
+    setSelectedPath(path);
+    setRelated([]);
+    setRelatedError("");
+    setRelatedState("idle");
+    void readFile(path, viewerMode);
+  };
+
+  const changeViewerMode = (mode: ViewerMode) => {
+    if (mode === viewerMode) return;
+    setViewerMode(mode);
+    if (selectedPath) void readFile(selectedPath, mode);
+  };
+
   const onFindRelated = useCallback(async () => {
     if (!selectedPath) return;
     relatedRequest.current?.abort();
     const request = new AbortController();
     relatedRequest.current = request;
     setRelatedState("loading");
+    setRelated([]);
     setRelatedError("");
     try {
       const payload = await findVikingRelated(selectedPath, request.signal);
@@ -232,7 +255,7 @@ export default function OpenVikingPage() {
       setRelated(
         normalizeSearchHits(payload).map((h) => ({ title: h.title || h.id, path: h.path })),
       );
-      setRelatedState("idle");
+      setRelatedState("ready");
     } catch (e) {
       if (request.signal.aborted) return;
       if (isBridgeRowMissing(e)) {
@@ -317,7 +340,13 @@ export default function OpenVikingPage() {
             ))}
           </SettingsSection>
 
-          <SettingsSection title="Context tree" ariaLabel="Context tree">
+          <SettingsSection
+            title="Context tree"
+            ariaLabel="Context tree"
+            actions={<Button variant="secondary" disabled={treeLoading} onClick={() => setTreeRevision((value) => value + 1)}>
+              Refresh context tree
+            </Button>}
+          >
             <div data-testid="viking-context-tree">
               {treeLoading && <SettingsEmpty>Loading context tree…</SettingsEmpty>}
               {!treeLoading && treeError && (
@@ -395,7 +424,7 @@ export default function OpenVikingPage() {
                   { value: "source", label: "Source" },
                 ]}
                 selected={viewerMode === "source" ? 1 : 0}
-                onChange={(detail) => setViewerMode(detail.value === "source" ? "source" : "preview")}
+                onChange={(detail) => changeViewerMode(detail.value === "source" ? "source" : "preview")}
               />
             }
           />
@@ -408,6 +437,9 @@ export default function OpenVikingPage() {
             {!fileLoading && fileError && (
               <div className="callout danger" role="alert">
                 {fileError}
+                <Button variant="secondary" onClick={() => void readFile(selectedPath, viewerMode)}>
+                  Retry file
+                </Button>
               </div>
             )}
             {!fileLoading && !fileError && !selectedPath && (
@@ -419,7 +451,10 @@ export default function OpenVikingPage() {
               <pre className="whitespace-pre-wrap font-courier text-sm">{fileContent}</pre>
             )}
             {!fileLoading && !fileError && selectedPath && viewerMode === "preview" && (
-              <article className="whitespace-pre-wrap text-sm">{fileContent}</article>
+              <>
+                {fileTruncated && <p className="settings-row__desc">Preview truncated. Open Source to read the complete file.</p>}
+                <article className="whitespace-pre-wrap text-sm">{fileContent}</article>
+              </>
             )}
           </div>
         </SettingsSection>
@@ -477,6 +512,9 @@ export default function OpenVikingPage() {
               <div className="callout danger" role="alert">
                 {relatedError || "Related lookup failed."}
               </div>
+            )}
+            {relatedState === "ready" && related.length === 0 && (
+              <SettingsEmpty>No related files found.</SettingsEmpty>
             )}
             {related.length > 0 && (
               <div data-testid="viking-related">

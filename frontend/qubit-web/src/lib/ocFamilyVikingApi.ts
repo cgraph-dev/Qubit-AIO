@@ -380,8 +380,10 @@ export async function getVikingContextTree(): Promise<unknown> {
 }
 
 /** One file for the Preview/Source viewer. */
-export async function getVikingFile(path: string, signal?: AbortSignal): Promise<unknown> {
-  return get("file_get", { path }, signal);
+export async function getVikingFile(
+  path: string, signal?: AbortSignal, mode: "preview" | "source" = "preview",
+): Promise<unknown> {
+  return get("file_get", { path, mode }, signal);
 }
 
 /** Retrieval find/search. */
