@@ -423,20 +423,49 @@ def _tasks_cancel(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
 def _tasks_retry(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
     from ... import chat_transport as CT
     from ... import task_ledger as TL
-    from ...actions import action_runner
+    from ...actions import action_runner, actions_store
+    from ...power import power_policy
 
     receipt_id = _sm_str(params, "receiptId", "receipt_id", "runId", "run_id")
     session = _sm_str(params, "session", "sessionKey", "session_key")
+    task_id = _sm_str(params, "taskId", "task_id", "id")
+    if not receipt_id and not session and task_id.startswith("opencode:"):
+        row = TL.show(cfg, task_id).get("task")
+        if row and row["source"] == "opencode":
+            receipt_id = row["native_id"]
     if receipt_id:
+        store = actions_store(cfg, recover_interrupted=False)
+        receipt = store.receipt(receipt_id)
+        if receipt is None:
+            raise GatewayError(_BAD, "unknown action receipt")
+        if receipt.state == "running":
+            return {"state": "UNAVAILABLE", "code": TASKS_RETRY_LOCAL_RECEIPT,
+                    "receipt_id": receipt_id, "detail": "The original action is still running."}
+        if ("args" in params and not isinstance(params["args"], dict)) or (
+                task_id.startswith("opencode:") and "args" not in params):
+            raise GatewayError(_BAD, "Supply the original action arguments as a JSON object.")
         args = params.get("args") if isinstance(params.get("args"), dict) else {}
-        out = action_runner(cfg).retry(
-            receipt_id, args=args, target=_sm_str(params, "target"),
-            scope=_sm_str(params, "scope"), source="gateway",
-            confirmed=_sm_bool(params, "confirm", "confirmed"))
+        if receipt.adapter == "opencode":
+            from ...opencode.runner import opencode_runner
+
+            runner = opencode_runner(cfg, store=store, power=power_policy(cfg))
+        else:
+            runner = action_runner(cfg, store=store, power=power_policy(cfg))
+        use_saved_scope = task_id == f"opencode:{receipt_id}" and receipt.adapter == "opencode"
+        # A gateway confirmation permits replay of this request. It does not
+        # supply the separate human confirmation for a restricted action.
+        out = runner.retry(
+            receipt_id, args=args,
+            target=receipt.target if use_saved_scope and "target" not in params else _sm_str(params, "target"),
+            scope=receipt.scope if use_saved_scope and "scope" not in params else _sm_str(params, "scope"),
+            account_scope=(receipt.account_scope if use_saved_scope and not (
+                "accountScope" in params or "account_scope" in params)
+                else _sm_str(params, "accountScope", "account_scope")),
+            source="automation")
         return {"state": str(out.get("state", "OK")),
                 "code": TASKS_RETRY_LOCAL_RECEIPT, "receipt_id": receipt_id,
                 "result": out,
-                "authority": "voicebridge.actions.ActionStore.retry"}
+                "authority": "voicebridge.actions.ActionRunner.retry"}
     if session:
         out = CT.retry_last(cfg, session)
         return {"state": "OK" if out.get("ok")
@@ -444,7 +473,6 @@ def _tasks_retry(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
                 "code": TASKS_RETRY_LOCAL_RECEIPT, "session": session,
                 "result": out,
                 "authority": "voicebridge.chat_transport.retry_last"}
-    task_id = _sm_str(params, "taskId", "task_id", "id")
     if not task_id:
         raise GatewayError(
             _BAD, "tasks.retry requires taskId, receiptId, or session")

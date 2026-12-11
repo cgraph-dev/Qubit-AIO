@@ -209,6 +209,7 @@ export default function QubitBotPage() {
   const [tasks, setTasks] = useState<ReturnType<typeof normalizeBotTasks>>([]);
   const [taskFilter, setTaskFilter] = useState("");
   const [taskLookup, setTaskLookup] = useState("");
+  const [retryArgs, setRetryArgs] = useState("");
   const [taskDetail, setTaskDetail] = useState<BotTaskDetail | null>(null);
   const [taskMissing, setTaskMissing] = useState(false);
   const [taskLoading, setTaskLoading] = useState(false);
@@ -542,6 +543,19 @@ export default function QubitBotPage() {
     async (kind: "pause" | "resume" | "cancel" | "retry") => {
       const id = (taskDetail?.id ?? taskLookup.trim()).trim();
       if (busy || taskLoading || !id) return;
+      let args: Record<string, unknown> | undefined;
+      if (kind === "retry" && id.startsWith("opencode:")) {
+        try {
+          const value: unknown = JSON.parse(retryArgs);
+          if (!value || typeof value !== "object" || Array.isArray(value)) {
+            throw new Error("Expected an object");
+          }
+          args = value as Record<string, unknown>;
+        } catch {
+          setTaskControlResult({ message: "Enter the original arguments as a JSON object.", error: true });
+          return;
+        }
+      }
       setBusy(true);
       setTaskControlResult(null);
       const title = kind === "pause" ? "Pause" : kind === "resume" ? "Resume" : kind === "cancel" ? "Cancel" : "Retry";
@@ -559,9 +573,10 @@ export default function QubitBotPage() {
               ? resumeBotTask(id, confirm)
               : kind === "cancel"
                 ? cancelBotTask({ taskId: id }, confirm)
-                : retryBotTask({ taskId: id }, confirm);
+                : retryBotTask({ taskId: id, args }, confirm);
         const outcome = await call as {
           state?: string; paused?: boolean; session?: string; resumed_from?: string; detail?: string;
+          result?: { receipt_id?: string };
         } | null;
         const issue = kind === "cancel" || kind === "retry"
           ? taskControlIssue(outcome, kind)
@@ -574,7 +589,9 @@ export default function QubitBotPage() {
         }
         const message = kind === "pause" ? "Pause requested."
           : kind === "resume" ? `Worker resumed as ${outcome?.session}.`
-          : kind === "cancel" ? "Cancellation requested." : "Task retried.";
+          : kind === "cancel" ? "Cancellation requested."
+          : outcome?.result?.receipt_id ? `Task retried. Receipt ${outcome.result.receipt_id}.` : "Task retried.";
+        if (kind === "retry") setRetryArgs("");
         setTaskControlResult({ message });
         await loadAll();
         if (taskDetail) await lookUpTask(id);
@@ -586,7 +603,7 @@ export default function QubitBotPage() {
         setBusy(false);
       }
     },
-    [askBrokerConfirm, busy, loadAll, lookUpTask, taskDetail, taskLoading, taskLookup],
+    [askBrokerConfirm, busy, loadAll, lookUpTask, retryArgs, taskDetail, taskLoading, taskLookup],
   );
 
   const runIdea = useCallback(
@@ -695,6 +712,7 @@ export default function QubitBotPage() {
   const viewAlertTask = useCallback(
     (taskId: string) => {
       setTaskControlResult(null);
+      setRetryArgs("");
       void lookUpTask(taskId);
     },
     [lookUpTask],
@@ -1175,6 +1193,7 @@ export default function QubitBotPage() {
                       disabled={busy}
                       onClick={() => {
                         setTaskControlResult(null);
+                        setRetryArgs("");
                         void lookUpTask(t.id);
                       }}
                     >
@@ -1198,6 +1217,7 @@ export default function QubitBotPage() {
                   onChange={(value) => {
                     setTaskLookup(value);
                     setTaskControlResult(null);
+                    setRetryArgs("");
                     resetTaskDetail();
                   }}
                   placeholder="task, receipt, or session id"
@@ -1275,6 +1295,11 @@ export default function QubitBotPage() {
                   </div>
                 ) : null}
               </dl>
+            ) : null}
+            {(taskDetail?.id ?? taskLookup.trim()).startsWith("opencode:") ? (
+              <Textarea id="bot-task-retry-args" label="Original retry arguments (JSON)"
+                value={retryArgs} disabled={busy} onChange={setRetryArgs}
+                placeholder="{}" />
             ) : null}
             {taskControlResult ? (
               <p role={taskControlResult.error ? "alert" : "status"} className={taskControlResult.error ? "text-sm text-destructive" : "text-sm"}>

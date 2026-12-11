@@ -841,12 +841,12 @@ export async function cancelBotTask(
 
 /** Retry a delegated task with its exact args (confirm-gated). */
 export async function retryBotTask(
-  target: { taskId?: string; receiptId?: string; session?: string },
+  target: { taskId?: string; receiptId?: string; session?: string; args?: Record<string, unknown> },
   confirm?: ConfirmPrompt,
 ): Promise<unknown> {
   return mutate(
     "tasks-retry",
-    { taskId: target.taskId ?? undefined, receiptId: target.receiptId ?? undefined, session: target.session ?? undefined },
+    { taskId: target.taskId, receiptId: target.receiptId, session: target.session, args: target.args },
     confirm,
   );
 }

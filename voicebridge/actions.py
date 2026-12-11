@@ -2025,9 +2025,10 @@ def voice_action_request(text: str) -> Optional[Dict[str, Any]]:
 
 def action_runner(cfg, *, executors: Optional[Dict[str, Callable]] = None,
                   enabled: bool = False,
-                  power: Optional[Any] = None) -> ActionRunner:
+                  power: Optional[Any] = None,
+                  store: Optional[ActionStore] = None) -> ActionRunner:
     """Open (or create) the action runner bound to the configured stores."""
     enabled = bool(enabled) or bool(
         cfg.get("actions", "enabled", default=False))
-    return ActionRunner(cfg, executors=executors, enabled=enabled,
+    return ActionRunner(cfg, store=store, executors=executors, enabled=enabled,
                         power=power)
