@@ -1,4 +1,32 @@
 {
+  "dashboard_bot_cross_process_receipt_cancellation_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "d6a9511b15c5ba44e4c0f2415ca03f6d48c495c1",
+    "scope": "Production frontend from the preceding pass and the current loopback dashboard, with an independent Python process and a broker-spawned OpenCode fixture child.",
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "external_worker_cancelled": "pass",
+        "ledger_and_panel_readback": "pass",
+        "concurrent_receipt_preserved": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "external_worker_cancelled": "pass",
+        "ledger_and_panel_readback": "pass",
+        "concurrent_receipt_preserved": "pass"
+      }
+    ],
+    "independent_readback": "Only the selected receipt received the approved request. The owning process cancelled its isolated child and persisted the terminal state. An unrelated receipt written during the run survived. Opening a store did not interrupt a leased run, and recovery cleared abandoned lease files in a focused test.",
+    "checks": [
+      "156 Python action, compatibility, and operations tests",
+      "2 focused cancellation regressions on the final source",
+      "Chromium at 1440 and 390 CSS pixels",
+      "regenerated gap ledger"
+    ],
+    "limits": "Dashboard and worker must share the same local action store and use the updated code. The run used an injected fixture and no external OpenCode binary. CI and live deployment remain deferred."
+  },
   "dashboard_bot_exact_receipt_retry_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
