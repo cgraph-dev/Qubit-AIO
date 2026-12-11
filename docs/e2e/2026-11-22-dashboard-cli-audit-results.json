@@ -1,4 +1,47 @@
 {
+  "dashboard_analytics_settings_retry_and_keyboard_sort_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "5a8e2465d648f00d42c843495ee732db94946fa1",
+    "scope": "Production frontend, dashboard settings and Analytics handlers, and canonical SQLite on a disposable loopback dashboard.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "config_failure_misreported_as_disabled": true,
+        "sort_headers_have_no_keyboard_buttons": true
+      },
+      {
+        "width_css_px": 390,
+        "config_failure_misreported_as_disabled": true,
+        "sort_headers_have_no_keyboard_buttons": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "config_failure_gates_reads_and_recovers": "pass",
+        "keyboard_period_sort_and_sqlite_readback": "pass",
+        "usage_refresh_failure_and_retry": "pass",
+        "disabled_setting_and_config_link": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "config_failure_gates_reads_and_recovers": "pass",
+        "keyboard_period_sort_and_sqlite_readback": "pass",
+        "usage_refresh_failure_and_retry": "pass",
+        "disabled_setting_and_config_link": "pass"
+      }
+    ],
+    "read_back": "Independent SQLite queries matched API input, output and session counts for 7, 30 and 90 days. The browser displayed the expected totals and keyboard sorting ranked models by input plus output.",
+    "verification": {
+      "frontend_focused_passed": 3,
+      "backend_focused_passed": 33,
+      "typescript": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "limits": "Read failures used generated HTTP 503 responses. Live deployment and CI were not exercised in this pass."
+  },
   "dashboard_docs_reference_timeout_retention_and_disclosure_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
