@@ -1,4 +1,43 @@
 {
+  "dashboard_memory_backend_selection_approval_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "a30d2207e9da0f101ba2503ddb720d8d77911e2d",
+    "scope": "Production frontend against an isolated loopback dashboard with a real config store and approval journal.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "wrote_without_confirmation": true
+      },
+      {
+        "width_css_px": 390,
+        "wrote_without_confirmation": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "decline_denies_exact_approval_without_write": "pass",
+        "exact_replay_and_config_readback": "pass",
+        "refresh_probe_failure_retry_reload": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "decline_denies_exact_approval_without_write": "pass",
+        "exact_replay_and_config_readback": "pass",
+        "refresh_probe_failure_retry_reload": "pass"
+      }
+    ],
+    "read_back": "Declining denied the exact journal ID and created no provider config. Approval replayed the same ID, completed the journal entry, and persisted the provider in the local config. Reload preserved the selection.",
+    "verification": {
+      "frontend_focused_passed": 8,
+      "backend_focused_passed": 62,
+      "typescript": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "limits": "Read recovery used controlled HTTP 503 responses. Live deployment and CI were not exercised in this pass."
+  },
   "dashboard_viking_studio_frame_and_recheck_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
