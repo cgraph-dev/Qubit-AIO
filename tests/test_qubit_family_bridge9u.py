@@ -818,6 +818,76 @@ def test_bot_cancels_the_broker_owning_a_live_receipt(tmp_path, monkeypatch):
     assert A.actions_store(cfg).receipt("orphan").state == A.ST_INTERRUPTED
 
 
+def test_bot_cancels_receipt_owned_by_another_process(tmp_path, monkeypatch):
+    import json
+    import subprocess
+    import time
+    from dataclasses import replace
+
+    from voicebridge import actions as A, qubit_compat as HC, task_ledger as TL
+    from voicebridge.permissions import permissions_store
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    permissions_store(cfg).grant("act.opencode.run", requested_by="user",
+                                 confirmed=True, scopes=("code",))
+    ready = tmp_path / "entered"
+    worker = '''
+import json
+import sys
+import time
+from pathlib import Path
+from voicebridge.config import Config
+from voicebridge.opencode.runner import opencode_runner
+
+config, root, ready = sys.argv[1:]
+def fixture(_envelope):
+    Path(ready).touch()
+    time.sleep(20)
+    return json.dumps({"state": "OK"})
+action = "act.opencode.run"
+runner = opencode_runner(Config.load(config), executors={action: fixture})
+result = runner.execute(action, args={"project": root, "task": "fixture", "disposable": True},
+                        target=root, scope="code", confirmed=True)
+print(json.dumps(result), flush=True)
+'''
+    with subprocess.Popen(
+            [sys.executable, "-c", worker, str(tmp_path / "voice.yaml"), str(tmp_path), str(ready)],
+            cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as proc:
+        try:
+            deadline = time.monotonic() + 10
+            while not ready.exists() and proc.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.02)
+            assert ready.exists(), proc.communicate(timeout=2)
+            store = A.actions_store(cfg)
+            receipt = store.receipts(1)[0]
+            assert receipt.state == "running"
+            store.save_receipt(replace(receipt, receipt_id="unrelated", state="OK"))
+            body = {"taskId": f"opencode:{receipt.receipt_id}"}
+            route = "/api/qubit/bot/tasks-cancel"
+            status, approval = HC.dispatch(cfg, "POST", route, {}, body)
+            assert status == 409, approval
+            status, result = HC.dispatch(cfg, "POST", route, {}, {
+                **body, "confirmation_id": approval["confirmation_id"]})
+            assert status == 200 and result["cancelled"] is True, result
+            stdout, stderr = proc.communicate(timeout=8)
+            assert proc.returncode == 0, stderr
+            assert json.loads(stdout.splitlines()[-1])["state"] == "cancelled"
+            assert TL.show(cfg, body["taskId"])["task"]["state"] == "cancelled"
+            assert store.receipt("unrelated").state == "OK"
+            assert not list(store.path.with_name(f".{store.path.name}.runs").iterdir())
+
+            # A departed worker can leave the sidecars, but holds no lease.
+            store.save_receipt(replace(receipt, receipt_id="crashed"))
+            lease, request = store._run_paths("crashed")
+            lease.touch()
+            request.touch()
+            assert A.actions_store(cfg).receipt("crashed").state == A.ST_INTERRUPTED
+            assert not lease.exists() and not request.exists()
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+
+
 def test_bot_retries_receipt_only_with_its_original_arguments(tmp_path, monkeypatch):
     import json
 
