@@ -806,9 +806,10 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   // address bar is a faithful deep link: bare /qubit-chat gains
   // ?resume=<session> on load via replace (no history spam). Guarded on
   // !resumeParam so it never loops; the session memo recomputes to the
-  // identical string, so the transcript-load effect below does not re-fire.
+  // identical string, so the transcript-load effect below does not re-fire. The persistent chat
+  // host must leave other pages' URLs alone.
   useEffect(() => {
-    if (!resumeParam && session) {
+    if (isActive && !resumeParam && session) {
       setSearchParams(
         (prev) => {
           const next = new URLSearchParams(prev);
@@ -818,7 +819,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
         { replace: true },
       );
     }
-  }, [resumeParam, session, setSearchParams]);
+  }, [isActive, resumeParam, session, setSearchParams]);
 
   // Load the selected session's persisted transcript from the Qubit chat
   // store (`GET /api/qubit/chat/sessions/<id>/messages`). The server store is
