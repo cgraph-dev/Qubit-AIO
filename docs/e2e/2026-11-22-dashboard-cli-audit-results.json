@@ -1,4 +1,47 @@
 {
+  "dashboard_viking_studio_frame_and_recheck_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "f46c6190f88ddbc3c58cd45f9fa91789deee48c9",
+    "scope": "Production frontend and the actual dashboard health and wiring handlers. The Studio upstream was a separate loopback HTTP fixture with a form and route read-back.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "healthy_recheck_unmounted_frame": true
+      },
+      {
+        "width_css_px": 390,
+        "healthy_recheck_unmounted_frame": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "healthy_recheck_preserves_form_and_retries_wiring": "pass",
+        "external_tab_and_explicit_reload": "pass",
+        "failed_health_and_real_recovery": "pass",
+        "timeout_and_recovery": "pass",
+        "all_17_studio_jump_targets": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "healthy_recheck_preserves_form_and_retries_wiring": "pass",
+        "external_tab_and_explicit_reload": "pass",
+        "failed_health_and_real_recovery": "pass",
+        "timeout_and_recovery": "pass",
+        "all_17_studio_jump_targets": "pass"
+      }
+    ],
+    "read_back": "The Qubit shell CSP used the resolved upstream origin. The frame and popup displayed the requested route, and the fixture request log independently recorded explicit frame reload. The wired provider came from the disposable Qubit configuration.",
+    "verification": {
+      "frontend_focused_passed": 12,
+      "backend_focused_passed": 28,
+      "typescript": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "limits": "The loopback fixture exercised dashboard controls and state. Full upstream Studio workflows, the live deployment and CI were not exercised in this pass."
+  },
   "dashboard_viking_resources_navigation_and_engine_recovery_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
