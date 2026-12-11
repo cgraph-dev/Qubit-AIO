@@ -152,9 +152,10 @@ def _disable_unselected_skills(profile_dir: Path, keep: List[str]) -> int:
     newly disabled. Profiles manage activation via a *disabled* list (everything installed is
     active by default); the builder's skill step has "replace" semantics. Hub skills are
     installed separately via subprocess and are active on install."""
+    from agent.skill_utils import ESSENTIAL_SKILLS
     from qubit_cli.config import load_config
     from qubit_cli.skills_config import get_disabled_skills, save_disabled_skills
-    keep_set = {s.strip() for s in keep if s and s.strip()}
+    keep_set = {s.strip() for s in keep if s and s.strip()} | ESSENTIAL_SKILLS
     with _qubit_home_scope(profile_dir), _CONFIG_MUTATION_LOCK:  # RMW span
         skills_root = profile_dir / "skills"
         installed = ([md.parent.name for md in skills_root.rglob("SKILL.md")]

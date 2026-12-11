@@ -4,13 +4,14 @@ import { H2 } from "@nous-research/ui/ui/components/typography/h2";
 import { Card, CardContent } from "@nous-research/ui/ui/components/card";
 import { Badge } from "@nous-research/ui/ui/components/badge";
 import { Label } from "@nous-research/ui/ui/components/label";
-import { api } from "@/lib/api";
+import { api, ConfirmRequiredError } from "@/lib/api";
 import type {
   McpHttpAuth,
   McpServerCreate,
   SkillInfo,
   SkillHubResult,
 } from "@/lib/api";
+import { refusalOrError } from "@/lib/policy-refusal";
 import {
   buildMcpServerCreate,
   emptyMcpServerDraft,
@@ -71,6 +72,7 @@ export default function ProfileBuilderPage() {
   const [modelChoice, setModelChoice] = useState(""); // `${provider}\u0000${model}`
   const [modelFilter, setModelFilter] = useState("");
   const modelLoading = useRef(false);
+  const [modelError, setModelError] = useState("");
 
   // ── Step 3: skills ────────────────────────────────────────────────
   const [skills, setSkills] = useState<SkillInfo[] | null>(null);
@@ -79,6 +81,7 @@ export default function ProfileBuilderPage() {
   const [keptSkills, setKeptSkills] = useState<Set<string>>(new Set());
   const [skillFilter, setSkillFilter] = useState("");
   const skillsLoading = useRef(false);
+  const [skillsError, setSkillsError] = useState("");
   // Hub search
   const [hubQuery, setHubQuery] = useState("");
   const [hubResults, setHubResults] = useState<SkillHubResult[]>([]);
@@ -91,6 +94,7 @@ export default function ProfileBuilderPage() {
 
   // ── Submit ────────────────────────────────────────────────────────
   const [creating, setCreating] = useState(false);
+  const [createFeedback, setCreateFeedback] = useState<{ message: string; error: boolean }>();
 
   const nameValid = PROFILE_NAME_RE.test(name.trim());
 
@@ -98,6 +102,7 @@ export default function ProfileBuilderPage() {
   const loadModels = useCallback(() => {
     if (modelChoices !== null || modelLoading.current) return;
     modelLoading.current = true;
+    setModelError("");
     api
       .getModelOptions()
       .then((res) => {
@@ -113,7 +118,7 @@ export default function ProfileBuilderPage() {
         }
         setModelChoices(flat);
       })
-      .catch(() => setModelChoices([]))
+      .catch((error: unknown) => setModelError(refusalOrError(error, "Could not load models.")))
       .finally(() => {
         modelLoading.current = false;
       });
@@ -122,6 +127,7 @@ export default function ProfileBuilderPage() {
   const loadSkills = useCallback(() => {
     if (skills !== null || skillsLoading.current) return;
     skillsLoading.current = true;
+    setSkillsError("");
     api
       .getSkills()
       .then((res) => {
@@ -129,7 +135,7 @@ export default function ProfileBuilderPage() {
         // Default keep = all currently-enabled skills (matches the seeded set).
         setKeptSkills(new Set(res.filter((s) => s.enabled).map((s) => s.name)));
       })
-      .catch(() => setSkills([]))
+      .catch((error: unknown) => setSkillsError(refusalOrError(error, "Could not load skills.")))
       .finally(() => {
         skillsLoading.current = false;
       });
@@ -247,6 +253,7 @@ export default function ProfileBuilderPage() {
       return;
     }
     setCreating(true);
+    setCreateFeedback(undefined);
     try {
       const res = await api.createProfile({
         name: n,
@@ -269,7 +276,13 @@ export default function ProfileBuilderPage() {
       );
       navigate("/profiles");
     } catch (e) {
-      showToast(`Create failed: ${e}`, "error");
+      if (e instanceof ConfirmRequiredError) {
+        setCreateFeedback({ message: "Profile creation cancelled.", error: false });
+      } else {
+        const message = refusalOrError(e, "Could not create the profile.");
+        setCreateFeedback({ message, error: true });
+        emitFx("error");
+      }
     } finally {
       setCreating(false);
     }
@@ -288,13 +301,14 @@ export default function ProfileBuilderPage() {
       </div>
 
       {/* Stepper */}
-      <div className="flex items-center gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         {STEPS.map((s, i) => (
           <Button
             key={s.id}
             variant={s.id === step ? "primary" : "secondary"}
             // Identity must be valid before jumping ahead.
             disabled={i > 0 && !nameValid}
+            aria-current={s.id === step ? "step" : undefined}
             onClick={() => setStep(s.id)}
           >
             {i + 1}. {s.label}
@@ -350,7 +364,12 @@ export default function ProfileBuilderPage() {
                 onChange={setModelFilter}
                 className="qsk-field"
               />
-              {modelChoices === null ? (
+              {modelError ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p role="alert" className="text-sm text-destructive">{modelError}</p>
+                  <Button variant="secondary" onClick={loadModels}>Retry models</Button>
+                </div>
+              ) : modelChoices === null ? (
                 <SakugaLoading label="Loading models…" showLabel={false} />
               ) : (
                 <div className="max-h-72 space-y-1 overflow-y-auto">
@@ -385,15 +404,24 @@ export default function ProfileBuilderPage() {
                 <Checkbox
                   aria-label="Start from the full default skill bundle"
                   checked={keepAll}
+                  disabled={skills === null}
                   onChange={(v) => setKeepAll(Boolean(v))}
                 />
                 Start from the full default skill bundle (recommended)
               </label>
+              {skillsError ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p role="alert" className="text-sm text-destructive">{skillsError}</p>
+                  <Button variant="secondary" onClick={loadSkills}>Retry skills</Button>
+                </div>
+              ) : skills === null && (
+                <SakugaLoading label="Loading skills…" />
+              )}
               {!keepAll && (
                 <div className="space-y-2">
                   <p className="text-xs text-muted-foreground">
                     Choose which built-in / optional skills to keep active.
-                    Unchecked skills are disabled in the new profile.
+                    Unchecked optional skills are disabled in the new profile. Required skills stay enabled.
                   </p>
                   <Input
                     label="Filter skills"
@@ -402,8 +430,8 @@ export default function ProfileBuilderPage() {
                     onChange={setSkillFilter}
                     className="qsk-field"
                   />
-                  {skills === null ? (
-                    <SakugaLoading label="Loading skills…" showLabel={false} />
+                  {filteredSkills.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No skills match this filter.</p>
                   ) : (
                     <div className="max-h-56 space-y-1 overflow-y-auto">
                       {filteredSkills.map((s) => (
@@ -710,6 +738,9 @@ export default function ProfileBuilderPage() {
           )}
           {step === "review" && (
             <div className="space-y-3 text-sm">
+              {createFeedback && (
+                <p role={createFeedback.error ? "alert" : "status"}>{createFeedback.message}</p>
+              )}
               <ReviewRow label="Name" value={name.trim() || "—"} />
               <ReviewRow
                 label="Description"
