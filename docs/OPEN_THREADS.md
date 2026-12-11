@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Qubit Bot cross-process receipt cancellation (2026-12-11).** Browser and receipt evidence cover a separate Qubit process sharing the same local action store. Both processes need the updated code. Retries that require separate human confirmation still need coverage. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Qubit Bot exact receipt retry (2026-12-11).** Browser and receipt evidence cover a repeat of the exact arguments and scope for a read-only OpenCode plan. Actions requiring separate human confirmation and cross-process cancellation still need coverage. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Qubit Bot live receipt cancellation (2026-12-11).** Independent fixture evidence now covers an active broker in the dashboard process and leaves receipts without an active worker for normal restart recovery. Cross-process cancellation and receipt retry with the original arguments and exact scope remain open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
