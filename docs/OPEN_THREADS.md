@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**System portal status (2026-12-11).** Browser and independent HTTP evidence close the profile scoping error surfaced by the Guide audit. Fixture checks cover retry, route target, feature isolation and the current profile. Live account and subscription actions remain separately scoped. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Guide links (2026-12-11).** Browser and real Config HTTP evidence cover all 18 destinations, profile preservation, keyboard, Back and reload. The System visit surfaced a portal feature lookup that needs profile scoping. The Guide links themselves are covered. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Kitchen HTTPS and JavaScript analysis (2026-12-11).** Browser, Git transport logs and direct REA reads cover the successful clone, unavailable repository, content inventory, JavaScript analysis and temporary directory cleanup. SSH and external services were outside this pass. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
