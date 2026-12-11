@@ -1,4 +1,52 @@
 {
+  "dashboard_users_admin_prefs_credentials_and_models_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "537e69a25a31b8fdcc3715508598199d71cad2ad",
+    "scope": "Production builds on an isolated loopback dashboard with disposable preferences, credential pool and session-model registry. Chromium at 390 and 1440 CSS pixels.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "invalid_theme_http": 200,
+        "partial_font_write": true,
+        "bad_link_false_success": true
+      },
+      {
+        "width_css_px": 390,
+        "invalid_theme_http": 200,
+        "partial_font_write": true,
+        "bad_link_false_success": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "atomic_prefs_and_reload": "pass",
+        "refresh_pending": "pass",
+        "credential_link_unlink_redacted": "pass",
+        "missing_inputs": "pass",
+        "session_model_readback": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "atomic_prefs_and_reload": "pass",
+        "refresh_pending": "pass",
+        "credential_link_unlink_redacted": "pass",
+        "missing_inputs": "pass",
+        "session_model_readback": "pass"
+      }
+    ],
+    "preferences": "An invalid theme returned HTTP 400 and left both saved preferences intact. A valid save matched the independent HTTP read and preferences file and survived reload. The keys query returned only the requested field. A held refresh disabled Save until the result arrived.",
+    "credential_and_model_read_back": "An unresolved reference and out-of-range unlink reported errors. A local fixture credential was linked, listed by redacted label and removed, matching independent credential inventory after each write. Invalid index text disabled Unlink. A missing model profile left the target session untouched. Selecting a valid model account persisted exactly that session override. The fixture used no OAuth or live inference.",
+    "checks": {
+      "frontend_passed": 6,
+      "backend_passed": 71,
+      "typecheck": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "row_status": "open"
+  },
   "dashboard_mcp_calls_resources_and_failures_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
