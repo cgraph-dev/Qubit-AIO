@@ -1,4 +1,35 @@
 {
+  "dashboard_harness_router_custom_creation_and_runtime_selection_2026_12_12": {
+    "date": "2026-12-12",
+    "checklist_row": 13,
+    "fix_commit": "99ae06aad2ca40bfc2f97ea510e238143ea4a05a",
+    "scope": "Production frontend and isolated loopback dashboard with a real custom harness registry, session store, and approval journal. Worker turns used deterministic replies.",
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "decline_preserves_form_without_write": "pass",
+        "saved_runtime_and_duplicate_readback": "pass",
+        "worker_session_persists_after_reload": "pass",
+        "coding_never_falls_back_to_worker": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "decline_preserves_form_without_write": "pass",
+        "saved_runtime_and_duplicate_readback": "pass",
+        "worker_session_persists_after_reload": "pass",
+        "coding_never_falls_back_to_worker": "pass"
+      }
+    ],
+    "independent_readback": "The approval journal recorded a decline without a registry write, complete after creation, and aborted after duplicate creation. The saved custom harness retained adapter:worker after reload. The worker transcript was read from the canonical store. A coding adapter selection returned a project requirement without opening a session or running the worker. A focused test verified unreadable registry content was preserved.",
+    "checks": [
+      "80 Python compatibility and dashboard operations tests",
+      "7 frontend Harness Router tests",
+      "TypeScript",
+      "production build",
+      "regenerated gap ledger"
+    ],
+    "limits": "The pass verified the worker route with a fixture. The coding adapter still requires a project-scoped OpenCode entry point. Live model inference, CI and deployment were outside the pass."
+  },
   "dashboard_harness_router_session_and_task_approvals_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
