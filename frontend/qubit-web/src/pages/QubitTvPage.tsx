@@ -14,7 +14,7 @@
  * browser window. YouTube is the only playback path that actually embeds.
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ExternalLink,
   Play,
@@ -26,6 +26,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button, Input, emitFx } from "@/sakuga/ui";
 import {
+  TV_FAVORITES_KEY,
   TV_SERVICES,
   parseYouTubeId,
   readTvFavorites,
@@ -58,20 +59,28 @@ export default function QubitTvPage() {
     emitFx("pop");
   }, []);
 
-  const toggleFavorite = useCallback((id: string) => {
-    setFavorites((previous) => {
-      const next = previous.includes(id)
-        ? previous.filter((favorite) => favorite !== id)
-        : [...previous, id];
-      writeTvFavorites(next);
-      return next;
-    });
+  useEffect(() => {
+    function syncFavorites(event: StorageEvent) {
+      if (event.storageArea === window.localStorage && (event.key === TV_FAVORITES_KEY || event.key === null)) {
+        setFavorites(readTvFavorites());
+      }
+    }
+
+    window.addEventListener("storage", syncFavorites);
+    return () => window.removeEventListener("storage", syncFavorites);
   }, []);
+
+  function toggleFavorite(id: string) {
+    const next = favorites.includes(id)
+      ? favorites.filter((favorite) => favorite !== id)
+      : [...favorites, id];
+    setFavorites(next);
+    writeTvFavorites(next);
+  }
 
   const loadVideo = useCallback(() => {
     const id = parseYouTubeId(videoInput);
     if (!id) {
-      setVideoId(null);
       setVideoError(
         "Enter a valid YouTube URL or 11-character video ID.",
       );
@@ -151,20 +160,30 @@ export default function QubitTvPage() {
                 allowFullScreen
               />
             </div>
-            <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <span>
                 Video <span className="font-mono text-foreground">{videoId}</span>
               </span>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setVideoId(null);
-                  setVideoInput("");
-                  setVideoError(null);
-                }}
-              >
-                Clear
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={`https://www.youtube.com/watch?v=${videoId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn--ghost btn--sm"
+                >
+                  Watch on YouTube
+                </a>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setVideoId(null);
+                    setVideoInput("");
+                    setVideoError(null);
+                  }}
+                >
+                  Clear
+                </Button>
+              </div>
             </div>
           </div>
         ) : null}

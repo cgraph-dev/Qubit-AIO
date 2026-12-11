@@ -155,6 +155,21 @@ describe("QubitTvPage", () => {
     );
   });
 
+  it("keeps the existing embed when another input is invalid", async () => {
+    await render();
+    const input = container.querySelector('sakuga-input[aria-label="YouTube URL or video ID"]');
+    const form = container.querySelector('[data-testid="qubit-tv-youtube"] form');
+    await act(async () => typeIntoSakuga(input, "dQw4w9WgXcQ"));
+    await act(async () => form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    const iframe = container.querySelector('[data-testid="qubit-tv-embed"] iframe');
+    expect(iframe).not.toBeNull();
+
+    await act(async () => typeIntoSakuga(input, "bad input"));
+    await act(async () => form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="qubit-tv-embed"] iframe')).toBe(iframe);
+  });
+
   it("rejects an invalid YouTube value", async () => {
     await render();
     const youtube = container.querySelector<HTMLElement>(
