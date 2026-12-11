@@ -42,3 +42,29 @@ def test_invalid_folder_cleans_up_staged_files(tmp_path, monkeypatch, files):
     assert status == 400
     assert result["code"] == "KITCHEN_BAD_FOLDER"
     assert not list(staging.iterdir())
+
+
+def test_javascript_analysis_uses_extensions_outside_the_displayed_inventory(tmp_path, monkeypatch):
+    staging = tmp_path / "staging"
+    monkeypatch.setattr(kitchen, "CLONE_ROOT", staging)
+    monkeypatch.setattr(kitchen, "_capabilities", lambda: {"ok": True})
+    analyzed = []
+
+    def analyze(root):
+        analyzed.append((root / "index.js").read_bytes())
+        return {"ok": True}
+
+    monkeypatch.setattr(kitchen, "_rea_analyze_js", analyze)
+    javascript = b"export const greeting = 'hello';"
+    files = [_entry("index.js", javascript)]
+    for index in range(16):
+        files.extend([_entry(f"a.fixture{index}"), _entry(f"b.fixture{index}")])
+
+    status, result = kitchen.handle(b={"mode": "folder", "source": "fixture", "files": files})
+
+    assert status == 200 and result["stage2_map_capabilities"]["rea_javascript"]["ok"]
+    assert analyzed == [javascript]
+    extensions = result["stage1_decompose"]["inventory"]["by_extension"]
+    assert len(extensions) == 15
+    assert all(row["ext"] != ".js" for row in extensions)
+    assert not list(staging.iterdir())

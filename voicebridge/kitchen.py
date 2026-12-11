@@ -54,6 +54,7 @@ _SKIP_DIRS = {
     ".next", "target", ".mypy_cache", ".pytest_cache", ".ruff_cache",
 }
 
+_JS_EXTENSIONS = {".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"}
 
 def _fail(detail: str, code: str = "KITCHEN_ERROR", status: int = 400):
     return status, {"ok": False, "code": code, "detail": detail}
@@ -92,7 +93,7 @@ def _clone_repo(url: str) -> tuple[Optional[Path], Optional[str]]:
     return dest, None
 
 
-def _inventory(root: Path, cap: int = 4000) -> Dict[str, Any]:
+def _inventory(root: Path, cap: int = 4000) -> tuple[Dict[str, Any], bool]:
     """Cheap, deterministic file inventory + language mix (stage 1 'decompose')."""
     by_ext: Dict[str, int] = {}
     files: List[str] = []
@@ -116,7 +117,7 @@ def _inventory(root: Path, cap: int = 4000) -> Dict[str, Any]:
         "total_bytes": total_bytes,
         "by_extension": [{"ext": e, "count": c} for e, c in top],
         "sample_files": files[:60],
-    }
+    }, not _JS_EXTENSIONS.isdisjoint(by_ext)
 
 
 def _entry_points(root: Path) -> List[Dict[str, str]]:
@@ -275,15 +276,11 @@ def handle(
                 return _fail("Invalid or duplicate folder entry.", code="KITCHEN_BAD_FOLDER")
             except ValueError as exc:
                 return _fail(str(exc), code="KITCHEN_BAD_FOLDER")
-        inv = _inventory(root)
+        inv, js_like = _inventory(root)
         entries = _entry_points(root)
         rea_caps = _capabilities()
 
-        # Only run the JS analyser when the tree actually looks like JS/Electron.
-        js_like = any(
-            e["ext"] in (".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx")
-            for e in inv["by_extension"]
-        )
+        # The displayed extension list is capped; detection uses every file counted.
         rea_js = (
             _rea_analyze_js(root) if js_like
             else {"ok": False, "skipped": "no JavaScript/TypeScript sources in tree"}
