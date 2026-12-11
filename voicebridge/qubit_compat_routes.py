@@ -15,7 +15,7 @@ Route = Tuple[str, str, str]
 ROUTES: List[Dict[str, Any]] = []
 
 BOT_TASK_CONTROLS = frozenset(("tasks-pause", "tasks-resume", "tasks-cancel", "tasks-retry"))
-HARNESS_WORKSPACE_MUTATIONS = frozenset(("task_submit", "task_cancel", "session_create", "session_resume"))
+HARNESS_WORKSPACE_MUTATIONS = frozenset(("task_submit", "task_cancel", "session_create", "session_resume", "create"))
 
 def _r(method: str, pattern: str, handler: str, disp: str = "implemented",
        gate: Optional[Dict[str, str]] = None) -> None:

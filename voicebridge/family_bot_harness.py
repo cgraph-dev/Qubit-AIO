@@ -259,6 +259,18 @@ def _gw_harness_task_submit(cfg: Any, params: Dict[str, Any]
         raise _gateway_error("HARNESS_SUBMIT_BAD_PARAMS",
                              "task_submit needs a non-empty prompt")
     harness = str(params.get("harness", "") or "").strip()
+    base = harness
+    if harness.startswith("custom:"):
+        custom = next((row for row in _custom_harness_load(cfg) if row.get("id") == harness), None)
+        if custom is None:
+            raise _gateway_error("HARNESS_UNKNOWN_RUNTIME", f"Unknown custom harness {harness!r}.")
+        base = str(custom.get("backend") or "")
+    if base == "adapter:coding":
+        raise _gateway_error(
+            "HARNESS_CODING_PROJECT_REQUIRED",
+            "The coding adapter requires a project-scoped OpenCode run. Use OpenCode to select and approve a project.")
+    if base not in ("", "local", "qubit-worker", "adapter:worker"):
+        raise _gateway_error("HARNESS_UNKNOWN_RUNTIME", f"Unknown harness runtime {base!r}.")
     registry = default_registry()
     created = registry.handle(cfg, "sessions.create",
                               {"name": prompt[:80],
@@ -287,6 +299,7 @@ def _gw_harness_task_submit(cfg: Any, params: Dict[str, Any]
                             "requested_by": str(params.get("requested_by", "")
                                                or "dashboard:user")})
     out: Dict[str, Any] = {"state": "OK", "session": sid, "harness": harness,
+           "runtime": base or "qubit-worker",
            "authority": "canonical session (sessions.create) + one real "
                         "agent turn (conversations.turn); no sessionless "
                         "runner exists, so submit always opens a session",
@@ -1338,15 +1351,15 @@ def _custom_harness_load(cfg: Any) -> List[Dict[str, Any]]:
     if path is None:
         return []
     try:
-        if not path.is_file():
-            return []
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return []
+    except (OSError, ValueError) as exc:
+        raise _gateway_error("HARNESS_STORE_UNAVAILABLE", "Cannot read the custom harness store.") from exc
     rows = data.get("harnesses") if isinstance(data, dict) else None
-    if not isinstance(rows, list):
-        return []
-    return [r for r in rows if isinstance(r, dict)]
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise _gateway_error("HARNESS_STORE_UNAVAILABLE", "The custom harness store has an invalid format.")
+    return rows
 
 
 def _custom_harness_save(cfg: Any, rows: List[Dict[str, Any]]) -> None:
@@ -1393,33 +1406,22 @@ def _gw_harness_create(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
         name = name[:120]
     base = str(params.get("base", params.get("backend", "")) or "").strip()
     prompt = str(params.get("prompt", params.get("description", "")) or "")[:4000]
-    # Resolve a real base from the runtime inventory when one is named; an
-    # unknown base is refused rather than persisted as a dangling reference.
-    known_bases: List[str] = []
-    try:
-        from .integration_status import worker_status
-        from .runtime_inventory import runtime_inventory
+    from filelock import FileLock, Timeout
+    from .runtime_inventory import runtime_inventory
 
-        inv = runtime_inventory(cfg)
-        adapters = inv.get("adapters") if isinstance(inv.get("adapters"), dict) else {}
-        known_bases = ["qubit-worker"] + [f"adapter:{n}" for n in sorted(adapters)]
-        _ = worker_status(cfg)
-    except Exception:
-        known_bases = []
-    if base and known_bases and base not in known_bases:
+    inv = runtime_inventory(cfg)
+    adapters = inv.get("adapters") or {}
+    known_bases = ["qubit-worker"] + [f"adapter:{n}" for n in sorted(adapters)]
+    if base and base not in known_bases:
         raise _gateway_error(
             "HARNESS_UNKNOWN_BASE",
             f"no runtime adapter {base!r}; available: "
             f"{', '.join(known_bases)}")
     if not base:
-        base = known_bases[0] if known_bases else "qubit-worker"
-    rows = _custom_harness_load(cfg)
+        base = "qubit-worker"
     slug = "".join(c if (c.isalnum() or c in "-_") else "-"
                    for c in name.lower()).strip("-") or "harness"
     hid = f"custom:{slug}"
-    if any(str(r.get("id")) == hid for r in rows):
-        raise _gateway_error("HARNESS_EXISTS",
-                             f"a harness named {name!r} already exists")
     record = {
         "id": hid,
         "kind": "custom",
@@ -1429,13 +1431,22 @@ def _gw_harness_create(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
         "prompt": prompt,
         "created_at": time.time(),
     }
-    while len(rows) >= _MAX_CUSTOM_HARNESSES:
-        rows.pop(0)
-    rows.append(record)
-    _custom_harness_save(cfg, rows)
+    path = _custom_harness_path(cfg)
+    if path is None:
+        raise _gateway_error("HARNESS_STORE_UNAVAILABLE", "Cannot open the custom harness store.")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with FileLock(f"{path}.lock", timeout=5):
+            rows = _custom_harness_load(cfg)
+            if any(row.get("id") == hid for row in rows):
+                raise _gateway_error("HARNESS_EXISTS", f"a harness named {name!r} already exists")
+            while len(rows) >= _MAX_CUSTOM_HARNESSES:
+                rows.pop(0)
+            _custom_harness_save(cfg, [*rows, record])
+    except (OSError, Timeout) as exc:
+        raise _gateway_error("HARNESS_STORE_UNAVAILABLE", "Cannot write to the custom harness store.") from exc
     return {"state": "OK", "harness": record,
-            "authority": "durable custom-harness sidecar; runs on the named "
-                         "runtime adapter (agents.list roster)"}
+            "authority": "durable custom-harness sidecar with a named runtime from the agents.list roster"}
 
 
 BOT_HARNESS_GATEWAY_METHODS = {

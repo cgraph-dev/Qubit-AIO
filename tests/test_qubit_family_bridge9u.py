@@ -1429,6 +1429,57 @@ def test_harness_session_rows_live(tmp_path, monkeypatch):
     assert staged.get("confirmation_id"), staged
 
 
+def test_custom_harness_binds_creation_and_refuses_coding_fallback(tmp_path, monkeypatch):
+    from voicebridge import chat_transport as CT, family_bot_harness as HAR, qubit_compat as HC
+    from voicebridge.dashboard_ops import _journal
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    create = "/api/qubit/harness/create"
+    submit = "/api/qubit/harness/task_submit"
+    body = {"name": "Worker fixture", "base": "adapter:worker"}
+    code, staged = HC.dispatch(cfg, "POST", create, {}, body)
+    assert code == 409, staged
+    approval = staged["confirmation_id"]
+    code, staged_again = HC.dispatch(cfg, "POST", create, {}, {
+        **body, "base": "adapter:coding", "confirmation_id": approval})
+    assert code == 409, staged_again
+    code, saved = HC.dispatch(cfg, "POST", create, {}, {**body, "confirmation_id": approval})
+    assert code == 200 and saved["harness"]["backend"] == "adapter:worker", saved
+    assert _journal(cfg).get(approval).state == "complete"
+    code, unknown = HC.dispatch(cfg, "POST", create, {}, {
+        "name": "Invalid fixture", "base": "invalid", "confirm": True})
+    assert code == 404 and unknown["code"] == "HARNESS_UNKNOWN_BASE", unknown
+
+    calls = []
+
+    def fixture_turn(config, text, *, session, **_):
+        calls.append(text)
+        CT.store(config).append(session, "assistant", "fixture reply")
+        return {"ok": True, "session": session}
+
+    monkeypatch.setattr(CT, "turn", fixture_turn)
+    code, result = HC.dispatch(cfg, "POST", submit, {}, {
+        "harness": saved["harness"]["id"], "prompt": "Worker task", "confirm": True})
+    assert code == 200 and result["runtime"] == "adapter:worker", result
+    assert CT.store(cfg).show(result["session"])["messages"][0]["content"] == "fixture reply"
+    code, coding = HC.dispatch(cfg, "POST", create, {}, {
+        "name": "Coding fixture", "base": "adapter:coding", "confirm": True})
+    assert code == 200, coding
+    before = CT.store(cfg).list()["total"]
+    for target in ("adapter:coding", coding["harness"]["id"], "missing"):
+        code, result = HC.dispatch(cfg, "POST", submit, {}, {
+            "harness": target, "prompt": "Must not use the worker", "confirm": True})
+        assert code in (400, 404) and result["code"] in (
+            "HARNESS_CODING_PROJECT_REQUIRED", "HARNESS_UNKNOWN_RUNTIME"), result
+    assert calls == ["Worker task"] and CT.store(cfg).list()["total"] == before
+    registry = HAR._custom_harness_path(cfg)
+    registry.write_text("invalid fixture content")
+    code, result = HC.dispatch(cfg, "POST", create, {}, {
+        "name": "Do not replace saved data", "confirm": True})
+    assert code == 400 and result["code"] == "HARNESS_STORE_UNAVAILABLE", result
+    assert registry.read_text() == "invalid fixture content"
+
+
 def test_harness_resume_preserves_existing_session_and_exact_approval(tmp_path, monkeypatch):
     from voicebridge import chat_transport as CT, qubit_compat as HC
     from voicebridge.dashboard_ops import _journal
