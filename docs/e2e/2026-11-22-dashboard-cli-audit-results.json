@@ -1,4 +1,47 @@
 {
+  "dashboard_profile_builder_catalog_retry_and_empty_skills_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "1593626978776cb5d5e72750104773a482eed41c",
+    "scope": "Production frontend and real profile create and approval handlers on a disposable loopback dashboard.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "model_failure_shown_as_empty": true,
+        "declined_approval_remained_pending": true,
+        "empty_selection_left_bundled_skills_active": true
+      },
+      {
+        "width_css_px": 390,
+        "model_failure_shown_as_empty": true,
+        "declined_approval_remained_pending": true,
+        "empty_selection_left_bundled_skills_active": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "catalog_failure_retry_and_model_controls": "pass",
+        "exact_decline_and_replay": "pass",
+        "empty_skill_selection_disk_readback": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "catalog_failure_retry_and_model_controls": "pass",
+        "exact_decline_and_replay": "pass",
+        "empty_skill_selection_disk_readback": "pass"
+      }
+    ],
+    "read_back": "Declining denied the exact journal ID and created no home. Creation replayed its staged ID and persisted the profile. The profile config matched the full on-disk list of installed optional skills, with required skills still enabled.",
+    "verification": {
+      "frontend_focused_passed": 3,
+      "backend_focused_passed": 23,
+      "typescript": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "limits": "Model and skill catalog reads used controlled fixtures. The model was reset to default before creation. Hub installs, MCP connections, live deployment and CI were not exercised."
+  },
   "dashboard_analytics_settings_retry_and_keyboard_sort_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
