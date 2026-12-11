@@ -1,4 +1,49 @@
 {
+  "dashboard_guide_profile_navigation_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "97cab802eb322130110162057b4d9fd8e795c2ba",
+    "scope": "Production frontend and actual dashboard handler on a disposable loopback dashboard with a named profile.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "href_omitted_selected_profile": true,
+        "link_reloaded_document": true
+      },
+      {
+        "width_css_px": 390,
+        "href_omitted_selected_profile": true,
+        "link_reloaded_document": true
+      }
+    ],
+    "background_chat_baseline": "With in-app Guide links and the old persistent Chat behavior, returning from a destination added resume=dashboard-chat to the Guide URL.",
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "keyboard_destinations": 18,
+        "no_full_document_reload": true,
+        "named_profile_config_api": true,
+        "back_and_reload": true,
+        "viewport_fit": true
+      },
+      {
+        "width_css_px": 390,
+        "keyboard_destinations": 18,
+        "no_full_document_reload": true,
+        "named_profile_config_api": true,
+        "back_and_reload": true,
+        "viewport_fit": true
+      }
+    ],
+    "read_back": "All 18 links carried the named profile in the href and kept the dashboard document alive. Config fetched the selected profile, while Back and reload preserved the Guide URL scope.",
+    "verification": {
+      "frontend_focused_passed": 43,
+      "typescript": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "limits": "Guide destination navigation was exercised. The named-profile System visit exposed an unrelated portal feature lookup that logs an unscoped credential read and falls back to an empty feature list. Live deployment and CI were not exercised."
+  },
   "dashboard_kitchen_https_clone_and_rea_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
