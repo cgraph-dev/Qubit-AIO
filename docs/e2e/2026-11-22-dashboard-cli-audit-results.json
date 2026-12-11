@@ -1,4 +1,33 @@
 {
+  "dashboard_bot_live_receipt_cancellation_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "b76d04e6c296a79afa5afa81ea3495d47af445e5",
+    "scope": "Production frontend and isolated loopback dashboard with a real OpenCode action broker executing a deterministic read-only fixture in the dashboard process.",
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "exact_approval_requests_cancellation": "pass",
+        "worker_then_persists_terminal_state": "pass",
+        "dashboard_lookup_reads_terminal_state": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "exact_approval_requests_cancellation": "pass",
+        "worker_then_persists_terminal_state": "pass",
+        "dashboard_lookup_reads_terminal_state": "pass"
+      }
+    ],
+    "independent_readback": "The staged approval named the selected ledger row. A cancellation request reached the active broker. The receipt remained running until the fixture returned, when the runner wrote cancelled and the dashboard read it back. A receipt without a live broker was unchanged by cancellation and remained eligible for ordinary restart recovery.",
+    "checks": [
+      "129 Python tests for the compatibility bridge and action runner",
+      "21 frontend tests",
+      "TypeScript",
+      "production build",
+      "regenerated gap ledger"
+    ],
+    "limits": "Cross-process cancellation and receipt retry were outside the verified behavior. The loopback fixture used an injected executor instead of an external OpenCode binary. CI and live deployment remain deferred."
+  },
   "dashboard_bot_task_approvals_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
