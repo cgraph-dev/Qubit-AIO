@@ -1,4 +1,43 @@
 {
+  "dashboard_docs_reference_timeout_retention_and_disclosure_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "4c9939f4a62f9a56af1a3c3826d551cf871a4e50",
+    "scope": "Production frontend and the actual dashboard OpenAPI handler on an isolated loopback dashboard.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "refresh_failure_removed_last_schema": true,
+        "compatibility_group_control_id_has_whitespace": true
+      },
+      {
+        "width_css_px": 390,
+        "refresh_failure_removed_last_schema": true,
+        "compatibility_group_control_id_has_whitespace": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "retained_schema_timeout_invalid_response_and_retry": "pass",
+        "schema_filter_and_keyboard_disclosure": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "retained_schema_timeout_invalid_response_and_retry": "pass",
+        "schema_filter_and_keyboard_disclosure": "pass"
+      }
+    ],
+    "read_back": "An independent authenticated GET confirmed the exact /api/health OpenAPI operation. The browser filtered and disclosed that operation, rendered responses, and kept the previous schema and search after failed refreshes.",
+    "verification": {
+      "frontend_focused_passed": 4,
+      "backend_focused_passed": 8,
+      "typescript": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "limits": "HTTP errors, invalid schema, timeout and a compatibility group were controlled fixtures. The live deployment and CI were not exercised."
+  },
   "dashboard_memory_backend_selection_approval_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
