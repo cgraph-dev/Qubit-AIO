@@ -1883,7 +1883,7 @@ class ActionRunner:
     def retry(self, receipt_id: str, *, args: Dict[str, Any],
               target: str, scope: str, account_scope: str = "",
               source: str = "user", confirmation_id: Optional[str] = None,
-              confirmed: bool = False) -> Dict[str, Any]:
+              confirmed: bool = False, match_original_hash: bool = False) -> Dict[str, Any]:
         """Re-execute a failed/interrupted action with the SAME arguments.
 
         The caller must re-supply the exact arguments (receipts never store
@@ -1921,7 +1921,8 @@ class ActionRunner:
                             scope=scope,
                             idempotency_key=receipt.idempotency_key,
                             source=source, confirmation_id=confirmation_id,
-                            confirmed=confirmed)
+                            confirmed=confirmed,
+                            expected_hash=receipt.action_hash if match_original_hash else "")
 
     # ------------------------------------------------------------- recover
     def recover(self, receipt_id: str, *, source: str = "user",

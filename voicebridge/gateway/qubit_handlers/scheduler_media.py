@@ -421,6 +421,11 @@ def _tasks_cancel(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _tasks_retry(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
+    return retry_task_receipt(cfg, params)
+
+
+def retry_task_receipt(cfg: Any, params: Dict[str, Any], *,
+                       approved_bot_retry: bool = False) -> Dict[str, Any]:
     from ... import chat_transport as CT
     from ... import task_ledger as TL
     from ...actions import action_runner, actions_store
@@ -452,8 +457,15 @@ def _tasks_retry(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
         else:
             runner = action_runner(cfg, store=store, power=power_policy(cfg))
         use_saved_scope = task_id == f"opencode:{receipt_id}" and receipt.adapter == "opencode"
-        # A gateway confirmation permits replay of this request. It does not
-        # supply the separate human confirmation for a restricted action.
+        use_human_approval = approved_bot_retry and use_saved_scope and receipt.action_id == "act.opencode.run"
+        if use_human_approval and (
+                not receipt.action_hash or not receipt.args_digest
+                or args.get("disposable", True) is not True
+                or not isinstance(args.get("task"), str) or not args["task"].strip()
+                or args.get("task_file")):
+            return {"state": "UNAVAILABLE", "code": "BOT_RETRY_REQUIRES_INLINE_DISPOSABLE_RUN",
+                    "receipt_id": receipt_id,
+                    "detail": "Retry in Bot requires the original inline task in a disposable worktree."}
         out = runner.retry(
             receipt_id, args=args,
             target=receipt.target if use_saved_scope and "target" not in params else _sm_str(params, "target"),
@@ -461,7 +473,8 @@ def _tasks_retry(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
             account_scope=(receipt.account_scope if use_saved_scope and not (
                 "accountScope" in params or "account_scope" in params)
                 else _sm_str(params, "accountScope", "account_scope")),
-            source="automation")
+            source="user" if use_human_approval else "automation",
+            confirmed=use_human_approval, match_original_hash=use_human_approval)
         return {"state": str(out.get("state", "OK")),
                 "code": TASKS_RETRY_LOCAL_RECEIPT, "receipt_id": receipt_id,
                 "result": out,

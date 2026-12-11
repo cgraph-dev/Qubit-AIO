@@ -950,6 +950,79 @@ def test_bot_retries_receipt_only_with_its_original_arguments(tmp_path, monkeypa
     assert _journal(cfg).get(approval).state == "complete"
 
 
+def test_bot_disposable_retry_requires_exact_human_approval(tmp_path, monkeypatch):
+    import json
+    from dataclasses import replace
+
+    from voicebridge import actions as A, qubit_compat as HC
+    from voicebridge.dashboard_ops import _journal
+    from voicebridge.gateway.qubit_handlers.scheduler_media import _tasks_retry
+    from voicebridge.opencode import runner as OC
+    from voicebridge.permissions import permissions_store
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    action = "act.opencode.run"
+    args = {"project": str(tmp_path), "task": "fixture only", "disposable": True}
+    marker = tmp_path / "fixture-runs"
+
+    def fixture(_envelope):
+        state = "OK" if marker.exists() else "failed"
+        with marker.open("a") as output:
+            output.write("run\n")
+        return json.dumps({"state": state, "code": state})
+
+    permissions_store(cfg).grant(action, requested_by="user", confirmed=True, scopes=("code",))
+    make_runner = OC.opencode_runner
+    executors = {action: fixture}
+    original = make_runner(cfg, executors=executors).execute(
+        action, args=args, target=str(tmp_path), scope="code", confirmed=True)
+    assert original["state"] == "failed", original
+    monkeypatch.setattr(OC, "opencode_runner", lambda cfg, **kwargs: make_runner(
+        cfg, executors=executors, **kwargs))
+    body = {"taskId": f"opencode:{original['receipt_id']}", "args": args}
+    route = "/api/qubit/bot/tasks-retry"
+
+    code, staged = HC.dispatch(cfg, "POST", route, {}, body)
+    assert code == 409, staged
+    approval = staged["confirmation_id"]
+    direct = _tasks_retry(cfg, {**body, "approved_bot_retry": True, "confirmation_id": approval})
+    assert direct["result"]["code"] == "CONFIRMATION_SOURCE_FORBIDDEN", direct
+    code, denied = HC.dispatch(cfg, "POST", route, {}, {**body, "confirm": True})
+    assert code == 200 and denied["result"]["code"] == "CONFIRMATION_SOURCE_FORBIDDEN", denied
+    code, changed = HC.dispatch(cfg, "POST", route, {}, {
+        **body, "args": {**args, "task": "different"}, "confirmation_id": approval})
+    assert code == 409 and marker.read_text() == "run\n", changed
+
+    code, outcome = HC.dispatch(cfg, "POST", route, {}, {**body, "confirmation_id": approval})
+    assert code == 200 and outcome["state"] == "OK", outcome
+    assert marker.read_text() == "run\nrun\n"
+    retried = outcome["result"]
+    assert retried["action_hash"] == original["action_hash"]
+    runner_confirm = retried["confirmation_id"]
+    assert runner_confirm and runner_confirm != approval
+    assert any(item["id"] == runner_confirm and item["consumed"]
+               for item in A.actions_store(cfg).confirmations())
+    assert _journal(cfg).get(approval).state == "complete"
+    code, replay = HC.dispatch(cfg, "POST", route, {}, {**body, "confirmation_id": approval})
+    assert code == 409 and marker.read_text() == "run\nrun\n", replay
+
+    store = A.actions_store(cfg)
+    original_receipt = store.receipt(original["receipt_id"])
+    for ineligible in ({**args, "disposable": False}, {**args, "task_file": "instructions.md"}):
+        stored_args = A.build_envelope(A.action_spec(action), args=ineligible,
+                                       target=str(tmp_path), scope="code")
+        store.save_receipt(replace(original_receipt, receipt_id="ineligible",
+                                   args_digest=A.args_digest(ineligible),
+                                   action_hash=stored_args["action_hash"]))
+        ineligible_body = {"taskId": "opencode:ineligible", "args": ineligible}
+        code, staged = HC.dispatch(cfg, "POST", route, {}, ineligible_body)
+        assert code == 409, staged
+        code, result = HC.dispatch(cfg, "POST", route, {}, {
+            **ineligible_body, "confirmation_id": staged["confirmation_id"]})
+        assert code == 200 and result["code"] == "BOT_RETRY_REQUIRES_INLINE_DISPOSABLE_RUN", result
+        assert marker.read_text() == "run\nrun\n"
+
+
 def test_bot_inbox_console_rows_live(tmp_path, monkeypatch):
     """Bot ideas-list/goals-list/alerts-list/computer-status are live."""
     from voicebridge import qubit_compat as HC
