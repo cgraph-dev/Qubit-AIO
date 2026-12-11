@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Memory Backends dashboard controls (2026-12-11).** Browser, journal and independent config reads cover local provider selection, cancellation, retry, and reload. Continue item 13 on other dashboard surfaces. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **OpenViking Studio dashboard controls (2026-12-11).** Browser and loopback HTTP evidence cover recheck, separate tab, explicit frame reload, and all 17 Studio jump controls. The November native Studio workflow evidence remains separate. Continue item 13 on other dashboard surfaces. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Open Viking Resources (2026-12-11).** Browser, HTTP and disk evidence cover engine failures, retry, keyboard navigation to all destinations, and opening an exact local file through the Context Store. Local Studio navigation was exercised. External Studio operation and other dashboard controls remain separately scoped. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
