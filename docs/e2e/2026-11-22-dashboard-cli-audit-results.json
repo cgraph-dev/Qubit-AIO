@@ -1,4 +1,50 @@
 {
+  "dashboard_canvas_preview_file_approvals_and_metadata_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "dc321f0f52f950855075e2b8cb07f8f4d4126686",
+    "scope": "Production frontend on an isolated loopback dashboard with a real Canvas folder, approval journal and disposable node enrollment. Chromium at 390 and 1440 CSS pixels.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "preview_http": 200,
+        "preview_missing_content": true,
+        "cancel_left_approval_pending": true
+      },
+      {
+        "width_css_px": 390,
+        "preview_http": 200,
+        "preview_missing_content": true,
+        "cancel_left_approval_pending": true
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "file_lifecycle": "pass",
+        "sandboxed_html": "pass",
+        "escape_and_journal": "pass",
+        "presentation_preflight_and_metadata": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "file_lifecycle": "pass",
+        "sandboxed_html": "pass",
+        "escape_and_journal": "pass",
+        "presentation_preflight_and_metadata": "pass"
+      }
+    ],
+    "file_and_approval_evidence": "Add wrote the exact submitted bytes and Remove cleared the entry and preview. Escape denied the exact staged add and remove, preserved the draft and file respectively, and left no mutation. The original form consumed its approval and recorded completion. Focused HTTP tests also confirmed the shared Approvals endpoint writes only the staged content.",
+    "preview_and_node_controls": "Chromium rendered the stored HTML inside the sandbox and the embedded script did not execute. The node controls report confirmed entry validation and local Canvas metadata. The metadata response matched the saved file size. Remote presentation and screenshot capture were outside this pass.",
+    "checks": {
+      "frontend_passed": 16,
+      "backend_passed": 60,
+      "typecheck": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "row_status": "open"
+  },
   "dashboard_board_admin_lifecycle_and_approvals_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
