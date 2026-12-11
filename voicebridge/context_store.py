@@ -328,16 +328,20 @@ def tree(cfg: Any) -> Dict[str, Any]:
         gdir = base / group
         nodes = []
         try:
-            files = sorted(p for p in gdir.iterdir()
-                           if p.is_file() and not p.name.startswith("."))
+            files = sorted(p for p in gdir.iterdir() if not p.name.startswith("."))
         except OSError:
             files = []
-        for path in files[:MAX_LIST_ENTRIES]:
+        for path in files:
+            if len(nodes) >= MAX_LIST_ENTRIES:
+                break
             rel = f"{group}/{path.name}"
             try:
-                size = path.stat().st_size
-            except OSError:
-                size = 0
+                target = _resolve(cfg, rel)
+                if not target.is_file():
+                    continue
+                size = target.stat().st_size
+            except (ContextError, OSError, RuntimeError):
+                continue
             nodes.append({"id": rel, "kind": "file", "label": path.name,
                           "path": rel, "viking_uri": to_viking_uri(rel),
                           "size": size})
@@ -353,16 +357,15 @@ def read_file(cfg: Any, path: str, mode: str = "preview") -> Dict[str, Any]:
     if not target.is_file():
         raise ContextError(NOT_FOUND_CODE, f"no context file {path!r}")
     try:
-        size = target.stat().st_size
+        with target.open("rb") as stream:
+            data = stream.read(MAX_FILE_BYTES + 1)
     except OSError as exc:
         raise ContextError(IO_CODE, f"context file unreadable: {exc}")
+    size = len(data)
     if size > MAX_FILE_BYTES:
         raise ContextError(TOO_LARGE_CODE,
                            f"context file exceeds {MAX_FILE_BYTES} bytes")
-    try:
-        text = target.read_text(encoding="utf-8", errors="replace")
-    except OSError as exc:
-        raise ContextError(IO_CODE, f"context file unreadable: {exc}")
+    text = data.decode("utf-8", errors="replace")
     rel = target.resolve().relative_to(
         root(cfg).resolve()).as_posix()
     truncated = False
@@ -370,8 +373,7 @@ def read_file(cfg: Any, path: str, mode: str = "preview") -> Dict[str, Any]:
             and len(text) > MAX_PREVIEW_CHARS:
         text = text[:MAX_PREVIEW_CHARS]
         truncated = True
-    digest = hashlib.sha256(
-        target.read_bytes() if size <= MAX_FILE_BYTES else b"").hexdigest()[:16]
+    digest = hashlib.sha256(data).hexdigest()[:16]
     return {"state": "OK", "path": rel, "viking_uri": to_viking_uri(rel),
             "content": text, "truncated": truncated, "size": size,
             "sha256_16": digest, "mode": "source" if not truncated
@@ -556,14 +558,15 @@ def _walk_hits(cfg: Any, needle: str, limit: int) -> List[Dict[str, Any]]:
         if path.name.startswith("."):
             continue
         try:
-            if path.stat().st_size > MAX_FILE_BYTES:
+            target = _resolve(cfg, path.relative_to(base).as_posix())
+            if not target.is_file() or target.stat().st_size > MAX_FILE_BYTES:
                 continue
-            text = path.read_text(encoding="utf-8", errors="replace")
-        except OSError:
+            text = target.read_text(encoding="utf-8", errors="replace")
+        except (ContextError, OSError, RuntimeError):
             continue
         if needle.lower() not in text.lower():
             continue
-        rel = path.resolve().relative_to(base.resolve()).as_posix()
+        rel = target.relative_to(base.resolve()).as_posix()
         hits.append({"id": rel, "title": path.name,
                      "snippet": _snippet(text, needle),
                      "path": rel, "viking_uri": to_viking_uri(rel),
@@ -638,13 +641,20 @@ def related(cfg: Any, path: str) -> Dict[str, Any]:
     out: List[Dict[str, Any]] = []
     try:
         siblings = sorted(p for p in target.parent.iterdir()
-                          if p.is_file() and not p.name.startswith(".")
-                          and p.name != target.name)
+                          if not p.name.startswith(".") and p.name != target.name)
     except OSError:
         siblings = []
-    for sib in siblings[:10]:
-        srel = sib.resolve().relative_to(
-            root(cfg).resolve()).as_posix()
+    base = root(cfg).resolve()
+    for sib in siblings:
+        if len(out) >= 10:
+            break
+        try:
+            candidate = _resolve(cfg, sib.relative_to(base).as_posix())
+            if not candidate.is_file():
+                continue
+            srel = candidate.relative_to(base).as_posix()
+        except (ContextError, OSError, RuntimeError):
+            continue
         out.append({"id": srel, "title": sib.name, "path": srel,
                     "viking_uri": to_viking_uri(srel),
                     "score": 0.8, "reason": "same-folder"})

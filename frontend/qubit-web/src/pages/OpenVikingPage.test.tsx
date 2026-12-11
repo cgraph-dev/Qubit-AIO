@@ -130,6 +130,7 @@ describe("OpenVikingPage", () => {
     await act(async () => {
       (sourceTab as HTMLElement | undefined)?.click();
     });
+    expect(vikingMocks.getVikingFile).toHaveBeenLastCalledWith("memories/m1.md", expect.any(AbortSignal), "source");
     expect(container.querySelector('[data-testid="viking-viewer-body"]')?.textContent).toContain(
       "editor: qubit",
     );

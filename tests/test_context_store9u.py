@@ -152,6 +152,28 @@ def test_resource_add_confined_and_preview_source(tmp_path, monkeypatch):
     assert source["truncated"] is False and len(source["content"]) > 6000
 
 
+def test_context_tree_and_related_skip_entries_outside_the_store(tmp_path, monkeypatch):
+    from voicebridge import context_store as CS
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    CS.ensure(cfg)
+    folder = CS.group_dir(cfg, "resources")
+    (folder / "current.md").write_text("orchard note")
+    (folder / "sibling.md").write_text("orchard sibling")
+    outside = tmp_path / "outside.md"
+    outside.write_text("orchard outside")
+    (folder / "linked.md").symlink_to(outside)
+
+    nodes = next(group["nodes"] for group in CS.tree(cfg)["groups"] if group["key"] == "resources")
+    assert all(row["path"] != "resources/linked.md" for row in nodes)
+    hits = CS.search(cfg, "orchard")["hits"]
+    assert any(hit["path"] == "resources/sibling.md" for hit in hits)
+    assert all("outside" not in hit.get("snippet", "") for hit in hits)
+    related = CS.related(cfg, "resources/current.md")["items"]
+    assert any(row["path"] == "resources/sibling.md" for row in related)
+    assert all(row["path"] != "resources/linked.md" for row in related)
+
+
 def test_viking_bridge_reads_execute(tmp_path, monkeypatch):
     """GET viking/status + context-tree execute through the bridge."""
     from voicebridge import qubit_compat as HC
