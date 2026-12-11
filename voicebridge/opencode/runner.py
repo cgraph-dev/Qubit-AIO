@@ -252,9 +252,10 @@ def opencode_runner(cfg=None, *,
                     run_opencode: Optional[RunOpencode] = None,
                     version_probe: Optional[VersionProbe] = None,
                     confirmation_ttl_s: Optional[float] = None,
-                    power: Optional[Any] = None) -> OpenCodeRunner:
+                    power: Optional[Any] = None,
+                    store: Optional[ActionStore] = None) -> OpenCodeRunner:
     """Build the supervised OpenCode runner on the shared 8F machinery."""
-    return OpenCodeRunner(cfg, executors=executors, run_opencode=run_opencode,
+    return OpenCodeRunner(cfg, store=store, executors=executors, run_opencode=run_opencode,
                           version_probe=version_probe,
                           confirmation_ttl_s=confirmation_ttl_s,
                           power=power)

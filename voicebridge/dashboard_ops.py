@@ -1282,8 +1282,9 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     meta = getattr(item, "meta", {}) or {}
     action = str(meta.get("action") or capability[len("qubit."):] or "")
     bot_action = action.removeprefix("family.bot.")
-    bot_task_control = bot_action != action and bot_action in BOT_TASK_CONTROLS
-    finish_family_approval = bot_task_control or action.startswith(
+    task_control = ((bot_action != action and bot_action in BOT_TASK_CONTROLS)
+                    or action == "family.tasks.retry")
+    finish_family_approval = task_control or action.startswith(
         ("family.board.", "family.canvas.", "family.viking."))
     runner = _compat_runner(action)
     if runner is None:
@@ -1291,13 +1292,13 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
                 "detail": f"No executable Qubit backend for {action!r}; "
                           "cancel it instead."}
     payload = dict(meta.get("payload") or meta.get("args") or {})
-    if bot_task_control and payload.get("args_digest"):
+    if task_control and payload.get("args_digest"):
         return {"state": "failed", "code": "BOT_TASK_RECONFIRM_IN_FORM",
                 "detail": "Confirm the task with its original arguments in the task form."}
     if action.startswith("family.devices.") and payload.get("device_code_proof"):
         return {"state": "failed", "code": "DEVICE_RECONFIRM_IN_FORM",
                 "detail": "Confirm the one-time setup code in its Devices form."}
-    if isinstance(supplied, dict) and not bot_task_control and not (
+    if isinstance(supplied, dict) and not task_control and not (
             action.startswith(("cron.", "mcp_server_", "skills_", "sessions.", "webhook_", "kanban.", "obsidian.",
                                "family.devices.", "family.board.", "family.canvas.", "family.viking."))
             or action in {"config.write", "mcp.catalog_install", "messaging.platform_update", "agent_plugin_update",
@@ -1342,10 +1343,11 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     _b = body if isinstance(body, dict) else {}
     ok = bool(_b.get("ok")) if "ok" in _b else \
         str(_b.get("state", "")).upper() in ("OK", "EXECUTED", "DONE")
-    if bot_task_control:
+    if task_control:
         from .qubit_compat import _bot_task_control_applied
 
-        ok = _bot_task_control_applied(bot_action, _b)
+        ok = _bot_task_control_applied(
+            "tasks-retry" if action == "family.tasks.retry" else bot_action, _b)
     if finish_family_approval:
         finish_local_family_approval(cfg, item.id, applied=200 <= http < 300 and ok)
     if not ok:

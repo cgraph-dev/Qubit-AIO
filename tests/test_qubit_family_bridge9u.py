@@ -818,6 +818,68 @@ def test_bot_cancels_the_broker_owning_a_live_receipt(tmp_path, monkeypatch):
     assert A.actions_store(cfg).receipt("orphan").state == A.ST_INTERRUPTED
 
 
+def test_bot_retries_receipt_only_with_its_original_arguments(tmp_path, monkeypatch):
+    import json
+
+    from voicebridge import qubit_compat as HC, task_ledger as TL
+    from voicebridge.dashboard_ops import _journal, confirm_compat_op
+    from voicebridge.opencode import runner as OC
+    from voicebridge.permissions import permissions_store
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    action = "act.opencode.plan"
+    args = {"project": str(tmp_path), "task": "private fixture text"}
+    calls = []
+
+    def fixture(envelope):
+        calls.append(envelope["args"])
+        if len(calls) == 1:
+            raise RuntimeError("fixture failed")
+        return json.dumps({"state": "OK", "detail": "fixture succeeded"})
+
+    permissions_store(cfg).grant(action, requested_by="user", confirmed=True, scopes=("code",))
+    make_runner = OC.opencode_runner
+    executors = {action: fixture}
+    original = make_runner(cfg, executors=executors).execute(
+        action, args=args, target=str(tmp_path), scope="code")
+    assert original["state"] == "failed", original
+    monkeypatch.setattr(OC, "opencode_runner", lambda cfg, **kwargs: make_runner(
+        cfg, executors=executors, **kwargs))
+    task = f"opencode:{original['receipt_id']}"
+    route = "/api/qubit/bot/tasks-retry"
+
+    wrong = {**args, "task": "different text"}
+    status, outcome = HC.dispatch(cfg, "POST", route, {}, {
+        "taskId": task, "args": wrong, "confirm": True})
+    assert status == 200 and outcome["result"]["code"] == "ARGS_MISMATCH", outcome
+    status, outcome = HC.dispatch(cfg, "POST", route, {}, {
+        "taskId": task, "args": args, "scope": "other", "confirm": True})
+    assert status == 200 and outcome["result"]["code"] == "TARGET_SCOPE_MISMATCH", outcome
+    assert calls == [args]
+
+    body = {"taskId": task, "args": args}
+    status, outcome = HC.dispatch(cfg, "POST", route, {}, body)
+    assert status == 409, outcome
+    approval = outcome["confirmation_id"]
+    record = _journal(cfg).get(approval)
+    assert "private fixture text" not in json.dumps(record.meta)
+    assert confirm_compat_op(cfg, approval)["code"] == "BOT_TASK_RECONFIRM_IN_FORM"
+    status, outcome = HC.dispatch(cfg, "POST", route, {}, {
+        **body, "args": wrong, "confirmation_id": approval})
+    assert status == 409 and calls == [args], outcome
+
+    status, outcome = HC.dispatch(cfg, "POST", route, {}, {
+        **body, "confirmation_id": approval})
+    assert status == 200 and outcome["state"] == "OK", outcome
+    retried = outcome["result"]
+    assert calls == [args, args]
+    assert retried["action_hash"] == original["action_hash"]
+    assert retried["receipt_id"] != original["receipt_id"]
+    assert TL.show(cfg, task)["task"]["state"] == "failed"
+    assert TL.show(cfg, f"opencode:{retried['receipt_id']}")["task"]["state"] == "ok"
+    assert _journal(cfg).get(approval).state == "complete"
+
+
 def test_bot_inbox_console_rows_live(tmp_path, monkeypatch):
     """Bot ideas-list/goals-list/alerts-list/computer-status are live."""
     from voicebridge import qubit_compat as HC
