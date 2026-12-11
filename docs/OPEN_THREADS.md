@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Qubit Bot approved disposable retry (2026-12-11).** The browser and receipt stores now cover the human approval path for the original inline task in a disposable worktree. In-project and task-file runs stay outside Bot retry. The fixture child did not use an external OpenCode binary. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Qubit Bot cross-process receipt cancellation (2026-12-11).** Browser and receipt evidence cover a separate Qubit process sharing the same local action store. Both processes need the updated code. Retries that require separate human confirmation still need coverage. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Qubit Bot exact receipt retry (2026-12-11).** Browser and receipt evidence cover a repeat of the exact arguments and scope for a read-only OpenCode plan. Actions requiring separate human confirmation and cross-process cancellation still need coverage. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
