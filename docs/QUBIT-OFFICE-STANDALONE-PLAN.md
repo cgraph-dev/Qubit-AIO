@@ -13,8 +13,8 @@ and owned.
   page is retired after the standalone path works.
 - The repo carries **Habblaud completely** (client, server, mod, Docker, docs), rebranded to
   **Qubit Office**, with the upstream MIT licence and attribution preserved.
-- The app supports **Qubit as a backend**, alongside Habblaud's existing Claude Code and Codex
-  paths.
+- The app keeps Habblaud's Claude Code and Codex paths 1:1 and adds **Qubit as an additional
+  source**, not as a mode that disables the upstream sources.
 - The Qubit backend (`voicebridge/office`, `voicebridge/business`) **stays in Qubit** and is
   reached through a versioned local API; it is not copied into the new repo.
 
@@ -29,9 +29,9 @@ New tab / launcher
 Qubit-Office app (:4747 or configured)        Qubit dashboard (:8890)
   Node server + shared client                    sidebar launcher
       │                                            │
-      ├── Claude Code files  (Habblaud mode)       ├── health check / open URL
-      ├── Codex events       (Habblaud mode)       └── optional start/stop
-      └── Qubit local API    (Qubit mode)  ◀── server-to-server token, never browser CORS
+      ├── Claude Code files                       ├── health check / open URL
+      ├── Codex events                            └── optional start/stop
+      └── Qubit local API  ◀── server-to-server token, never browser CORS
 
 Qubit backend: voicebridge/office + voicebridge/business (source of truth)
 ```
@@ -44,7 +44,8 @@ Rules:
    reads/writes through the API; it does not open `office.db`, start a second agent loop, or keep a
    second memory/bus.
 3. **Two builds, one client.** Standalone = full Habblaud server + shared client. Optional plugin =
-   client-only build served by Qubit. The client has a `backend: claude | codex | qubit` switch.
+   client-only build served by Qubit. The client keeps the Claude Code and Codex sources and adds
+   Qubit as another source; there is no switch that disables the upstream sources.
 4. **Server-to-server Qubit access.** The Office Node server calls Qubit's local API; the browser
    only talks to the Office server. This avoids CORS, cookie and token-in-URL problems.
 5. **No paid art in the public repo.** Habblaud code/assets follow their MIT licence and NOTICE;
@@ -81,19 +82,18 @@ server bundles built. Qubit adapter, rebrand and launcher are not started.
 
 - Keep Habblaud's Node server, mod and Docker. It runs at `localhost:<port>` as it does today.
 - Make the port configurable (`QUBIT_OFFICE_PORT`, default 4747) and add `/health`.
-- Add a single `backend` config: `claude | codex | qubit`.
-- Verify the three modes separately: Claude Code files, Codex events, and a Qubit stub.
+- Do **not** add a backend switch or a Qubit empty shell: the app keeps Habblaud's Claude Code and
+  Codex behaviour 1:1. Qubit is added later as an additional source.
+- Verify the upstream Claude Code and Codex paths still render.
 
-**Acceptance:** `npm start` serves the app; `/health` is 200; Claude/Codex modes still render; the
-Qubit mode returns a typed "adapter not configured" refusal, not a crash.
+**Acceptance:** `npm start` serves the app; `/health` is 200; the Claude/Codex paths still render.
 
-**Phase 1 evidence (2026-12-03):** commit `338ed34` in `cgraph-dev/Qubit-Office`; CI run
-`47084729754` **success**. `QUBIT_OFFICE_PORT`/`QUBIT_OFFICE_HOST` override the upstream
-`HABBLAUD_*` values (default 4747 / 127.0.0.1); `QUBIT_OFFICE_BACKEND=auto|claude|codex|qubit`
-defaults to `auto`; `GET /health` is a lightweight launcher probe and `/api/health` carries
-`backend`/`qubit`; `qubit` mode starts without Claude/Codex sources or Claude-only services
-and reports `qubit:{configured:false}` until Phase 2. Local: typecheck; **116 files / 1337
-tests passed, 2 skipped**; client+server build.
+**Phase 1 evidence (2026-12-03, corrected 2026-12-12):** commit `338ed34` introduced the port,
+`/health`, and a temporary `QUBIT_OFFICE_BACKEND=qubit` empty shell. The shell was **removed** by
+the rebrand commit `44d7355` so the app is 1:1 with Habblaud; the final tree keeps
+`QUBIT_OFFICE_PORT`/`QUBIT_OFFICE_HOST` and a lightweight `GET /health`, and `/api/health` keeps
+the upstream payload. CI runs `47084729754` (initial) and `48882774292` (rebrand) **success**;
+the final local run is **116 files / 1336 tests passed, 2 skipped**; client+server build.
 
 ### Phase 2 — Qubit adapter (server-side)
 
@@ -136,7 +136,19 @@ wrong profile and bad token are refused; no browser CORS is involved.
 **Acceptance:** a brand scan finds no legacy product name on user-visible surfaces except
 attribution/legal; the licence/provenance are intact; the app still builds.
 
+**Phase 3 evidence (2026-12-12, executed before Phase 2):** commit `44d7355` in
+`cgraph-dev/Qubit-Office` (CI run `48882774292` **success**) rebranded the package/repository
+identity, author metadata, licence addition, product copy, locale keys, env prefix
+(`QUBIT_OFFICE_*`), data directory (`~/.qubit-office`), Docker/remote names, mod/plugin names,
+logo, favicons, signage and pixel wordmark; the upstream `LICENSE`, attribution and
+`UPSTREAM-CHANGELOG.md` are kept. Commit `bb2a321` replaced the primary screenshots and hero with
+captures from the rebranded app. Final local run: typecheck, i18n check, **116 files / 1336 tests
+passed, 2 skipped**, client+server build. The upstream name remains only in
+provenance/licence/attribution and the kept upstream changelog. The Qubit-specific
+2Five/Sakuga/theme work is still a separate optional branch.
+
 ### Phase 4 — Qubit dashboard launcher
+
 
 - Add a config `office.url` (default `http://127.0.0.1:4747`) and an optional
   `office.launch_service` (systemd user unit / Docker) for Start.
@@ -153,6 +165,10 @@ attribution/legal; the licence/provenance are intact; the app still builds.
 **Acceptance:** from a clean dashboard, the sidebar opens the standalone app at the configured port;
 the health gate shows the real state; the embedded Office is either flagged or removed; no dead
 link; voice opens the same URL.
+
+**Current state (2026-12-12):** not implemented. The Qubit dashboard still serves the embedded
+Office page; the launcher is a Qubit-side change and stays behind the code freeze. The standalone
+app already exposes `/health` for this gate.
 
 ### Phase 5 — optional client-only plugin (later)
 
