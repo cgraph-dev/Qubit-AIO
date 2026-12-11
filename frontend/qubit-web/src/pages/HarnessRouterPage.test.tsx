@@ -97,13 +97,14 @@ beforeEach(() => {
       if (init?.method === "POST") {
         const body = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>;
         posted.push({ url, body });
-        if (url.includes("/task_submit")) return jsonResponse({ result: { id: "task-9" } });
+        if (url.includes("/task_submit")) return jsonResponse({ session: "task-9", turn: { ok: true } });
         if (url.includes("/task_cancel")) return jsonResponse({ result: { ok: true } });
         return jsonResponse({ result: {} });
       }
       if (url.includes("/starter_kits")) return jsonResponse(KITS);
       if (url.includes("/harness/plugins")) return jsonResponse(PLUGINS);
       if (url.includes("/tasks")) return jsonResponse(TASKS);
+      if (url.includes("/custom_list")) return jsonResponse({ harnesses: [] });
       return jsonResponse(HARNESSES);
     }),
   );
@@ -149,12 +150,12 @@ describe("HarnessRouterPage", () => {
     const selectWrap = query('[data-testid="harness-switch"]');
     const trigger = selectWrap.querySelector('button[role="combobox"]') as HTMLElement;
     await act(async () => trigger.click());
-    const radio = document.querySelector("sakuga-radio") as (HTMLElement & { value?: string }) | null;
+    const radio = selectWrap.querySelector("sakuga-radio");
     if (!radio) throw new Error("harness select radio missing");
-    radio.value = ":qubit-codex";
-    await act(async () => {
-      radio.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-    });
+    const choices = [...(radio.shadowRoot?.querySelectorAll<HTMLLabelElement>("label") ?? [])];
+    const codex = choices.find((choice) => choice.textContent?.includes("qubit-codex"));
+    if (!codex) throw new Error("Codex harness option missing");
+    await act(async () => codex.click());
     await act(async () => {
       query('[data-testid="harness-submit"]').click();
     });

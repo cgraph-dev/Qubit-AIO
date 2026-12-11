@@ -1784,7 +1784,7 @@ _QUBIT_FAMILY_BRIDGE: List[Dict[str, Any]] = [
     {"family": "harness", "action": "files", "methods": ["GET"],
      "gateway": "sessions.files.list", "kind": "read"},
     {"family": "harness", "action": "artifact_get", "methods": ["GET"],
-     "gateway": "workspace.files", "kind": "read"},
+     "gateway": "sessions.files.get", "kind": "read"},
     # custom harnesses: a named harness over a real runtime adapter, persisted
     # in the durable custom-harness sidecar (family_bot_harness). create is a
     # confirm-gated mutation; custom_list reads the sidecar alongside the

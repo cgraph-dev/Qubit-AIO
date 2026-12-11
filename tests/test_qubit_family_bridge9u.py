@@ -1430,7 +1430,7 @@ def test_harness_session_rows_live(tmp_path, monkeypatch):
 
 def test_harness_gate_and_typed_rows(tmp_path, monkeypatch):
     """Harness starter_kits serves; task_submit stages; files/artifact delegate."""
-    from voicebridge import qubit_compat as HC
+    from voicebridge import chat_transport as CT, qubit_compat as HC
 
     cfg = _cfg(tmp_path, monkeypatch)
     code, out = HC.dispatch(cfg, "GET", "/api/qubit/harness/starter_kits",
@@ -1446,11 +1446,23 @@ def test_harness_gate_and_typed_rows(tmp_path, monkeypatch):
                             {"task": "t1"}, {})
     assert code == 400, out
     assert "BAD_PARAMS" in str(out.get("code", "")), out
-    # artifact_get with no path reaches the confined host (typed, not 404)
+    CT.store(cfg).create(session_id="session-first")
+    CT.store(cfg).create(session_id="session-second")
+    drafts = CT.draft_store(cfg)
+    drafts.put("session-first", "demo.txt", "first copy")
+    drafts.put("session-second", "demo.txt", "second copy")
+    code, out = HC.dispatch(cfg, "GET", "/api/qubit/harness/files",
+                            {"session": "session-first"}, {})
+    assert code == 200 and [row["path"] for row in out["drafts"]] == ["demo.txt"], out
+    code, out = HC.dispatch(cfg, "GET", "/api/qubit/harness/artifact_get",
+                            {"session": "session-second", "path": "demo.txt"}, {})
+    assert code == 200 and out["draft"]["content"] == "second copy", out
+    code, out = HC.dispatch(cfg, "GET", "/api/qubit/harness/artifact_get",
+                            {"session": "session-missing", "path": "demo.txt"}, {})
+    assert code == 200 and out["code"] == "DRAFT_NOT_FOUND", out
     code, out = HC.dispatch(cfg, "GET", "/api/qubit/harness/artifact_get",
                             {}, {})
-    assert code == 200, out
-    assert out.get("code") == "NO_ACTIVE_PROJECT", out
+    assert code == 400 and "BAD_PARAMS" in out["code"], out
 
 
 def test_agent_workspace_files_and_run_status_use_the_selected_profile(tmp_path, monkeypatch):

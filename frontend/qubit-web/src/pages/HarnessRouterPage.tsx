@@ -178,7 +178,7 @@ export default function HarnessRouterPage() {
   const [sessionId, setSessionId] = useState("");
   const [live, setLive] = useState(false);
   const [files, setFiles] = useState<QubitHarnessFile[]>([]);
-  const [artifact, setArtifact] = useState("");
+  const [artifact, setArtifact] = useState<string | null>(null);
   // The "New harness" create form: opens inline in the index view, posts to
   // the durable custom-harness backend (harness.create), then reloads the list.
   const [adding, setAdding] = useState(false);
@@ -191,6 +191,11 @@ export default function HarnessRouterPage() {
   const [query, setQuery] = useState<string>("");
   /** Main-pane view: the harness task console, or a collection section. */
   const [panelView, setPanelView] = useState<"console" | "kits" | "plugins">("console");
+  const [mobileDetail, setMobileDetail] = useState(false);
+  const showPanel = useCallback((view: typeof panelView) => {
+    setPanelView(view);
+    setMobileDetail(true);
+  }, []);
   // Sidebar group open/close state, one flag per group; collapse is a
   // per-viewer convenience persisted across reloads (the same way the console
   // keeps its tree fold). `yours` is the user-created harness folder group,
@@ -220,7 +225,24 @@ export default function HarnessRouterPage() {
       return next;
     });
   }, []);
-  const liveTimer = useRef<number | null>(null);
+  const sessionRead = useRef(0);
+  const artifactRead = useRef(0);
+  const inspecting = useRef<number | null>(null);
+  const [followError, setFollowError] = useState("");
+
+  function selectSession(id: string) {
+    sessionRead.current += 1;
+    artifactRead.current += 1;
+    inspecting.current = null;
+    setSessionId(id);
+    setSession(null);
+    setFiles([]);
+    setArtifact(null);
+    setLive(false);
+    setFollowError("");
+    setError("");
+    setNotice("");
+  }
 
   /** Sidebar rows filtered by the search needle (the console `panel`). */
   const matchHarness = useCallback((h: QubitHarness) => {
@@ -251,12 +273,12 @@ export default function HarnessRouterPage() {
 
   /** Open a harness into the task console (the console `openNew(hid)`). */
   const openHarness = useCallback((id: string) => {
-    setPanelView("console");
+    showPanel("console");
     setOpenHarnessId(id);
     setHarness(id);
     setNotice("");
     setError("");
-  }, []);
+  }, [showPanel]);
 
   /**
    * Start a fresh task in a harness (the console `openNew(hid)`): open it and
@@ -264,7 +286,7 @@ export default function HarnessRouterPage() {
    * came from a sidebar row's `.hx-ic` or the header's "New task".
    */
   const openHarnessTask = useCallback((id: string) => {
-    setPanelView("console");
+    showPanel("console");
     setOpenHarnessId(id);
     setHarness(id);
     setPrompt("");
@@ -275,7 +297,7 @@ export default function HarnessRouterPage() {
         .querySelector<HTMLInputElement>('[data-testid="harness-task-prompt"]')
         ?.focus();
     }, 0);
-  }, []);
+  }, [showPanel]);
 
   const refreshLists = useCallback(async () => {
     try {
@@ -308,25 +330,29 @@ export default function HarnessRouterPage() {
   }, [refreshLists]);
 
   useEffect(() => {
-    if (liveTimer.current !== null) {
-      window.clearInterval(liveTimer.current);
-      liveTimer.current = null;
-    }
-    if (!live || !sessionId) return;
-    liveTimer.current = window.setInterval(() => {
-      void streamHarnessSession(sessionId)
+    if (!live || !sessionId.trim()) return;
+    let active = true;
+    let pending = false;
+    const timer = window.setInterval(() => {
+      if (pending || inspecting.current !== null) return;
+      pending = true;
+      const read = sessionRead.current;
+      void streamHarnessSession(sessionId.trim())
         .then((payload) => {
+          if (!active || read !== sessionRead.current) return;
           const next = normalizeHarnessSession(payload);
-          if (next) {
-            setSession(next);
-            setSessionId(next.id);
-          }
+          if (!next) throw new Error("Session not found.");
+          setSession(next);
+          setFollowError("");
         })
-        .catch((e: unknown) => setError(errText(e)));
+        .catch((e: unknown) => {
+          if (active && read === sessionRead.current) setFollowError(errText(e));
+        })
+        .finally(() => { pending = false; });
     }, 2000);
     return () => {
-      if (liveTimer.current !== null) window.clearInterval(liveTimer.current);
-      liveTimer.current = null;
+      active = false;
+      window.clearInterval(timer);
     };
   }, [live, sessionId]);
 
@@ -361,14 +387,16 @@ export default function HarnessRouterPage() {
   }
 
   async function onCreateSession() {
+    const read = sessionRead.current;
     setNotice("");
     setError("");
     try {
       const created = await createHarnessSession({ harness });
+      if (read !== sessionRead.current) return;
       const next = normalizeHarnessSession(created);
       if (next) {
+        selectSession(next.id);
         setSession(next);
-        setSessionId(next.id);
         setNotice(`Session ${next.id} created on ${harness}`);
         emitFx("success");
       }
@@ -379,14 +407,16 @@ export default function HarnessRouterPage() {
   }
 
   async function onResume() {
+    const read = sessionRead.current;
     setNotice("");
     setError("");
     try {
       const resumed = await resumeHarnessSession(sessionId);
+      if (read !== sessionRead.current) return;
       const next = normalizeHarnessSession(resumed);
       if (next) {
+        if (next.id !== sessionId) selectSession(next.id);
         setSession(next);
-        setSessionId(next.id);
         setNotice(`Session ${next.id} resumed`);
         emitFx("success");
       }
@@ -397,36 +427,49 @@ export default function HarnessRouterPage() {
   }
 
   async function onInspect() {
+    const id = sessionId.trim();
+    const read = ++sessionRead.current;
+    inspecting.current = read;
     setNotice("");
     setError("");
     try {
-      const found = await inspectHarnessSession(sessionId);
+      const found = await inspectHarnessSession(id);
+      if (read !== sessionRead.current) return;
       const next = normalizeHarnessSession(found);
-      if (next) {
-        setSession(next);
-        setSessionId(next.id);
+      if (!next) {
+        selectSession(id);
+        setError("Session not found.");
+        return;
       }
-      const fl = await listHarnessFiles({ session: sessionId });
-      setFiles(normalizeHarnessFiles(fl));
+      setSession(next);
+      const fl = await listHarnessFiles({ session: next.id });
+      if (read === sessionRead.current) setFiles(normalizeHarnessFiles(fl));
     } catch (e) {
-      setError(errText(e));
-      emitFx("error");
+      if (read === sessionRead.current) {
+        setError(errText(e));
+        emitFx("error");
+      }
+    } finally {
+      if (inspecting.current === read) inspecting.current = null;
     }
   }
 
   async function onArtifact(path: string) {
+    if (!session) return;
+    const read = ++artifactRead.current;
+    setArtifact(null);
     setError("");
     try {
-      const body = await getHarnessArtifact(path);
-      const text =
-        typeof body === "string"
-          ? body
-          : JSON.stringify((body as { result?: unknown }).result ?? body, null, 2);
-      setArtifact(text);
-      emitFx("success");
+      const text = await getHarnessArtifact(session.id, path);
+      if (read === artifactRead.current) {
+        setArtifact(text);
+        emitFx("success");
+      }
     } catch (e) {
-      setError(errText(e));
-      emitFx("error");
+      if (read === artifactRead.current) {
+        setError(errText(e));
+        emitFx("error");
+      }
     }
   }
 
@@ -451,7 +494,7 @@ export default function HarnessRouterPage() {
   }
 
   return (
-    <section className="hx-root" id="view-harnesses" aria-label="Harness router" data-testid="harness-router-page">
+    <section className={"hx-root" + (mobileDetail ? " m-detail" : "")} id="view-harnesses" aria-label="Harness router" data-testid="harness-router-page">
       {/* ---- Sidebar: the console's own index (`.hx-side`) ---- */}
       <aside className="hx-side" aria-label="Harnesses and their tasks">
         <div className="hx-side-head">
@@ -473,7 +516,7 @@ export default function HarnessRouterPage() {
             aria-current={openHarnessId ? undefined : "page"}
             onClick={() => {
               setOpenHarnessId("");
-              setPanelView("console");
+              showPanel("console");
             }}
           >
             <span>Dashboard</span>
@@ -526,7 +569,7 @@ export default function HarnessRouterPage() {
                 aria-expanded={groupsOpen.kits}
                 onClick={() => {
                   toggleGroup("kits");
-                  setPanelView("kits");
+                  showPanel("kits");
                 }}
               >
                 <span className="hx-caret" aria-hidden="true">
@@ -542,7 +585,7 @@ export default function HarnessRouterPage() {
                   type="button"
                   className={"hx-proj-btn" + (panelView === "kits" ? " is-on" : "")}
                   aria-current={panelView === "kits" ? "page" : undefined}
-                  onClick={() => setPanelView("kits")}
+                  onClick={() => showPanel("kits")}
                 >
                   <span className="hx-caret" aria-hidden="true">{"\u203a"}</span>
                   <span className="hx-dot" aria-hidden="true" />
@@ -560,7 +603,7 @@ export default function HarnessRouterPage() {
                 aria-expanded={groupsOpen.plugins}
                 onClick={() => {
                   toggleGroup("plugins");
-                  setPanelView("plugins");
+                  showPanel("plugins");
                 }}
               >
                 <span className="hx-caret" aria-hidden="true">
@@ -576,7 +619,7 @@ export default function HarnessRouterPage() {
                   type="button"
                   className={"hx-proj-btn" + (panelView === "plugins" ? " is-on" : "")}
                   aria-current={panelView === "plugins" ? "page" : undefined}
-                  onClick={() => setPanelView("plugins")}
+                  onClick={() => showPanel("plugins")}
                 >
                   <span className="hx-caret" aria-hidden="true">{"\u203a"}</span>
                   <span className="hx-dot" aria-hidden="true" />
@@ -592,6 +635,9 @@ export default function HarnessRouterPage() {
       {/* ---- Console body (`.hx-main`) ---- */}
       <div className="hx-main">
         <header className="hx-head">
+          <button type="button" className="hx-back" onClick={() => setMobileDetail(false)}>
+            Back to harnesses
+          </button>
           <div className="hx-head-row">
             <div className="hx-head-lead">
               <div className="hx-crumb">
@@ -932,14 +978,14 @@ export default function HarnessRouterPage() {
                     data-testid="harness-session-id"
                     label="Session"
                     value={sessionId}
-                    onChange={(value) => setSessionId(value)}
+                    onChange={selectSession}
                     placeholder="session id"
                   />
                   <Button variant="secondary"
                     type="button"
                     className="hx-secondary"
                     data-testid="session-resume"
-                    disabled={!sessionId}
+                    disabled={!sessionId.trim()}
                     onClick={() => void onResume()}
                   >
                     Resume
@@ -948,7 +994,7 @@ export default function HarnessRouterPage() {
                     type="button"
                     className="hx-secondary"
                     data-testid="session-inspect"
-                    disabled={!sessionId}
+                    disabled={!sessionId.trim()}
                     onClick={() => void onInspect()}
                   >
                     Inspect
@@ -956,12 +1002,16 @@ export default function HarnessRouterPage() {
                   <Checkbox
                     data-testid="session-live"
                     checked={live}
-                    onChange={(checked) => setLive(checked)}
+                    onChange={(checked) => {
+                      setLive(checked);
+                      setFollowError("");
+                    }}
                     className="hx-add-next"
                   >
                     Follow live
                   </Checkbox>
                 </div>
+                {followError ? <p role="alert">{followError}</p> : null}
                 {session ? (
                   <div data-testid="session-detail" className="hx-bases">
                     <div className="hx-base-copy">
@@ -1007,7 +1057,7 @@ export default function HarnessRouterPage() {
                     ))}
                   </div>
                 )}
-                {artifact ? (
+                {artifact !== null ? (
                   <pre data-testid="artifact-body" className="hx-empty-main">
                     {artifact}
                   </pre>

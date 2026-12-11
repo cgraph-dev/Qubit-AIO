@@ -188,8 +188,8 @@ export const ROUTES: ReadonlyArray<HarnessFamilyRoute> = [
     action: "files",
     method: "GET",
     path: "/api/qubit/harness/files",
-    status: "NEEDS-BRIDGE",
-    counterpart: "brokered local.files list (path-confined, read-only)",
+    status: "LIVE",
+    counterpart: "canonical session draft list (read-only)",
   },
   {
     family: "harness",
@@ -197,7 +197,7 @@ export const ROUTES: ReadonlyArray<HarnessFamilyRoute> = [
     method: "GET",
     path: "/api/qubit/harness/artifact_get",
     status: "LIVE",
-    counterpart: "brokered local.files read (path-confined, read-only)",
+    counterpart: "canonical session draft read (session-scoped)",
   },
   {
     family: "harness",
@@ -404,12 +404,17 @@ export function normalizeHarnessSession(payload: unknown): QubitHarnessSession |
   const id = str(row.id ?? row.session_id ?? row.sessionId ?? row.key);
   if (!id) return null;
   const transcript = row.transcript ?? row.messages_text ?? row.text;
+  const messages = asArray(inner.messages).flatMap((message) =>
+    typeof message.content === "string" && message.content
+      ? [`${str(message.role) || "message"}: ${message.content}`]
+      : [],
+  );
   return {
     id,
     harness: str(row.harness ?? row.harness_id ?? row.harnessId) || undefined,
     state: str(row.state ?? row.status) || undefined,
     title: str(row.title ?? row.label) || undefined,
-    transcript: typeof transcript === "string" ? transcript : undefined,
+    transcript: typeof transcript === "string" ? transcript : messages.join("\n\n") || undefined,
     failure: normalizeFailure(row.failure ?? row.error),
   };
 }
@@ -418,10 +423,10 @@ export function normalizeHarnessFiles(payload: unknown): QubitHarnessFile[] {
   if (!payload || typeof payload !== "object") return [];
   const env = payload as Record<string, unknown>;
   const inner = (env.result ?? env) as Record<string, unknown>;
-  return asArray(inner.files ?? inner.artifacts ?? inner.items)
+  return asArray(inner.drafts ?? inner.files ?? inner.artifacts ?? inner.items)
     .map((row) => ({
       path: str(row.path ?? row.name ?? row.id),
-      sizeBytes: num(row.size_bytes ?? row.sizeBytes ?? row.size),
+      sizeBytes: num(row.bytes ?? row.size_bytes ?? row.sizeBytes ?? row.size),
     }))
     .filter((f) => f.path !== "");
 }
@@ -554,7 +559,7 @@ export async function streamHarnessSession(
 ): Promise<unknown> {
   const query: Record<string, string> = { session };
   if (cursor) query.cursor = cursor;
-  return fetchJSON<unknown>(getUrl("stream", query));
+  return fetchJSON<unknown>(getUrl("stream", query), { signal: AbortSignal.timeout(10000) });
 }
 
 /** Files/artifacts for a session or task (read-only, path-confined). */
@@ -566,8 +571,14 @@ export async function listHarnessFiles(scope: { session?: string; task?: string 
 }
 
 /** Read one artifact (read-only, path-confined). */
-export async function getHarnessArtifact(path: string): Promise<unknown> {
-  return fetchJSON<unknown>(getUrl("artifact_get", { path }));
+export async function getHarnessArtifact(session: string, path: string): Promise<string> {
+  const payload = await fetchJSON<{ state?: string; detail?: string; draft?: { content?: string } }>(
+    getUrl("artifact_get", { session, path }),
+  );
+  if (payload.state !== "OK" || typeof payload.draft?.content !== "string") {
+    throw new Error(payload.detail || "Could not read the selected draft.");
+  }
+  return payload.draft.content;
 }
 
 /** User-created harnesses from the durable custom-harness sidecar. */
