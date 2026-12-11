@@ -165,6 +165,8 @@ def _users_prefs_get(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
         "theme": str(themes.get("active") or "qubit"),
     }
     keys = params.get("keys")
+    if isinstance(keys, str):
+        keys = keys.split(",")
     if isinstance(keys, list) and keys:
         wanted = {str(k) for k in keys}
         entries = {k: v for k, v in entries.items() if k in wanted}
@@ -176,22 +178,17 @@ def _users_prefs_get(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _users_prefs_set(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
-    from ...qubit_compat import h_font, h_theme_set
+    from ...qubit_compat import update_dashboard_prefs
 
     entries = params.get("entries")
     if not isinstance(entries, dict):
         raise GatewayError(USERS_BAD_PARAMS,
                            "users.prefs.set requires an 'entries' object")
-    applied: Dict[str, Any] = {}
-    if "font" in entries:
-        _c, out = h_font(cfg, {}, {"font": entries.get("font")}, {},
-                         setter=True)
-        applied["font"] = out.get("font")
-    if "theme" in entries:
-        _c, out = h_theme_set(cfg, {}, {"theme": entries.get("theme")}, {})
-        applied["theme"] = out.get("theme")
+    status, out = update_dashboard_prefs(cfg, entries)
+    if status != 200:
+        return {"state": "FAILED", **out, "http": status}
     return {"state": "OK", "status": "ok", "code": USERS_PREFS_LOCAL_DASHBOARD,
-            "applied": applied,
+            "applied": out["applied"],
             "unsupported": sorted(set(entries) - {"font", "theme"}),
             "qubit_counterpart": ("voicebridge.qubit_compat persisted dashboard "
                                   "preferences (font/theme only)"),
@@ -201,15 +198,17 @@ def _users_prefs_set(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
 # ------------------------------------------------------- auth links / models
 def _users_list_auth_links(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
     from ...auth_status import auth_status
+    from ...credentials import inventory
 
     status = auth_status(cfg)
     providers = status.get("providers", [])
+    pool = inventory(cfg)
     return {"state": "OK", "code": USERS_AUTH_LINKS_LOCAL_CREDENTIALS,
             "links": providers, "count": len(providers),
+            "credentialPool": pool["providers"],
             "envReferences": status.get("env_references", []),
-            "qubit_counterpart": ("voicebridge.auth_status.auth_status "
-                                  "(credential references, names only)"),
-            "authority": "voicebridge.auth_status.auth_status"}
+            "qubit_counterpart": "configured references and redacted credential-pool entries",
+            "authority": "voicebridge.auth_status.auth_status + voicebridge.credentials.inventory"}
 
 
 def _users_list_model_accounts(cfg: Any,
@@ -278,7 +277,10 @@ def _users_unlink_auth_profile(cfg: Any,
         raise GatewayError(USERS_BAD_PARAMS,
                            "users.unlinkAuthProfile requires 'provider' and "
                            "'index'")
-    out = remove(cfg, provider, index,
+    selector = str(index).strip()
+    if not selector.isascii() or not selector.isdecimal() or not selector.lstrip("0"):
+        raise GatewayError(USERS_BAD_PARAMS, "index must be a positive integer")
+    out = remove(cfg, provider, selector,
                  confirmed=_users_bool(params),
                  requested_by="gateway:users")
     out = _mark(out, USERS_UNLINK_AUTH_PROFILE_LOCAL_CREDENTIAL)

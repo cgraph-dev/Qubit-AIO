@@ -50,6 +50,7 @@ export default function UsersAdminPage() {
   const [roster, setRoster] = useState<OperatorProfile[]>([]);
   const [mentionable, setMentionable] = useState<OperatorProfile[]>([]);
   const [prefs, setPrefs] = useState<OperatorPrefs>({});
+  const [prefsReady, setPrefsReady] = useState(false);
   const [font, setFont] = useState("");
   const [theme, setTheme] = useState("");
   const [unsupported, setUnsupported] = useState<string[]>([]);
@@ -69,6 +70,9 @@ export default function UsersAdminPage() {
   const [unlinkIndex, setUnlinkIndex] = useState("0");
   const [selectSession, setSelectSession] = useState("");
   const [selectAccount, setSelectAccount] = useState("");
+  const credentialIndex = Number(unlinkIndex.trim());
+  const validCredentialIndex = /^\d+$/.test(unlinkIndex.trim())
+    && Number.isSafeInteger(credentialIndex) && credentialIndex > 0;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -85,12 +89,13 @@ export default function UsersAdminPage() {
     if (s.status === "fulfilled") setSelf(s.value?.profile ?? null);
     if (l.status === "fulfilled") setRoster(l.value?.profiles ?? []);
     if (m.status === "fulfilled") setMentionable(m.value?.mentionable ?? []);
+    setPrefsReady(p.status === "fulfilled");
     if (p.status === "fulfilled") {
       setPrefs(p.value?.entries ?? {});
       setFont(String(p.value?.entries?.font ?? ""));
       setTheme(String(p.value?.entries?.theme ?? ""));
     }
-    if (a.status === "fulfilled") setLinks(a.value?.links ?? []);
+    if (a.status === "fulfilled") setLinks(a.value?.credentialPool ?? a.value?.links ?? []);
     if (ma.status === "fulfilled") {
       setAccounts(ma.value?.accounts ?? []);
       setActiveAccount(String(ma.value?.active ?? ""));
@@ -109,15 +114,12 @@ export default function UsersAdminPage() {
     void load();
   }, [load]);
 
-  const refreshPrefsLinks = async () => {
+  const refreshLinks = async () => {
     try {
-      const [p, a] = await Promise.all([getOperatorPrefs(), listAuthLinks()]);
-      setPrefs(p.entries ?? {});
-      setFont(String(p.entries?.font ?? ""));
-      setTheme(String(p.entries?.theme ?? ""));
-      setLinks(a.links ?? []);
-    } catch {
-      /* non-fatal: the mutation toast already reported the outcome */
+      const a = await listAuthLinks();
+      setLinks(a.credentialPool ?? a.links ?? []);
+    } catch (e) {
+      setError(errText(e, "Credential inventory failed to refresh"));
     }
   };
 
@@ -144,7 +146,7 @@ export default function UsersAdminPage() {
         ...(font.trim() ? { font: font.trim() } : {}),
         ...(theme.trim() ? { theme: theme.trim() } : {}),
       });
-      setPrefs({ ...(res.applied ?? {}) });
+      setPrefs((current) => ({ ...current, ...res.applied }));
       setUnsupported(res.unsupported ?? []);
     });
 
@@ -166,7 +168,7 @@ export default function UsersAdminPage() {
         <Button
           data-testid="users-refresh"
           className="uppercase"
-          disabled={loading}
+          disabled={loading || busy !== null}
           onClick={() => void load()}
         >
           {loading ? "Loading…" : "Refresh"}
@@ -267,8 +269,9 @@ export default function UsersAdminPage() {
       <section className="flex flex-col gap-2 rounded-none border border-border p-4">
         <h2 className="text-sm font-medium">Preferences (font / theme)</h2>
         <p className="text-xs text-muted-foreground" data-testid="users-prefs-current">
-          Current: font {String(prefs.font ?? "system")}, theme{" "}
-          {String(prefs.theme ?? "qubit")}
+          {loading ? "Loading preferences…" : prefsReady
+            ? `Current: font ${String(prefs.font ?? "system")}, theme ${String(prefs.theme ?? "qubit")}`
+            : "Preferences unavailable"}
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="ua-font" className="text-xs text-muted-foreground">
@@ -293,7 +296,7 @@ export default function UsersAdminPage() {
             value={theme}
             onChange={setTheme}
           />
-          <Button data-testid="users-prefs-set" disabled={busy !== null} onClick={() => void handlePrefsSet()}>
+          <Button data-testid="users-prefs-set" disabled={loading || !prefsReady || busy !== null} onClick={() => void handlePrefsSet()}>
             Save prefs
           </Button>
         </div>
@@ -358,7 +361,7 @@ export default function UsersAdminPage() {
                     linkLabel.trim() || undefined,
                     CONFIRM_YES,
                   ),
-                refreshPrefsLinks,
+                refreshLinks,
               )
             }
           >
@@ -383,17 +386,17 @@ export default function UsersAdminPage() {
           />
           <Button
             data-testid="users-unlink"
-            disabled={busy !== null || !unlinkProvider.trim()}
+            disabled={busy !== null || !unlinkProvider.trim() || !validCredentialIndex}
             onClick={() =>
               void runOp(
                 `unlink ${unlinkProvider.trim()}`,
                 () =>
                   unlinkAuthProfile(
                     unlinkProvider.trim(),
-                    Number(unlinkIndex) || 0,
+                    credentialIndex,
                     CONFIRM_YES,
                   ),
-                refreshPrefsLinks,
+                refreshLinks,
               )
             }
           >

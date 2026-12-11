@@ -533,12 +533,11 @@ export function setOperatorPrefs(entries: { font?: string; theme?: string }): Pr
 export function listAuthLinks(): Promise<{
   state?: string;
   links: AuthLinkRow[];
+  credentialPool?: AuthLinkRow[];
   count: number;
   envReferences?: unknown[];
 }> {
-  return fetchJSON<{ state?: string; links: AuthLinkRow[]; count: number; envReferences?: unknown[] }>(
-    "/api/qubit/users/auth-links",
-  );
+  return fetchJSON("/api/qubit/users/auth-links");
 }
 
 /** users.py `users.listModelAccounts`: the canonical model-profile registry. */
