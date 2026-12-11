@@ -45,7 +45,7 @@
       "gap_ledger_regenerated": true
     },
     "limits": "Viking lists use the serving dashboard's local stores. Checks used an isolated dashboard and controlled per-panel HTTP 503 responses. Live deployment and CI were not run."
-  ,
+  },
   "dashboard_viking_retrieval_search_order_and_sources_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
