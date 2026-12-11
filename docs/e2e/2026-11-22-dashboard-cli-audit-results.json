@@ -1,4 +1,51 @@
 {
+  "dashboard_viking_uploads_exact_approvals_and_navigation_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "05feab486fc151750119c6f544f015c703febebe",
+    "scope": "Production frontend on an isolated loopback dashboard with real context files and approval journal. Chromium at 390 and 1440 CSS pixels.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "accepted_journal_state": "executing",
+        "memory_tab_in_url": false
+      },
+      {
+        "width_css_px": 390,
+        "accepted_journal_state": "executing",
+        "memory_tab_in_url": false
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "exact_approval_complete": "pass",
+        "decline_no_request": "pass",
+        "resource_reference_no_fetch": "pass",
+        "memory_recovery_and_readback": "pass",
+        "tab_history": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "exact_approval_complete": "pass",
+        "decline_no_request": "pass",
+        "resource_reference_no_fetch": "pass",
+        "memory_recovery_and_readback": "pass",
+        "tab_history": "pass"
+      }
+    ],
+    "approval": "Browser cancellation preserved both drafts and sent no mutation request. The accepted forms staged exactly once and replayed the same ID. Focused HTTP tests verified that altered payloads cannot consume the original approval, the shared Approvals endpoint uses the original payload, and settled replays do not write again.",
+    "read_back": "The resources file held the submitted reference and title with no fetch to the example domain. The later memory file held the intended note exactly once. An oversized note received a typed refusal, failed its approval, preserved the draft and left the file unchanged.",
+    "navigation": "Write mode survives Back, Forward and reload while preserving other query parameters. The local receipt list reports completed writes.",
+    "checks": {
+      "frontend_passed": 13,
+      "backend_passed": 75,
+      "typecheck": "pass",
+      "isolated_production_build": "pass",
+      "gap_ledger_regenerated": true
+    },
+    "row_status": "open"
+  },
   "dashboard_context_store_source_related_and_retry_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
