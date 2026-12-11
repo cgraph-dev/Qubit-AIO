@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { ChevronRight, ExternalLink, RefreshCw } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { cn } from "@/lib/utils";
+import { refusalOrError } from "@/lib/policy-refusal";
 import { PluginSlot } from "@/plugins";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { Button, Input, emitFx } from "@/sakuga/ui";
@@ -64,6 +65,8 @@ interface OperationEntry {
   responses: [string, OasResponse][];
 }
 
+const SCHEMA_TIMEOUT_MS = 8000;
+
 const HTTP_METHODS = ["get", "post", "put", "patch", "delete", "options", "head"];
 const METHOD_TONES: Record<string, string> = {
   get: "text-emerald-400",
@@ -104,55 +107,73 @@ function flattenOperations(doc: OasDocument): OperationEntry[] {
   return entries.sort((a, b) => a.path.localeCompare(b.path));
 }
 
+function openApiUrl(): string {
+  const prefix = window.__QUBIT_API_PREFIX__;
+  return prefix ? `${prefix}/openapi.json` : UPSTREAM_DOCS_URL;
+}
+
 /** Read the OpenAPI document from the canonical Qubit API namespace. */
-async function fetchOpenApi(): Promise<OasDocument> {
-  const prefix =
-    (typeof window !== "undefined" && window.__QUBIT_API_PREFIX__) || "/agent";
-  const token =
-    typeof window !== "undefined" ? window.__QUBIT_SESSION_TOKEN__ : undefined;
+async function fetchOpenApi(url: string, signal: AbortSignal): Promise<OasDocument> {
+  const token = window.__QUBIT_SESSION_TOKEN__;
   const headers: Record<string, string> = { Accept: "application/json" };
   if (token) headers["X-Qubit-Session-Token"] = token;
-  const res = await fetch(`${prefix}/openapi.json`, {
-    credentials: "include",
-    headers,
-  });
+  const res = await fetch(url, { credentials: "include", headers, signal });
   if (!res.ok) {
     throw new Error(`${res.status}: ${await res.text()}`);
   }
-  return (await res.json()) as OasDocument;
+  const doc = (await res.json()) as OasDocument | null;
+  if (!doc?.paths || typeof doc.paths !== "object" || Array.isArray(doc.paths)) {
+    throw new Error("The server returned an invalid OpenAPI document.");
+  }
+  return doc;
 }
 
 export default function DocsPage() {
   const { t } = useI18n();
   const { setEnd } = usePageHeader();
+  const docsUrl = openApiUrl();
   const [doc, setDoc] = useState<OasDocument | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
-  const load = useCallback(() => {
+  function load() {
     setState("loading");
     setError(null);
-    fetchOpenApi()
-      .then((next) => {
-        setDoc(next);
-        setState("ready");
-      })
-      .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : String(err));
-        setState("error");
-      });
-  }, []);
+    setAttempt((previous) => previous + 1);
+  }
 
   useEffect(() => {
-    load();
-  }, [load]);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      controller.abort();
+      setError("Loading the API reference timed out.");
+      setState("error");
+    }, SCHEMA_TIMEOUT_MS);
+
+    void fetchOpenApi(docsUrl, controller.signal).then((next) => {
+      if (controller.signal.aborted) return;
+      setDoc(next);
+      setState("ready");
+    }).catch((failure: unknown) => {
+      if (controller.signal.aborted) return;
+      const fallback = failure instanceof Error ? failure.message : "Could not load the API reference.";
+      setError(refusalOrError(failure, fallback));
+      setState("error");
+    }).finally(() => window.clearTimeout(timeout));
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeout);
+    };
+  }, [attempt, docsUrl]);
 
   useLayoutEffect(() => {
     setEnd(
       <a
-        href={UPSTREAM_DOCS_URL}
+        href={docsUrl}
         target="_blank"
         rel="noopener noreferrer"
         title={UPSTREAM_DOCS_LABEL}
@@ -166,7 +187,7 @@ export default function DocsPage() {
     return () => {
       setEnd(null);
     };
-  }, [setEnd, t]);
+  }, [docsUrl, setEnd, t]);
 
   // Legacy-named compatibility aliases (routes the served document marks
   // `x-qubit-compat-alias`) must not be presented as current Qubit API
@@ -234,7 +255,7 @@ export default function DocsPage() {
             OpenAPI reference for the running Qubit Agent backend.{" "}
             <a
               className="underline"
-              href={UPSTREAM_DOCS_URL}
+              href={docsUrl}
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -272,13 +293,17 @@ export default function DocsPage() {
           <Spinner className="shrink-0" />
           <span>Loading API reference…</span>
         </div>
-      ) : state === "error" ? (
+      ) : null}
+
+      {state === "error" && (
         <div
           role="alert"
           data-state="error"
           className="flex flex-wrap items-center gap-2 border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
         >
-          <span className="min-w-0 flex-1 break-words">{error}</span>
+          <span className="min-w-0 flex-1 break-words">
+            {error}{doc && " Showing the last loaded reference."}
+          </span>
           <Button
             variant="secondary"
             onClick={() => { emitFx("error"); load(); }}
@@ -287,7 +312,9 @@ export default function DocsPage() {
             <RefreshCw className="h-3.5 w-3.5" /> Retry
           </Button>
         </div>
-      ) : filtered.length === 0 ? (
+      )}
+
+      {doc && (filtered.length === 0 ? (
         <p data-state="empty" className="py-12 text-center text-sm text-text-tertiary">
           No API operations match “{search}”.
         </p>
@@ -295,12 +322,13 @@ export default function DocsPage() {
         <div className="min-h-0 flex-1 overflow-y-auto">
           {groups.map(([group, ops]) => {
             const isOpen = isGroupOpen(group);
+            const groupId = `docs-group-${encodeURIComponent(group)}`;
             return (
               <section key={group} className="mb-3 border border-border/50">
-                <Button
-                  variant="secondary"
+                <button
+                  type="button"
                   aria-expanded={isOpen}
-                  aria-controls={`docs-group-${group}`}
+                  aria-controls={groupId}
                   onClick={() =>
                     setOpenGroups((prev) => ({ ...prev, [group]: !isOpen }))
                   }
@@ -318,111 +346,110 @@ export default function DocsPage() {
                   <span className="text-xs tabular-nums text-text-tertiary">
                     {ops.length}
                   </span>
-                </Button>
+                </button>
 
-                {isOpen && (
-                  <ul
-                    id={`docs-group-${group}`}
-                    className="list-none divide-y divide-border/40"
-                  >
-                    {ops.map((op) => (
-                      <li key={op.id}>
-                        <details className="group">
-                          <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-1.5 hover:bg-muted/20">
+                <ul
+                  id={groupId}
+                  hidden={!isOpen}
+                  className="list-none divide-y divide-border/40"
+                >
+                  {isOpen && ops.map((op) => (
+                    <li key={op.id}>
+                      <details className="group">
+                        <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-1.5 hover:bg-muted/20">
+                          <span
+                            className={cn(
+                              "w-14 shrink-0 font-mono text-xs font-bold uppercase",
+                              METHOD_TONES[op.method] ?? "text-text-tertiary",
+                            )}
+                          >
+                            {op.method}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate font-mono text-xs">
+                            {op.path}
+                          </span>
+                          {op.deprecated && (
+                            <span className="shrink-0 text-xs text-destructive">
+                              deprecated
+                            </span>
+                          )}
+                          {op.compatAlias && (
                             <span
-                              className={cn(
-                                "w-14 shrink-0 font-mono text-xs font-bold uppercase",
-                                METHOD_TONES[op.method] ?? "text-text-tertiary",
-                              )}
+                              data-testid="docs-compat-alias"
+                              title="Legacy-named compatibility alias — retained for wire compatibility, not a current Qubit path"
+                              className="shrink-0 text-xs text-amber-400"
                             >
-                              {op.method}
+                              compat alias
                             </span>
-                            <span className="min-w-0 flex-1 truncate font-mono text-xs">
-                              {op.path}
-                            </span>
-                            {op.deprecated && (
-                              <span className="shrink-0 text-xs text-destructive">
-                                deprecated
+                          )}
+                          <span className="hidden min-w-0 max-w-[40%] truncate text-xs text-text-tertiary sm:inline">
+                            {op.summary}
+                          </span>
+                        </summary>
+
+                        <div className="border-t border-border/40 bg-background-base/40 px-3 py-2 text-xs">
+                          <p className="text-text-secondary">{op.summary}</p>
+                          {op.description && (
+                            <p className="mt-1 whitespace-pre-wrap text-text-tertiary">
+                              {op.description}
+                            </p>
+                          )}
+
+                          {op.parameters.length > 0 && (
+                            <div className="mt-2">
+                              <span className="font-medium text-text-secondary">
+                                Parameters
                               </span>
-                            )}
-                            {op.compatAlias && (
-                              <span
-                                data-testid="docs-compat-alias"
-                                title="Legacy-named compatibility alias — retained for wire compatibility, not a current Qubit path"
-                                className="shrink-0 text-xs text-amber-400"
-                              >
-                                compat alias
+                              <ul className="mt-1 list-none space-y-0.5">
+                                {op.parameters.map((param, index) => (
+                                  <li
+                                    key={`${param.name ?? "param"}-${index}`}
+                                    className="font-mono text-text-tertiary"
+                                  >
+                                    {param.name}
+                                    {param.in ? ` (${param.in})` : ""}
+                                    {param.required ? " *" : ""}
+                                    {param.description
+                                      ? ` — ${param.description}`
+                                      : ""}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+
+                          {op.responses.length > 0 && (
+                            <div className="mt-2">
+                              <span className="font-medium text-text-secondary">
+                                Responses
                               </span>
-                            )}
-                            <span className="hidden min-w-0 max-w-[40%] truncate text-xs text-text-tertiary sm:inline">
-                              {op.summary}
-                            </span>
-                          </summary>
-
-                          <div className="border-t border-border/40 bg-background-base/40 px-3 py-2 text-xs">
-                            <p className="text-text-secondary">{op.summary}</p>
-                            {op.description && (
-                              <p className="mt-1 whitespace-pre-wrap text-text-tertiary">
-                                {op.description}
-                              </p>
-                            )}
-
-                            {op.parameters.length > 0 && (
-                              <div className="mt-2">
-                                <span className="font-medium text-text-secondary">
-                                  Parameters
-                                </span>
-                                <ul className="mt-1 list-none space-y-0.5">
-                                  {op.parameters.map((param, index) => (
-                                    <li
-                                      key={`${param.name ?? "param"}-${index}`}
-                                      className="font-mono text-text-tertiary"
-                                    >
-                                      {param.name}
-                                      {param.in ? ` (${param.in})` : ""}
-                                      {param.required ? " *" : ""}
-                                      {param.description
-                                        ? ` — ${param.description}`
-                                        : ""}
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
-
-                            {op.responses.length > 0 && (
-                              <div className="mt-2">
-                                <span className="font-medium text-text-secondary">
-                                  Responses
-                                </span>
-                                <ul className="mt-1 list-none space-y-0.5">
-                                  {op.responses.map(([code, response]) => (
-                                    <li
-                                      key={code}
-                                      className="font-mono text-text-tertiary"
-                                    >
-                                      <span className="text-text-secondary">
-                                        {code}
-                                      </span>
-                                      {response.description
-                                        ? ` — ${response.description}`
-                                        : ""}
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            )}
-                          </div>
-                        </details>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                              <ul className="mt-1 list-none space-y-0.5">
+                                {op.responses.map(([code, response]) => (
+                                  <li
+                                    key={code}
+                                    className="font-mono text-text-tertiary"
+                                  >
+                                    <span className="text-text-secondary">
+                                      {code}
+                                    </span>
+                                    {response.description
+                                      ? ` — ${response.description}`
+                                      : ""}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
               </section>
             );
           })}
         </div>
-      )}
+      ))}
 
       <PluginSlot name="docs:bottom" />
     </div>
