@@ -1,4 +1,53 @@
 {
+  "dashboard_kitchen_https_clone_and_rea_2026_12_11": {
+    "date": "2026-12-11",
+    "checklist_row": 13,
+    "fix_commit": "10da907d4d5147d3c7fb8ed535703b9c42dc2167",
+    "scope": "Production frontend from the preceding Kitchen pass, real Git smart HTTPS transport on loopback, and the installed REA CLI.",
+    "baseline_chromium": [
+      {
+        "width_css_px": 1440,
+        "failed_clone_and_cleanup": "pass",
+        "real_tls_git_clone_inventory_cleanup": "pass",
+        "rea_javascript_ok": false,
+        "rea_environment_ok": true,
+        "rea_error": null
+      },
+      {
+        "width_css_px": 390,
+        "failed_clone_and_cleanup": "pass",
+        "real_tls_git_clone_inventory_cleanup": "pass",
+        "rea_javascript_ok": false,
+        "rea_environment_ok": true,
+        "rea_error": null
+      }
+    ],
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "failed_clone_and_cleanup": "pass",
+        "real_tls_git_clone_inventory_cleanup": "pass",
+        "rea_javascript_ok": true,
+        "rea_environment_ok": true,
+        "rea_analysis_matches_direct_cli": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "failed_clone_and_cleanup": "pass",
+        "real_tls_git_clone_inventory_cleanup": "pass",
+        "rea_javascript_ok": true,
+        "rea_environment_ok": true,
+        "rea_analysis_matches_direct_cli": "pass"
+      }
+    ],
+    "read_back": "The HTTPS fixture recorded Git upload-pack requests. The browser inventory bytes matched the original checkout. The real REA report identified index.js, and JavaScript files parsed and available operations matched direct CLI output. Clone directories were removed after success and failure.",
+    "verification": {
+      "frontend_focused_passed": 3,
+      "backend_focused_passed": 7,
+      "gap_ledger_regenerated": true
+    },
+    "limits": "The HTTPS remote used a trusted disposable fixture certificate. SSH authentication, external hosts, production deployment and CI were not exercised."
+  },
   "dashboard_kitchen_folder_and_source_results_2026_12_11": {
     "date": "2026-12-11",
     "checklist_row": 13,
