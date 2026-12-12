@@ -208,6 +208,119 @@ def test_office_terminal_follows_the_seat_owned_session(tmp_path, monkeypatch):
     assert transcript()[1]["messages"] == []
 
 
+def test_office_seat_keeps_one_conversation_after_a_confirmed_stop(tmp_path, monkeypatch):
+    import sys
+    from threading import Event
+    from types import ModuleType
+
+    from test_agent_tool_capable_worker9u import _install_fake_vendored_agent
+
+    from voicebridge import chat_transport
+    from voicebridge.office import desk, ledger, org, sessions
+
+    profile = tmp_path / "profiles" / "office-audit"
+    profile.mkdir(parents=True)
+    monkeypatch.setenv("QUBIT_HOME", str(profile))
+    cfg = Config(data={"agent": {"enabled": True}, "logging": {"jsonl": False}})
+    seat = org.hire(cfg, "finance", seat_type="ceo", confirmed=True)["id"]
+    ledger.record(cfg, "revenue", 500, agent_id=seat)
+    chat_transport.store(cfg)
+    _install_fake_vendored_agent(monkeypatch, {})
+    mcp = ModuleType("qubit_cli.mcp_startup")
+    mcp.ensure_mcp_discovery_before_agent_build = lambda **_kwargs: None
+    monkeypatch.setitem(sys.modules, mcp.__name__, mcp)
+    waiting = Event()
+    interrupted = Event()
+    calls = []
+    worker_threads = []
+
+    class Runtime:
+        session_cost_status = "included"
+        session_total_tokens = 1
+
+        def __init__(self, *, session_id, **_kwargs):
+            self.session_id = session_id
+
+        def run_conversation(self, text, *, conversation_history=None):
+            calls.append((self.session_id, conversation_history or []))
+            if "Pause this turn" in text:
+                waiting.set()
+                if not interrupted.wait(8):
+                    raise RuntimeError("The Office stop did not reach the runtime")
+                return {"interrupted": True}
+            return {"final_response": f"Report {len(calls)}"}
+
+        def hard_interrupt(self, *, tool_reason):
+            assert tool_reason == "Office task stopped by operator"
+            interrupted.set()
+
+        def close(self):
+            pass
+
+    def track_thread(*args, **kwargs):
+        thread = Thread(*args, **kwargs)
+        worker_threads.append(thread)
+        return thread
+
+    monkeypatch.setattr(sys.modules["run_agent"], "AIAgent", Runtime)
+    monkeypatch.setattr(desk, "Thread", track_thread)
+
+    def request(resource, body=None, *, config=cfg):
+        return office_bridge.dispatch_profile(
+            config, "office-audit", path=f"/api/office/v1/agents/{seat}/{resource}",
+            query="profile=office-audit", method="GET" if body is None else "POST",
+            body=body,
+        )
+
+    def approve(resource, body, expected_status):
+        status, staged = request(resource, body)
+        assert status == 409
+        status, result = request(resource, {**body, "confirmation_id": staged["confirmation_id"]})
+        assert status == expected_status
+        return result
+
+    def send(text):
+        result = approve("message", {"text": text, "run": True}, 201)
+        assert result["runState"] == "scheduled"
+        return int(result["taskId"])
+
+    def finished(task_id):
+        worker_threads[-1].join(timeout=8)
+        assert not worker_threads[-1].is_alive()
+        return next(task for task in request("tasks")[1]["tasks"] if task["id"] == task_id)
+
+    assert request("transcript")[1]["messages"] == []
+    first = finished(send("Start a report"))
+    assert first["status"] == "review"
+    seat_session = sessions.lookup(cfg, seat)
+    assert seat_session and calls == [(seat_session, [])]
+
+    second_id = send("Pause this turn")
+    try:
+        assert waiting.wait(8)
+        approve("tasks", {"task_id": second_id, "action": "stop"}, 202)
+        assert interrupted.wait(8)
+    finally:
+        if not interrupted.is_set():
+            interrupted.set()
+    second = finished(second_id)
+    assert second["status"] == "abandoned"
+    assert second["run_result"] == "CANCELLED"
+    assert second["receipt_status"] == "settled"
+
+    third = finished(send("Resume the report"))
+    assert third["status"] == "review"
+    assert {sid for sid, _history in calls} == {seat_session}
+    assert [row["role"] for row in calls[2][1]] == ["user", "assistant", "user"]
+
+    reopened = Config(data=cfg.data)
+    assert sessions.lookup(reopened, seat) == seat_session
+    transcript = request("transcript", config=reopened)[1]["messages"]
+    assert [row["text"] for row in transcript if row["role"] == "assistant"] == [
+        "Report 1", "Report 3",
+    ]
+
+
 def test_office_discovers_chat_without_projecting_the_transcript(monkeypatch):
     from voicebridge import chat_transport
 
