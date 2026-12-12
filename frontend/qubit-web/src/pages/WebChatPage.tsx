@@ -52,16 +52,20 @@ function receiptMeta(event: ChatStreamEvent): string | undefined {
 }
 
 export function WebChatPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedSession = searchParams.get("session");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<WebchatMessage[]>([]);
   const [progress, setProgress] = useState<WebchatProgress[]>([]);
   const [status, setStatus] = useState<WebchatStatus>("loading");
   const [error, setError] = useState<string | null>(null);
   const [input, setInput] = useState("");
+  const [loadRevision, setLoadRevision] = useState(0);
   const lastPromptRef = useRef<string>("");
   const sessionRef = useRef<string | null>(null);
   const mountedRef = useRef(true);
+  const scopeRef = useRef(0);
+  const turnRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -73,10 +77,25 @@ export function WebChatPage() {
   // Session create/reuse + bounded history load (server is the authority).
   useEffect(() => {
     let cancelled = false;
+    scopeRef.current += 1;
+    turnRef.current?.abort();
+    turnRef.current = null;
+    sessionRef.current = null;
+    lastPromptRef.current = "";
+    setSessionId(null);
+    setMessages([]);
+    setProgress([]);
+    setInput("");
+    setStatus("loading");
+    setError(null);
     async function init() {
       try {
-        const requested = searchParams.get("session");
-        let id: string | null = requested;
+        let id = requestedSession;
+        if (!id) {
+          const listed = await listWebchatSessions(50, 0);
+          if (cancelled || !mountedRef.current) return;
+          id = listed.sessions?.[0]?.id ?? null;
+        }
         if (id) {
           const history = await getWebchatHistory(id);
           if (cancelled || !mountedRef.current) return;
@@ -87,24 +106,8 @@ export function WebChatPage() {
             })),
           );
         } else {
-          const listed = await listWebchatSessions(50, 0);
-          if (cancelled || !mountedRef.current) return;
-          const first = listed.sessions?.[0]?.id ?? null;
-          if (first) {
-            id = first;
-            const history = await getWebchatHistory(first);
-            if (cancelled || !mountedRef.current) return;
-            setMessages(
-              (history.messages ?? []).map((m) => ({
-                role: m.role === "user" ? "user" : "assistant",
-                text: m.content,
-              })),
-            );
-          } else {
-            const created = await createWebchatSession("webchat");
-            if (cancelled || !mountedRef.current) return;
-            id = created.session.id;
-          }
+          const created = await createWebchatSession("webchat");
+          id = created.session.id;
         }
         if (cancelled || !mountedRef.current) return;
         sessionRef.current = id;
@@ -119,12 +122,24 @@ export function WebChatPage() {
     void init();
     return () => {
       cancelled = true;
+      turnRef.current?.abort();
     };
-    // Mount-only: session continuity lives in sessionRef, not the query.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [requestedSession, loadRevision]);
+
+  useEffect(() => {
+    if (status !== "idle" || !sessionId || requestedSession) return;
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set("session", sessionId);
+      return next;
+    }, { replace: true });
+  }, [status, sessionId, requestedSession, setSearchParams]);
 
   const runTurn = useCallback(async (text: string, session: string) => {
+    if (turnRef.current) return;
+    const request = new AbortController();
+    turnRef.current = request;
+    const active = () => !request.signal.aborted && mountedRef.current;
     lastPromptRef.current = text;
     setMessages((prev) => [...prev, { role: "user", text }]);
     setProgress([]);
@@ -137,12 +152,13 @@ export function WebChatPage() {
       return [...prev, { role: "assistant", text: "" }];
     });
     const patchAssistant = (fn: (m: WebchatMessage) => WebchatMessage) =>
-      setMessages((prev) =>
-        prev.map((m, i) => (i === accIndexRef.i ? fn(m) : m)),
+      active() && setMessages((prev) =>
+        active() ? prev.map((m, i) => (i === accIndexRef.i ? fn(m) : m)) : prev,
       );
     try {
       await streamWebchatTurn({ text, session }, {
         onStart: (event) => {
+          if (!active()) return;
           const sid =
             event.session_id ?? event.session ?? (typeof event.session === "string" ? event.session : undefined);
           if (typeof sid === "string" && sid) {
@@ -156,6 +172,7 @@ export function WebChatPage() {
           patchAssistant((m) => ({ ...m, text: snapshot }));
         },
         onProgress: (event) => {
+          if (!active()) return;
           setProgress((prev) => [
             ...prev,
             {
@@ -171,6 +188,8 @@ export function WebChatPage() {
           }
         },
         onDone: (event) => {
+          if (!active()) return;
+          lastPromptRef.current = "";
           const reply =
             event.reply ?? (typeof acc === "string" && acc ? acc : "");
           const meta = receiptMeta(event);
@@ -186,27 +205,36 @@ export function WebChatPage() {
           emitFx("success");
         },
         onError: (event) => {
+          if (!active()) return;
           // Transcript is kept; reconnect resumes via Retry on the same id.
           setError(event.detail || event.code || "STREAM_ERROR");
           setStatus("error");
           emitFx("error");
         },
         onCancelled: () => {
+          if (!active()) return;
+          lastPromptRef.current = "";
+          setProgress([]);
           setStatus("idle");
         },
-      });
+      }, request.signal);
     } catch (e) {
-      // Transport-level failure (HTTP status, aborted fetch): same resume path.
-      setError(e instanceof Error ? e.message : String(e));
-      setStatus("error");
-      emitFx("error");
+      if (active()) {
+        const detail = e instanceof Error ? e.message : String(e);
+        if (detail.startsWith("[CHAT_ADMISSION_UNCONFIRMED]")) lastPromptRef.current = "";
+        setError(detail);
+        setStatus("error");
+        emitFx("error");
+      }
+    } finally {
+      if (turnRef.current === request) turnRef.current = null;
     }
   }, []);
 
   const handleSend = useCallback(() => {
     const text = input.trim();
     const session = sessionRef.current;
-    if (!text || status === "streaming" || !session) return;
+    if (!text || status === "streaming" || status === "loading" || !session) return;
     setInput("");
     void runTurn(text, session);
   }, [input, status, runTurn]);
@@ -214,29 +242,43 @@ export function WebChatPage() {
   const handleRetry = useCallback(() => {
     const session = sessionRef.current;
     const text = lastPromptRef.current;
-    if (!text || status === "streaming" || !session) return;
+    if (status === "streaming" || status === "loading") return;
+    if (!text || !session) {
+      if (!requestedSession && session) {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("session", session);
+          return next;
+        }, { replace: true });
+      } else {
+        setLoadRevision((value) => value + 1);
+      }
+      return;
+    }
     setError(null);
     void runTurn(text, session);
-  }, [status, runTurn]);
+  }, [status, runTurn, requestedSession, setSearchParams]);
 
   const handleNewChat = useCallback(async () => {
-    if (status === "streaming") return;
+    if (status === "streaming" || status === "loading") return;
+    const scope = scopeRef.current;
+    lastPromptRef.current = "";
     setStatus("loading");
     setError(null);
     try {
       const created = await createWebchatSession("webchat");
-      if (!mountedRef.current) return;
-      sessionRef.current = created.session.id;
-      setSessionId(created.session.id);
-      setMessages([]);
-      setProgress([]);
-      setStatus("idle");
+      if (!mountedRef.current || scope !== scopeRef.current) return;
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set("session", created.session.id);
+        return next;
+      });
     } catch (e) {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || scope !== scopeRef.current) return;
       setError(e instanceof Error ? e.message : String(e));
       setStatus("error");
     }
-  }, [status]);
+  }, [status, setSearchParams]);
 
   const streaming = status === "streaming";
 
@@ -363,7 +405,7 @@ export function WebChatPage() {
           aria-label="Send"
           data-testid="webchat-send"
           className="qb-send-btn"
-          disabled={streaming || status === "loading" || !input.trim()}
+          disabled={streaming || status === "loading" || !sessionId || !input.trim()}
           onClick={handleSend}
         >
           Send
@@ -379,7 +421,7 @@ export function WebChatPage() {
         {status === "loading" && "Opening session…"}
         {status === "idle" && "Ready"}
         {status === "streaming" && "Streaming…"}
-        {status === "error" && "Connection interrupted — Retry resumes this session."}
+        {status === "error" && (lastPromptRef.current ? "Retry sends the last message again." : "Retry reloads session history.")}
       </p>
     </div>
   );
