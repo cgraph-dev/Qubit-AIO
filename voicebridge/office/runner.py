@@ -420,7 +420,9 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
 
 
 def _default_executor(cfg: Any, agent_id: int,
-                      task_text: str) -> Dict[str, Any]:
+                      task_text: str, *,
+                      stream_delta: Optional[Callable[[Optional[str]], None]] = None,
+                      ) -> Dict[str, Any]:
     """The seat's real turn: the existing tool-capable agent (D9).
 
     No new loop, no new provider path. This calls the same
@@ -445,6 +447,7 @@ def _default_executor(cfg: Any, agent_id: int,
         model=seat_model or None,
         provider=seat_provider or None,
         resume_history=True,
+        stream_delta=stream_delta,
         estop_engaged=lambda: store.estop_engaged(cfg))
     if result is None:
         raise OfficeError(

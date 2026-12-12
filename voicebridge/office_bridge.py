@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, unquote
 PREFIX = "/api/office/v1/"
 TOKEN_HEADER = "X-Qubit-Office-Token"
 _CHAT_SOURCES = frozenset({"dashboard", "tui", "cli", "gui", "web", "webchat"})
-_AGENT_ROUTE = re.compile(r"agents/(?P<id>[0-9]+)(?:/(?P<action>model|message|session|transcript|tasks))?")
+_AGENT_ROUTE = re.compile(r"agents/(?P<id>[0-9]+)(?:/(?P<action>model|message|session|transcript|tasks|preview))?")
 _CHAT_ROUTE = re.compile(r"chats/(?P<id>[a-zA-Z0-9._:-]{1,80})/(?P<action>model|transcript)")
 
 
@@ -94,6 +94,10 @@ def dispatch_profile(cfg: Any, profile: str, *, path: str, query: str, method: s
         if not any(row["id"] == chat["id"] for row in _chat_sessions(cfg)):
             return failure(404, "OFFICE_BRIDGE_CHAT_NOT_FOUND")
         return _transcript(cfg, chat["id"])
+    if agent and agent["action"] == "preview":
+        from .office import desk
+
+        return 200, {"ok": True, "text": desk.preview(cfg, int(agent["id"]))}
     if agent and agent["action"] in ("session", "transcript"):
         from .office import sessions
         from .office.errors import OfficeError

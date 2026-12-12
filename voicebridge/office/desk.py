@@ -1,14 +1,35 @@
 """Owner controls for the Office messages assigned to a single seat."""
 
 import logging
+from dataclasses import dataclass
 from threading import Lock, Thread
 from typing import Any
 
 from . import dispatch, runner, store, work
 
-_active: set[tuple[str, int]] = set()
+
+@dataclass
+class _Run:
+    agent_id: int
+    preview: str = ""
+
+
+_active: dict[tuple[str, int], _Run] = {}
 _lock = Lock()
 log = logging.getLogger(__name__)
+
+
+def preview(cfg: Any, agent_id: int) -> str:
+    """Return only the current answer segment for this desk and seat."""
+    from ..qubit_compat import _redact
+
+    path = str(store.db_path(cfg))
+    with _lock:
+        text = next(
+            (run.preview for (database, _), run in _active.items()
+             if database == path and run.agent_id == agent_id and run.preview), "",
+        )
+    return _redact(text)
 
 
 def messages(cfg: Any, agent_id: int, *, task_id: int | None = None) -> list[dict[str, Any]]:
@@ -56,22 +77,35 @@ def start(cfg: Any, agent_id: int, task_id: int) -> tuple[int, dict[str, Any]]:
     with _lock:
         if key in _active:
             return 409, {"ok": False, "code": "OFFICE_TASK_ACTIVE"}
-        _active.add(key)
+        _active[key] = _Run(agent_id)
     try:
         Thread(target=_run, args=(cfg, agent_id, task_id, key), daemon=True,
                name=f"qubit-office-task-{task_id}").start()
     except Exception:
         with _lock:
-            _active.discard(key)
+            _active.pop(key, None)
         raise
     return 202, {"ok": True, "task_id": task_id}
 
 
 def _run(cfg: Any, agent_id: int, task_id: int, key: tuple[str, int]) -> None:
+    def delta(chunk: str | None) -> None:
+        with _lock:
+            run = _active.get(key)
+            if run is not None:
+                # The native runtime marks a boundary before tool calls with None.
+                run.preview = "" if chunk is None else (run.preview + chunk)[-8192:]
+
+    def execute(turn_cfg: Any, worker: int, prompt: str) -> dict[str, Any]:
+        try:
+            return runner._default_executor(turn_cfg, worker, prompt, stream_delta=delta)
+        finally:
+            delta(None)
+
     try:
         result = dispatch.dispatch(
             cfg, confirmed=True, rounds=1, pool=[agent_id], message_task_id=task_id,
-            unmetered=False, requested_by="dashboard:office",
+            executor=execute, unmetered=False, requested_by="dashboard:office",
         )
         line = next(iter(result["results"]), {})
         work._trail(
@@ -83,4 +117,4 @@ def _run(cfg: Any, agent_id: int, task_id: int, key: tuple[str, int]) -> None:
         work._trail(cfg, task_id, actor="office:dispatch", kind="office_run_result", body="FAILED")
     finally:
         with _lock:
-            _active.discard(key)
+            _active.pop(key, None)
