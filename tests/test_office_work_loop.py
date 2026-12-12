@@ -853,3 +853,45 @@ def test_blocked_office_message_keeps_its_turn_and_can_run_after_funding(tmp_pat
     _pay(cfg, seat)
     run = dispatch.dispatch(cfg, confirmed=True, message_task_id=task, executor=_worker_stub())
     assert run["ran"] == 1
+
+
+def test_bounded_message_pass_skips_blocked_seats_and_runs_one_eligible_task(tmp_path, monkeypatch):
+    from voicebridge.office import dispatch, messages, work
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    ids = _org(cfg)
+    unfunded, at_limit = ids["workers"]
+    ready = ids["ceo"]
+    _pay(cfg, at_limit)
+    _pay(cfg, ready)
+    work.set_turn_cap(cfg, agent_id=at_limit, turns=1, confirmed=True)
+    work.spend_turn(cfg, agent_id=at_limit)
+    work.set_turn_cap(cfg, agent_id=ready, turns=2, confirmed=True)
+    queue = [
+        int(messages.send(cfg, seat, prompt, confirmed=True)["taskId"])
+        for seat, prompt in (
+            (unfunded, "Unfunded"), (unfunded, "Still unfunded"),
+            (at_limit, "Exhausted"), (at_limit, "Still exhausted"),
+            (ready, "Eligible"), (ready, "Next eligible"),
+        )
+    ]
+
+    preview = dispatch.dispatch(cfg, messages_only=True, dry_run=True, rounds=1)
+    assert [row["state"] for row in preview["results"]] == [
+        "BLOCKED", "BLOCKED", "BUDGET_EXHAUSTED", "BUDGET_EXHAUSTED", "preview",
+    ]
+    assert work.turn_budget(cfg, agent_id=ready)["turns_used"] == 0
+
+    # A pass should skip the blocked seats' remaining rows within its scan limit.
+    monkeypatch.setattr(dispatch, "MESSAGE_SCAN_LIMIT", 3)
+    run = dispatch.dispatch(cfg, messages_only=True, confirmed=True, rounds=1,
+                            executor=_worker_stub())
+    assert [(row["task"], row["state"]) for row in run["results"]] == [
+        (queue[0], "BLOCKED"), (queue[2], "BUDGET_EXHAUSTED"), (queue[4], "REVIEW"),
+    ]
+    saved = {row["id"]: row for row in work.tasks(cfg)["tasks"]}
+    assert [saved[task_id]["turns_used"] for task_id in queue] == [0, 0, 0, 0, 1, 0]
+    again = dispatch.dispatch(cfg, messages_only=True, confirmed=True, rounds=1,
+                              executor=_worker_stub())
+    assert again["results"][-1]["task"] == queue[5]
+    assert again["ran"] == 1

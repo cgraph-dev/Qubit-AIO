@@ -40,6 +40,7 @@ from .errors import BAD_INPUT_CODE, BAD_STATE_CODE, NOT_FOUND_CODE, OfficeError
 from .exit_check import run_exit_check
 
 EXIT_CHECK_TIMEOUT_S = 120
+MESSAGE_SCAN_LIMIT = 200
 VERDICT_RE = re.compile(r"^\s*VERDICT:\s*(accept|reject)\s*$", re.I | re.M)
 NOTE_RE = re.compile(r"^\s*NOTE:\s*(.+?)\s*$", re.I | re.M)
 
@@ -177,13 +178,17 @@ def _dispatch(cfg: Any, *, rounds: int, pool: Optional[List[int]],
 
     rounds = max(1, min(int(rounds), 200))
     results: List[Dict[str, Any]] = []
-    # A task once handled in this run is not picked again, even if its status did
-    # not move. Without this a preview loops on task #1 `rounds` times and a task
-    # that refuses to leave `open` starves every task behind it.
-    seen: List[int] = []
+    after_task_id = 0
+    bulk_messages = messages_only and message_task_id is None
+    turns = 0
+    skipped_seats: set[int] = set()
     sim_load: Dict[int, int] = {}   # dry-run only: who a preview would consume
 
-    for _ in range(rounds):
+    # A recurring message pass may inspect more rows than it is allowed to run.
+    # The explicit-task and general dispatch modes keep their existing limits.
+    for _ in range(MESSAGE_SCAN_LIMIT if bulk_messages else rounds):
+        if bulk_messages and turns >= rounds:
+            break
         conn = store.connect(cfg)
         try:
             store.migrate(conn)
@@ -205,16 +210,16 @@ def _dispatch(cfg: Any, *, rounds: int, pool: Optional[List[int]],
             if message_task_id is not None:
                 sql += " AND id=?"
                 args.append(message_task_id)
-            if seen:            # `NOT IN (NULL)` is NULL, so it excludes EVERY
-                                # row — the clause must be absent, not empty
-                sql += " AND id NOT IN (%s)" % ",".join("?" * len(seen))
-            row = conn.execute(sql + " ORDER BY id LIMIT 1", (*args, *seen)).fetchone()
+            if skipped_seats:
+                sql += " AND message_seat NOT IN (%s)" % ",".join("?" * len(skipped_seats))
+                args.extend(skipped_seats)
+            row = conn.execute(sql + " AND id>? ORDER BY id LIMIT 1", (*args, after_task_id)).fetchone()
         finally:
             conn.close()
         if row is None:
             break
         task = dict(row)
-        seen.append(int(task["id"]))
+        after_task_id = int(task["id"])
 
         assigned_message = task.get("message_seat") is not None
         worker = task["message_seat"] if assigned_message else pick_worker(
@@ -264,36 +269,43 @@ def _dispatch(cfg: Any, *, rounds: int, pool: Optional[List[int]],
         # it first was a real bug: a claim that failed still cost the seat a turn,
         # so a seat could spend its whole day on tasks it never got.
         peek = W.turn_budget(cfg, agent_id=worker)
-        exhausted = (peek["turns_cap"] is not None and
-                     int(peek["turns_used"]) >= int(peek["turns_cap"]))
+        used = int(peek["turns_used"]) + (sim_load.get(worker, 0) if bulk_messages else 0)
+        exhausted = peek["turns_cap"] is not None and used >= int(peek["turns_cap"])
         if assigned_message and not exhausted:
             try:
                 R.preflight(cfg, worker, audit_denial=not dry_run)
             except OfficeError as err:
                 results.append({"task": task["id"], "state": "BLOCKED",
                                 "worker": worker, "code": err.code, "detail": err.detail})
+                if bulk_messages and not dry_run:
+                    skipped_seats.add(worker)
                 continue
         if dry_run:
             if exhausted:
                 results.append({"task": task["id"], "state": "BUDGET_EXHAUSTED",
                                 "code": "OFFICE_TURN_BUDGET_EXHAUSTED",
                                 "detail": (f"seat #{worker} would be refused: "
-                                           f"{peek['turns_used']}/"
+                                           f"{used}/"
                                            f"{peek['turns_cap']} turns used")})
+                if bulk_messages:
+                    continue
                 break
+            turns += 1
             sim_load[int(worker)] = sim_load.get(int(worker), 0) + 1
             results.append({"task": task["id"], "state": "preview",
                             "worker": worker, "title": task["title"],
                             "exit_check": task["exit_check"],
-                            "turns_used": peek["turns_used"],
+                            "turns_used": used,
                             "turns_cap": peek["turns_cap"]})
             continue
         if exhausted:
             results.append({"task": task["id"], "state": "BUDGET_EXHAUSTED",
                             "code": "OFFICE_TURN_BUDGET_EXHAUSTED",
                             "detail": (f"seat #{worker} has used "
-                                       f"{peek['turns_used']}/{peek['turns_cap']} "
-                                       f"turns today")})
+                                       f"{used}/{peek['turns_cap']} turns today")})
+            if bulk_messages:
+                skipped_seats.add(worker)
+                continue
             break
 
 
@@ -314,7 +326,11 @@ def _dispatch(cfg: Any, *, rounds: int, pool: Optional[List[int]],
         if not budget["allowed"]:            # cannot happen after the peek
             results.append({"task": task["id"], "state": "BUDGET_EXHAUSTED",
                             "code": budget["code"], "detail": budget["detail"]})
+            if bulk_messages:
+                skipped_seats.add(worker)
+                continue
             break
+        turns += 1
 
         brief = f"{task['title']}\n\n{task['brief']}"
         if checker is not None:

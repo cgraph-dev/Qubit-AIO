@@ -36,6 +36,7 @@ sources. Host Office discovers a running local Qubit listener when both services
 | [x] Assign a Qubit task from Office | Decline without saving, then send through the composer and verify the exact task in Qubit’s work store. |
 | [x] Bounded assigned-task worker pass | Run a fixture Office task on the exact selected seat and send its reply to review. Overlapping dispatcher passes are refused. |
 | [x] Check Office worker admission before taking a turn | A dry run and manual run report blocked assigned tasks without consuming their turns. A denied task remains available when the blocker is cleared. |
+| [x] Let recurring message passes reach eligible seats | Verify a one-turn pass leaves unfunded and exhausted seats' tasks queued and executes the next eligible task. Verify another pass can execute the next task. |
 | [x] Review unsettled Office charges | List the blocking receipts and record the confirmed provider charge or explicitly book the recorded cap in the existing ledger. Keep interrupted tasks excluded from replay. |
 | [ ] Overnight live worker qualification | Verify a recurring service, actual provider/tool turns, budget enforcement, restart recovery, and durable receipts on the operator's Qubit profile. |
 | [ ] Agent lifecycle | Create, resume, stop, and reopen the same Qubit agent session using Qubit's existing approvals and session store. |
