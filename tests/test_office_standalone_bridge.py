@@ -106,6 +106,7 @@ def test_office_launcher_uses_configured_port_and_checks_service_identity():
 
 def test_office_message_binds_original_text_without_recording_it_in_approval(tmp_path, monkeypatch):
     from voicebridge import dashboard_ops, qubit_compat
+    from voicebridge.office import desk
 
     profile = tmp_path / "profiles" / "office-audit"
     profile.mkdir(parents=True)
@@ -114,12 +115,18 @@ def test_office_message_binds_original_text_without_recording_it_in_approval(tmp
     monkeypatch.setenv("QUBIT_OFFICE_BRIDGE_TOKEN", token)
     cfg = Config(data={"logging": {"jsonl": False}})
     sent = []
+    launched = []
 
     def deliver(_cfg, _query, fields, _path):
         sent.append(fields)
-        return 201, {"ok": True}
+        return 201, {"ok": True, "taskId": str(len(sent))}
+
+    def launch(_cfg, agent_id, task_id):
+        launched.append((agent_id, task_id))
+        return (202, {"ok": True}) if task_id == 2 else (409, {"ok": False})
 
     monkeypatch.setattr(qubit_compat, "h_office_habblaud_message_send", deliver)
+    monkeypatch.setattr(desk, "start", launch)
 
     def post(body):
         return office_bridge.dispatch(
@@ -136,10 +143,25 @@ def test_office_message_binds_original_text_without_recording_it_in_approval(tmp
     assert text not in str(entry.meta)
     assert dashboard_ops.confirm_op(cfg, approval)["code"] == "OFFICE_MESSAGE_RECONFIRM_IN_FORM"
     assert post({"text": "Changed task.", "confirmation_id": approval})[0] == 409
+    assert post({"text": text, "run": True, "confirmation_id": approval})[0] == 409
     assert sent == []
     assert post({"text": text, "confirmation_id": approval})[0] == 201
     assert sent == [{"agentId": "1", "text": text}]
+    assert launched == []
     assert post({"text": text, "confirmation_id": approval})[0] == 409
+    assert post({"text": text, "run": "true"})[0] == 400
+
+    request = {"text": text, "run": True}
+    for task_id, expected in ((2, "scheduled"), (3, "queued")):
+        code, staged = post(request)
+        assert code == 409
+        confirm = {"confirmation_id": staged["confirmation_id"]}
+        assert post({"text": text, **confirm})[0] == 409
+        assert post({**request, **confirm}) == (
+            201, {"ok": True, "taskId": str(task_id), "runState": expected},
+        )
+        assert post({**request, **confirm})[0] == 409
+    assert launched == [(1, 2), (1, 3)]
 
 
 def test_office_terminal_follows_the_seat_owned_session(tmp_path, monkeypatch):
@@ -174,6 +196,9 @@ def test_office_terminal_follows_the_seat_owned_session(tmp_path, monkeypatch):
     assert sessions.lookup(cfg, seat_id) == owned_id
     chat.append(owned_id, "user", "Instruction for this seat")
     chat.append(owned_id, "assistant", "Response from this seat")
+    assert [row["content"] for row in chat.conversation_history(owned_id)] == [
+        "Instruction for this seat", "Response from this seat",
+    ]
     assert [row["text"] for row in transcript()[1]["messages"]] == [
         "Instruction for this seat", "Response from this seat",
     ]
