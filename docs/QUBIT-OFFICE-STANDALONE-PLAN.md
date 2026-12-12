@@ -41,7 +41,8 @@ sources. Host Office discovers a running local Qubit listener when both services
 | [x] Per-chat model selection | Use the same provider catalogue, retain the native cost warning and queue the approved pair for one chat. Chromium verified the stored request with the current model and sibling chat preserved. |
 | [ ] Live per-agent model routing | Confirm the stored pair survives a service restart and appears in the receipt of a real turn. |
 | [x] Open a seat’s session in Qubit | Open the native dashboard terminal in a new tab using the existing seat-owned session ID and its profile. Verify an unrelated session with the seat’s slug is never selected. |
-| [ ] Embedded conversation and terminal | Show live output in Office, send input, and carry completion or refusal back. Test cancel, disconnect recovery, and a real terminal turn. |
+| [x] Office terminal for Qubit | Open the agent panel terminal, stream saved messages for the exact seat or chat, and assign tasks through the worker composer. Chromium verified empty and populated sessions, live fixture updates, and sibling isolation. |
+| [ ] Interactive turns in Office | Start a direct turn, stream output, cancel, and recover after disconnect. Verify a real provider turn and native approvals. |
 | [ ] Skills, MCP, and tools | Use the selected profile's enabled inventory and native approval policy. Exercise one real approved call and one denied call in every supported category. |
 | [ ] User setup and release | Verify Office-only install and optional Qubit setup, standalone and dashboard builds, both upstream providers, restart, and packaging. Retire the embedded route after the standalone workflows pass. |
 
@@ -54,6 +55,40 @@ The isolated integration check started Office with the bridge disabled, then ena
 Qubit listener with a named fixture profile, rooms, agents, and saved activity. Chromium
 opened the configured Office port in a new tab and recovered through Retry after the fixture
 service was stopped and restarted. The model test verified that another seat retained its default. The task check verified that declining preserved the draft and confirming assigned one task to the selected seat. Live provider turns and interactive Qubit PTYs remain open.
+
+## Persistent agents and the Office terminal
+
+A worker seat owns one primary conversation in its Qubit profile. The seat ID and
+creation identity select the conversation, so a similarly named chat or a seat
+in another profile stays separate. A recent dashboard chat keeps its existing
+session. The terminal streams saved user and assistant messages for either kind.
+Opening a new worker's terminal shows an empty conversation. Its first assigned
+turn creates the durable session. The composer assigns work through the existing
+Office queue, which uses the seat's model selection.
+
+[StarNet's agent model](https://github.com/androoAGI/starnet#features) offers a
+useful pattern for long-lived teams. Give each worker a clear role, its own memory
+and workspace, and explicit tool access. Shared business briefs, files and task
+handoffs belong to the team. Keep individual conversation histories separate.
+Store lasting decisions in workspace notes and use task receipts to show who did
+the work and what they produced. Preserve the seat identity when a worker restarts.
+
+The next lifecycle work should settle these acceptance checks.
+
+- [ ] Start a direct conversation on an idle worker and reconnect to the same seat
+  and transcript after reload. Use the same seat model, workspace and permissions
+  for interactive and assigned turns.
+- [ ] Serialize turns for the same seat across Office and background workers.
+  Keep the queue visible and let different seats progress independently.
+- [ ] Verify explicit cancellation and restart recovery with saved turn receipts.
+  Closing a terminal panel should leave assigned work running.
+- [ ] Verify each seat's permitted skills, MCP connections and tools with a real
+  authorized provider turn and a denied action.
+
+Future business workflows can add schedules, budgets and approval policies to
+that lifecycle. Each shop or channel can provide a team with its own workspace
+and connector permissions. Run receipts and outputs give the operator a place
+to review work before publishing or spending.
 
 ## 1. Target architecture
 

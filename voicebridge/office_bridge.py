@@ -12,8 +12,8 @@ from urllib.parse import parse_qs, unquote
 PREFIX = "/api/office/v1/"
 TOKEN_HEADER = "X-Qubit-Office-Token"
 _CHAT_SOURCES = frozenset({"dashboard", "tui", "cli", "gui", "web", "webchat"})
-_AGENT_ROUTE = re.compile(r"agents/(?P<id>[0-9]+)(?:/(?P<action>model|message|session))?")
-_CHAT_MODEL_ROUTE = re.compile(r"chats/(?P<id>[a-zA-Z0-9._:-]{1,80})/model")
+_AGENT_ROUTE = re.compile(r"agents/(?P<id>[0-9]+)(?:/(?P<action>model|message|session|transcript))?")
+_CHAT_ROUTE = re.compile(r"chats/(?P<id>[a-zA-Z0-9._:-]{1,80})/(?P<action>model|transcript)")
 
 
 def listener_profile(cfg: Any) -> str | None:
@@ -59,8 +59,8 @@ def dispatch_profile(cfg: Any, profile: str, *, path: str, query: str, method: s
 
     route = path.removeprefix(PREFIX).rstrip("/")
     agent = _AGENT_ROUTE.fullmatch(route)
-    chat = _CHAT_MODEL_ROUTE.fullmatch(unquote(route))
-    if chat and method in ("GET", "POST"):
+    chat = _CHAT_ROUTE.fullmatch(unquote(route))
+    if chat and chat["action"] == "model" and method in ("GET", "POST"):
         change = (body or {}) if method == "POST" else None
         return _chat_model(cfg, profile, chat["id"], change)
     if method == "POST":
@@ -87,7 +87,11 @@ def dispatch_profile(cfg: Any, profile: str, *, path: str, query: str, method: s
             "ok": True, "profile": profile, "rooms": snap["rooms"], "agents": snap["agents"],
             "sessions": _chat_sessions(cfg),
         }
-    if agent and agent["action"] == "session":
+    if chat and chat["action"] == "transcript":
+        if not any(row["id"] == chat["id"] for row in _chat_sessions(cfg)):
+            return failure(404, "OFFICE_BRIDGE_CHAT_NOT_FOUND")
+        return _transcript(cfg, chat["id"])
+    if agent and agent["action"] in ("session", "transcript"):
         from .office import sessions
         from .office.errors import OfficeError
 
@@ -97,6 +101,8 @@ def dispatch_profile(cfg: Any, profile: str, *, path: str, query: str, method: s
             if error.code == "OFFICE_NOT_FOUND":
                 return failure(404, "OFFICE_BRIDGE_AGENT_NOT_FOUND")
             raise
+        if agent["action"] == "transcript":
+            return _transcript(cfg, session_id)
         return 200, {"ok": True, "profile": profile, "session_id": session_id}
     if agent and agent["action"] != "message":
         handler = (qubit_compat.h_office_habblaud_agent_model if agent["action"] == "model"
@@ -122,6 +128,29 @@ def _chat_sessions(cfg: Any) -> list[dict[str, Any]]:
         if row.get("last_active", 0) >= cutoff and row.get("source") in _CHAT_SOURCES
         and row.get("message_count", 0) > 0 and not str(row.get("id", "")).startswith("office-")
     ][:24]
+
+
+def _transcript(cfg: Any, session_id: str | None) -> tuple[int, dict[str, Any]]:
+    from . import chat_transport, qubit_compat
+
+    if session_id is None:
+        return 200, {"ok": True, "messages": [], "truncated": False}
+    store = chat_transport.store(cfg)
+    metadata = store.meta_get(session_id)
+    session = metadata.get("session") or {}
+    if metadata.get("state") != "OK" or session.get("archived"):
+        return failure(404, "OFFICE_BRIDGE_CHAT_NOT_FOUND")
+    limit = 100
+    page = store.messages(session_id, limit=limit + 1, latest=True)
+    if page.get("state") != "OK":
+        return failure(404, "OFFICE_BRIDGE_CHAT_NOT_FOUND")
+    messages = [
+        {"id": row["meta"]["id"], "role": row["role"], "timestamp": row["timestamp"],
+         "text": qubit_compat._redact(row["content"][:16384])[:8192]}
+        for row in page["messages"][-limit:]
+        if row["role"] in ("user", "assistant") and row["content"].strip()
+    ]
+    return 200, {"ok": True, "messages": messages, "truncated": len(page["messages"]) > limit}
 
 
 def _chat_model(cfg: Any, profile: str, session_id: str,
