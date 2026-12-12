@@ -1,4 +1,33 @@
 {
+  "dashboard_omniroute_profiles_clipboard_and_links_2026_12_12": {
+    "date": "2026-12-12",
+    "checklist_row": 13,
+    "fix_commit": "2b6362102ecd91e6fcb40f8d0036622a5854db59",
+    "scope": "Production frontend and isolated loopback dashboard with a real model registry. Gateway links opened local fixture pages.",
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "persisted_registry_and_retry": "pass",
+        "clipboard_success_and_refusal": "pass",
+        "isolated_gateway_links": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "persisted_registry_and_retry": "pass",
+        "clipboard_success_and_refusal": "pass",
+        "isolated_gateway_links": "pass"
+      }
+    ],
+    "independent_readback": "The page displayed a profile saved through the model registry and recovered from an injected HTTP 503. Chromium independently read the copied address. Denial on both clipboard paths produced a visible error. Both links opened the expected destination with no opener and the source page made no gateway health request.",
+    "checks": [
+      "24 Python model registry tests",
+      "1 frontend OmniRoute test",
+      "TypeScript",
+      "production build",
+      "regenerated gap ledger"
+    ],
+    "limits": "Live gateway health, provider connections, inference, and failover were outside this pass. CI and live deployment remain deferred."
+  },
   "dashboard_harness_router_project_scoped_open_code_2026_12_12": {
     "date": "2026-12-12",
     "checklist_row": 13,
