@@ -1,16 +1,17 @@
 """Private API for the standalone Qubit Office connection."""
 
+import hashlib
 import ipaddress
 import os
 import re
 import secrets
 import time
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import parse_qs
 
 PREFIX = "/api/office/v1/"
 TOKEN_HEADER = "X-Qubit-Office-Token"
-_AGENT_READ = re.compile(r"agents/(?P<id>[0-9]+)(?P<model>/model)?")
+_AGENT_ROUTE = re.compile(r"agents/(?P<id>[0-9]+)(?:/(?P<action>model|message))?")
 
 
 def listener_profile(cfg: Any) -> str | None:
@@ -48,10 +49,12 @@ def dispatch(cfg: Any, *, peer: str, origin: str, token: str,
         return failure(403, "OFFICE_BRIDGE_WRONG_PROFILE")
 
     route = path.removeprefix(PREFIX).rstrip("/")
-    agent = _AGENT_READ.fullmatch(route)
+    agent = _AGENT_ROUTE.fullmatch(route)
     if method == "POST":
-        if agent and agent["model"]:
+        if agent and agent["action"] == "model":
             return _set_model(cfg, profile, agent["id"], body or {})
+        if agent and agent["action"] == "message":
+            return _send_message(cfg, profile, agent["id"], body or {})
         return failure(405, "OFFICE_BRIDGE_METHOD_NOT_ALLOWED")
     if method != "GET":
         return failure(405, "OFFICE_BRIDGE_METHOD_NOT_ALLOWED")
@@ -70,8 +73,8 @@ def dispatch(cfg: Any, *, peer: str, origin: str, token: str,
         return 200, {
             "ok": True, "profile": profile, "rooms": snap["rooms"], "agents": snap["agents"],
         }
-    if agent:
-        handler = (qubit_compat.h_office_habblaud_agent_model if agent["model"]
+    if agent and agent["action"] != "message":
+        handler = (qubit_compat.h_office_habblaud_agent_model if agent["action"] == "model"
                    else qubit_compat.h_office_habblaud_agent)
         return handler(cfg, {}, {}, {"id": agent["id"]})
     return failure(404, "OFFICE_BRIDGE_NOT_FOUND")
@@ -79,8 +82,6 @@ def dispatch(cfg: Any, *, peer: str, origin: str, token: str,
 
 def _set_model(cfg: Any, profile: str, agent_id: str,
                body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-    from . import dashboard_ops, qubit_compat
-
     provider, model = body.get("provider"), body.get("model")
     if not isinstance(provider, str) or not isinstance(model, str):
         return 400, {"ok": False, "code": "OFFICE_MODEL_INVALID"}
@@ -88,19 +89,44 @@ def _set_model(cfg: Any, profile: str, agent_id: str,
     if bool(provider) != bool(model) or len(provider) > 128 or len(model) > 256:
         return 400, {"ok": False, "code": "OFFICE_MODEL_INVALID"}
 
+    payload = {"id": agent_id, "profile": profile, "provider": provider, "model": model}
+    return _confirm(cfg, body, "office.bridge.model", "Change this Qubit agent's model",
+                    payload, lambda: apply_model(cfg, payload))
+
+
+def _send_message(cfg: Any, profile: str, agent_id: str,
+                  body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    from .qubit_compat import h_office_habblaud_message_send
+
+    text = body.get("text")
+    if not isinstance(text, str) or not text.strip() or len(text) > 4000:
+        return 400, {"ok": False, "code": "OFFICE_MESSAGE_INVALID"}
+    text = text.strip()
+    payload = {"id": agent_id, "profile": profile,
+               "text_digest": hashlib.sha256(text.encode()).hexdigest()}
+    return _confirm(
+        cfg, body, "office.bridge.message", "Deliver this task to the Qubit agent", payload,
+        lambda: h_office_habblaud_message_send(cfg, {}, {"agentId": agent_id, "text": text}, {}),
+    )
+
+
+def _confirm(cfg: Any, body: dict[str, Any], action: str, detail: str,
+             payload: dict[str, Any], apply: Callable[[], tuple[int, dict[str, Any]]]
+             ) -> tuple[int, dict[str, Any]]:
+    from . import dashboard_ops, qubit_compat
+
     approval_id = body.get("confirmation_id", "")
     if not isinstance(approval_id, str) or len(approval_id) > 128:
-        return 400, {"ok": False, "code": "OFFICE_MODEL_INVALID"}
+        return 400, {"ok": False, "code": "OFFICE_APPROVAL_INVALID"}
     approval_id = approval_id.strip()
-    payload = {"id": agent_id, "profile": profile, "provider": provider, "model": model}
     if approval_id:
         approval = dashboard_ops._journal(cfg).get(approval_id)
         if (approval is None or approval.state != "in_progress"
-                or approval.capability != "qubit.office.bridge.model"
+                or approval.capability != f"qubit.{action}"
                 or (approval.meta or {}).get("payload") != payload):
-            return 409, {"ok": False, "code": "OFFICE_MODEL_APPROVAL_MISMATCH"}
+            return 409, {"ok": False, "code": "OFFICE_APPROVAL_MISMATCH"}
     guard = qubit_compat._compat_confirm(
-        cfg, "office.bridge.model", "Change this Qubit agent's model",
+        cfg, action, detail,
         body={"confirmation_id": approval_id}, payload=payload, match_payload=True,
     )
     if guard is not None:
@@ -108,8 +134,8 @@ def _set_model(cfg: Any, profile: str, agent_id: str,
 
     applied = False
     try:
-        status, response = apply_model(cfg, payload)
-        applied = status == 200 and response.get("ok") is True
+        status, response = apply()
+        applied = 200 <= status < 300 and response.get("ok") is True
         return status, response
     finally:
         dashboard_ops.finish_local_approval(cfg, approval_id, applied=applied)

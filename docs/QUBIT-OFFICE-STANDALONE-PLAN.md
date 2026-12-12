@@ -31,6 +31,7 @@ sources. Enable the separate Qubit connection only on a machine that also runs Q
 | [x] Preserve the standalone Office and its upstream baseline | Start Office without Qubit configuration. Compare the pinned upstream tree and run the inherited Office tests. |
 | [ ] Launcher and rollback | Open the configured Office port from the dashboard, test readiness and Retry, and keep the old bundle available for rollback until native workflows pass. Verify the voice shortcut separately. |
 | [x] Qubit connection and roster | Authenticate privately from Office to Qubit. See seated and unassigned agents, rooms, status, and activity history from the selected listener profile. Reject a bad token, sibling profile, and browser Origin. |
+| [x] Assign a Qubit task from Office | Decline without saving, then send through the composer and verify the exact task in Qubit’s work store. |
 | [ ] Agent lifecycle | Create, resume, stop, and reopen the same Qubit agent session using Qubit's existing approvals and session store. |
 | [x] Per-agent model assignment | Read the profile catalog and save an exact provider/model pair for one seat. Chromium verified decline, approval and independent saved-state read-back with a fixture catalog. |
 | [ ] Live per-agent model routing | Confirm the stored pair survives a service restart and appears in the receipt of a real turn. |
@@ -46,7 +47,7 @@ and never imports their sessions into Qubit's state.
 The isolated integration check started Office with the bridge disabled, then enabled it against a
 Qubit listener with a named fixture profile, rooms, agents, and saved activity. Chromium
 opened the configured Office port in a new tab and recovered through Retry after the fixture
-service was stopped and restarted. The model test also verified that another seat retained its default. Live provider turns and interactive Qubit PTYs remain open.
+service was stopped and restarted. The model test verified that another seat retained its default. The task check verified that declining preserved the draft and confirming assigned one task to the selected seat. Live provider turns and interactive Qubit PTYs remain open.
 
 ## 1. Target architecture
 
