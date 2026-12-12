@@ -23,12 +23,13 @@ def listener_profile(cfg: Any) -> str | None:
     return profile_name_for_home(qubit_runtime.runtime_home_for_cfg(cfg))
 
 
+def failure(status: int, code: str) -> tuple[int, dict[str, Any]]:
+    return status, {"ok": False, "code": code}
+
+
 def dispatch(cfg: Any, *, peer: str, origin: str, token: str,
          path: str, query: str, method: str = "GET",
          body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
-    def failure(status: int, code: str) -> tuple[int, dict[str, Any]]:
-        return status, {"ok": False, "code": code}
-
     try:
         local = ipaddress.ip_address(peer).is_loopback
     except ValueError:
@@ -44,6 +45,12 @@ def dispatch(cfg: Any, *, peer: str, origin: str, token: str,
     profile = listener_profile(cfg)
     if profile is None:
         return failure(503, "OFFICE_BRIDGE_PROFILE_UNAVAILABLE")
+    return dispatch_profile(cfg, profile, path=path, query=query, method=method, body=body)
+
+
+def dispatch_profile(cfg: Any, profile: str, *, path: str, query: str, method: str,
+                     body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
+    """Handle a request after the loopback token or private socket verifies it."""
     requested = parse_qs(query, keep_blank_values=True)
     if requested.get("profile", [profile]) != [profile]:
         return failure(403, "OFFICE_BRIDGE_WRONG_PROFILE")

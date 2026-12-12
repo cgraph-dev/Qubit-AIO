@@ -163,3 +163,58 @@ def test_office_terminal_follows_the_seat_owned_session(tmp_path, monkeypatch):
     assert chat.meta_get("finance")["session"]["name"] == "Unrelated chat"
     chat.archive(owned_id, True)
     assert sessions.lookup(cfg, seat_id) is None
+
+
+def test_office_discovery_publishes_private_profile_socket(tmp_path, monkeypatch):
+    import os
+    import socket
+    import stat
+    import tempfile
+    from pathlib import Path
+
+    import pytest
+
+    from voicebridge import office_discovery
+
+    if not hasattr(os, "geteuid") or not hasattr(socket, "AF_UNIX"):
+        pytest.skip("Unix discovery requires user-owned sockets")
+    profile = tmp_path / "profiles" / "office-audit"
+    profile.mkdir(parents=True)
+    monkeypatch.setenv("QUBIT_HOME", str(profile))
+    monkeypatch.delenv("QUBIT_OFFICE_DISCOVERY", raising=False)
+    monkeypatch.delenv("QUBIT_OFFICE_BRIDGE_TOKEN", raising=False)
+    cfg = Config(data={"logging": {"jsonl": False}})
+    with tempfile.TemporaryDirectory(prefix="qod-") as directory:
+        monkeypatch.setenv("XDG_RUNTIME_DIR", directory)
+        listener = office_discovery.publish(cfg, "127.0.0.1", 8890)
+        assert listener is not None
+        try:
+            metadata = json.loads(listener.descriptor.read_text())
+            assert metadata == {
+                "version": 1, "profile": "office-audit", "socket": listener.socket.name,
+                "url": "http://127.0.0.1:8890/",
+            }
+            assert stat.S_IMODE(listener.descriptor.stat().st_mode) == 0o600
+            assert stat.S_IMODE(listener.socket.stat().st_mode) == 0o600
+
+            def request(profile_name, origin=""):
+                with socket.socket(socket.AF_UNIX) as client:
+                    client.settimeout(3)
+                    client.connect(str(listener.socket))
+                    client.sendall(
+                        f"GET /api/office/v1/status?profile={profile_name} HTTP/1.0\r\n"
+                        f"{origin}\r\n".encode()
+                    )
+                    with client.makefile("rb") as stream:
+                        return stream.read()
+
+            assert b" 200 " in request("office-audit").splitlines()[0]
+            assert b"OFFICE_BRIDGE_WRONG_PROFILE" in request("other")
+            assert b"OFFICE_BRIDGE_LOCAL_ONLY" in request("office-audit", "Origin: http://localhost\r\n")
+        finally:
+            listener.close()
+        assert not listener.descriptor.exists()
+        assert not listener.socket.exists()
+        assert list(Path(directory).joinpath("qubit-office-bridge").iterdir()) == []
+        monkeypatch.setenv("QUBIT_OFFICE_DISCOVERY", "0")
+        assert office_discovery.publish(cfg, "127.0.0.1", 8890) is None
