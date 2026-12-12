@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**OmniRoute profiles and controls (2026-12-12).** Browser evidence covers the registry read, retry, clipboard result and local gateway links. The links used fixture pages. Live OmniRoute gateway and provider behavior remain unverified. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **Harness Router project-scoped OpenCode (2026-12-12).** Isolated browser evidence covers the registered project picker, exact approval, and an OpenCode receipt. The fixture used the actual broker with an injected executor. External OpenCode execution and the remaining dashboard audit stay open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Harness Router custom creation and adapter selection (2026-12-12).** The browser and registry verify custom creation, exact decline, duplicate recovery, reload and a saved worker transcript. Coding selections now stop before falling through to the worker. Browser delegation through a project-scoped OpenCode run still needs coverage. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
