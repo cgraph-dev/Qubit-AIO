@@ -1451,7 +1451,7 @@ def security_headers(*, allow_same_origin_frame: bool = False,
         "font-src 'self' data: https://fonts.gstatic.com; "
         "img-src 'self' data: blob:; "
         "media-src 'self' data: blob:; "
-        "connect-src 'self'; "
+        "connect-src 'self' http://127.0.0.1:4747 http://localhost:4747; "
         "worker-src 'self' blob:; "
         "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com"
     )

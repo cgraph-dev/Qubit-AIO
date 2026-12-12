@@ -62,7 +62,7 @@ def test_every_response_carries_hardening_headers():
         "script-src 'self' 'unsafe-inline'",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' data: https://fonts.gstatic.com",
-        "connect-src 'self'",
+        "connect-src 'self' http://127.0.0.1:4747 http://localhost:4747",
         "frame-src 'self' https://www.youtube.com",
     ):
         assert required in csp, (required, csp)
