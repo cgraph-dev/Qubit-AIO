@@ -3,13 +3,14 @@
  * runtime adapters from `GET /api/qubit/agents` (the same modules the CLI and
  * voice use). No second registry and no fabricated agents.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
 import { Button, HoverTooltip, SakugaLoading, emitFx } from "@/sakuga/ui";
 
 import { api } from "@/lib/api";
+import { useProfileScope } from "@/contexts/useProfileScope";
 import { cn } from "@/lib/utils";
 
 interface AgentRow {
@@ -23,31 +24,44 @@ interface AgentRow {
 }
 
 export default function AgentsPage() {
+  const { profile } = useProfileScope();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
-  const [agents, setAgents] = useState<AgentRow[]>([]);
-  const [authority, setAuthority] = useState<string>("");
+  const [snapshot, setSnapshot] = useState<{ profile: string; agents: AgentRow[]; authority?: string }>();
+  const [revision, setRevision] = useState(0);
 
-  const load = useCallback(() => {
+  useEffect(() => {
+    const request = new AbortController();
+    let active = true;
+    const timer = window.setTimeout(() => request.abort(), 10000);
     setState("loading");
     setError(null);
     api
-      .getAgents()
+      .getAgents(profile, request.signal)
       .then((res) => {
-        setAgents(res.agents ?? []);
-        setAuthority(res.authority ?? "");
+        if (!active) return;
+        if (!Array.isArray(res.agents)) throw new Error("The agent roster response was incomplete.");
+        setSnapshot({ profile, agents: res.agents, authority: res.authority });
         setState("ready");
       })
       .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : String(err));
+        if (!active) return;
+        setError(request.signal.aborted
+          ? "Loading agents timed out. Try refreshing."
+          : err instanceof Error ? err.message : String(err));
         setState("error");
         emitFx("error");
-      });
-  }, []);
+      })
+      .finally(() => window.clearTimeout(timer));
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      request.abort();
+    };
+  }, [profile, revision]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  const visible = snapshot?.profile === profile ? snapshot : undefined;
+  const scopeQuery = profile ? `?profile=${encodeURIComponent(profile)}` : "";
 
   return (
     <div className={cn("flex min-h-0 w-full min-w-0 flex-1 flex-col gap-3 pt-1 sm:pt-2")}>
@@ -63,7 +77,7 @@ export default function AgentsPage() {
         <HoverTooltip content="Reload the agent roster">
           <Button
             variant="secondary"
-            onClick={load}
+            onClick={() => setRevision((value) => value + 1)}
             disabled={state === "loading"}
             aria-label="Refresh agents"
           >
@@ -76,15 +90,17 @@ export default function AgentsPage() {
         <div role="status" aria-busy="true" className="flex flex-col items-start gap-1">
           <SakugaLoading label="Loading agents…" />
         </div>
-      ) : state === "error" ? (
+      ) : null}
+      {state === "error" ? (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
-      ) : agents.length === 0 ? (
+      ) : null}
+      {visible && visible.agents.length === 0 ? (
         <p className="text-sm text-text-tertiary">No agents reported.</p>
-      ) : (
+      ) : visible ? (
         <ul className="flex flex-col gap-1" aria-label="Agent roster">
-          {agents.map((a) => (
+          {visible.agents.map((a) => (
             <li
               key={a.id}
               className="flex flex-wrap items-center gap-x-3 gap-y-1 border border-border bg-background-base/60 px-3 py-2 text-xs"
@@ -106,21 +122,21 @@ export default function AgentsPage() {
                 className="ml-auto font-mono"
                 data-enabled={a.enabled}
               >
-                {a.state ?? "OK"}
+                {a.state ?? "Unknown"}
               </span>
             </li>
           ))}
         </ul>
-      )}
-      {authority ? (
-        <p className="text-[0.6875rem] text-text-tertiary">{authority}</p>
+      ) : null}
+      {visible?.authority ? (
+        <p className="text-[0.6875rem] text-text-tertiary">{visible.authority}</p>
       ) : null}
 
       <nav aria-label="Agent settings" className="flex flex-wrap gap-x-4 gap-y-2 text-xs">
-        <Link className="text-primary underline-offset-4 hover:underline" to="/models">
+        <Link className="text-primary underline-offset-4 hover:underline" to={`/models${scopeQuery}`}>
           Model settings
         </Link>
-        <Link className="text-primary underline-offset-4 hover:underline" to="/profiles">
+        <Link className="text-primary underline-offset-4 hover:underline" to={`/profiles${scopeQuery}`}>
           Manage profiles
         </Link>
       </nav>
