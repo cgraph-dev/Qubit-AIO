@@ -447,7 +447,10 @@ def _default_executor(cfg: Any, agent_id: int,
     provider — the same catalogue the Model Provider panel serves. Empty means
     inherit the profile default, exactly as before this field existed.
     """
-    from .. import agent as _agent
+    from .. import agent as _agent, qubit_runtime
+
+    qubit_runtime.ensure_path()
+    from gateway.session_finite import finite_turn_scope
 
     seat = _seat(cfg, agent_id)
     from .sessions import open_for_turn
@@ -455,14 +458,17 @@ def _default_executor(cfg: Any, agent_id: int,
     session = open_for_turn(cfg, seat)
     seat_model = str(seat.get("model") or "").strip()
     seat_provider = str(seat.get("provider") or "").strip()
-    result = _agent.run_agent_turn(
-        cfg, task_text, session=session,
-        model=seat_model or None,
-        provider=seat_provider or None,
-        resume_history=True,
-        stream_delta=stream_delta,
-        cancel=cancel,
-        estop_engaged=lambda: store.estop_engaged(cfg))
+    # Office can approve starting the task, but cannot answer in-turn tool
+    # prompts. Apply the native finite-turn policy without enabling auto-approval.
+    with finite_turn_scope(True):
+        result = _agent.run_agent_turn(
+            cfg, task_text, session=session,
+            model=seat_model or None,
+            provider=seat_provider or None,
+            resume_history=True,
+            stream_delta=stream_delta,
+            cancel=cancel,
+            estop_engaged=lambda: store.estop_engaged(cfg))
     if result is None:
         raise OfficeError(
             RUN_REFUSED_CODE,
