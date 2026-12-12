@@ -99,6 +99,22 @@ def begin_run(cfg: Any, agent_id: int, *, cap_cents: int,
         conn.close()
 
 
+def record_route(cfg: Any, run_id: str, *, provider: str, model: str) -> None:
+    """Keep the runtime's reported route even when its charge is unknown."""
+    if not provider and not model:
+        return
+    conn = store.connect(cfg)
+    try:
+        conn.execute(
+            "UPDATE office_run_receipts SET provider=COALESCE(NULLIF(?,''), provider),"
+            " model=COALESCE(NULLIF(?,''), model) WHERE run_id=?",
+            (provider, model, run_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def finish_run(cfg: Any, run_id: str, *, settled_cents: int,
                unmetered: bool = False, attested: bool = False,
                attested_as: Optional[str] = None, tokens_in: int = 0,

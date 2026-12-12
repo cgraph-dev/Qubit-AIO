@@ -375,6 +375,7 @@ CREATE TABLE IF NOT EXISTS office_run_receipts(
   settled_at REAL,
   settled_cents INTEGER,
   model TEXT,
+  provider TEXT,
   note TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'open'
     CHECK(status IN ('open','settled','halted')),
@@ -1039,6 +1040,7 @@ def migrate(conn: sqlite3.Connection) -> None:
         _ensure_column(conn, "office_run_receipts", "cap_cents", "INTEGER")
         _ensure_column(conn, "office_run_receipts", "attested_as", "TEXT")
         _ensure_column(conn, "office_run_receipts", "end_reason", "TEXT")
+        _ensure_column(conn, "office_run_receipts", "provider", "TEXT")
         try:
             conn.execute(
                 "CREATE UNIQUE INDEX IF NOT EXISTS idx_ledger_idempotency"

@@ -141,15 +141,19 @@ def test_a_seat_model_assignment_round_trips(tmp_path, monkeypatch):
 
 # --- 3. the assignment reaches the turn -----------------------------------
 
-def test_default_executor_passes_the_seats_model_and_provider(tmp_path,
-                                                              monkeypatch):
-    """The whole point: not just the receipt, the actual agent call.
-
-    Before this, `run_turn(model=...)` wrote the model onto the receipt while
-    the executor ran whatever the global profile resolved — the receipt
-    described a model that never ran.
-    """
-    from voicebridge.office import runner as R, store as S
+@pytest.mark.parametrize(
+    ("usage", "unmetered", "state", "receipt_status"),
+    [
+        ({"cost_usd_est": 0.01, "cost_status": "actual"}, False, "OK", "settled"),
+        ({"cost_status": "included"}, True, "OK", "settled"),
+        ({"cost_status": "unknown"}, False, "UNKNOWN_SPEND", "open"),
+        ({}, False, "UNKNOWN_SPEND", "open"),
+    ],
+)
+def test_default_executor_passes_the_seats_model_and_provider(
+    tmp_path, monkeypatch, usage, unmetered, state, receipt_status,
+):
+    from voicebridge.office import receipts, runner as R, store as S
 
     cfg = _cfg(tmp_path, monkeypatch)
     seat_id = _seat(cfg)
@@ -170,7 +174,18 @@ def test_default_executor_passes_the_seats_model_and_provider(tmp_path,
                            estop_engaged=None, resume_history=False, stream_delta=None, cancel=None):
             assert resume_history
             seen.update(model=model, provider=provider, session=session)
-            return {"state": "OK", "reply": "ok"}
+            run = receipts.receipts(cfg_)["receipts"][0]
+            assert run["status"] == "open"
+            assert run["provider"] is None
+            return {
+                "state": "OK",
+                "reply": "ok",
+                "receipt": {
+                    "provider": "resolved-provider",
+                    "model": "resolved-model",
+                    "usage": usage,
+                },
+            }
 
     # Patch the attribute the executor actually resolves. `runner` does
     # `from .. import agent as _agent` at call time, so it reads the module
@@ -184,13 +199,18 @@ def test_default_executor_passes_the_seats_model_and_provider(tmp_path,
     monkeypatch.setitem(__import__("sys").modules,
                         "voicebridge.agent", _Agent)
     try:
-        out = R._default_executor(cfg, seat_id, "do the thing")
+        out = R.run_turn(cfg, seat_id, "do the thing", unmetered=unmetered)
     finally:
         if real_agent is not None:
             _pkg.agent = real_agent
-    assert out["state"] == "OK"
+    assert out["state"] == state
     assert seen["model"] == "grok-4.7"
     assert seen["provider"] == "omniroute"
+    run = receipts.receipts(cfg)["receipts"][0]
+    assert run["run_id"] == out["run_id"]
+    assert run["status"] == receipt_status
+    assert run["model"] == "resolved-model"
+    assert run["provider"] == "resolved-provider"
 
 
 def test_default_executor_sends_none_when_the_seat_inherits(tmp_path,

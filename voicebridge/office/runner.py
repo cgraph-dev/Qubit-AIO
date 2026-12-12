@@ -254,7 +254,11 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
                 "next": ("settle it with an owner-stated amount — the receipt "
                          "stays open and admission refuses until you do")}
 
-    usage = ((result.get("receipt") or {}).get("usage") or {})
+    runtime_receipt = result.get("receipt") or {}
+    usage = runtime_receipt.get("usage") or {}
+    reported_model = str(usage.get("model") or runtime_receipt.get("model") or "")
+    reported_provider = str(usage.get("provider") or runtime_receipt.get("provider") or "")
+    receipts.record_route(cfg, run_id, provider=reported_provider, model=reported_model)
     # The turn's own priced verdict, and the two facts it is read from. A turn
     # that did not return usage CANNOT be told from a flat-rate route by the
     # runner, so it is treated as unknown spend below. This is deliberate:
@@ -279,8 +283,7 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
         from . import agent_memory as _mem
 
         _mem.tool_events(cfg, agent_id,
-                         tools=((result.get("receipt") or {}).get("tools")
-                                or []),
+                         tools=runtime_receipt.get("tools") or [],
                          meta={})
     except Exception:                                   # noqa: BLE001
         pass
@@ -319,7 +322,7 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
     if state in ("", "OK") and usage and flat_rate and unmetered:
         settled = receipts.finish_run(
             cfg, run_id, settled_cents=0, unmetered=True, tokens_in=0,
-            tokens_out=0, model=str(model or ""), agent_id=agent_id,
+            tokens_out=0, agent_id=agent_id,
             department_id=department_id,
             note=("subscription-backed turn: recorded, not counted as dollars "
                   "(D16)"))
@@ -338,7 +341,8 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
                 "ledger_id": settled["ledger_id"],
                 "tokens_in": 0, "tokens_out": 0, "done": bool(done),
                 "reply": str(result.get("reply") or "")[:2000],
-                "model": ((result.get("receipt") or {}).get("model") or ""),
+                "model": reported_model or model or "",
+                "provider": reported_provider,
                 "meaning": ("flat-rate turn: on the record, costing no dollars; "
                             "the turn budget is what bounds it (M5)")}
 
@@ -394,7 +398,6 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
         cfg, run_id, settled_cents=cents, unmetered=unmetered,
         tokens_in=int(usage.get("prompt_tokens") or 0),
         tokens_out=int(usage.get("completion_tokens") or 0),
-        model=str(usage.get("model") or model or ""),
         provider_cost_micros=micros,
         agent_id=agent_id, department_id=department_id,
         note=f"{usage.get('identity') or 'unknown identity'}")
@@ -421,7 +424,8 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
             "cost_status": str(usage.get("cost_status") or ""),
             "tokens_in": usage.get("prompt_tokens") or 0,
             "tokens_out": usage.get("completion_tokens") or 0,
-            "model": usage.get("model") or model or "",
+            "model": reported_model or model or "",
+            "provider": reported_provider,
             "identity": usage.get("identity") or "",
             "balance_cents": admitted["balance_cents"],
             "reply": str(result.get("reply") or "")[:500]}
