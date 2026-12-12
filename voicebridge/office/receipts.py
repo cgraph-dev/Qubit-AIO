@@ -55,7 +55,8 @@ def _unknown_spend_detail(health: Dict[str, Any]) -> str:
 
 
 def begin_run(cfg: Any, agent_id: int, *, cap_cents: int,
-              model: str = "", run_id: Optional[str] = None) -> Dict[str, Any]:
+              model: str = "", run_id: Optional[str] = None,
+              message_task_id: Optional[int] = None) -> Dict[str, Any]:
     """Write the dispatch receipt. Returns the run id.
 
     Refuses — typed, naming the unsettled run — while the book is incomplete.
@@ -80,6 +81,14 @@ def begin_run(cfg: Any, agent_id: int, *, cap_cents: int,
             "INSERT INTO office_run_receipts(run_id, agent_id, started_at,"
             " model, status, cap_cents) VALUES(?,?,?,?,'open',?)",
             (rid, agent_id, store.now(), model, cap_cents))
+        if message_task_id is not None:
+            linked = conn.execute(
+                "UPDATE office_task SET run_id=? WHERE id=? AND assignee_id=?"
+                " AND status='running' AND turns_used=0 AND COALESCE(run_id,'')=''",
+                (rid, message_task_id, agent_id),
+            )
+            if linked.rowcount != 1:
+                raise OfficeError(BAD_STATE_CODE, "Office task already has a run or changed owner")
         conn.commit()
         store.audit("run.begin", "office:runner",
                     {"run_id": rid, "agent_id": agent_id,

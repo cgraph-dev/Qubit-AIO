@@ -177,7 +177,8 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
              model: Optional[str] = None,
              department_id: Optional[int] = None,
              unmetered: bool = False,
-             now: Optional[float] = None) -> Dict[str, Any]:
+             now: Optional[float] = None,
+             message_task_id: Optional[int] = None) -> Dict[str, Any]:
     """Run exactly one attributed turn for one seat.
 
     ``executor`` is the seam: production passes nothing and the seat's real
@@ -212,7 +213,7 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
 
     # 4 — the receipt, before the first model call (D15).
     run = receipts.begin_run(cfg, agent_id, cap_cents=cap_cents,
-                             model=model or "")
+                             model=model or "", message_task_id=message_task_id)
     run_id = run["run_id"]
     _event(cfg, "run_started", agent_id=agent_id,
            department_id=department_id,

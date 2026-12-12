@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import re
 import time
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from . import store
@@ -139,13 +140,17 @@ def dispatch(cfg: Any, *, rounds: int = 1, pool: Optional[List[int]] = None,
         return _dispatch(cfg, **options)
     if not confirmed:
         raise OfficeError(store.CONFIRM_CODE, "office dispatch requires --confirm")
-    lock_path = store.db_path(cfg).with_suffix(".dispatch.lock")
+    lock_path = dispatch_lock_path(cfg)
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     try:
         with FileLock(str(lock_path), timeout=0):
             return _dispatch(cfg, **options)
     except Timeout:
         return {"state": "BUSY", "results": [], "ran": 0}
+
+
+def dispatch_lock_path(cfg: Any) -> Path:
+    return store.db_path(cfg).with_suffix(".dispatch.lock")
 
 
 def _dispatch(cfg: Any, *, rounds: int, pool: Optional[List[int]],
@@ -189,7 +194,8 @@ def _dispatch(cfg: Any, *, rounds: int, pool: Optional[List[int]],
                    " WHERE task_id=office_task.id AND status='delivered' LIMIT 1) AS message_seat"
                    " FROM office_task WHERE status IN ('open','fixing','running')"
                    " AND NOT EXISTS (SELECT 1 FROM office_message"
-                   " WHERE task_id=office_task.id AND status!='delivered')")
+                   " WHERE task_id=office_task.id AND (status!='delivered'"
+                   " OR (office_task.turns_used=0 AND COALESCE(office_task.run_id,'')!='')))")
             args: list[int] = []
             if messages_only or message_task_id is not None:
                 sql += " AND message_seat IS NOT NULL AND turns_used=0"
@@ -315,7 +321,8 @@ def _dispatch(cfg: Any, *, rounds: int, pool: Optional[List[int]],
             run = R.run_turn(cfg, worker, brief, executor=executor,
                              checker=checker, model=model,
                              department_id=task["department_id"],
-                             unmetered=unmetered)
+                             unmetered=unmetered,
+                             message_task_id=task["id"] if assigned_message and not task["turns_used"] else None)
         except OfficeError as err:
             # The turn did not happen, so the task is not in progress: put it
             # back in the queue rather than leaving it claimed by a seat that
