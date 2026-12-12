@@ -599,25 +599,25 @@ const STATUS_TONE: Record<string, "success" | "warning" | "destructive"> = {
 export default function CronPage() {
   const [jobSnapshot, setJobSnapshot] = useState<{ profile: string; jobs: CronJob[] }>();
   const [jobRequest, setJobRequest] = useState<{ profile: string; pending: boolean; failed: boolean }>();
-  const [triggeringJobKeys, setTriggeringJobKeys] = useState<ReadonlySet<string>>(
+  const [pendingJobActions, setPendingJobActions] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const triggerControllerRef = useRef<CronTriggerController | null>(null);
+  const jobActionControllerRef = useRef<CronTriggerController | null>(null);
 
   useEffect(() => {
     const controller = createCronTriggerController((key, running) => {
-      if (triggerControllerRef.current !== controller) return;
-      setTriggeringJobKeys((current) => {
+      if (jobActionControllerRef.current !== controller) return;
+      setPendingJobActions((current) => {
         const next = new Set(current);
         if (running) next.add(key);
         else next.delete(key);
         return next;
       });
     });
-    triggerControllerRef.current = controller;
+    jobActionControllerRef.current = controller;
 
     return () => {
-      triggerControllerRef.current = null;
+      jobActionControllerRef.current = null;
     };
   }, []);
   const [profiles, setProfiles] = useState<ProfileInfo[]>([]);
@@ -703,7 +703,7 @@ export default function CronPage() {
       selectedProfileRef.current === profile;
     setJobRequest({ profile, pending: true, failed: false });
 
-    api
+    return api
       .getCronJobs(profile)
       .then((nextJobs) => {
         if (!isCurrent()) return;
@@ -822,26 +822,38 @@ export default function CronPage() {
   };
 
   const handlePauseResume = async (job: CronJob) => {
+    const controller = jobActionControllerRef.current;
+    if (!controller) return;
+
+    const viewProfile = selectedProfile;
+    const profile = getJobProfile(job);
+    const isPaused = getJobState(job) === "paused";
+    const action = isPaused ? t.cron.resume : t.cron.pause;
+    const isCurrentView = () =>
+      jobActionControllerRef.current === controller &&
+      selectedProfileRef.current === viewProfile;
+
     try {
-      const isPaused = getJobState(job) === "paused";
-      const profile = getJobProfile(job);
-      if (isPaused) {
-        await api.resumeCronJob(job.id, profile);
-        showToast(
-          `${t.cron.resume}: "${truncateText(getJobTitle(job), 30)}"`,
-          "success",
-        );
-      } else {
-        await api.pauseCronJob(job.id, profile);
-        showToast(
-          `${t.cron.pause}: "${truncateText(getJobTitle(job), 30)}"`,
-          "success",
-        );
-      }
-      emitFx("success");
-      loadJobs(selectedProfile);
+      await controller.run(`schedule:${getJobKey(job)}`, async () => {
+        if (isPaused) {
+          await api.resumeCronJob(job.id, profile);
+        } else {
+          await api.pauseCronJob(job.id, profile);
+        }
+
+        if (isCurrentView()) {
+          showToast(`${action}: "${truncateText(getJobTitle(job), 30)}"`, "success");
+          emitFx("success");
+        }
+
+        const displayedProfile = selectedProfileRef.current;
+        if (displayedProfile === "all" || displayedProfile === profile) {
+          await loadJobs(displayedProfile);
+        }
+      });
     } catch (e) {
-      showToast(`${t.status.error}: ${e}`, "error");
+      if (!isCurrentView()) return;
+      showToast(`${t.status.error}: ${describeConfirmError(e)}`, "error");
       emitFx("error");
     }
   };
@@ -850,7 +862,7 @@ export default function CronPage() {
     const jobKey = getJobKey(job);
     const label = truncateText(getJobTitle(job), 30);
     const viewProfile = selectedProfile;
-    const controller = triggerControllerRef.current;
+    const controller = jobActionControllerRef.current;
 
     if (!controller) return;
 
@@ -860,12 +872,12 @@ export default function CronPage() {
       // success-styled toast before the HTTP response would claim a result
       // the request has not produced yet. Terminal feedback only.
       const result = await controller.run(
-        jobKey,
+        `trigger:${jobKey}`,
         () => api.triggerCronJob(job.id, getJobProfile(job)),
       );
 
       if (
-        triggerControllerRef.current !== controller ||
+        jobActionControllerRef.current !== controller ||
         selectedProfileRef.current !== viewProfile ||
         !result.started
       ) return;
@@ -875,7 +887,7 @@ export default function CronPage() {
       loadJobs(viewProfile);
     } catch (e) {
       if (
-        triggerControllerRef.current === controller &&
+        jobActionControllerRef.current === controller &&
         selectedProfileRef.current === viewProfile
       ) {
         showToast(`${t.status.error}: ${e}`, "error");
@@ -1177,6 +1189,8 @@ export default function CronPage() {
           const deliver = asText(job.deliver);
           const profile = getJobProfile(job);
           const jobKey = getJobKey(job);
+          const changingSchedule = pendingJobActions.has(`schedule:${jobKey}`);
+          const triggering = pendingJobActions.has(`trigger:${jobKey}`);
           const mode = getJobMode(job);
           const modelDisplay = getModelDisplay(job);
           const toolsets = Array.isArray(job.enabled_toolsets)
@@ -1268,6 +1282,7 @@ export default function CronPage() {
                   <Button
                     variant="secondary"
                     size="icon"
+                    disabled={changingSchedule}
                     title={state === "paused" ? t.cron.resume : t.cron.pause}
                     aria-label={
                       state === "paused" ? t.cron.resume : t.cron.pause
@@ -1277,18 +1292,18 @@ export default function CronPage() {
                       state === "paused" ? "text-success" : "text-warning"
                     }
                   >
-                    {state === "paused" ? <Play /> : <Pause />}
+                    {changingSchedule ? <Spinner /> : state === "paused" ? <Play /> : <Pause />}
                   </Button>
 
                   <Button
                     variant="secondary"
                     size="icon"
-                    disabled={triggeringJobKeys.has(jobKey)}
+                    disabled={triggering}
                     title={t.cron.triggerNow}
                     aria-label={t.cron.triggerNow}
                     onClick={() => handleTrigger(job)}
                   >
-                    {triggeringJobKeys.has(jobKey) ? <Spinner /> : <Zap />}
+                    {triggering ? <Spinner /> : <Zap />}
                   </Button>
 
                   <Button
