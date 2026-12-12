@@ -1,4 +1,31 @@
 {
+  "dashboard_cron_pause_resume_repeat_and_approval_2026_12_12": {
+    "date": "2026-12-12",
+    "checklist_row": 13,
+    "fix_commit": "8b2663a0d67aea1cdc90d73087e83d020f0d26a1",
+    "row_action_commit": "a3da3d792c4e3b4b99b2525fa2327f4b9e53f24c",
+    "scope": "Production bundle on an isolated loopback dashboard with one job ID copied into two named profile stores. Browser routing delayed the initial Pause and the post-approval list refresh.",
+    "baseline_chromium": "At 1440 CSS pixels, clicking Pause twice before the backend responded emitted two POSTs for the same profile and job ID.",
+    "fixed_chromium_css_widths": [
+      1440,
+      390
+    ],
+    "verified_actions": [
+      "Pause is disabled while approval is pending and while the successful mutation's list refresh is held",
+      "Declining either Pause or Resume cancels the exact staged operation through the shared broker",
+      "Approved Pause and Resume persist the selected row and survive reload",
+      "The sibling profile with the same job ID retains its action and scheduled state"
+    ],
+    "independent_readback": "Authenticated loopback GETs returned both jobs' saved states after each approval or decline, including after the pause mutation settled but before list refresh. The approval journal confirms one complete and one denied record per operation with the same exact job ID and profile.",
+    "checks": [
+      "TypeScript and Vite production build",
+      "21 focused frontend tests",
+      "17 focused backend Cron tests",
+      "4 shared approval handler tests",
+      "regenerated gap ledger"
+    ],
+    "limits": "Pause and Resume browser coverage only. Scheduled execution and delivery were outside this pass."
+  },
   "dashboard_cron_profile_list_recovery_2026_12_12": {
     "date": "2026-12-12",
     "checklist_row": 13,
