@@ -235,7 +235,7 @@ def record_turn(cfg: Any, task_id: int, *, run_id: str = "", artifact: str = "",
             "UPDATE office_task SET turns_used=turns_used+1, run_id=?,"
             " artifact=?, status=? WHERE id=?",
             (str(run_id), str(artifact),
-             "review" if outcome == "satisfied" else task["status"],
+             "review" if outcome in ("satisfied", "review_required") else task["status"],
              int(task_id)))
         conn.commit()
     finally:
