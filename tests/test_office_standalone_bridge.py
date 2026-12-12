@@ -329,3 +329,43 @@ def test_office_discovery_publishes_private_profile_socket(tmp_path, monkeypatch
         assert list(Path(directory).joinpath("qubit-office-bridge").iterdir()) == []
         monkeypatch.setenv("QUBIT_OFFICE_DISCOVERY", "0")
         assert office_discovery.publish(cfg, "127.0.0.1", 8890) is None
+
+
+def test_office_charge_settlement_binds_exact_receipt_and_amount(tmp_path, monkeypatch):
+    from filelock import FileLock
+
+    from voicebridge.office import dispatch, ledger, org, receipts
+
+    home = tmp_path / "profiles" / "office-audit"
+    home.mkdir(parents=True)
+    monkeypatch.setenv("QUBIT_HOME", str(home))
+    cfg = Config(data={"logging": {"jsonl": False}})
+    seat = org.hire(cfg, "ceo", seat_type="ceo", confirmed=True)["id"]
+    run_id = receipts.begin_run(cfg, seat, cap_cents=50, model="fixture")["run_id"]
+
+    def request(body=None, profile="office-audit"):
+        return office_bridge.dispatch_profile(
+            cfg, "office-audit", path=f"/api/office/v1/agents/{seat}/tasks",
+            query=f"profile={profile}", method="GET" if body is None else "POST", body=body,
+        )
+
+    assert request()[1]["receipts"][0]["run_id"] == run_id
+    charge = {"action": "settle", "run_id": run_id, "cents": 25}
+    assert request(charge, profile="other")[0] == 403
+    assert request({**charge, "cents": True})[0] == 400
+    with FileLock(str(dispatch.dispatch_lock_path(cfg))):
+        status, staged = request(charge)
+        assert status == 409
+        code, blocked = request({**charge, "confirmation_id": staged["confirmation_id"]})
+        assert code == 409 and blocked["code"] == "OFFICE_DISPATCH_BUSY"
+    assert ledger.health(cfg)["complete"] is False
+    status, staged = request(charge)
+    assert status == 409
+    approved = {**charge, "confirmation_id": staged["confirmation_id"]}
+    assert request({**approved, "cents": 0})[0] == 409
+    assert request({**approved, "run_id": "run_other"})[0] == 409
+    assert request(approved) == (200, {"ok": True, "run_id": run_id})
+    assert request(approved)[0] == 409
+    assert request()[1]["receipts"] == []
+    health = ledger.health(cfg)
+    assert health["complete"] is True and health["cost_cents"] == 25

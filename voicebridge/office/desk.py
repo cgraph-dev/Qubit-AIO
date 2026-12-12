@@ -7,7 +7,7 @@ from typing import Any
 
 from filelock import FileLock, Timeout
 
-from . import dispatch, runner, store, work
+from . import dispatch, receipts, runner, store, work
 from .errors import OfficeError
 
 
@@ -34,6 +34,30 @@ def preview(cfg: Any, agent_id: int) -> str:
              if database == path and run.agent_id == agent_id and run.preview), "",
         )
     return _redact(text)
+
+
+def unsettled_receipts(cfg: Any) -> list[dict[str, Any]]:
+    conn = store.connect(cfg)
+    try:
+        store.migrate(conn)
+        return [dict(row) for row in conn.execute(
+            "SELECT r.run_id, r.started_at, r.model, a.name AS agent_name"
+            " FROM office_run_receipts r LEFT JOIN office_agent a ON a.id=r.agent_id"
+            " WHERE r.status!='settled' ORDER BY r.started_at, r.run_id LIMIT 10"
+        )]
+    finally:
+        conn.close()
+
+
+def settle_receipt(cfg: Any, run_id: str, cents: int) -> tuple[int, dict[str, Any]]:
+    """Keep operator settlement out of the window where a run is recording usage."""
+    try:
+        with FileLock(str(dispatch.dispatch_lock_path(cfg)), timeout=0):
+            receipt = receipts.settle(cfg, run_id, cents=cents, attested_as="entered")
+    except Timeout:
+        return 409, {"ok": False, "code": "OFFICE_DISPATCH_BUSY",
+                     "detail": "Wait for the Office worker to finish before recording a charge."}
+    return 200, {"ok": True, "run_id": receipt["run_id"]}
 
 
 def messages(cfg: Any, agent_id: int, *, task_id: int | None = None) -> list[dict[str, Any]]:
