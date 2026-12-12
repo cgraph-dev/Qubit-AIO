@@ -11,6 +11,7 @@ from urllib.parse import parse_qs
 
 PREFIX = "/api/office/v1/"
 TOKEN_HEADER = "X-Qubit-Office-Token"
+_CHAT_SOURCES = frozenset({"dashboard", "tui", "cli", "gui", "web", "webchat"})
 _AGENT_ROUTE = re.compile(r"agents/(?P<id>[0-9]+)(?:/(?P<action>model|message|session))?")
 
 
@@ -79,6 +80,7 @@ def dispatch_profile(cfg: Any, profile: str, *, path: str, query: str, method: s
         snap = office_stream.to_snapshot(tower, 0, time.time(), include_unassigned=True)
         return 200, {
             "ok": True, "profile": profile, "rooms": snap["rooms"], "agents": snap["agents"],
+            "sessions": _chat_sessions(cfg),
         }
     if agent and agent["action"] == "session":
         from .office import sessions
@@ -96,6 +98,25 @@ def dispatch_profile(cfg: Any, profile: str, *, path: str, query: str, method: s
                    else qubit_compat.h_office_habblaud_agent)
         return handler(cfg, {}, {}, {"id": agent["id"]})
     return failure(404, "OFFICE_BRIDGE_NOT_FOUND")
+
+
+def _chat_sessions(cfg: Any) -> list[dict[str, Any]]:
+    """Project recent interactive sessions without including transcript text."""
+    from . import chat_transport
+
+    listing = chat_transport.store(cfg).list(limit=100)
+    cutoff = time.time() - 24 * 60 * 60
+    return [
+        {
+            "id": row["id"], "source": row["source"], "model": row["model"],
+            "started_at": row["started_at"], "last_active": row["last_active"],
+            "tool_call_count": row["tool_call_count"],
+            "input_tokens": row["input_tokens"], "output_tokens": row["output_tokens"],
+        }
+        for row in listing["sessions"]
+        if row.get("last_active", 0) >= cutoff and row.get("source") in _CHAT_SOURCES
+        and row.get("message_count", 0) > 0 and not str(row.get("id", "")).startswith("office-")
+    ][:24]
 
 
 def _set_model(cfg: Any, profile: str, agent_id: str,

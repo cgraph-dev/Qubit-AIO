@@ -165,6 +165,29 @@ def test_office_terminal_follows_the_seat_owned_session(tmp_path, monkeypatch):
     assert sessions.lookup(cfg, seat_id) is None
 
 
+def test_office_discovers_chat_without_projecting_the_transcript(monkeypatch):
+    from voicebridge import chat_transport
+
+    def row(sid, source):
+        return {
+            "id": sid, "source": source, "model": "fixture",
+            "started_at": office_bridge.time.time(), "last_active": office_bridge.time.time(),
+            "message_count": 1, "tool_call_count": 0, "input_tokens": 0, "output_tokens": 0,
+            "preview": "private text", "title": "private title",
+        }
+
+    class Store:
+        def list(self, *, limit):
+            return {"sessions": [row("chat", "tui"), row("worker", "qubit-office"),
+                                 row("cron", "cron"), row("office-a", "dashboard")]}
+
+    monkeypatch.setattr(chat_transport, "store", lambda _cfg: Store())
+    sessions = office_bridge._chat_sessions(None)
+    assert [row["id"] for row in sessions] == ["chat"]
+    assert "private" not in repr(sessions)
+
+
+
 def test_office_discovery_publishes_private_profile_socket(tmp_path, monkeypatch):
     import os
     import socket
