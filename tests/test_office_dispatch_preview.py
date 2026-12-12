@@ -80,6 +80,16 @@ def test_a_dispatch_preview_needs_no_confirmation_and_writes_nothing(
         "a preview consumed a turn"
 
 
+def test_office_message_preview_reports_emergency_stop(tmp_path, monkeypatch):
+    from voicebridge.office import dispatch, store
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    monkeypatch.setattr(store, "estop_engaged", lambda _: True)
+    assert dispatch.dispatch(cfg, messages_only=True, dry_run=True) == {
+        "state": "HALTED", "results": [], "ran": 0,
+    }
+
+
 def test_a_real_dispatch_still_demands_confirmation(tmp_path, monkeypatch):
     from voicebridge.office import dispatch as D, work as W
     from voicebridge.office.errors import OfficeError
