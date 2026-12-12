@@ -4,6 +4,7 @@ import logging
 from dataclasses import dataclass, field
 from threading import Event, Lock, Thread
 from typing import Any
+from uuid import uuid4
 
 from filelock import FileLock, Timeout
 
@@ -16,6 +17,7 @@ class _Run:
     agent_id: int
     preview: str = ""
     stop: Event = field(default_factory=Event)
+    approval_key: str = field(default_factory=lambda: f"office:{uuid4().hex}")
 
 
 _active: dict[tuple[str, int], _Run] = {}
@@ -65,8 +67,8 @@ def messages(cfg: Any, agent_id: int, *, task_id: int | None = None) -> list[dic
     runner._seat(cfg, agent_id)
     path = str(store.db_path(cfg))
     with _lock:
-        active = {task for database, task in _active if database == path}
-        stopping = {task for (database, task), run in _active.items() if database == path and run.stop.is_set()}
+        active = {task: run for (database, task), run in _active.items()
+                  if database == path and run.agent_id == agent_id}
     placeholders = ",".join("?" for _ in active) or "NULL"
     conn = store.connect(cfg)
     try:
@@ -93,8 +95,9 @@ def messages(cfg: Any, agent_id: int, *, task_id: int | None = None) -> list[dic
     finally:
         conn.close()
     for row in rows:
-        row["active"] = row["id"] in active
-        row["stopping"] = row["id"] in stopping
+        run = active.get(row["id"])
+        row["active"] = run is not None
+        row["stopping"] = run is not None and run.stop.is_set()
         row["recovery"] = None
         if row["receipt_status"] and not row["turns_used"] and not row["active"]:
             try:
@@ -103,6 +106,42 @@ def messages(cfg: Any, agent_id: int, *, task_id: int | None = None) -> list[dic
             except Timeout:
                 row["recovery"] = "processing"
     return rows
+
+
+def approvals(cfg: Any, agent_id: int) -> list[dict[str, Any]]:
+    from .. import qubit_runtime
+    from ..redaction import redact_text
+
+    path = str(store.db_path(cfg))
+    with _lock:
+        runs = [(task_id, run) for (database, task_id), run in _active.items()
+                if database == path and run.agent_id == agent_id and not run.stop.is_set()]
+    if not runs:
+        return []
+    qubit_runtime.ensure_path()
+    from tools.approval import list_gateway_approvals
+
+    return [
+        {"task_id": task_id, "request_id": request["request_id"],
+         "description": redact_text(str(request.get("description") or "Tool requires approval"))[:500],
+         "command": redact_text(str(request.get("command") or ""))[:2000]}
+        for task_id, run in runs for request in list_gateway_approvals(run.approval_key)
+    ]
+
+
+def decide_approval(cfg: Any, agent_id: int, task_id: int,
+                    request_id: str, decision: str) -> tuple[int, dict[str, Any]]:
+    from .. import qubit_runtime
+
+    qubit_runtime.ensure_path()
+    from tools.approval import resolve_gateway_approval
+
+    with _lock:
+        run = _active.get((str(store.db_path(cfg)), task_id))
+        if run and run.agent_id == agent_id and not run.stop.is_set():
+            if resolve_gateway_approval(run.approval_key, decision, request_id=request_id):
+                return 200, {"ok": True, "request_id": request_id}
+    return 409, {"ok": False, "code": "OFFICE_TOOL_APPROVAL_STALE"}
 
 
 def start(cfg: Any, agent_id: int, task_id: int) -> tuple[int, dict[str, Any]]:
@@ -158,10 +197,25 @@ def _run(cfg: Any, agent_id: int, task_id: int, key: tuple[str, int], run: _Run)
                 run.preview = "" if chunk is None else (run.preview + chunk)[-8192:]
 
     def execute(turn_cfg: Any, worker: int, prompt: str) -> dict[str, Any]:
+        from .. import qubit_runtime
+
+        qubit_runtime.ensure_path()
+        from gateway.session_context import clear_session_vars, set_session_vars
+        from tools.approval import register_gateway_notify, unregister_gateway_notify
+        from tools.approval_context import reset_qubit_interactive_context, set_qubit_interactive_context
+
+        tokens = set_session_vars(platform="local", source="local", session_key=run.approval_key)
+        interactive = set_qubit_interactive_context(False)
+        # Office polls the existing native approval queue. The notifier marks
+        # this session as having a human approval surface.
+        register_gateway_notify(run.approval_key, lambda _: None)
         try:
             return runner._default_executor(turn_cfg, worker, prompt, stream_delta=delta,
-                                            cancel=run.stop)
+                                            cancel=run.stop, approval_key=run.approval_key)
         finally:
+            unregister_gateway_notify(run.approval_key)
+            reset_qubit_interactive_context(interactive)
+            clear_session_vars(tokens)
             delta(None)
 
     try:

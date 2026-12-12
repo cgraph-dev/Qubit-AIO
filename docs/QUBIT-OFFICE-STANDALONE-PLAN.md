@@ -49,7 +49,7 @@ sources. Host Office discovers a running local Qubit listener when both services
 | [x] Partial replies for Office-started tasks | Display Qubit runtime deltas separately from saved messages. Chromium verified recovery on reload, segment clear, final reply and sibling isolation with a controlled runtime. |
 | [x] Stop an Office-started turn | Confirm the stop on the exact task, clear its preview, record the cancelled result, and preserve the run receipt. Chromium verified the flow with a controlled worker. |
 | [x] Recover an interrupted Office task | Persist the receipt link before execution. After the worker releases its lock without an outcome, report the interrupted state and retain the receipt without replaying the task. |
-| [ ] Interactive turns in Office | Qualify real provider turns, cancellation, and native approvals. |
+| [x] Interactive turns in Office | A real local model turn reached the selected endpoint. Chromium verified Allow once and Deny in the seat terminal. A scripted local provider exercised a real MCP tool and native cancellation while a request awaited approval. |
 | [x] Run and review a queued task from Office | Open the worker's terminal, start one task after confirmation, and read the reported state. The CEO owner's accept and reject actions use the Qubit review store. |
 | [x] Skills, MCP, plugins, and tools | A native Office worker exercised permitted and refused profile skill reads, file reads, stdio MCP calls, and portable plugin calls against a scripted local model. |
 | [ ] User setup and release | Verify Office-only install and optional Qubit setup, standalone and dashboard builds, both upstream providers, restart, and packaging. Retire the embedded route after the standalone workflows pass. |
