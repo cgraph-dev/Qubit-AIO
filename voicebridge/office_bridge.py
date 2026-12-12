@@ -275,11 +275,13 @@ def _send_message(cfg: Any, profile: str, agent_id: str,
         # Delivery is already durable. Report a launch refusal as a queued
         # task so the composer clears the draft and keeps the existing task ID.
         try:
-            launch_status, _ = desk.start(cfg, int(agent_id), int(message["taskId"]))
+            launch_status, launch = desk.start(cfg, int(agent_id), int(message["taskId"]))
         except Exception:
             desk.log.exception("Could not start delivered Office task %s", message.get("taskId"))
             launch_status = 500
-        return status, {**message, "runState": "scheduled" if launch_status == 202 else "queued"}
+            launch = {}
+        return status, {**message, "runState": "scheduled" if launch_status == 202 else "queued",
+                        **({"runDetail": launch["detail"]} if launch.get("detail") else {})}
 
     return _confirm(
         cfg, body, "office.bridge.message",

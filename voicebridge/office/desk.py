@@ -8,6 +8,7 @@ from typing import Any
 from filelock import FileLock, Timeout
 
 from . import dispatch, runner, store, work
+from .errors import OfficeError
 
 
 @dataclass
@@ -91,6 +92,16 @@ def start(cfg: Any, agent_id: int, task_id: int) -> tuple[int, dict[str, Any]]:
         return 404, {"ok": False, "code": "OFFICE_TASK_NOT_FOUND"}
     if row["status"] not in ("open", "running", "fixing") or row["turns_used"] or row["run_id"]:
         return 409, {"ok": False, "code": "OFFICE_TASK_NOT_RUNNABLE"}
+    from ..redaction import redact_text
+
+    try:
+        runner.preflight(cfg, agent_id)
+        remaining = work.turn_budget(cfg, agent_id=agent_id).get("remaining")
+        if remaining is not None and remaining <= 0:
+            return 409, {"ok": False, "code": "OFFICE_TURN_BUDGET_EXHAUSTED",
+                         "detail": "This seat has used its turn budget for today."}
+    except OfficeError as error:
+        return 409, {"ok": False, "code": error.code, "detail": redact_text(error.detail)[:300]}
     key = (str(store.db_path(cfg)), task_id)
     with _lock:
         if key in _active:

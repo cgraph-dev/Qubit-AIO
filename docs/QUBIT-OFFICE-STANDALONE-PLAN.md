@@ -35,6 +35,7 @@ sources. Host Office discovers a running local Qubit listener when both services
 | [x] Show Qubit in Office and explain how to connect | Header and sidebar show the connected profile. Recent dashboard chats reopen in their own Qubit session. The header offers setup help even when Qubit is absent. |
 | [x] Assign a Qubit task from Office | Decline without saving, then send through the composer and verify the exact task in Qubit’s work store. |
 | [x] Bounded assigned-task worker pass | Run a fixture Office task on the exact selected seat and send its reply to review. Overlapping dispatcher passes are refused. |
+| [x] Check Office worker admission before taking a turn | A dry run and manual run report blocked assigned tasks without consuming their turns. A denied task remains available when the blocker is cleared. |
 | [ ] Overnight live worker qualification | Verify a recurring service, actual provider/tool turns, budget enforcement, restart recovery, and durable receipts on the operator's Qubit profile. |
 | [ ] Agent lifecycle | Create, resume, stop, and reopen the same Qubit agent session using Qubit's existing approvals and session store. |
 | [x] Per-agent model assignment | Read the profile catalog and save an exact provider/model pair for one seat. Chromium verified decline, approval and independent saved-state read-back with a fixture catalog. |

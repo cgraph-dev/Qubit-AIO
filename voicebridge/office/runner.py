@@ -168,6 +168,27 @@ def _completion_is_machine_checkable(result: Dict[str, Any],
     return bool(checker(result))
 
 
+def preflight(cfg: Any, agent_id: int, *, estimated_cents: int = 1,
+              audit_denial: bool = False) -> Dict[str, Any]:
+    """Check the same admission policy used before an Office provider call."""
+    if store.estop_engaged(cfg):
+        raise OfficeError(RUN_REFUSED_CODE, "emergency stop is latched; no turn starts")
+    seat = _seat(cfg, agent_id)
+    if seat["status"] == "terminated":
+        raise OfficeError(RUN_REFUSED_CODE, "This Office seat is terminated.")
+    verdict = consent.check(
+        cfg, agent_id=agent_id, capability="spend", scope="provider",
+        posture=seat.get("autonomy") or "unattended_full", tags=["spend:provider"],
+    )
+    if not verdict["allowed"]:
+        if audit_denial:
+            _event(cfg, "consent_denied", agent_id=agent_id,
+                   payload={"danger_key": verdict["danger_key"],
+                            "tier": verdict["tier"]}, visible="bubble")
+        raise OfficeError(RUN_REFUSED_CODE, verdict["message"])
+    return receipts.admit(cfg, agent_id=agent_id, estimated_cents=estimated_cents)
+
+
 def run_turn(cfg: Any, agent_id: int, task_text: str, *,
              executor: Optional[Callable[[Any, int, str], Dict[str, Any]]] = None,
              checker: Optional[Callable[[Dict[str, Any]], bool]] = None,
@@ -189,27 +210,7 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
     if not (task_text or "").strip():
         raise OfficeError(BAD_INPUT_CODE, "a turn needs a task")
 
-    # 1 — the owner's off-switch is the first gate, not the last.
-    if store.estop_engaged(cfg):
-        raise OfficeError(RUN_REFUSED_CODE,
-                          "the emergency stop is latched; no turn starts")
-
-    # 2 — consent. Spending on a provider is a network mutation, so it is
-    #     resolved through the ladder like any other action (D17).
-    seat = _seat(cfg, agent_id)
-    verdict = consent.check(
-        cfg, agent_id=agent_id, capability="spend", scope="provider",
-        posture=seat.get("autonomy") or "unattended_full",
-        tags=["spend:provider"])
-    if not verdict["allowed"]:
-        _event(cfg, "consent_denied", agent_id=agent_id,
-               payload={"danger_key": verdict["danger_key"],
-                        "tier": verdict["tier"]}, visible="bubble")
-        raise OfficeError(RUN_REFUSED_CODE, verdict["message"])
-
-    # 3 — admission: completeness, then the caps, then the balance (C8/D15).
-    admitted = receipts.admit(cfg, agent_id=agent_id,
-                              estimated_cents=estimated_cents)
+    admitted = preflight(cfg, agent_id, estimated_cents=estimated_cents, audit_denial=True)
 
     # 4 — the receipt, before the first model call (D15).
     run = receipts.begin_run(cfg, agent_id, cap_cents=cap_cents,

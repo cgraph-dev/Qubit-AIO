@@ -266,6 +266,13 @@ def _dispatch(cfg: Any, *, rounds: int, pool: Optional[List[int]],
         peek = W.turn_budget(cfg, agent_id=worker)
         exhausted = (peek["turns_cap"] is not None and
                      int(peek["turns_used"]) >= int(peek["turns_cap"]))
+        if assigned_message and not exhausted:
+            try:
+                R.preflight(cfg, worker, audit_denial=not dry_run)
+            except OfficeError as err:
+                results.append({"task": task["id"], "state": "BLOCKED",
+                                "worker": worker, "code": err.code, "detail": err.detail})
+                continue
         if dry_run:
             if exhausted:
                 results.append({"task": task["id"], "state": "BUDGET_EXHAUSTED",
