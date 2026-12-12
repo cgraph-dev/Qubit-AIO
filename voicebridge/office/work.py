@@ -246,12 +246,14 @@ def record_turn(cfg: Any, task_id: int, *, run_id: str = "", artifact: str = "",
     try:
         store.migrate(conn)
         task = _task(conn, task_id)
+        status = ("abandoned" if outcome == "cancelled" else "review"
+                  if outcome in ("satisfied", "review_required") else task["status"])
         conn.execute(
             "UPDATE office_task SET turns_used=turns_used+1, run_id=?,"
-            " artifact=?, status=? WHERE id=?",
-            (str(run_id), str(artifact),
-             "review" if outcome in ("satisfied", "review_required") else task["status"],
-             int(task_id)))
+            " artifact=?, status=?, verdict=?, closed_at=? WHERE id=?",
+            (str(run_id), str(artifact), status,
+             "cancelled" if outcome == "cancelled" else task["verdict"],
+             store.now() if outcome == "cancelled" else task["closed_at"], int(task_id)))
         conn.commit()
     finally:
         conn.close()

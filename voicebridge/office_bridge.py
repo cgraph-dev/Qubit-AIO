@@ -218,12 +218,14 @@ def _seat_tasks(cfg: Any, profile: str, agent_id: int,
         if body is None:
             return 200, {"ok": True, "tasks": desk.messages(cfg, agent_id)}
         task_id, action = body.get("task_id"), body.get("action")
-        if type(task_id) is not int or action not in ("run", "accept", "reject"):
+        if type(task_id) is not int or action not in ("run", "stop", "accept", "reject"):
             return failure(400, "OFFICE_TASK_INVALID")
         row = next(iter(desk.messages(cfg, agent_id, task_id=task_id)), None)
         if row is None:
             return failure(404, "OFFICE_TASK_NOT_FOUND")
-        if action != "run" and (row["status"] != "review" or row["reviewer_id"] is not None):
+        if action == "stop" and not row["active"]:
+            return failure(409, "OFFICE_TASK_NOT_ACTIVE")
+        if action in ("accept", "reject") and (row["status"] != "review" or row["reviewer_id"] is not None):
             return failure(409, "OFFICE_TASK_NOT_OWNER_REVIEW")
         note = body.get("note", "")
         if not isinstance(note, str) or len(note) > 4000 or (action == "reject" and not note.strip()):
@@ -232,6 +234,8 @@ def _seat_tasks(cfg: Any, profile: str, agent_id: int,
         def apply() -> tuple[int, dict[str, Any]]:
             if action == "run":
                 return desk.start(cfg, agent_id, task_id)
+            if action == "stop":
+                return desk.stop(cfg, agent_id, task_id)
             result = work.review(
                 cfg, task_id, verdict=action, note=note.strip(), confirmed=True,
                 requested_by="dashboard:office",

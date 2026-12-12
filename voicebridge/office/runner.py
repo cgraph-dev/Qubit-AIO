@@ -27,6 +27,7 @@ rather than hidden.
 """
 from __future__ import annotations
 
+from threading import Event
 from typing import Any, Callable, Dict, List, Optional
 
 from . import consent, ledger, receipts, store
@@ -260,6 +261,8 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
     cost_status = str(usage.get("cost_status") or "").strip().lower()
     price_unknown = cost_status == "unknown"
     state = str(result.get("state") or "").upper()
+    cancelled = state == "CANCELLED"
+    measured_stop = cancelled and "cost_usd_est" in usage and usage["cost_usd_est"] is not None
 
     # THE CAPABILITY EVENTS (A5). The turn receipt reports the tools that really
     # ran (`receipt["tools"]`), and two of the tower's walk-driving kinds are a
@@ -351,7 +354,7 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
     # a missing measurement, and a block whose price the engine could not
     # establish (`cost_status: "unknown"`) is one too — both land here, and the
     # reason string says which.
-    if price_unknown or not usage or state not in ("", "OK"):
+    if price_unknown or not usage or (state not in ("", "OK") and not measured_stop):
         why = ("the provider returned usage but its price could not be "
                "established, so this turn's cost is unknown"
                if price_unknown else
@@ -360,9 +363,12 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
         _event(cfg, "run_unpriced", agent_id=agent_id,
                department_id=department_id,
                payload={"run_id": run_id, "why": why,
-                        "cost_status": usage.get("cost_status")},
+                        "cost_status": usage.get("cost_status"),
+                        **({"observed_cost_usd": usage.get("observed_cost_usd"),
+                            "tokens_in": usage.get("prompt_tokens"),
+                            "tokens_out": usage.get("completion_tokens")} if cancelled else {})},
                visible="bubble")
-        return {"state": "UNKNOWN_SPEND", "run_id": run_id,
+        return {"state": "CANCELLED_UNPRICED" if cancelled else "UNKNOWN_SPEND", "run_id": run_id,
                 "unknown_spend": True, "done": False,
                 "reason": why,
                 "next": (f"settle it with the owner's own figure: "
@@ -391,7 +397,7 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
         agent_id=agent_id, department_id=department_id,
         note=f"{usage.get('identity') or 'unknown identity'}")
 
-    done = _completion_is_machine_checkable(result, checker)
+    done = not cancelled and _completion_is_machine_checkable(result, checker)
     # Two separate facts, two separate rows (D14: the renderer must be able to
     # tell a settled turn from a delivered task).
     _event(cfg, "run_settled", agent_id=agent_id, department_id=department_id,
@@ -406,7 +412,7 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
                             "no exit condition was checked, so completion is "
                             "unverified (C17)")})
 
-    return {"state": "OK", "run_id": run_id, "done": done,
+    return {"state": "CANCELLED" if cancelled else "OK", "run_id": run_id, "done": done,
             "ledger_id": settled["ledger_id"],
             "cents": cents, "provider_cost_micros": micros,
             "unmetered": bool(unmetered),
@@ -422,6 +428,7 @@ def run_turn(cfg: Any, agent_id: int, task_text: str, *,
 def _default_executor(cfg: Any, agent_id: int,
                       task_text: str, *,
                       stream_delta: Optional[Callable[[Optional[str]], None]] = None,
+                      cancel: Optional[Event] = None,
                       ) -> Dict[str, Any]:
     """The seat's real turn: the existing tool-capable agent (D9).
 
@@ -448,6 +455,7 @@ def _default_executor(cfg: Any, agent_id: int,
         provider=seat_provider or None,
         resume_history=True,
         stream_delta=stream_delta,
+        cancel=cancel,
         estop_engaged=lambda: store.estop_engaged(cfg))
     if result is None:
         raise OfficeError(
