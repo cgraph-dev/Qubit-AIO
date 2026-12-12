@@ -468,6 +468,7 @@ export async function listHarnessTasks(): Promise<unknown> {
 export interface HarnessTaskSubmit {
   prompt: string;
   harness: string;
+  project?: string;
 }
 
 interface HarnessTaskResult {
@@ -490,14 +491,23 @@ export class HarnessTaskFailedError extends Error {
 export async function submitHarnessTask(
   submit: HarnessTaskSubmit,
   confirm?: ConfirmPrompt,
-): Promise<HarnessTaskResult> {
+): Promise<HarnessTaskResult | { receiptId: string }> {
   const result = await runMutationWithConfirm(
-    () => post("task_submit", { prompt: submit.prompt, harness: submit.harness }),
+    () => post("task_submit", { ...submit }),
     confirm,
     true,
   ) as Partial<Omit<HarnessTaskResult, "turn">> & {
     turn?: { ok?: boolean; detail?: string; reply?: string };
+    runtime?: string;
+    state?: string;
+    receipt_id?: string;
+    detail?: string;
   };
+  if (result?.runtime === "adapter:coding") {
+    if (result.state === "OK" && result.receipt_id) return { receiptId: result.receipt_id };
+    const detail = result.detail || "OpenCode did not complete the run.";
+    throw new Error(result.receipt_id ? `${detail} Receipt ${result.receipt_id}.` : detail);
+  }
   if (!result?.session) throw new Error("Delegation did not return a session. Check Sessions before submitting again.");
   if (result.turn?.ok !== true) {
     throw new HarnessTaskFailedError(

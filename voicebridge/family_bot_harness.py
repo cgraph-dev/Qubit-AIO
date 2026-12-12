@@ -251,7 +251,12 @@ def _gw_bot_alerts_list(cfg: Any, params: Dict[str, Any]) -> Dict[str, Any]:
 
 def _gw_harness_task_submit(cfg: Any, params: Dict[str, Any]
                             ) -> Dict[str, Any]:
-    """Submit a task: create a canonical session, run one turn in it."""
+    return submit_harness_task(cfg, params)
+
+
+def submit_harness_task(cfg: Any, params: Dict[str, Any], *,
+                        approved_coding: bool = False) -> Dict[str, Any]:
+    """Submit to a canonical worker session or a brokered coding run."""
     from .gateway.rpc import default_registry
 
     prompt = str(params.get("prompt", "") or "").strip()
@@ -266,9 +271,7 @@ def _gw_harness_task_submit(cfg: Any, params: Dict[str, Any]
             raise _gateway_error("HARNESS_UNKNOWN_RUNTIME", f"Unknown custom harness {harness!r}.")
         base = str(custom.get("backend") or "")
     if base == "adapter:coding":
-        raise _gateway_error(
-            "HARNESS_CODING_PROJECT_REQUIRED",
-            "The coding adapter requires a project-scoped OpenCode run. Use OpenCode to select and approve a project.")
+        return _submit_coding_task(cfg, params, prompt, harness, approved=approved_coding)
     if base not in ("", "local", "qubit-worker", "adapter:worker"):
         raise _gateway_error("HARNESS_UNKNOWN_RUNTIME", f"Unknown harness runtime {base!r}.")
     registry = default_registry()
@@ -307,6 +310,39 @@ def _gw_harness_task_submit(cfg: Any, params: Dict[str, Any]
     if isinstance(turn, dict):
         out["turn"] = turn
     return out
+
+
+def _submit_coding_task(cfg: Any, params: Dict[str, Any], prompt: str,
+                        harness: str, *, approved: bool) -> Dict[str, Any]:
+    from . import opencode as OC, projects
+    from .actions import ActionValidationError
+    from .opencode.policy import resolve_project_root
+    from .power import power_policy
+
+    project = str(params.get("project") or "").strip()
+    folders = {folder for row in projects.list_projects(cfg)["projects"]
+               for folder in row["folders"]}
+    if not project or project not in folders:
+        raise _gateway_error("HARNESS_CODING_PROJECT_REQUIRED", "Select a registered project folder for OpenCode.")
+    if not approved:
+        raise _gateway_error("HARNESS_CODING_APPROVAL_REQUIRED", "Approve the exact project and task in Harness Router.")
+    try:
+        resolved = resolve_project_root(project)
+    except ActionValidationError as exc:
+        raise _gateway_error("HARNESS_CODING_BAD_PARAMS", str(exc)) from exc
+    if str(resolved) != project:
+        raise _gateway_error("HARNESS_CODING_BAD_PARAMS", "The registered project folder no longer resolves to its saved path.")
+    try:
+        run = OC.request_coding_run(
+            OC.opencode_runner(cfg, power=power_policy(cfg)),
+            project=project, task_args={"task": prompt, "disposable": True},
+            target=project, scope="code", source="user", confirmed=True,
+        )
+    except ActionValidationError as exc:
+        raise _gateway_error("HARNESS_CODING_BAD_PARAMS", str(exc)) from exc
+    return {"state": run.get("state"), "runtime": "adapter:coding",
+            "harness": harness, "receipt_id": run.get("receipt_id"),
+            "detail": run.get("detail"), "code": run.get("code")}
 
 
 #: Static curated starter kits. Every skill named below

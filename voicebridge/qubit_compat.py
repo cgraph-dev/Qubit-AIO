@@ -21220,7 +21220,8 @@ def _board_admin_write(cfg: Any, action: str, params: Dict[str, Any]) -> Tuple[i
 
 def _qubit_family_gateway_call(cfg: Any, entry: Dict[str, Any],
                                params: Dict[str, Any], *,
-                               approved_bot_retry: bool = False
+                               approved_bot_retry: bool = False,
+                               approved_harness_submit: bool = False
                                ) -> Tuple[int, Dict[str, Any]]:
     """Run one allowlisted gateway method; GatewayErrors become typed HTTP."""
     from .gateway.gateway_ws import GatewayError
@@ -21243,6 +21244,10 @@ def _qubit_family_gateway_call(cfg: Any, entry: Dict[str, Any],
             from .gateway.qubit_handlers.scheduler_media import retry_task_receipt
 
             result = retry_task_receipt(cfg, params, approved_bot_retry=True)
+        elif approved_harness_submit:
+            from .family_bot_harness import submit_harness_task
+
+            result = submit_harness_task(cfg, params, approved_coding=True)
         elif is_skill_draft:
             from .verified_skills.mutations import proposal_approval_session
 
@@ -21313,6 +21318,8 @@ def _task_control_applied(action: str, body: Dict[str, Any]) -> bool:
     if action in ("tasks-cancel", "task_cancel"):
         return body.get("cancelled") is True
     if action == "task_submit":
+        if body.get("runtime") == "adapter:coding":
+            return bool(body.get("receipt_id")) and body.get("state") == "OK"
         turn = body.get("turn")
         return isinstance(turn, dict) and turn.get("ok") is True
     if action == "tasks-retry":
@@ -21433,7 +21440,10 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     if family == "board" and entry["action"] in ("widget_remove", "role_grant"):
         response = _board_admin_write(scope, entry["action"], params)
     else:
-        response = _qubit_family_gateway_call(scope, entry, params, approved_bot_retry=approved_bot_retry)
+        response = _qubit_family_gateway_call(
+            scope, entry, params, approved_bot_retry=approved_bot_retry,
+            approved_harness_submit=(harness_control and entry["action"] == "task_submit" and bool(approval_id)),
+        )
     if kind == "mutation" and (family in ("board", "canvas", "viking", "memory")
                                or bot_task_control or receipt_retry or harness_control):
         if approval_id:
