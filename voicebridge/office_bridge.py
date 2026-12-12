@@ -217,7 +217,20 @@ def _seat_tasks(cfg: Any, profile: str, agent_id: int,
     try:
         if body is None:
             return 200, {"ok": True, "tasks": desk.messages(cfg, agent_id),
-                         "receipts": desk.unsettled_receipts(cfg)}
+                         "receipts": desk.unsettled_receipts(cfg),
+                         "tool_approvals": desk.approvals(cfg, agent_id)}
+        if body.get("action") == "tool-approval":
+            task_id, request_id, decision = (body.get(key) for key in ("task_id", "request_id", "decision"))
+            if (type(task_id) is not int or not isinstance(request_id, str)
+                    or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", request_id)
+                    or decision not in ("once", "deny")):
+                return failure(400, "OFFICE_TOOL_APPROVAL_INVALID")
+            return _confirm(
+                cfg, body, "office.bridge.task", f"Resolve tool approval for Office task #{task_id}",
+                {"profile": profile, "id": agent_id, "action": "tool-approval",
+                 "task_id": task_id, "request_id": request_id, "decision": decision},
+                lambda: desk.decide_approval(cfg, agent_id, task_id, request_id, decision),
+            )
         if body.get("action") == "settle":
             run_id, cents = body.get("run_id"), body.get("cents")
             method = body.get("attested_as", "entered")

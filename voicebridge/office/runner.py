@@ -435,6 +435,7 @@ def _default_executor(cfg: Any, agent_id: int,
                       task_text: str, *,
                       stream_delta: Optional[Callable[[Optional[str]], None]] = None,
                       cancel: Optional[Event] = None,
+                      approval_key: str = "",
                       ) -> Dict[str, Any]:
     """The seat's real turn: the existing tool-capable agent (D9).
 
@@ -458,9 +459,9 @@ def _default_executor(cfg: Any, agent_id: int,
     session = open_for_turn(cfg, seat)
     seat_model = str(seat.get("model") or "").strip()
     seat_provider = str(seat.get("provider") or "").strip()
-    # Office can approve starting the task, but cannot answer in-turn tool
-    # prompts. Apply the native finite-turn policy without enabling auto-approval.
-    with finite_turn_scope(True):
+    # Scheduled workers keep the native headless policy. A desk turn has a
+    # task-specific gateway route for its in-turn approval requests.
+    with finite_turn_scope(not approval_key):
         result = _agent.run_agent_turn(
             cfg, task_text, session=session,
             model=seat_model or None,

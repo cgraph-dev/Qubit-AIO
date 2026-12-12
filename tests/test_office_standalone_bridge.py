@@ -211,18 +211,25 @@ def test_office_terminal_follows_the_seat_owned_session(tmp_path, monkeypatch):
 def test_office_seat_keeps_one_conversation_after_a_confirmed_stop(tmp_path, monkeypatch):
     import sys
     from threading import Event
+    from time import monotonic, sleep
     from types import ModuleType
 
     from test_agent_tool_capable_worker9u import _install_fake_vendored_agent
 
     from voicebridge import chat_transport
+    from voicebridge import qubit_runtime
     from voicebridge.office import desk, ledger, org, sessions
+
+    qubit_runtime.ensure_path()
+    from tools.approval import request_tool_approval
+    import qubit_cli.plugin_session
 
     profile = tmp_path / "profiles" / "office-audit"
     profile.mkdir(parents=True)
     monkeypatch.setenv("QUBIT_HOME", str(profile))
     cfg = Config(data={"agent": {"enabled": True}, "logging": {"jsonl": False}})
     seat = org.hire(cfg, "finance", seat_type="ceo", confirmed=True)["id"]
+    sibling = org.hire(cfg, "operations", seat_type="worker", supervisor_id=seat, confirmed=True)["id"]
     ledger.record(cfg, "revenue", 500, agent_id=seat)
     chat_transport.store(cfg)
     _install_fake_vendored_agent(monkeypatch, {})
@@ -243,6 +250,9 @@ def test_office_seat_keeps_one_conversation_after_a_confirmed_stop(tmp_path, mon
 
         def run_conversation(self, text, *, conversation_history=None):
             calls.append((self.session_id, conversation_history or []))
+            if "Use a reviewed tool" in text:
+                approved = request_tool_approval("fixture_tool", "Write a fixture report")["approved"]
+                return {"final_response": "Allowed" if approved else "Denied"}
             if "Pause this turn" in text:
                 waiting.set()
                 if not interrupted.wait(8):
@@ -265,9 +275,9 @@ def test_office_seat_keeps_one_conversation_after_a_confirmed_stop(tmp_path, mon
     monkeypatch.setattr(sys.modules["run_agent"], "AIAgent", Runtime)
     monkeypatch.setattr(desk, "Thread", track_thread)
 
-    def request(resource, body=None, *, config=cfg):
+    def request(resource, body=None, *, config=cfg, target=seat):
         return office_bridge.dispatch_profile(
-            config, "office-audit", path=f"/api/office/v1/agents/{seat}/{resource}",
+            config, "office-audit", path=f"/api/office/v1/agents/{target}/{resource}",
             query="profile=office-audit", method="GET" if body is None else "POST",
             body=body,
         )
@@ -291,7 +301,7 @@ def test_office_seat_keeps_one_conversation_after_a_confirmed_stop(tmp_path, mon
 
     assert request("transcript")[1]["messages"] == []
     first = finished(send("Start a report"))
-    assert first["status"] == "review"
+    assert first["status"] == "review", first
     seat_session = sessions.lookup(cfg, seat)
     assert seat_session and calls == [(seat_session, [])]
 
@@ -319,6 +329,29 @@ def test_office_seat_keeps_one_conversation_after_a_confirmed_stop(tmp_path, mon
     assert [row["text"] for row in transcript if row["role"] == "assistant"] == [
         "Report 1", "Report 3",
     ]
+
+    for decision, reply in (("once", "Allowed"), ("deny", "Denied")):
+        task_id = send("Use a reviewed tool")
+        stop_at = monotonic() + 8
+        while not (pending := request("tasks")[1]["tool_approvals"]):
+            assert monotonic() < stop_at
+            sleep(0.05)
+        assert len(pending) == 1
+        assert pending[0]["description"] == "Write a fixture report"
+        assert pending[0]["task_id"] == task_id
+        assert request("tasks", target=sibling)[1]["tool_approvals"] == []
+        choice = {"action": "tool-approval", "task_id": task_id,
+                  "request_id": pending[0]["request_id"], "decision": decision}
+        status, staged = request("tasks", choice)
+        assert status == 409
+        confirmed = {**choice, "confirmation_id": staged["confirmation_id"]}
+        assert request("tasks", {**confirmed, "decision": "deny" if decision == "once" else "once"})[0] == 409
+        assert request("tasks", confirmed, target=sibling)[0] == 409
+        assert request("tasks", confirmed)[0] == 200
+        assert request("tasks", confirmed)[0] == 409
+        assert finished(task_id)["status"] == "review"
+        assert request("tasks")[1]["tool_approvals"] == []
+        assert request("transcript")[1]["messages"][-1]["text"] == reply
 
 
 def test_office_discovers_chat_without_projecting_the_transcript(monkeypatch):
