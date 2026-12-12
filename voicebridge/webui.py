@@ -3478,7 +3478,7 @@ class WebUIHandler(BaseHTTPRequestHandler):
         if method == "POST":
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= 4096:
+                if not 0 < length <= 32768:
                     raise ValueError("invalid body length")
                 body = json.loads(self.rfile.read(length))
                 if not isinstance(body, dict):

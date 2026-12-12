@@ -1285,6 +1285,9 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
                 "detail": "Confirm the call in its MCP invocation form."}
     meta = getattr(item, "meta", {}) or {}
     action = str(meta.get("action") or capability[len("qubit."):] or "")
+    if action == "office.bridge.message":
+        return {"state": "failed", "code": "OFFICE_MESSAGE_RECONFIRM_IN_FORM",
+                "detail": "Confirm the task with its original text in the Office composer."}
     bot_action = action.removeprefix("family.bot.")
     harness_action = action.removeprefix("family.harness.")
     task_control = ((bot_action != action and bot_action in BOT_TASK_CONTROLS)

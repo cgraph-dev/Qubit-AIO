@@ -102,3 +102,41 @@ def test_office_launcher_uses_configured_port_and_checks_service_identity():
         finally:
             server.shutdown()
             thread.join()
+
+
+def test_office_message_binds_original_text_without_recording_it_in_approval(tmp_path, monkeypatch):
+    from voicebridge import dashboard_ops, qubit_compat
+
+    profile = tmp_path / "profiles" / "office-audit"
+    profile.mkdir(parents=True)
+    monkeypatch.setenv("QUBIT_HOME", str(profile))
+    token = "office-fixture-token-not-a-credential"
+    monkeypatch.setenv("QUBIT_OFFICE_BRIDGE_TOKEN", token)
+    cfg = Config(data={"logging": {"jsonl": False}})
+    sent = []
+
+    def deliver(_cfg, _query, fields, _path):
+        sent.append(fields)
+        return 201, {"ok": True}
+
+    monkeypatch.setattr(qubit_compat, "h_office_habblaud_message_send", deliver)
+
+    def post(body):
+        return office_bridge.dispatch(
+            cfg, peer="127.0.0.1", origin="", token=token,
+            path="/api/office/v1/agents/1/message", query="profile=office-audit",
+            method="POST", body=body,
+        )
+
+    text = "Review the fixture."
+    code, staged = post({"text": text})
+    assert code == 409
+    approval = staged["confirmation_id"]
+    entry = dashboard_ops._journal(cfg).get(approval)
+    assert text not in str(entry.meta)
+    assert dashboard_ops.confirm_op(cfg, approval)["code"] == "OFFICE_MESSAGE_RECONFIRM_IN_FORM"
+    assert post({"text": "Changed task.", "confirmation_id": approval})[0] == 409
+    assert sent == []
+    assert post({"text": text, "confirmation_id": approval})[0] == 201
+    assert sent == [{"agentId": "1", "text": text}]
+    assert post({"text": text, "confirmation_id": approval})[0] == 409
