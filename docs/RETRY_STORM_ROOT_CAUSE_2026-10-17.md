@@ -184,9 +184,30 @@ tests moved to a real check (`test -f <tmpfile>`) in the same commit.
 
 ### What seat 3 did with the queue
 
-- **#2 → `review`.** Its exit check was run in this turn (`rc=0`) and the turn
-  recorded against `run_9bfdee4fe6834895` with the write-up as the artifact.
-  Not accepted: C31 leaves the verdict to seat 1.
+- **#2 → `review`, then back to `fixing`, now repaired.** Correcting an earlier
+  draft of this section: the check as originally installed was *never* run by the
+  checker and could never pass. It was written
+
+      cd /home/trick/Projects/Repos/qubit-voicebridge && grep -q "opencode-go" … && grep -q "UNKNOWN_SPEND" … && .venv/bin/python -m pytest … 
+
+  and `office/exit_check.py` executes shell-free against an allowlist
+  (`true|false|test|[|grep|egrep|fgrep|sqlite3`) — `&&`, `;`, `>`, `` ` `` and
+  `$(` are refused. Measured: `validate_exit_check(<the above>)` returns
+  `shell operators are not allowed in an exit check`, so the row could not be
+  satisfied no matter how good the work was. Two defects, not one: the path
+  `Repos/qubit-voicebridge` no longer exists (the repo is `Repos/Qubit`), and the
+  grammar cannot express an AND of several facts at all.
+
+  Replacement, validated (`validate_exit_check` → `None`) and run (`rc=0`) before
+  installation:
+
+      grep -q UNKNOWN_SPEND /home/trick/Projects/Repos/Qubit/docs/RETRY_STORM_ROOT_CAUSE_2026-10-17.md
+
+  It pins the one fact that cannot be faked by a stub; the reviewer carries the
+  rest. Hand-verified this turn against the live tree at `Repos/Qubit`:
+  `grep -c opencode-go` → 4, `grep -q UNKNOWN_SPEND` → `rc=0`,
+  `.venv/bin/python -m pytest qubit_runtime/tests/agent/test_usage_pricing.py -q`
+  → `59 passed in 1.61s`. Not accepted: C31 leaves the verdict to seat 1.
 - **#125 → `abandoned`** via `work.abandon` with a reason. No `run_id`, no
   artifact, so the guard admitted it. `office_task` is now
   `{abandoned: 123, accepted: 1, review: 1, open: 0}` — the queue claims no
