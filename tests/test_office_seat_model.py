@@ -26,7 +26,6 @@ Hermetic: tmp XDG state only; no provider is called.
 from __future__ import annotations
 
 import re
-import pathlib
 
 import pytest
 
@@ -245,10 +244,10 @@ def test_run_agent_turn_accepts_model_and_provider():
 
 def _office_routes():
     """The office habblaud route table, in registration order."""
-    src = pathlib.Path(__file__).resolve().parents[1].joinpath(
-        "voicebridge", "qubit_compat.py").read_text()
-    routes = re.findall(r'_r\("(GET|POST|PUT|DELETE)",\s*r"([^"]+)"', src)
-    return [(m, p) for m, p in routes if "/api/office/habblaud" in p]
+    from voicebridge.qubit_compat_routes import ROUTES
+
+    return [(row["method"], row["pattern"]) for row in ROUTES
+            if row["pattern"].startswith("/api/office/habblaud")]
 
 
 @pytest.mark.parametrize("method", ["GET", "POST"])
