@@ -88,6 +88,31 @@ def test_office_toolset_resolution_failure_never_grants_defaults(monkeypatch):
     assert 'agent_kwargs' not in captured
 
 
+def test_office_stop_reaches_the_runtime_interrupt():
+    from threading import Event
+    from voicebridge import agent
+
+    cancel = Event()
+    interrupted = Event()
+
+    class Runtime:
+        def run_conversation(self, text):
+            assert text == 'Stop this turn'
+            cancel.set()
+            assert interrupted.wait(3)
+            return {'interrupted': True}
+
+        def hard_interrupt(self, *, tool_reason):
+            assert tool_reason == 'Office task stopped by operator'
+            interrupted.set()
+
+    runtime = Runtime()
+    assert agent._run_vendored_turn(runtime, 'Stop this turn', None, cancel=cancel) == {'interrupted': True}
+    assert agent._run_vendored_turn(runtime, 'Skip this turn', None, cancel=cancel) == {
+        'interrupted': True, '_office_cancelled_before_call': True,
+    }
+
+
 def test_disabled_bound_plugin_cannot_bypass_lifecycle(tmp_path, monkeypatch):
     from test_oc_skills_agent8_plugins import _cfg, _manifest
     from voicebridge import plugin_runtime as PR

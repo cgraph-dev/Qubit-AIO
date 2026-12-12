@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import re
 import time
-from threading import Timer
+from threading import Event, Thread, Timer
 from typing import Any, Callable, Dict, Optional
 
 DEFAULT_TIMEOUT_S = 300.0
@@ -599,23 +599,44 @@ def _local_model_runtime(cfg: Any, model: str) -> "Optional[Dict[str, Any]]":
 
 
 def _run_vendored_turn(agent, text: str, deadline: Optional[float], *,
-                       history: Optional[list[dict[str, Any]]] = None) -> Optional[dict]:
-    """Interrupt the existing runtime turn on expiry and wait for it to unwind."""
+                       history: Optional[list[dict[str, Any]]] = None,
+                       cancel: Optional[Event] = None) -> Optional[dict]:
+    """Interrupt on deadline or an Office stop and join before closing the runtime."""
     kwargs = {"conversation_history": history} if history else {}
-    if deadline is None:
+    if deadline is None and cancel is None:
         return agent.run_conversation(text, **kwargs) or {}
-    remaining = deadline - time.monotonic()
-    if remaining <= 0:
-        return None
-    timer = Timer(remaining, lambda: agent.hard_interrupt(tool_reason="worker deadline"))
-    timer.daemon = True
-    timer.start()
+    if cancel is not None and cancel.is_set():
+        return {"interrupted": True, "_office_cancelled_before_call": True}
+    timer = None
+    if deadline is not None:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+        timer = Timer(remaining, lambda: agent.hard_interrupt(tool_reason="worker deadline"))
+        timer.daemon = True
+        timer.start()
+    done = Event()
+    watcher = None
+    if cancel is not None:
+        def watch_stop() -> None:
+            while not done.is_set():
+                if cancel.wait(0.1):
+                    if not done.is_set():
+                        agent.hard_interrupt(tool_reason="Office task stopped by operator")
+                    return
+
+        watcher = Thread(target=watch_stop, name="qubit-office-stop", daemon=True)
+        watcher.start()
     try:
         result = agent.run_conversation(text, **kwargs) or {}
     finally:
-        timer.cancel()
-        timer.join()
-    return result if time.monotonic() < deadline else None
+        done.set()
+        if timer is not None:
+            timer.cancel()
+            timer.join()
+        if watcher is not None:
+            watcher.join()
+    return result if deadline is None or time.monotonic() < deadline else None
 
 
 def _worker_timeout(sid: str) -> dict:
@@ -635,6 +656,7 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
                           deadline: Optional[float] = None,
                           capture_tool_evidence: bool = False,
                           resume_history: bool = False,
+                          cancel: Optional[Event] = None,
                           ) -> "Optional[Dict[str, Any]]":
     """Run one tool-capable agent turn through the vendored ``AIAgent``.
 
@@ -844,7 +866,7 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
             # end while claiming to stream. ``None`` keeps the old behavior.
             stream_delta_callback=stream_delta,
         )
-        result = _run_vendored_turn(agent, text, deadline, history=history)
+        result = _run_vendored_turn(agent, text, deadline, history=history, cancel=cancel)
         if result is None:
             return _worker_timeout(sid)
     except AgentDenied:
@@ -892,6 +914,20 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     tool_names = _vendor_tool_names(result)
     model_used = str(result.get("model") or model or "")
     provider_used = str(result.get("provider") or runtime.get("provider") or "")
+    if cancel is not None and cancel.is_set() and result.get("interrupted"):
+        if result.get("_office_cancelled_before_call"):
+            usage = {"cost_status": "actual", "cost_usd_est": 0.0,
+                     "prompt_tokens": 0, "completion_tokens": 0}
+        else:
+            usage = _vendor_usage(agent, provider_used, model_used)
+            if usage.get("cost_status") != "included":
+                # The last interrupted request might never have reported usage.
+                # Keep the observed amount without treating it as the final bill.
+                usage["observed_cost_usd"] = usage.pop("cost_usd_est", None)
+                usage["cost_status"] = "unknown"
+        return {"state": "CANCELLED", "session": sid, "session_id": sid,
+                "receipt": {"provider": provider_used, "model": model_used,
+                            "tools": tool_names, "usage": usage}}
     if not reply:
         return {"state": "FAILED", "code": "MODEL_UNAVAILABLE",
                 "detail": "agent returned no text; nothing was fabricated",
@@ -1298,6 +1334,7 @@ def run_agent_turn(cfg: Any, text: str, *, session: str,
                    model: Optional[str] = None,
                    provider: Optional[str] = None,
                    resume_history: bool = False,
+                   cancel: Optional[Event] = None,
                    ) -> "Optional[Dict[str, Any]]":
     """Run one general turn through the tool-capable vendored agent.
 
@@ -1367,7 +1404,7 @@ def run_agent_turn(cfg: Any, text: str, *, session: str,
                                  progress_sink=progress_sink,
                                  stream_delta=stream_delta,
                                  session_model=session_model,
-                                 resume_history=resume_history)
+                                 resume_history=resume_history, cancel=cancel)
 
 
 def refuse_estop() -> Dict[str, Any]:

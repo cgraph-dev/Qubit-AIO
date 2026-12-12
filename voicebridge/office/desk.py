@@ -1,8 +1,8 @@
 """Owner controls for the Office messages assigned to a single seat."""
 
 import logging
-from dataclasses import dataclass
-from threading import Lock, Thread
+from dataclasses import dataclass, field
+from threading import Event, Lock, Thread
 from typing import Any
 
 from . import dispatch, runner, store, work
@@ -12,6 +12,7 @@ from . import dispatch, runner, store, work
 class _Run:
     agent_id: int
     preview: str = ""
+    stop: Event = field(default_factory=Event)
 
 
 _active: dict[tuple[str, int], _Run] = {}
@@ -38,12 +39,13 @@ def messages(cfg: Any, agent_id: int, *, task_id: int | None = None) -> list[dic
     path = str(store.db_path(cfg))
     with _lock:
         active = {task for database, task in _active if database == path}
+        stopping = {task for (database, task), run in _active.items() if database == path and run.stop.is_set()}
     placeholders = ",".join("?" for _ in active) or "NULL"
     conn = store.connect(cfg)
     try:
         store.migrate(conn)
         rows = [dict(row) for row in conn.execute(
-            "SELECT t.id, t.status, t.turns_used, t.reviewer_id,"
+            "SELECT t.id, t.status, t.turns_used, t.reviewer_id, t.run_id,"
             " (SELECT body FROM office_task_event"
             " WHERE task_id=t.id AND kind='office_run_result' ORDER BY id DESC LIMIT 1) AS run_result"
             " FROM office_message m JOIN office_task t ON t.id=m.task_id"
@@ -63,6 +65,7 @@ def messages(cfg: Any, agent_id: int, *, task_id: int | None = None) -> list[dic
         conn.close()
     for row in rows:
         row["active"] = row["id"] in active
+        row["stopping"] = row["id"] in stopping
     return rows
 
 
@@ -77,9 +80,10 @@ def start(cfg: Any, agent_id: int, task_id: int) -> tuple[int, dict[str, Any]]:
     with _lock:
         if key in _active:
             return 409, {"ok": False, "code": "OFFICE_TASK_ACTIVE"}
-        _active[key] = _Run(agent_id)
+        run = _Run(agent_id)
+        _active[key] = run
     try:
-        Thread(target=_run, args=(cfg, agent_id, task_id, key), daemon=True,
+        Thread(target=_run, args=(cfg, agent_id, task_id, key, run), daemon=True,
                name=f"qubit-office-task-{task_id}").start()
     except Exception:
         with _lock:
@@ -88,17 +92,29 @@ def start(cfg: Any, agent_id: int, task_id: int) -> tuple[int, dict[str, Any]]:
     return 202, {"ok": True, "task_id": task_id}
 
 
-def _run(cfg: Any, agent_id: int, task_id: int, key: tuple[str, int]) -> None:
+def stop(cfg: Any, agent_id: int, task_id: int) -> tuple[int, dict[str, Any]]:
+    """Request the native stop of the exact Office-started turn."""
+    key = (str(store.db_path(cfg)), task_id)
+    with _lock:
+        run = _active.get(key)
+        if run is None or run.agent_id != agent_id:
+            return 409, {"ok": False, "code": "OFFICE_TASK_NOT_ACTIVE"}
+        run.stop.set()
+        run.preview = ""
+    return 202, {"ok": True, "task_id": task_id}
+
+
+def _run(cfg: Any, agent_id: int, task_id: int, key: tuple[str, int], run: _Run) -> None:
     def delta(chunk: str | None) -> None:
         with _lock:
-            run = _active.get(key)
-            if run is not None:
+            if not run.stop.is_set():
                 # The native runtime marks a boundary before tool calls with None.
                 run.preview = "" if chunk is None else (run.preview + chunk)[-8192:]
 
     def execute(turn_cfg: Any, worker: int, prompt: str) -> dict[str, Any]:
         try:
-            return runner._default_executor(turn_cfg, worker, prompt, stream_delta=delta)
+            return runner._default_executor(turn_cfg, worker, prompt, stream_delta=delta,
+                                            cancel=run.stop)
         finally:
             delta(None)
 

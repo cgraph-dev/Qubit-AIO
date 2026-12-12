@@ -152,6 +152,27 @@ def test_a_priced_turn_is_settled_at_its_real_cents(tmp_path, monkeypatch):
     assert ledger.health(cfg)["complete"] is True
 
 
+@pytest.mark.parametrize("measured", [True, False])
+def test_cancelled_turn_preserves_measured_or_unsettled_cost(tmp_path, monkeypatch, measured):
+    from voicebridge.office import dispatch, ledger, messages, work
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    seat = _seat(cfg)
+    task = int(messages.send(cfg, seat, "Stop this run", confirmed=True)["taskId"])
+    usage = _usage(cost_usd_est=0.12) if measured else _usage(cost_status="unknown", observed_cost_usd=0.07)
+    result = dispatch.dispatch(
+        cfg, confirmed=True, message_task_id=task, unmetered=False,
+        executor=lambda *_: {"state": "CANCELLED", "receipt": {"usage": usage}},
+    )["results"][0]
+    saved = work.tasks(cfg)["tasks"][0]
+    assert result["state"] == "CANCELLED"
+    assert result["run_state"] == ("CANCELLED" if measured else "CANCELLED_UNPRICED")
+    assert saved["status"] == "abandoned" and saved["verdict"] == "cancelled"
+    assert result["run_id"] == saved["run_id"]
+    assert _settled(cfg) == ((12, 0) if measured else (0, 0))
+    assert ledger.health(cfg)["complete"] is measured
+
+
 def test_an_included_turn_is_recorded_unmetered(tmp_path, monkeypatch):
     """The ONE case unmetered means: a flat-rate route the engine priced.
 
