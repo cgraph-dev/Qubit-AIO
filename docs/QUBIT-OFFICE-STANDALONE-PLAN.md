@@ -35,7 +35,8 @@ sources. Enable the separate Qubit connection only on a machine that also runs Q
 | [ ] Agent lifecycle | Create, resume, stop, and reopen the same Qubit agent session using Qubit's existing approvals and session store. |
 | [x] Per-agent model assignment | Read the profile catalog and save an exact provider/model pair for one seat. Chromium verified decline, approval and independent saved-state read-back with a fixture catalog. |
 | [ ] Live per-agent model routing | Confirm the stored pair survives a service restart and appears in the receipt of a real turn. |
-| [ ] Conversation and terminal | Display live output, open and resume the owning terminal, send input, and carry completion or refusal back to Office. Test cancel and disconnect recovery. |
+| [x] Open a seat’s session in Qubit | Open the native dashboard terminal in a new tab using the existing seat-owned session ID and its profile. Verify an unrelated session with the seat’s slug is never selected. |
+| [ ] Embedded conversation and terminal | Show live output in Office, send input, and carry completion or refusal back. Test cancel, disconnect recovery, and a real terminal turn. |
 | [ ] Skills, MCP, and tools | Use the selected profile's enabled inventory and native approval policy. Exercise one real approved call and one denied call in every supported category. |
 | [ ] User setup and release | Verify Office-only install and optional Qubit setup, standalone and dashboard builds, both upstream providers, restart, and packaging. Retire the embedded route after the standalone workflows pass. |
 
