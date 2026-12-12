@@ -29,6 +29,14 @@ def test_office_invokes_registry_capabilities(monkeypatch):
     startup.__dict__['ensure_mcp_discovery_before_agent_build'] = lambda **kw: captured.update(discovered=True)
     monkeypatch.setitem(sys.modules, 'qubit_cli.mcp_startup', startup)
 
+    history = [{'role': 'user', 'content': 'Previous question'},
+               {'role': 'assistant', 'content': 'Previous reply'}]
+
+    class SeatStore(_FakeStore):
+        def conversation_history(self, session_id):
+            assert session_id == 'office-capabilities'
+            return history
+
     class RegistryAgent:
         def __init__(self, **kwargs):
             assert captured['discovered']
@@ -37,6 +45,7 @@ def test_office_invokes_registry_capabilities(monkeypatch):
             self.tools = registry.get_definitions(set(names), quiet=True)
             assert {t['function']['name'] for t in self.tools} == set(names)
         def run_conversation(self, text, **kwargs):
+            assert kwargs['conversation_history'] == history
             for name in names:
                 assert registry.dispatch(name, {'value': text}) == text
             return {'final_response': 'invoked', 'messages': [
@@ -45,7 +54,7 @@ def test_office_invokes_registry_capabilities(monkeypatch):
             captured['closed'] = True
 
     monkeypatch.setattr(sys.modules['run_agent'], 'AIAgent', RegistryAgent)
-    monkeypatch.setattr(AG, '_canonical_session_store', lambda cfg: _FakeStore())
+    monkeypatch.setattr(AG, '_canonical_session_store', lambda cfg: SeatStore())
     monkeypatch.setattr(runner, '_seat', lambda cfg, aid: {'slug': 'office-capabilities'})
     monkeypatch.setattr(sessions, 'open_for_turn', lambda cfg, seat: 'office-capabilities')
     monkeypatch.setattr(runner.store, 'estop_engaged', lambda cfg: False)

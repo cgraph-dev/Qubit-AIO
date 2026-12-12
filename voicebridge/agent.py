@@ -598,10 +598,12 @@ def _local_model_runtime(cfg: Any, model: str) -> "Optional[Dict[str, Any]]":
     }
 
 
-def _run_vendored_turn(agent, text: str, deadline: Optional[float]) -> Optional[dict]:
+def _run_vendored_turn(agent, text: str, deadline: Optional[float], *,
+                       history: Optional[list[dict[str, Any]]] = None) -> Optional[dict]:
     """Interrupt the existing runtime turn on expiry and wait for it to unwind."""
+    kwargs = {"conversation_history": history} if history else {}
     if deadline is None:
-        return agent.run_conversation(text) or {}
+        return agent.run_conversation(text, **kwargs) or {}
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         return None
@@ -609,7 +611,7 @@ def _run_vendored_turn(agent, text: str, deadline: Optional[float]) -> Optional[
     timer.daemon = True
     timer.start()
     try:
-        result = agent.run_conversation(text) or {}
+        result = agent.run_conversation(text, **kwargs) or {}
     finally:
         timer.cancel()
         timer.join()
@@ -631,7 +633,8 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
                           stream_delta: Optional[Callable[[Optional[str]], None]] = None,
                           session_model: Optional[str] = None,
                           deadline: Optional[float] = None,
-                          capture_tool_evidence: bool = False
+                          capture_tool_evidence: bool = False,
+                          resume_history: bool = False,
                           ) -> "Optional[Dict[str, Any]]":
     """Run one tool-capable agent turn through the vendored ``AIAgent``.
 
@@ -745,6 +748,15 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     # the user row now (the caller that asked for ``persist_user`` owns neither
     # side). This keeps the transcript ordered user-then-assistant and leaves a
     # retryable user row even when the agent later fails.
+    history = None
+    if resume_history:
+        try:
+            history = store.conversation_history(sid)
+        except Exception as exc:
+            _audit("session_history_unavailable", session=sid, error=type(exc).__name__)
+            return {"state": "FAILED", "code": "SESSION_HISTORY_UNAVAILABLE",
+                    "detail": "Could not load the saved Office conversation.",
+                    "session": sid, "session_id": sid}
     if persist_user:
         _persist_session_turn(store, sid, "user", text,
                               model=model or None)
@@ -832,7 +844,7 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
             # end while claiming to stream. ``None`` keeps the old behavior.
             stream_delta_callback=stream_delta,
         )
-        result = _run_vendored_turn(agent, text, deadline)
+        result = _run_vendored_turn(agent, text, deadline, history=history)
         if result is None:
             return _worker_timeout(sid)
     except AgentDenied:
@@ -1284,7 +1296,8 @@ def run_agent_turn(cfg: Any, text: str, *, session: str,
                    progress_sink: Optional[Callable[..., None]] = None,
                    stream_delta: Optional[Callable[[Optional[str]], None]] = None,
                    model: Optional[str] = None,
-                   provider: Optional[str] = None
+                   provider: Optional[str] = None,
+                   resume_history: bool = False,
                    ) -> "Optional[Dict[str, Any]]":
     """Run one general turn through the tool-capable vendored agent.
 
@@ -1353,7 +1366,8 @@ def run_agent_turn(cfg: Any, text: str, *, session: str,
                                  event_sink=event_sink,
                                  progress_sink=progress_sink,
                                  stream_delta=stream_delta,
-                                 session_model=session_model)
+                                 session_model=session_model,
+                                 resume_history=resume_history)
 
 
 def refuse_estop() -> Dict[str, Any]:

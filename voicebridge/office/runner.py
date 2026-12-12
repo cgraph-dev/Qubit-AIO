@@ -444,6 +444,7 @@ def _default_executor(cfg: Any, agent_id: int,
         cfg, task_text, session=session,
         model=seat_model or None,
         provider=seat_provider or None,
+        resume_history=True,
         estop_engaged=lambda: store.estop_engaged(cfg))
     if result is None:
         raise OfficeError(

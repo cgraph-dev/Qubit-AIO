@@ -167,7 +167,8 @@ def test_default_executor_passes_the_seats_model_and_provider(tmp_path,
     class _Agent:
         @staticmethod
         def run_agent_turn(cfg_, text, *, session, model=None, provider=None,
-                           estop_engaged=None):
+                           estop_engaged=None, resume_history=False):
+            assert resume_history
             seen.update(model=model, provider=provider, session=session)
             return {"state": "OK", "reply": "ok"}
 
@@ -206,7 +207,8 @@ def test_default_executor_sends_none_when_the_seat_inherits(tmp_path,
     class _Agent:
         @staticmethod
         def run_agent_turn(cfg_, text, *, session, model=None, provider=None,
-                           estop_engaged=None):
+                           estop_engaged=None, resume_history=False):
+            assert resume_history
             seen.update(model=model, provider=provider)
             return {"state": "OK", "reply": "ok"}
 
