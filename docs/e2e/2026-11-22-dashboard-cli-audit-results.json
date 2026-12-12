@@ -1,4 +1,33 @@
 {
+  "dashboard_agents_profile_and_refresh_2026_12_12": {
+    "date": "2026-12-12",
+    "checklist_row": 13,
+    "fix_commit": "b18b2edbfa17c64672a1f180cf9e393cd9ac9558",
+    "scope": "Production frontend and isolated loopback dashboard with two saved named profiles. The exact Agents patch was prepared for direct publication without the unrelated local Office commits.",
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "named_profile_switch_discards_old_result": "pass",
+        "refresh_error_and_saved_model_readback": "pass",
+        "profile_preserved_in_settings_and_back": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "named_profile_switch_discards_old_result": "pass",
+        "refresh_error_and_saved_model_readback": "pass",
+        "profile_preserved_in_settings_and_back": "pass"
+      }
+    ],
+    "independent_readback": "The named profile request returned the saved model from its own canonical profile file. A late refresh from the previous profile could not replace it. A 503 kept the selected profile rows on the page, and retry returned the edited saved model. Both settings links carried the profile and Back returned to the scoped roster.",
+    "checks": [
+      "17 focused Python route and profile tests",
+      "3 frontend Agents tests",
+      "TypeScript",
+      "production build",
+      "regenerated gap ledger"
+    ],
+    "limits": "Named profile rows represent saved settings. Live inference, CI and deployment were outside the pass."
+  },
   "dashboard_omniroute_profiles_clipboard_and_links_2026_12_12": {
     "date": "2026-12-12",
     "checklist_row": 13,

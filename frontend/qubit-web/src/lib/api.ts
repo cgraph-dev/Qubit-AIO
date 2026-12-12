@@ -1011,7 +1011,7 @@ export const api = {
   getRuntime: () =>
     fetchJSON<Record<string, unknown>>("/api/runtime"),
   /** A41: canonical agent/worker roster (read-only). */
-  getAgents: () =>
+  getAgents: (profile = getManagementProfile(), signal?: AbortSignal) =>
     fetchJSON<{
       agents?: Array<{
         id: string;
@@ -1024,7 +1024,7 @@ export const api = {
       }>;
       worker?: Record<string, unknown>;
       authority?: string;
-    }>("/api/qubit/agents"),
+    }>(`/api/qubit/agents?profile=${encodeURIComponent(profile)}`, { signal }),
   /**
    * Identity probe for the dashboard auth gate (Phase 7).
    *
