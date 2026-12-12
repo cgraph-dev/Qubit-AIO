@@ -1254,7 +1254,7 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
     return None
 
 
-def finish_local_family_approval(cfg: Any, confirmation_id: str, *, applied: bool) -> None:
+def finish_local_approval(cfg: Any, confirmation_id: str, *, applied: bool) -> None:
     try:
         journal = _journal(cfg)
         if applied:
@@ -1262,7 +1262,7 @@ def finish_local_family_approval(cfg: Any, confirmation_id: str, *, applied: boo
         else:
             journal.abort(confirmation_id)
     except Exception as exc:
-        _audit("family_approval_write_failed", "dashboard:user", {
+        _audit("local_approval_write_failed", "dashboard:user", {
             "confirmation_id": confirmation_id,
             "detail": _redact(str(exc))[:160],
         })
@@ -1286,8 +1286,11 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     task_control = ((bot_action != action and bot_action in BOT_TASK_CONTROLS)
                     or (harness_action != action and harness_action in HARNESS_WORKSPACE_MUTATIONS)
                     or action == "family.tasks.retry")
-    finish_family_approval = task_control or action.startswith(
-        ("family.board.", "family.canvas.", "family.viking."))
+    finish_approval = (
+        task_control
+        or action in ("cron.pause", "cron.resume")
+        or action.startswith(("family.board.", "family.canvas.", "family.viking."))
+    )
     runner = _compat_runner(action)
     if runner is None:
         return {"state": "failed", "code": "CONFIRM_UNSUPPORTED",
@@ -1328,8 +1331,8 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     try:
         outcome = runner(cfg, payload)
     except Exception as exc:
-        if finish_family_approval:
-            finish_local_family_approval(cfg, item.id, applied=False)
+        if finish_approval:
+            finish_local_approval(cfg, item.id, applied=False)
         code = getattr(exc, "code", None) or type(exc).__name__
         _audit("confirmed_failed", actor,
                {"action": action, "confirmation_id": item.id,
@@ -1351,8 +1354,8 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
         operation = "tasks-retry" if action == "family.tasks.retry" else (
             harness_action if harness_action != action else bot_action)
         ok = _task_control_applied(operation, _b)
-    if finish_family_approval:
-        finish_local_family_approval(cfg, item.id, applied=200 <= http < 300 and ok)
+    if finish_approval:
+        finish_local_approval(cfg, item.id, applied=200 <= http < 300 and ok)
     if not ok:
         code = str((body or {}).get("code") or "BACKEND_REFUSED")[:60]
         _audit("confirmed_failed", actor,
