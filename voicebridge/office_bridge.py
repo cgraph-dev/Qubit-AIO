@@ -211,13 +211,12 @@ def _seat_tasks(cfg: Any, profile: str, agent_id: int,
     from .office.errors import OfficeError
 
     try:
-        rows = desk.messages(cfg, agent_id)
         if body is None:
-            return 200, {"ok": True, "tasks": rows}
+            return 200, {"ok": True, "tasks": desk.messages(cfg, agent_id)}
         task_id, action = body.get("task_id"), body.get("action")
         if type(task_id) is not int or action not in ("run", "accept", "reject"):
             return failure(400, "OFFICE_TASK_INVALID")
-        row = next((row for row in rows if row["id"] == task_id), None)
+        row = next(iter(desk.messages(cfg, agent_id, task_id=task_id)), None)
         if row is None:
             return failure(404, "OFFICE_TASK_NOT_FOUND")
         if action != "run" and (row["status"] != "review" or row["reviewer_id"] is not None):
@@ -249,14 +248,35 @@ def _send_message(cfg: Any, profile: str, agent_id: str,
     from .qubit_compat import h_office_habblaud_message_send
 
     text = body.get("text")
-    if not isinstance(text, str) or not text.strip() or len(text) > 4000:
+    run = body.get("run", False)
+    if not isinstance(run, bool) or not isinstance(text, str) or not text.strip() or len(text) > 4000:
         return 400, {"ok": False, "code": "OFFICE_MESSAGE_INVALID"}
     text = text.strip()
     payload = {"id": agent_id, "profile": profile,
                "text_digest": hashlib.sha256(text.encode()).hexdigest()}
+    if run:
+        payload["run"] = True
+
+    def apply() -> tuple[int, dict[str, Any]]:
+        status, message = h_office_habblaud_message_send(cfg, {}, {"agentId": agent_id, "text": text}, {})
+        if not run or not message.get("ok"):
+            return status, message
+
+        from .office import desk
+
+        # Delivery is already durable. Report a launch refusal as a queued
+        # task so the composer clears the draft and keeps the existing task ID.
+        try:
+            launch_status, _ = desk.start(cfg, int(agent_id), int(message["taskId"]))
+        except Exception:
+            desk.log.exception("Could not start delivered Office task %s", message.get("taskId"))
+            launch_status = 500
+        return status, {**message, "runState": "scheduled" if launch_status == 202 else "queued"}
+
     return _confirm(
-        cfg, body, "office.bridge.message", "Deliver this task to the Qubit agent", payload,
-        lambda: h_office_habblaud_message_send(cfg, {}, {"agentId": agent_id, "text": text}, {}),
+        cfg, body, "office.bridge.message",
+        "Send and run this Qubit Office task" if run else "Deliver this task to the Qubit agent",
+        payload, apply,
     )
 
 

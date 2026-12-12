@@ -11,9 +11,13 @@ _lock = Lock()
 log = logging.getLogger(__name__)
 
 
-def messages(cfg: Any, agent_id: int) -> list[dict[str, Any]]:
+def messages(cfg: Any, agent_id: int, *, task_id: int | None = None) -> list[dict[str, Any]]:
     """Read recent queue and review states without copying prompt text."""
     runner._seat(cfg, agent_id)
+    path = str(store.db_path(cfg))
+    with _lock:
+        active = {task for database, task in _active if database == path}
+    placeholders = ",".join("?" for _ in active) or "NULL"
     conn = store.connect(cfg)
     try:
         store.migrate(conn)
@@ -24,15 +28,18 @@ def messages(cfg: Any, agent_id: int) -> list[dict[str, Any]]:
             " FROM office_message m JOIN office_task t ON t.id=m.task_id"
             " WHERE m.agent_id=? AND m.status='delivered'"
             " AND (t.assignee_id IS NULL OR t.assignee_id=?)"
-            " ORDER BY CASE WHEN t.turns_used=0 AND t.status IN ('open','running','fixing')"
-            " THEN 0 WHEN t.status='review' THEN 1 ELSE 2 END,"
+            " AND (? IS NULL OR t.id=?)"
+            f" ORDER BY CASE WHEN t.id IN ({placeholders}) THEN 0"
+            " WHEN t.status='review' THEN 1"
+            " WHEN m.id=(SELECT max(id) FROM office_message"
+            " WHERE agent_id=m.agent_id AND status='delivered') THEN 2"
+            " WHEN t.turns_used=0 AND t.status IN ('open','running','fixing') THEN 3 ELSE 4 END,"
             " CASE WHEN t.turns_used=0 AND t.status IN ('open','running','fixing')"
-            " THEN m.id ELSE -m.id END LIMIT 20", (agent_id, agent_id),
+            " THEN m.id ELSE -m.id END LIMIT 20",
+            (agent_id, agent_id, task_id, task_id, *active),
         )]
     finally:
         conn.close()
-    with _lock:
-        active = {task_id for path, task_id in _active if path == str(store.db_path(cfg))}
     for row in rows:
         row["active"] = row["id"] in active
     return rows
@@ -40,7 +47,7 @@ def messages(cfg: Any, agent_id: int) -> list[dict[str, Any]]:
 
 def start(cfg: Any, agent_id: int, task_id: int) -> tuple[int, dict[str, Any]]:
     """Schedule one explicitly approved task using the native metered runner."""
-    row = next((row for row in messages(cfg, agent_id) if row["id"] == task_id), None)
+    row = next(iter(messages(cfg, agent_id, task_id=task_id)), None)
     if row is None:
         return 404, {"ok": False, "code": "OFFICE_TASK_NOT_FOUND"}
     if row["status"] not in ("open", "running", "fixing") or row["turns_used"]:
