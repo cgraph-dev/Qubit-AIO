@@ -154,15 +154,33 @@ def test_office_terminal_follows_the_seat_owned_session(tmp_path, monkeypatch):
     seat = runner._seat(cfg, seat_id)
     chat = chat_transport.store(cfg)
     assert chat.create("Unrelated chat", session_id="finance")["state"] == "OK"
+    chat.append("finance", "user", "Unrelated transcript")
     assert sessions.lookup(cfg, seat_id) is None
 
+    def transcript(target_seat=seat_id, *, method="GET", profile="office-audit"):
+        return office_bridge.dispatch_profile(
+            cfg, "office-audit", path=f"/api/office/v1/agents/{target_seat}/transcript",
+            query=f"profile={profile}", method=method,
+        )
+
+    assert transcript() == (200, {"ok": True, "messages": [], "truncated": False})
+    assert transcript(method="POST")[0] == 405
+    assert transcript(profile="other")[0] == 403
+    assert transcript(target_seat=999)[0] == 404
+    assert sessions.lookup(cfg, seat_id) is None
     owned_id = sessions.open_for_turn(cfg, seat)
     assert owned_id != "finance"
     assert sessions.open_for_turn(cfg, seat) == owned_id
     assert sessions.lookup(cfg, seat_id) == owned_id
+    chat.append(owned_id, "user", "Instruction for this seat")
+    chat.append(owned_id, "assistant", "Response from this seat")
+    assert [row["text"] for row in transcript()[1]["messages"]] == [
+        "Instruction for this seat", "Response from this seat",
+    ]
     assert chat.meta_get("finance")["session"]["name"] == "Unrelated chat"
     chat.archive(owned_id, True)
     assert sessions.lookup(cfg, seat_id) is None
+    assert transcript()[1]["messages"] == []
 
 
 def test_office_discovers_chat_without_projecting_the_transcript(monkeypatch):

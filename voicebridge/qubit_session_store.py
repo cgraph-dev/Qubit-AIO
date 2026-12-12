@@ -445,10 +445,10 @@ class QubitSessionStore:
         return out
 
     def _messages(self, sid: str, *, limit: Optional[int] = None,
-                  offset: int = 0) -> List[Dict[str, Any]]:
+                  offset: int = 0, latest: bool = False) -> List[Dict[str, Any]]:
         try:
             rows = self._db.get_messages(sid, include_compacted=True,
-                                         limit=limit, offset=offset)
+                                         limit=limit, offset=offset, latest=latest)
         except Exception:
             return []
         return [self._msg(m) for m in rows]
@@ -875,14 +875,14 @@ class QubitSessionStore:
                 "message_count": int(self._db.message_count(sid))}
 
     def messages(self, session_id: str, *, limit: int = 500,
-                 offset: int = 0) -> Dict[str, Any]:
+                 offset: int = 0, latest: bool = False) -> Dict[str, Any]:
         sid = _bounded(session_id, 80)
         if self._session(sid) is None:
             return {"state": "MISSING", "code": "SESSION_NOT_FOUND",
                     "detail": f"no chat session {sid!r}"}
         limit = max(1, min(int(limit), 1000))
         offset = max(0, int(offset))
-        msgs = self._messages(sid, limit=limit, offset=offset)
+        msgs = self._messages(sid, limit=limit, offset=offset, latest=latest)
         return {"state": "OK", "session_id": sid, "messages": msgs,
                 "total": int(self._db.message_count(sid)),
                 "limit": limit, "offset": offset}
