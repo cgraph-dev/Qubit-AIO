@@ -653,6 +653,7 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
                           progress_sink: Optional[Callable[..., None]] = None,
                           stream_delta: Optional[Callable[[Optional[str]], None]] = None,
                           session_model: Optional[str] = None,
+                          session_provider: Optional[str] = None,
                           deadline: Optional[float] = None,
                           capture_tool_evidence: bool = False,
                           resume_history: bool = False,
@@ -712,13 +713,12 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     vcfg = load_config()
     # Model selection: a session PIN (the operator's explicit pick for THIS
     # conversation) wins over the voicebridge ``agent.model`` override, which in
-    # turn wins over the vendored config's ``model`` slot. Resolution follows
-    # the same helper the CLI one-shot uses so ``/chat`` behaviour is unchanged
-    # when no pin exists.
+    # turn wins over the vendored config's ``model`` slot. The CLI resolver also
+    # accepts the explicit provider from an Office seat.
     requested = str(session_model or "").strip() or _explicit_model(cfg) or ""
     runtime: Optional[Dict[str, Any]] = None
     model = requested
-    if requested:
+    if requested and session_provider in (None, "ollama"):
         # A LOCAL pin (qubit-spark17, qubit-brain, ...) must run on the local
         # Ollama endpoint. The vendored provider resolver only knows the
         # configured GLOBAL provider, so handing it a bare local name routed
@@ -730,7 +730,7 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     else:
         try:
             choice = _resolve_model_and_provider(
-                vcfg, requested or None, None)
+                vcfg, requested or None, session_provider)
         except Exception as exc:  # noqa: BLE001 - fail closed to planner path
             _audit("session_vendored_runtime_error", session=sid,
                    error=str(exc)[:160])
@@ -746,9 +746,15 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
             _audit("session_vendored_unconfigured", session=sid)
             return None
         try:
-            runtime, _fallback = resolve_runtime_with_fallback(
+            runtime, fallback = resolve_runtime_with_fallback(
                 vcfg, requested=str(getattr(choice, "provider", "") or ""),
                 target_model=model or None)
+            if fallback:
+                model = str(fallback.get("model") or model)
+            if session_provider:
+                from qubit_cli.fallback_config import effective_runtime_provider
+
+                runtime = {**runtime, "provider": effective_runtime_provider(None, runtime)}
         except Exception as exc:  # noqa: BLE001 - fail closed to planner path
             _audit("session_vendored_runtime_error", session=sid,
                    error=str(exc)[:160])
@@ -1388,22 +1394,18 @@ def run_agent_turn(cfg: Any, text: str, *, session: str,
         session_model = None
     # A caller-supplied model (an Office seat's own provider/model pick) is the
     # most specific request there is, so it outranks the session pin. The pin
-    # is a preference for a conversation; the argument is a decision about this
-    # turn. Local names are tried first by ``_run_vendored_session`` either way,
-    # so a local pin keeps resolving to the Ollama endpoint.
-    _model_arg = str(model or "").strip()
-    if _model_arg:
-        _prov_arg = str(provider or "").strip()
-        # The session pin is a single string; carry the provider alongside the
-        # model so a seat can name "omniroute/auto" or "cheapvibecode/x".
-        session_model = (f"{_prov_arg}/{_model_arg}" if _prov_arg
-                         else _model_arg)
+    # is a preference for a conversation; the arguments select the turn's route.
+    model_arg = str(model or "").strip()
+    provider_arg = str(provider or "").strip().lower() if model_arg else ""
+    if model_arg:
+        session_model = model_arg
     return _run_vendored_session(cfg, clean, sid, check=check, store=store,
                                  reasoning=reasoning, persist_user=True,
                                  event_sink=event_sink,
                                  progress_sink=progress_sink,
                                  stream_delta=stream_delta,
                                  session_model=session_model,
+                                 session_provider=provider_arg or None,
                                  resume_history=resume_history, cancel=cancel)
 
 

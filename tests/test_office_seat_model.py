@@ -248,18 +248,24 @@ def test_default_executor_sends_none_when_the_seat_inherits(tmp_path,
     assert seen["provider"] is None
 
 
-def test_run_agent_turn_accepts_model_and_provider():
-    """The signature is the seam; if it loses these kwargs the feature dies
-    silently at the call site (TypeError would be a test failure, not a 500)."""
-    import inspect
-
+def test_run_agent_turn_keeps_explicit_provider_and_model_separate(tmp_path, monkeypatch):
     from voicebridge import agent as A
+    from voicebridge import chat_transport
 
-    sig = inspect.signature(A.run_agent_turn)
-    assert "model" in sig.parameters
-    assert "provider" in sig.parameters
-    assert sig.parameters["model"].default is None
-    assert sig.parameters["provider"].default is None
+    cfg = _cfg(tmp_path, monkeypatch)
+    monkeypatch.setattr(A, "_canonical_session_store", lambda _: None)
+    monkeypatch.setattr(chat_transport, "_pinned_session_model", lambda *_: "old-pin")
+
+    def run(cfg_, text, sid, *, session_model, session_provider, **kwargs):
+        assert session_model == "anthropic/claude-test"
+        assert session_provider == "openrouter"
+        return {"state": "OK"}
+
+    monkeypatch.setattr(A, "_run_vendored_session", run)
+    assert A.run_agent_turn(
+        cfg, "test the assigned route", session="office-test",
+        model="anthropic/claude-test", provider="openrouter",
+    ) == {"state": "OK"}
 
 
 # --- 4. route resolution ---------------------------------------------------
