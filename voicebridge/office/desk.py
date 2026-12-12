@@ -41,7 +41,7 @@ def unsettled_receipts(cfg: Any) -> list[dict[str, Any]]:
     try:
         store.migrate(conn)
         return [dict(row) for row in conn.execute(
-            "SELECT r.run_id, r.started_at, r.model, a.name AS agent_name"
+            "SELECT r.run_id, r.started_at, r.model, r.cap_cents, a.name AS agent_name"
             " FROM office_run_receipts r LEFT JOIN office_agent a ON a.id=r.agent_id"
             " WHERE r.status!='settled' ORDER BY r.started_at, r.run_id LIMIT 10"
         )]
@@ -49,11 +49,11 @@ def unsettled_receipts(cfg: Any) -> list[dict[str, Any]]:
         conn.close()
 
 
-def settle_receipt(cfg: Any, run_id: str, cents: int) -> tuple[int, dict[str, Any]]:
+def settle_receipt(cfg: Any, run_id: str, cents: int, attested_as: str) -> tuple[int, dict[str, Any]]:
     """Keep operator settlement out of the window where a run is recording usage."""
     try:
         with FileLock(str(dispatch.dispatch_lock_path(cfg)), timeout=0):
-            receipt = receipts.settle(cfg, run_id, cents=cents, attested_as="entered")
+            receipt = receipts.settle(cfg, run_id, cents=cents, attested_as=attested_as)
     except Timeout:
         return 409, {"ok": False, "code": "OFFICE_DISPATCH_BUSY",
                      "detail": "Wait for the Office worker to finish before recording a charge."}
