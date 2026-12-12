@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from threading import Event, Lock, Thread
 from typing import Any
 
+from filelock import FileLock, Timeout
+
 from . import dispatch, runner, store, work
 
 
@@ -46,13 +48,15 @@ def messages(cfg: Any, agent_id: int, *, task_id: int | None = None) -> list[dic
         store.migrate(conn)
         rows = [dict(row) for row in conn.execute(
             "SELECT t.id, t.status, t.turns_used, t.reviewer_id, t.run_id,"
+            " receipt.status AS receipt_status,"
             " (SELECT body FROM office_task_event"
             " WHERE task_id=t.id AND kind='office_run_result' ORDER BY id DESC LIMIT 1) AS run_result"
             " FROM office_message m JOIN office_task t ON t.id=m.task_id"
+            " LEFT JOIN office_run_receipts receipt ON receipt.run_id=t.run_id"
             " WHERE m.agent_id=? AND m.status='delivered'"
             " AND (t.assignee_id IS NULL OR t.assignee_id=?)"
             " AND (? IS NULL OR t.id=?)"
-            f" ORDER BY CASE WHEN t.id IN ({placeholders}) THEN 0"
+            f" ORDER BY CASE WHEN t.id IN ({placeholders}) OR (t.turns_used=0 AND receipt.run_id IS NOT NULL) THEN 0"
             " WHEN t.status='review' THEN 1"
             " WHEN m.id=(SELECT max(id) FROM office_message"
             " WHERE agent_id=m.agent_id AND status='delivered') THEN 2"
@@ -63,9 +67,20 @@ def messages(cfg: Any, agent_id: int, *, task_id: int | None = None) -> list[dic
         )]
     finally:
         conn.close()
+    linked = any(row["receipt_status"] and not row["turns_used"] for row in rows)
+    dispatch_busy = False
+    if linked:
+        try:
+            with FileLock(str(dispatch.dispatch_lock_path(cfg)), timeout=0):
+                pass
+        except Timeout:
+            dispatch_busy = True
     for row in rows:
         row["active"] = row["id"] in active
         row["stopping"] = row["id"] in stopping
+        row["recovery"] = None
+        if row["receipt_status"] and not row["turns_used"] and not row["active"]:
+            row["recovery"] = "processing" if dispatch_busy else "interrupted"
     return rows
 
 
@@ -74,7 +89,7 @@ def start(cfg: Any, agent_id: int, task_id: int) -> tuple[int, dict[str, Any]]:
     row = next(iter(messages(cfg, agent_id, task_id=task_id)), None)
     if row is None:
         return 404, {"ok": False, "code": "OFFICE_TASK_NOT_FOUND"}
-    if row["status"] not in ("open", "running", "fixing") or row["turns_used"]:
+    if row["status"] not in ("open", "running", "fixing") or row["turns_used"] or row["run_id"]:
         return 409, {"ok": False, "code": "OFFICE_TASK_NOT_RUNNABLE"}
     key = (str(store.db_path(cfg)), task_id)
     with _lock:

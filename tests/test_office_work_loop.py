@@ -801,3 +801,33 @@ def test_abandon_never_rewrites_a_verdict_that_was_ruled_on(tmp_path, monkeypatc
     out = W.abandon(cfg, t, reason="cleanup", confirmed=True)
     assert out["abandoned"] is False and out["status"] == "accepted"
     assert "already accepted" in out["reason"]
+
+
+def test_receipted_office_message_survives_dispatch_restart(tmp_path, monkeypatch):
+    from filelock import FileLock
+    from voicebridge.office import desk, dispatch, messages, receipts, work
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    seat = _org(cfg)["ceo"]
+    _pay(cfg, seat)
+    interrupted = int(messages.send(cfg, seat, "Interrupted message", confirmed=True)["taskId"])
+    queued = int(messages.send(cfg, seat, "Still queued", confirmed=True)["taskId"])
+
+    with FileLock(str(dispatch.dispatch_lock_path(cfg))):
+        receipt = receipts.begin_run(cfg, seat, cap_cents=50, message_task_id=interrupted)
+        assert desk.messages(cfg, seat, task_id=interrupted)[0]["recovery"] == "processing"
+
+    # The worker process dropped the lock before it could record the turn.
+    row = desk.messages(cfg, seat, task_id=interrupted)[0]
+    assert row["recovery"] == "interrupted" and row["receipt_status"] == "open"
+    assert row["run_id"] == receipt["run_id"]
+    assert desk.start(cfg, seat, interrupted)[0] == 409
+    assert desk.messages(cfg, seat, task_id=queued)[0]["recovery"] is None
+    assert dispatch.dispatch(cfg, confirmed=True, message_task_id=interrupted)["results"] == []
+    assert [row["task"] for row in dispatch.dispatch(cfg, messages_only=True, dry_run=True)["results"]] == [queued]
+    assert dispatch.dispatch(cfg, dry_run=True)["results"][0]["task"] == queued
+    receipts.finish_run(cfg, receipt["run_id"], settled_cents=2, agent_id=seat)
+    row = desk.messages(cfg, seat, task_id=interrupted)[0]
+    assert row["recovery"] == "interrupted" and row["receipt_status"] == "settled"
+    assert desk.start(cfg, seat, interrupted)[0] == 409
+    assert work.tasks(cfg)["tasks"][0]["turns_used"] == 0
