@@ -1,4 +1,35 @@
 {
+  "dashboard_cron_profile_list_recovery_2026_12_12": {
+    "date": "2026-12-12",
+    "checklist_row": 13,
+    "fix_commit": "5c3d54f22d7e2da48ea5e5bd1a83c033dc81288c",
+    "scope": "Production bundle on an isolated loopback dashboard with two saved named-profile jobs and an empty named profile. An injected HTTP 503 and a held response controlled the failure and response order.",
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "visible_job_titles": "pass",
+        "previous_profile_rows_hidden_while_loading": "pass",
+        "late_response_and_scoped_retry": "pass",
+        "successful_empty_profile": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "visible_job_titles": "pass",
+        "previous_profile_rows_hidden_while_loading": "pass",
+        "late_response_and_scoped_retry": "pass",
+        "successful_empty_profile": "pass"
+      }
+    ],
+    "independent_readback": "Authenticated loopback GETs returned the distinct jobs previously saved to each profile. The retried browser list matched the selected profile's stored job.",
+    "checks": [
+      "TypeScript and Vite production build",
+      "42 focused frontend tests",
+      "4 focused backend Cron tests",
+      "regenerated gap ledger"
+    ],
+    "limits": "Browser evidence covers list reads and recovery. No scheduled jobs fired during the probe and mutation controls were not exercised in this browser pass.",
+    "full_item_percentage": null
+  },
   "dashboard_webchat_session_navigation_and_retry_2026_12_12": {
     "date": "2026-12-12",
     "checklist_row": 13,
