@@ -53,12 +53,13 @@ function renderAt(path: string) {
 }
 
 describe("App /qubit-office route", () => {
-  it("routes the built-in path to the qubit-office plugin exactly once", () => {
+  it("renders the standalone Office launcher, not the embedded plugin", () => {
     const html = renderAtOffice();
-    expect(html).toContain('data-plugin="qubit-office"');
-    expect(html.match(/data-plugin="qubit-office"/g)).toHaveLength(1);
+    expect(html).toContain('data-testid="qubit-office-launcher"');
+    expect(html).toContain("http://127.0.0.1:4747/");
+    expect(html).toContain("Open Qubit Office");
+    expect(html).not.toContain('data-plugin="qubit-office"');
     expect(html.match(/href="\/qubit-office"/g)).toHaveLength(1);
-    expect(html).not.toContain("SessionsPage");
   });
 });
 

@@ -96,6 +96,7 @@ import { ProfileSwitcher } from "@/components/ProfileSwitcher";
 import { ProfileScopeBanner } from "@/components/ProfileScopeBanner";
 import { MemoryPressureBanner } from "@/components/MemoryPressureBanner";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
+import OfficeLauncherPage from "@/pages/OfficeLauncherPage";
 import { useSystemActions } from "@/contexts/useSystemActions";
 import type { SystemAction } from "@/contexts/system-actions-context";
 import { SidebarTooltip } from "@/components/SidebarTooltip";
@@ -416,7 +417,7 @@ const BUILTIN_ROUTES_CORE: Record<string, ComponentType> = {
   "/qubit-tv": QubitTvPage,
   // Hidden developer/owner surface: the live Sakuga VFX component gallery.
   "/sakuga-gallery": SakugaGalleryPage,
-  "/qubit-office": () => <PluginPage name="qubit-office" />,
+  "/qubit-office": OfficeLauncherPage,
   // The workbench is a SERVER-served document (webui.py:_serve_workbench_ui),
   // not a plugin bundle or a React page — see ServerDocumentHandoff.
   "/qubit-workbench": ServerDocumentHandoff,
@@ -782,7 +783,7 @@ const LEGACY_SIDEBAR_COLLAPSED_KEY = "hermes-sidebar-collapsed";
 export default function App() {
   const { t } = useI18n();
   const { pathname } = useLocation();
-  const { manifests, loading: pluginsLoading } = usePlugins(pathname);
+  const { manifests, loading: pluginsLoading } = usePlugins();
   const { theme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   // The right-hand panel plays this same file; two elements on one duration

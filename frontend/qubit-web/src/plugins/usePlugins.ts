@@ -8,7 +8,6 @@
  */
 
 import { useState, useEffect, useMemo, useRef } from "react";
-import { matchPath } from "react-router";
 import { api, QUBIT_BASE_PATH } from "@/lib/api";
 import type { PluginManifest, RegisteredPlugin } from "./types";
 import {
@@ -140,7 +139,7 @@ export function canSeedLoadedFromCache(
   return !cached.some((m) => m.tab?.override === "/chat");
 }
 
-export function usePlugins(pathname: string) {
+export function usePlugins() {
   // Lazy initialisers run once at mount — safe to read sessionStorage here.
   // This avoids the "cannot access ref during render" lint error that would
   // occur if we stored the cached value in a useRef and read .current in the
@@ -161,12 +160,11 @@ export function usePlugins(pathname: string) {
     () => !canSeedLoadedFromCache(getCachedManifests()),
   );
   const loadedScripts = useRef<Set<string>>(new Set());
-  const officeOpen = matchPath("/qubit-office", pathname) !== null;
-  // Office registers only a page. Keep its manifest available for routing,
-  // but load the large game bundle only when that page is requested.
+  // Qubit Office is a standalone app now. Its old embedded bundle is not
+  // loaded or routed here; /qubit-office is a launcher page.
   const activeManifests = useMemo(
-    () => officeOpen ? manifests : manifests.filter((m) => m.name !== "qubit-office"),
-    [manifests, officeOpen],
+    () => manifests.filter((m) => m.name !== "qubit-office"),
+    [manifests],
   );
 
   // Always re-fetch in the background to keep the cache fresh.

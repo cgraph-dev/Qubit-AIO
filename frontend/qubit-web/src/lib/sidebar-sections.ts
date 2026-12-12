@@ -199,7 +199,7 @@ export const NAV_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "/qubit-talk": "Talk to Qubit using your voice",
   "/qubit-tv": "Watch or manage media in Qubit",
   "/canvas": "Organize ideas on a visual canvas",
-  "/qubit-office": "View your agents in the Office workspace",
+  "/qubit-office": "Open the standalone Qubit Office app",
   "/omniroute": "Choose how Qubit connects to AI services",
   "/skills": "Explore abilities you can add to Qubit",
   "/plugins": "Install and manage extra features",
