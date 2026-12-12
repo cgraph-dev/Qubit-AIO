@@ -9,12 +9,12 @@ from test_agent_tool_capable_worker9u import _install_fake_vendored_agent, _Fake
 
 def test_office_invokes_registry_capabilities(monkeypatch):
     from voicebridge import agent as AG, qubit_runtime as QR
-    from voicebridge.office import runner
+    from voicebridge.office import runner, sessions
 
     QR.ensure_path()
     from tools.registry import ToolRegistry
     registry = ToolRegistry()
-    names = ['skill_view', 'mcp__office_probe__echo', 'office_plugin_echo']
+    names = ['skill_view', 'mcp__office_probe__echo', 'office_plugin_echo', 'read_file']
     calls = []
     for name in names:
         registry.register(name, 'office_probe',
@@ -36,7 +36,7 @@ def test_office_invokes_registry_capabilities(monkeypatch):
             assert kwargs['disabled_toolsets'] == ['browser']
             self.tools = registry.get_definitions(set(names), quiet=True)
             assert {t['function']['name'] for t in self.tools} == set(names)
-        def run_conversation(self, text):
+        def run_conversation(self, text, **kwargs):
             for name in names:
                 assert registry.dispatch(name, {'value': text}) == text
             return {'final_response': 'invoked', 'messages': [
@@ -47,6 +47,7 @@ def test_office_invokes_registry_capabilities(monkeypatch):
     monkeypatch.setattr(sys.modules['run_agent'], 'AIAgent', RegistryAgent)
     monkeypatch.setattr(AG, '_canonical_session_store', lambda cfg: _FakeStore())
     monkeypatch.setattr(runner, '_seat', lambda cfg, aid: {'slug': 'office-capabilities'})
+    monkeypatch.setattr(sessions, 'open_for_turn', lambda cfg, seat: 'office-capabilities')
     monkeypatch.setattr(runner.store, 'estop_engaged', lambda cfg: False)
     out = runner._default_executor({'agent': {'enabled': True}}, 1, 'probe')
     assert out['state'] == 'OK'
@@ -56,7 +57,7 @@ def test_office_invokes_registry_capabilities(monkeypatch):
 
 def test_office_toolset_resolution_failure_never_grants_defaults(monkeypatch):
     from voicebridge import agent as AG
-    from voicebridge.office import runner
+    from voicebridge.office import runner, sessions
     captured = {}
     _install_fake_vendored_agent(monkeypatch, captured)
     import qubit_cli.tools_config as TC
@@ -65,6 +66,7 @@ def test_office_toolset_resolution_failure_never_grants_defaults(monkeypatch):
     monkeypatch.setattr(TC, '_get_platform_tools', fail)
     monkeypatch.setattr(AG, '_canonical_session_store', lambda cfg: _FakeStore())
     monkeypatch.setattr(runner, '_seat', lambda cfg, aid: {'slug': 'office-denied'})
+    monkeypatch.setattr(sessions, 'open_for_turn', lambda cfg, seat: 'office-denied')
     monkeypatch.setattr(runner.store, 'estop_engaged', lambda cfg: False)
     out = runner._default_executor({'agent': {'enabled': True}}, 1, 'probe')
     assert out['code'] == 'TOOLSET_CONFIG_ERROR'
