@@ -14,37 +14,38 @@ import {
   SettingsSection,
 } from "@/components/console-ui";
 
-const DEFAULT_URL = "http://127.0.0.1:4747/";
-type Status = "checking" | "running" | "stopped";
+type LauncherStatus =
+  | { state: "checking" | "invalid" | "unavailable"; url: null }
+  | { state: "running" | "stopped"; url: string };
 
 export default function OfficeLauncherPage() {
-  const [status, setStatus] = useState<Status>("checking");
-  const [url, setUrl] = useState(DEFAULT_URL);
+  const [status, setStatus] = useState<LauncherStatus>({ state: "checking", url: null });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const nextUrl = `http://${window.location.hostname || "127.0.0.1"}:4747/`;
-    setUrl(nextUrl);
-    setStatus("checking");
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 1500);
-    fetch(`${nextUrl}health`, { signal: controller.signal, cache: "no-store" })
-      .then((res) => setStatus(res.ok ? "running" : "stopped"))
-      .catch(() => setStatus("stopped"))
-      .finally(() => window.clearTimeout(timer));
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-    };
+    setStatus({ state: "checking", url: null });
+
+    fetch("/api/office/launcher", { signal: controller.signal, cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Office status unavailable");
+        const result: LauncherStatus = await response.json();
+        if (!controller.signal.aborted) setStatus(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStatus({ state: "unavailable", url: null });
+      });
+
+    return () => controller.abort();
   }, [attempt]);
 
-  const statusText =
-    status === "running"
-      ? `Running at ${url}`
-      : status === "stopped"
-        ? `Not running at ${url}`
-        : `Checking ${url}…`;
+  const statusText = {
+    checking: "Checking Office status…",
+    running: `Running at ${status.url}`,
+    stopped: `Not running at ${status.url}`,
+    invalid: "Set office.url to a local HTTP address such as http://127.0.0.1:4747/.",
+    unavailable: "The dashboard could not check Office status.",
+  }[status.state];
 
   return (
     <SettingsPage wide>
@@ -58,7 +59,7 @@ export default function OfficeLauncherPage() {
         testId="qubit-office-launcher"
         description={statusText}
         actions={
-          status === "stopped" ? (
+          status.state !== "running" && status.state !== "checking" ? (
             <button
               type="button"
               className="btn btn--ghost btn--sm"
@@ -72,7 +73,7 @@ export default function OfficeLauncherPage() {
         <SettingsRow
           title="Open Qubit Office"
           description={
-            status === "stopped" ? (
+            status.state === "stopped" ? (
               <span>
                 Start it from the Qubit-Office repo with{" "}
                 <code>npm start</code>, or run it with Docker. Then Retry.
@@ -82,18 +83,15 @@ export default function OfficeLauncherPage() {
             )
           }
           control={
-            <a
-              className="btn btn--primary btn--sm"
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-disabled={status !== "running"}
-              onClick={(event) => {
-                if (status !== "running") event.preventDefault();
-              }}
-            >
-              Open Qubit Office
-            </a>
+            status.state === "running" ? (
+              <a className="btn btn--primary btn--sm" href={status.url} target="_blank" rel="noopener noreferrer">
+                Open Qubit Office
+              </a>
+            ) : (
+              <button type="button" className="btn btn--primary btn--sm" disabled>
+                Open Qubit Office
+              </button>
+            )
           }
           testId="qubit-office-open"
         />
@@ -107,9 +105,9 @@ export default function OfficeLauncherPage() {
           title="Default address"
           description={
             <span>
-              <code>{DEFAULT_URL}</code>, configurable with{" "}
-              <code>QUBIT_OFFICE_PORT</code> and{" "}
-              <code>QUBIT_OFFICE_HOST</code> in the Qubit-Office repo.
+              <code>http://127.0.0.1:4747/</code>. If you change{" "}
+              <code>QUBIT_OFFICE_PORT</code>, set <code>office.url</code> to the same address
+              in the Qubit dashboard configuration.
             </span>
           }
           testId="qubit-office-address"

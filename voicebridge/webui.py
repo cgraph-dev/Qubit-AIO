@@ -3471,7 +3471,29 @@ class WebUIHandler(BaseHTTPRequestHandler):
                         "code": "DEVICE_ENROLL_FAILED",
                         "detail": redact_obj(str(exc))[:160]}, 403)
 
+    def _serve_office_bridge(self, method: str, path: str, query: str) -> None:
+        from . import office_bridge
+
+        if method != "GET":
+            self._json({"ok": False, "code": "OFFICE_BRIDGE_READ_ONLY"}, 405)
+            return
+        try:
+            status, payload = office_bridge.read(
+                self.app.orch.cfg, peer=self.client_address[0],
+                origin=self.headers.get("Origin", ""),
+                token=self.headers.get(office_bridge.TOKEN_HEADER, ""),
+                path=path, query=query,
+            )
+        except Exception:
+            self._json({"ok": False, "code": "OFFICE_BRIDGE_UNAVAILABLE"}, 503)
+            return
+        self._json(payload, status)
+
     def _qubit_api(self, method: str) -> None:
+        bridge_path, _, bridge_query = self.path.removeprefix("/agent").partition("?")
+        if bridge_path.startswith("/api/office/v1/"):
+            self._serve_office_bridge(method, bridge_path, bridge_query)
+            return
         if not self._qubit_token_ok():
             self._send(401, b"unauthorized")
             return
@@ -4415,6 +4437,14 @@ class WebUIHandler(BaseHTTPRequestHandler):
         if self._refuse_qubit_ws():
             return
         path, separator, query = self.path.partition("?")
+        if path.startswith("/api/office/v1/"):
+            self._serve_office_bridge("GET", path, query)
+            return
+        if path.rstrip("/") == "/api/office/launcher":
+            from .office_launcher import status
+
+            self._json(status(self.app.orch.cfg))
+            return
         # The ported workbench (upstream's own HTML/CSS/JS) is what
         # /qubit-workbench now serves, and /wb stays as its short alias. The
         # static tree wins over the React page it replaced: the React route and

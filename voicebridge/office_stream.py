@@ -368,7 +368,8 @@ def template_tower(floor_id: str,
 def to_snapshot(tower: Dict[str, Any], revision: int,
                 start_time: float, *,
                 fx_mode: str = DEFAULT_FX_MODE,
-                business_events: Optional[Iterable[Any]] = None
+                business_events: Optional[Iterable[Any]] = None,
+                include_unassigned: bool = False,
                 ) -> Dict[str, Any]:
     """Render the tower payload into the client's `OfficeSnapshot`.
 
@@ -413,10 +414,17 @@ def to_snapshot(tower: Dict[str, Any], revision: int,
             if candidate in seen_rooms:
                 room_id = candidate
         if room_id is None:
-            # An agent the tower cannot place in a declared room is SKIPPED, not
-            # parked in an arbitrary room: a character standing in the wrong
-            # place is worse than one not drawn, because it looks like a fact.
-            continue
+            if not include_unassigned:
+                # The embedded office draws only positions declared by the tower.
+                continue
+            room_id = "unassigned"
+            if room_id not in seen_rooms:
+                seen_rooms.add(room_id)
+                rooms.append({
+                    "id": room_id, "name": "Unassigned Qubit agents", "path": "",
+                    "slot": len(rooms), "seed": 0,
+                    "createdAt": int((now or start_time) * 1000),
+                })
         agent_id = str(ch.get("agent_id"))
         # ---- the fields the client's AgentInfo declares as REQUIRED --------
         # The client is not defensive about these: `payTasks` iterates

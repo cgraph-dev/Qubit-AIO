@@ -20,6 +20,33 @@ and owned.
 
 ---
 
+
+## Implementation checklist
+
+Qubit Office is independently installable. Claude Code and Codex run through their existing
+sources. Enable the separate Qubit connection only on a machine that also runs Qubit.
+
+| Work | Acceptance check |
+| --- | --- |
+| [x] Preserve the standalone Office and its upstream baseline | Start Office without Qubit configuration. Compare the pinned upstream tree and run the inherited Office tests. |
+| [ ] Launcher and rollback | Open the configured Office port from the dashboard, test readiness and Retry, and keep the old bundle available for rollback until native workflows pass. Verify the voice shortcut separately. |
+| [x] Qubit connection and roster | Authenticate privately from Office to Qubit. See seated and unassigned agents, rooms, status, and activity history from the selected listener profile. Reject a bad token, sibling profile, and browser Origin. |
+| [ ] Agent lifecycle | Create, resume, stop, and reopen the same Qubit agent session using Qubit's existing approvals and session store. |
+| [ ] Agent model controls | Read the profile-scoped catalog. Choose a provider and model for a single agent, then confirm saved settings, restart persistence, and routing during a real turn. |
+| [ ] Conversation and terminal | Display live output, open and resume the owning terminal, send input, and carry completion or refusal back to Office. Test cancel and disconnect recovery. |
+| [ ] Skills, MCP, and tools | Use the selected profile's enabled inventory and native approval policy. Exercise one real approved call and one denied call in every supported category. |
+| [ ] User setup and release | Verify Office-only install and optional Qubit setup, standalone and dashboard builds, both upstream providers, restart, and packaging. Retire the embedded route after the standalone workflows pass. |
+
+Implementation order follows the dependency chain above. Settle profile and agent identity
+before exposing writes. Reuse Qubit for execution, approvals, and model resolution. Office
+renders state and sends user actions. It keeps its existing Claude Code and Codex adapters
+and never imports their sessions into Qubit's state.
+
+The isolated integration check started Office with the bridge disabled, then enabled it against a
+Qubit listener with a named fixture profile, rooms, agents, and saved activity. Chromium
+opened the configured Office port in a new tab and recovered through Retry after the fixture
+service was stopped and restarted. Live provider turns and interactive Qubit PTYs remain open.
+
 ## 1. Target architecture
 
 ```text
