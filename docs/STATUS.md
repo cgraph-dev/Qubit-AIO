@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Office recorded-cap settlement (2026-12-12).** Office shows the run cap as an explicit alternative when a provider charge is unknown. Confirmation binds the profile, receipt, amount and attestation method. The native ledger records the cap separately from a provider-reported amount. The live receipt `run_9bfdee4fe6834895` records a 50-cent cap and remains open. [Office release checklist](QUBIT-OFFICE-STANDALONE-PLAN.md)
+
 **Office receipt review (2026-12-12).** The worker terminal lists unsettled receipts for the connected Office profile. An owner can record the provider's charge with confirmation bound to the exact receipt and amount. Office refuses settlement while the dispatcher holds its lock, and settlement preserves interrupted-task replay protection. The live receipt remains open pending its charge. [Office release checklist](QUBIT-OFFICE-STANDALONE-PLAN.md)
 
 **Office worker admission (2026-12-12).** Manual starts and assigned-message dispatch now check admission before claiming a task or consuming its turn budget. Office reports the cause and preserves the queued message. A live dry run found 27 queued tasks blocked by unsettled receipt `run_9bfdee4fe6834895`. The receipt's events contain an unknown cost status. Automatic dispatch is disabled. [Office release checklist](QUBIT-OFFICE-STANDALONE-PLAN.md)

@@ -363,9 +363,29 @@ def test_office_charge_settlement_binds_exact_receipt_and_amount(tmp_path, monke
     assert status == 409
     approved = {**charge, "confirmation_id": staged["confirmation_id"]}
     assert request({**approved, "cents": 0})[0] == 409
+    assert request({**approved, "attested_as": "limit"})[0] == 409
     assert request({**approved, "run_id": "run_other"})[0] == 409
     assert request(approved) == (200, {"ok": True, "run_id": run_id})
     assert request(approved)[0] == 409
     assert request()[1]["receipts"] == []
     health = ledger.health(cfg)
     assert health["complete"] is True and health["cost_cents"] == 25
+
+    capped = receipts.begin_run(cfg, seat, cap_cents=50, model="fixture")["run_id"]
+    assert request()[1]["receipts"][0]["cap_cents"] == 50
+    charge = {"action": "settle", "run_id": capped, "cents": 49, "attested_as": "limit"}
+    _, staged = request(charge)
+    assert request({**charge, "confirmation_id": staged["confirmation_id"]})[0] == 409
+    charge["cents"] = 50
+    _, staged = request(charge)
+    approved = {**charge, "confirmation_id": staged["confirmation_id"]}
+    assert request({**approved, "attested_as": "entered"})[0] == 409
+    assert request(approved)[0] == 200
+    assert ledger.health(cfg)["cost_cents"] == 75
+    from voicebridge.office import store
+    conn = store.connect(cfg)
+    try:
+        row = conn.execute("SELECT attested_as FROM office_run_receipts WHERE run_id=?", (capped,)).fetchone()
+        assert row["attested_as"] == "limit"
+    finally:
+        conn.close()

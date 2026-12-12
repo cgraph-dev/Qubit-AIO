@@ -220,13 +220,16 @@ def _seat_tasks(cfg: Any, profile: str, agent_id: int,
                          "receipts": desk.unsettled_receipts(cfg)}
         if body.get("action") == "settle":
             run_id, cents = body.get("run_id"), body.get("cents")
+            method = body.get("attested_as", "entered")
             if (not isinstance(run_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", run_id)
-                    or type(cents) is not int or not 0 <= cents <= 2**53 - 1):
+                    or type(cents) is not int or not 0 <= cents <= 2**53 - 1
+                    or method not in ("entered", "limit")):
                 return failure(400, "OFFICE_RECEIPT_INVALID")
             return _confirm(
-                cfg, body, "office.bridge.task", f"Record {cents} USD cents for Office receipt {run_id}",
-                {"profile": profile, "id": agent_id, "action": "settle", "run_id": run_id, "cents": cents},
-                lambda: desk.settle_receipt(cfg, run_id, cents),
+                cfg, body, "office.bridge.task", f"Record {cents} USD cents ({method}) for Office receipt {run_id}",
+                {"profile": profile, "id": agent_id, "action": "settle", "run_id": run_id,
+                 "cents": cents, "attested_as": method},
+                lambda: desk.settle_receipt(cfg, run_id, cents, method),
             )
         task_id, action = body.get("task_id"), body.get("action")
         if type(task_id) is not int or action not in ("run", "stop", "accept", "reject"):

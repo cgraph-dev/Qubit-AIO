@@ -210,7 +210,9 @@ def settle(cfg: Any, run_id: str, *, cents: int, attested_as: str,
     finally:
         conn.close()
 
-    if attested_as == "limit" and cap is not None and int(cents) != int(cap):
+    if attested_as == "limit" and (cap is None or int(cap) <= 0):
+        raise OfficeError(BAD_INPUT_CODE, "This run has no positive recorded cap.")
+    if attested_as == "limit" and int(cents) != int(cap):
         raise OfficeError(
             BAD_INPUT_CODE,
             f"a 'limit' attestation books the run at its own cap "
