@@ -631,6 +631,7 @@ CREATE TABLE IF NOT EXISTS office_message(
 
 CREATE INDEX IF NOT EXISTS idx_message_agent ON office_message(agent_id);
 CREATE INDEX IF NOT EXISTS idx_message_created ON office_message(created_at);
+CREATE INDEX IF NOT EXISTS idx_message_task ON office_message(task_id) WHERE task_id IS NOT NULL;
 
 -- The two rules that make this store a ledger rather than a table ---------
 -- NOTE: RAISE(ABORT, …) takes ONE string literal — SQLite does not

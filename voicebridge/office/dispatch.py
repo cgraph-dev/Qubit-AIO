@@ -185,7 +185,9 @@ def _dispatch(cfg: Any, *, rounds: int, pool: Optional[List[int]],
             # strands it forever — nothing would ever pick it up again.
             sql = ("SELECT office_task.*, (SELECT agent_id FROM office_message"
                    " WHERE task_id=office_task.id AND status='delivered' LIMIT 1) AS message_seat"
-                   " FROM office_task WHERE status IN ('open','fixing','running')")
+                   " FROM office_task WHERE status IN ('open','fixing','running')"
+                   " AND NOT EXISTS (SELECT 1 FROM office_message"
+                   " WHERE task_id=office_task.id AND status!='delivered')")
             if messages_only:
                 sql += " AND message_seat IS NOT NULL AND turns_used=0"
             if seen:            # `NOT IN (NULL)` is NULL, so it excludes EVERY
@@ -371,7 +373,10 @@ def adjudicate(cfg: Any, *, rounds: int = 1, executor: Optional[Callable] = None
         conn = store.connect(cfg)
         try:
             store.migrate(conn)
-            sql = "SELECT * FROM office_task WHERE status='review'"
+            sql = ("SELECT office_task.*, EXISTS (SELECT 1 FROM office_agent"
+                   " WHERE id=office_task.assignee_id AND seat_type='ceo'"
+                   " AND supervisor_id IS NULL) AS owner_review"
+                   " FROM office_task WHERE status='review'")
             if seen:            # `NOT IN (NULL)` is NULL, so it excludes EVERY row
                 sql += " AND id NOT IN (%s)" % ",".join("?" * len(seen))
             row = conn.execute(sql + " ORDER BY id LIMIT 1",
@@ -384,8 +389,9 @@ def adjudicate(cfg: Any, *, rounds: int = 1, executor: Optional[Callable] = None
         seen.append(int(task["id"]))
         reviewer = task["reviewer_id"]
         if reviewer is None:
-            results.append({"task": task["id"], "state": "NO_REVIEWER"})
-            break
+            results.append({"task": task["id"],
+                            "state": "OWNER_REVIEW" if task["owner_review"] else "NO_REVIEWER"})
+            continue
 
         if dry_run:
             # READ the budget, never spend it: a preview must not charge the

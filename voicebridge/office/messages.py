@@ -115,7 +115,7 @@ def send(cfg: Any, agent_id: int, text: str, *,
             exit_check=MESSAGE_EXIT_CHECK,
             department_id=seat.get("department_id"),
             created_by=int(agent_id), turn_budget=1, max_attempts=1,
-            confirmed=True, requested_by=actor)
+            confirmed=True, requested_by=actor, message_id=mid)
         task_id = int(task["id"])
         W.claim(cfg, task_id, agent_id=int(agent_id), confirmed=True,
                 reason="owner message delivery", requested_by=actor)

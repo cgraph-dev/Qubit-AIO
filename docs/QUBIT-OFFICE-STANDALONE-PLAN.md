@@ -90,6 +90,36 @@ that lifecycle. Each shop or channel can provide a team with its own workspace
 and connector permissions. Run receipts and outputs give the operator a place
 to review work before publishing or spending.
 
+## Habblaud comparison and release gaps
+
+The [pinned Habblaud 0.11.0 source](https://github.com/marmottajr/habblaud/tree/4ccce2537472fe5a8d432f06974494d2e778ff15)
+contains 460 tracked paths. The original Office import has all 460, with 459 identical blobs.
+Current Office keeps 447 at the original paths. The other 13 are 12 rebranded plugin paths
+and one replaced README animation. In separate checkouts, TypeScript and the production
+build passed for both projects. The pin passed 1,330 tests with two skips. Office passed
+1,338 tests with two skips. The workflows below track installed behavior.
+
+| Area | Evidence and remaining release work |
+| --- | --- |
+| Standalone install, roster, UI and history | The pinned tree includes accounts, rooms, activity, terminals, history, timelapse, settings and demo mode. Office carries the routes and their inherited tests. Finish clean-install and upgrade smoke tests on the supported deployment paths. |
+| Claude Code | Verify a real installed mod session in Office, including live activity, terminal takeover, a message, and each approval decision. |
+| Codex | Verify a real hooked session, usage, the transcript and a queued prompt. Compare the supported hook and daemon paths against the intended upstream version before calling parity. |
+| Qubit source | Discovery, profile isolation, agent models, task assignment and terminal transcript have browser fixture evidence. The CEO accepts messages and the owner reviews its work. |
+| Qubit execution | Add the direct-turn flow, persistent queue and run status, cancellation, reconnect and an owner review action. Qualify per-agent provider and tool calls and the supported one-click worker setup. The persistent agents checklist above tracks the lifecycle. |
+| Release and recovery | Qualify the voice launcher, the clean install, optional Qubit connection, rollback, and the intended standalone installation packages. |
+
+[Habblaud 1.0.8](https://github.com/marmottajr/habblaud/tree/3c59c8d437f9d743bd3b6ebfe2e8253cbaedb587)
+is a separate upstream comparison. Its additions include Grok Build discovery, an OpenCode
+server observer, an external-agent event endpoint, and expanded Codex daemon integration.
+Decide which are needed for the Office release. Treat the online World and custom company
+branding as optional unless they become a release requirement. Keep business connectors,
+automated publishing and team schedules in the future business work.
+
+Performance work starts with measuring roster and transcript loads with several active
+agents. The Office terminal currently polls and replaces its saved transcript snapshot when
+it changes. Benchmark cursor-based updates and shared polling per agent before changing it.
+Measure cold provider catalogue loads and bundle startup on the same fixtures.
+
 ## 1. Target architecture
 
 ```text

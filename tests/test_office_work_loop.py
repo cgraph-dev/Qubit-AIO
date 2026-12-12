@@ -114,6 +114,58 @@ def test_office_message_worker_targets_the_assigned_seat_and_waits_for_review(tm
     assert D.dispatch(cfg, messages_only=True, confirmed=True, executor=run)["ran"] == 0
 
 
+def test_ceo_office_message_goes_to_owner_review_without_blocking_other_reviews(tmp_path, monkeypatch):
+    from voicebridge.office import dispatch as D, messages, work as W
+    from voicebridge.office.errors import OfficeError
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    ids = _org(cfg)
+    ceo, worker, supervisor = ids["ceo"], ids["workers"][0], ids["reviewers"][0]
+    for seat in (ceo, worker, supervisor):
+        _pay(cfg, seat)
+    ceo_message = messages.send(cfg, ceo, "hi", confirmed=True)
+    worker_message = messages.send(cfg, worker, "Check the notes", confirmed=True)
+    assert ceo_message["status"] == worker_message["status"] == "delivered"
+    ceo_task, worker_task = int(ceo_message["taskId"]), int(worker_message["taskId"])
+    result = D.dispatch(cfg, rounds=2, messages_only=True, confirmed=True, executor=_worker_stub())
+    assert [(row["worker"], row["state"]) for row in result["results"]] == [
+        (ceo, "REVIEW"), (worker, "REVIEW"),
+    ]
+    tasks = {row["id"]: row for row in W.tasks(cfg, status="review")["tasks"]}
+    assert tasks[ceo_task]["reviewer_id"] is None
+    assert tasks[worker_task]["reviewer_id"] == supervisor
+    decisions = D.adjudicate(cfg, rounds=2, confirmed=True, executor=_reviewer_stub("VERDICT: accept"))
+    assert decisions["results"][0]["state"] == "OWNER_REVIEW"
+    assert decisions["results"][1]["verdict"] == "accept"
+    with pytest.raises(OfficeError, match="may not accept"):
+        W.review(cfg, ceo_task, verdict="accept", by_agent=ceo, confirmed=True)
+    assert W.review(cfg, ceo_task, verdict="accept", confirmed=True)["status"] == "accepted"
+    other = W.create(cfg, "Ordinary task", exit_check="true", confirmed=True)["id"]
+    with pytest.raises(OfficeError, match="has no supervisor"):
+        W.claim(cfg, other, agent_id=ceo, confirmed=True)
+
+
+def test_failed_office_message_is_excluded_from_general_dispatch(tmp_path, monkeypatch):
+    from voicebridge.office import dispatch as D, store, work as W
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    ids = _org(cfg)
+    _pay(cfg, ids["workers"][0])
+    failed = W.create(cfg, "Message: hi", exit_check="true", confirmed=True)["id"]
+    ordinary = W.create(cfg, "Ordinary task", exit_check="true", confirmed=True)["id"]
+    conn = store.connect(cfg)
+    try:
+        conn.execute(
+            "INSERT INTO office_message(ts, agent_id, text, status, task_id, created_at, updated_at)"
+            " VALUES(0, ?, 'hi', 'failed', ?, 0, 0)", (ids["ceo"], failed),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    preview = D.dispatch(cfg, dry_run=True)
+    assert [row["task"] for row in preview["results"]] == [ordinary]
+
+
 # ==================================================================== the loop
 def test_the_loop_creates_runs_checks_and_accepts(tmp_path, monkeypatch):
     from voicebridge.office import dispatch as D, work as W
