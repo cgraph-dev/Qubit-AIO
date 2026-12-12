@@ -831,3 +831,25 @@ def test_receipted_office_message_survives_dispatch_restart(tmp_path, monkeypatc
     assert row["recovery"] == "interrupted" and row["receipt_status"] == "settled"
     assert desk.start(cfg, seat, interrupted)[0] == 409
     assert work.tasks(cfg)["tasks"][0]["turns_used"] == 0
+
+
+def test_blocked_office_message_keeps_its_turn_and_can_run_after_funding(tmp_path, monkeypatch):
+    from voicebridge.office import desk, dispatch, messages, work
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    seat = _org(cfg)["ceo"]
+    task = int(messages.send(cfg, seat, "Keep this task queued", confirmed=True)["taskId"])
+    work.set_turn_cap(cfg, agent_id=seat, turns=1, confirmed=True)
+    status, refusal = desk.start(cfg, seat, task)
+    assert status == 409 and "non-positive balance" in refusal["detail"]
+    assert dispatch.dispatch(cfg, messages_only=True, dry_run=True)["results"][0]["state"] == "BLOCKED"
+    run = dispatch.dispatch(cfg, confirmed=True, message_task_id=task,
+                            executor=lambda *_: pytest.fail("A blocked task ran"))
+    assert run["results"][0]["state"] == "BLOCKED"
+    row = desk.messages(cfg, seat, task_id=task)[0]
+    assert row["turns_used"] == 0 and not row["run_id"]
+    assert work.turn_budget(cfg, agent_id=seat)["remaining"] == 1
+
+    _pay(cfg, seat)
+    run = dispatch.dispatch(cfg, confirmed=True, message_task_id=task, executor=_worker_stub())
+    assert run["ran"] == 1
