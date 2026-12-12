@@ -1,4 +1,35 @@
 {
+  "dashboard_webchat_session_navigation_and_retry_2026_12_12": {
+    "date": "2026-12-12",
+    "checklist_row": 13,
+    "fix_commit": "a80f25de1f19a556e74d902cdea73345ad1f8477",
+    "scope": "Production frontend and isolated loopback dashboard with the real session store. Deterministic intercepted SSE responses drove the interruption and stale-turn cases.",
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "initial_history_retry": "pass",
+        "interrupted_sse_recovers_without_resubmit": "pass",
+        "new_chat_reload_back_and_session_readback": "pass",
+        "late_turn_cannot_update_another_session": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "initial_history_retry": "pass",
+        "interrupted_sse_recovers_without_resubmit": "pass",
+        "new_chat_reload_back_and_session_readback": "pass",
+        "late_turn_cannot_update_another_session": "pass"
+      }
+    ],
+    "independent_readback": "Retry loaded saved history after a 503. After an interrupted SSE response, Retry re-read the canonical transcript and did not add a second POST. A late prior-session reply could not change the newly selected session. New chat created a real record and reload and Back preserved their selected sessions.",
+    "checks": [
+      "3 Python remote stream contract tests",
+      "11 frontend WebChat and shared chat tests",
+      "TypeScript",
+      "production build",
+      "regenerated gap ledger"
+    ],
+    "limits": "The pass used a deterministic stream fixture. Deployed inference, CI and live deployment remain outside this pass."
+  },
   "dashboard_agents_profile_and_refresh_2026_12_12": {
     "date": "2026-12-12",
     "checklist_row": 13,
