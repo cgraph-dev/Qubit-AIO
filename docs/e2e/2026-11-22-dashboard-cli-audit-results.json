@@ -1,4 +1,33 @@
 {
+  "dashboard_harness_router_project_scoped_open_code_2026_12_12": {
+    "date": "2026-12-12",
+    "checklist_row": 13,
+    "fix_commit": "dadba1b494ba301b4521fb0db90a654b1c3f359b",
+    "scope": "Production frontend and isolated loopback dashboard using two registered project fixtures, an actual approval journal and broker, and an injected executor.",
+    "fixed_chromium": [
+      {
+        "width_css_px": 1440,
+        "project_selection_and_decline": "pass",
+        "approved_receipt_and_scope_readback": "pass",
+        "no_worker_session_created": "pass"
+      },
+      {
+        "width_css_px": 390,
+        "project_selection_and_decline": "pass",
+        "approved_receipt_and_scope_readback": "pass",
+        "no_worker_session_created": "pass"
+      }
+    ],
+    "independent_readback": "The selected project was shown before approval. Decline did not invoke the executor. Approval passed the selected project, original task and disposable setting through the OpenCode broker and persisted a receipt without creating a worker session. A focused backend test rejected changed project replay, an already used approval and a bare confirmation flag.",
+    "checks": [
+      "81 Python compatibility and dashboard operations tests",
+      "7 frontend Harness Router tests",
+      "TypeScript",
+      "production build",
+      "regenerated gap ledger"
+    ],
+    "limits": "The injected executor verified the broker contract without calling a live OpenCode binary or performing real project edits. CI and live deployment remain deferred."
+  },
   "dashboard_harness_router_custom_creation_and_runtime_selection_2026_12_12": {
     "date": "2026-12-12",
     "checklist_row": 13,
