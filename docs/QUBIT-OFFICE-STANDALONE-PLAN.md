@@ -52,7 +52,7 @@ sources. Host Office discovers a running local Qubit listener when both services
 | [x] Interactive turns in Office | A real local model turn reached the selected endpoint. Chromium verified Allow once and Deny in the seat terminal. A scripted local provider exercised a real MCP tool and native cancellation while a request awaited approval. |
 | [x] Run and review a queued task from Office | Open the worker's terminal, start one task after confirmation, and read the reported state. The CEO owner's accept and reject actions use the Qubit review store. |
 | [x] Skills, MCP, plugins, and tools | A native Office worker exercised permitted and refused profile skill reads, file reads, stdio MCP calls, and portable plugin calls against a scripted local model. |
-| [ ] User setup and release | Verify Office-only install and optional Qubit setup, standalone and dashboard builds, both upstream providers, restart, and packaging. Retire the embedded route after the standalone workflows pass. |
+| [x] User setup and release | Clean Office-only install, optional Qubit discovery and restart, standalone and dashboard builds, and Node and Docker packaging passed. Installed Codex and Claude exercised their Office workflows against local test endpoints. The deployed embedded plugin route returns 404. |
 
 Implementation order follows the dependency chain above. Settle profile and agent identity
 before exposing writes. Reuse Qubit for execution, approvals, and model resolution. Office
