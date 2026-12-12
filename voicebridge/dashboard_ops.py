@@ -1288,6 +1288,9 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     if action == "office.bridge.message":
         return {"state": "failed", "code": "OFFICE_MESSAGE_RECONFIRM_IN_FORM",
                 "detail": "Confirm the task with its original text in the Office composer."}
+    if action == "office.bridge.chat_model":
+        return {"state": "failed", "code": "OFFICE_MODEL_RECONFIRM_IN_FORM",
+                "detail": "Confirm the model change in its Qubit Office agent panel."}
     bot_action = action.removeprefix("family.bot.")
     harness_action = action.removeprefix("family.harness.")
     task_control = ((bot_action != action and bot_action in BOT_TASK_CONTROLS)
