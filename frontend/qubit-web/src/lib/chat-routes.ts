@@ -54,7 +54,6 @@ export const FULL_HEIGHT_ROUTE_PATHS = [
   ...CHAT_ROUTE_PATHS,
   "/webchat",
   "/qubit-bot",
-  "/qubit-office",
 ] as const;
 
 export function isFullHeightPath(pathname: string): boolean {
