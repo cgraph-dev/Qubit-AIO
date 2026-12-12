@@ -180,7 +180,7 @@ def _dispatch(cfg: Any, *, rounds: int, pool: Optional[List[int]],
         raise OfficeError(store.CONFIRM_CODE, "office dispatch requires --confirm")
     from . import runner as R
 
-    if not dry_run and store.estop_engaged(cfg):
+    if store.estop_engaged(cfg):
         return {"state": "HALTED", "results": [], "ran": 0}
 
     rounds = max(1, min(int(rounds), 200))

@@ -121,8 +121,8 @@ build passed for both projects. The pin passed 1,330 tests with two skips. Offic
 | Area | Evidence and remaining release work |
 | --- | --- |
 | Standalone install, roster, UI and history | The pinned tree includes accounts, rooms, activity, terminals, history, timelapse, settings and demo mode. Office carries the routes and their inherited tests. Finish clean-install and upgrade smoke tests on the supported deployment paths. |
-| Claude Code | Verify a real installed mod session in Office, including live activity, terminal takeover, a message, and each approval decision. |
-| Codex | Verify a real hooked session, usage, the transcript and a queued prompt. Compare the supported hook and daemon paths against the intended upstream version before calling parity. |
+| Claude Code | The 2.1.287 binary ran against a loopback model with the three Office plugins loaded. The session terminal returned the real transcript. Hosted activity, terminal takeover, messaging and approval decisions remain to be exercised. |
+| Codex | The 0.147.0 binary sent four lifecycle events during a loopback model turn. Office opened the resulting transcript. The installer now uses foreground observation hooks for versions that skip async hooks. Hosted usage and a live queued prompt remain to be exercised. |
 | Qubit source | Discovery, profile isolation, agent models, task assignment and terminal transcript have browser fixture evidence. The CEO accepts messages and the owner reviews its work. |
 | Qubit execution | Add the direct-turn flow, persistent queue and run status, cancellation, reconnect and an owner review action. Qualify per-agent provider and tool calls and the supported one-click worker setup. The persistent agents checklist above tracks the lifecycle. |
 | Release and recovery | Node clean install, Docker startup, dashboard launcher, private discovery, and the voice command router have passing checks. The previous Node bundle was retained for rollback. Live microphone, installed Claude Code mod and unattended worker recovery still need qualification. |
