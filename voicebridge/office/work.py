@@ -71,7 +71,8 @@ def _trail(cfg: Any, task_id: int, *, actor: str, kind: str, body: str = "",
 def create(cfg: Any, title: str, *, brief: str = "", exit_check: str = "",
            department_id: Optional[int] = None, created_by: Optional[int] = None,
            turn_budget: int = 1, max_attempts: int = 3,
-           confirmed: bool = False, requested_by: str = "cli:owner"
+           confirmed: bool = False, requested_by: str = "cli:owner",
+           message_id: Optional[int] = None,
            ) -> Dict[str, Any]:
     """Open a task. Refuses without an exit condition the machine can check."""
     if not confirmed:
@@ -107,8 +108,16 @@ def create(cfg: Any, title: str, *, brief: str = "", exit_check: str = "",
             " created_at) VALUES(?,?,?,?,?,?,'open',?,?,?)",
             (store.now(), clean[:200], str(brief), check, department_id,
              created_by, int(turn_budget), int(max_attempts), store.now()))
-        conn.commit()
         tid = int(cur.lastrowid or 0)
+        if message_id is not None:
+            linked = conn.execute(
+                "UPDATE office_message SET task_id=? WHERE id=? AND agent_id=?"
+                " AND status='queued' AND task_id IS NULL",
+                (tid, message_id, created_by),
+            )
+            if linked.rowcount != 1:
+                raise OfficeError(BAD_STATE_CODE, "The Office message is no longer available for assignment")
+        conn.commit()
     finally:
         conn.close()
     _trail(cfg, tid, actor=f"seat:{created_by or 'owner'}", kind="created",
@@ -151,6 +160,8 @@ def claim(cfg: Any, task_id: int, *, agent_id: int, confirmed: bool = False,
     An `open` task has no owner, so anyone entitled to it still claims it
     normally. The reviewer is always recomputed from the (new) assignee's
     supervisor, so a handoff cannot leave a stale reviewer one level up (C31).
+    A message sent to the CEO assigns review to the owner, represented by
+    a null reviewer ID. The linked Office message binds it to the CEO seat.
     """
     if not confirmed:
         raise OfficeError(store.CONFIRM_CODE, "office task-claim requires --confirm")
@@ -194,14 +205,18 @@ def claim(cfg: Any, task_id: int, *, agent_id: int, confirmed: bool = False,
 
         # the reviewer must be exactly one level above the assignee (C31)
         reviewer = seat["supervisor_id"]
-        if reviewer is None:
+        owner_review = reviewer is None and seat["seat_type"] == "ceo" and conn.execute(
+            "SELECT 1 FROM office_message WHERE task_id=? AND agent_id=?"
+            " AND status IN ('queued','delivered')", (task_id, agent_id),
+        ).fetchone() is not None
+        if reviewer is None and not owner_review:
             raise OfficeError(
                 BAD_STATE_CODE,
                 f"seat {seat['slug']!r} has no supervisor, so nothing can "
                 f"review its work (C30)")
         conn.execute(
             "UPDATE office_task SET assignee_id=?, reviewer_id=?, status='running'"
-            " WHERE id=?", (int(agent_id), int(reviewer), int(task_id)))
+            " WHERE id=?", (int(agent_id), reviewer, int(task_id)))
         conn.commit()
         prev_slug = (_seat(conn, prev_assignee)["slug"]
                      if prev_assignee is not None else None)
@@ -214,11 +229,11 @@ def claim(cfg: Any, task_id: int, *, agent_id: int, confirmed: bool = False,
                payload={"from_agent_id": int(prev_assignee),
                         "to_agent_id": int(agent_id),
                         "reason": str(reason).strip(),
-                        "reviewer_id": int(reviewer)})
+                        "reviewer_id": reviewer})
     _trail(cfg, task_id, actor=f"seat:{agent_id}", kind="claimed",
-           body=f"assigned to {seat['slug']}; reviewer {reviewer}")
+           body=f"assigned to {seat['slug']}; reviewer {reviewer if reviewer is not None else 'owner'}")
     return {"state": "OK", "id": int(task_id), "assignee_id": int(agent_id),
-            "reviewer_id": int(reviewer), "status": "running",
+            "reviewer_id": reviewer, "status": "running",
             "handoff": bool(needs_handoff),
             "previous_assignee_id": int(prev_assignee) if needs_handoff else None}
 
