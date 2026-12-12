@@ -38,6 +38,7 @@ sources. Host Office discovers a running local Qubit listener when both services
 | [ ] Overnight live worker qualification | Verify a recurring service, actual provider/tool turns, budget enforcement, restart recovery, and durable receipts on the operator's Qubit profile. |
 | [ ] Agent lifecycle | Create, resume, stop, and reopen the same Qubit agent session using Qubit's existing approvals and session store. |
 | [x] Per-agent model assignment | Read the profile catalog and save an exact provider/model pair for one seat. Chromium verified decline, approval and independent saved-state read-back with a fixture catalog. |
+| [x] Per-chat model selection | Use the same provider catalogue, retain the native cost warning and queue the approved pair for one chat. Chromium verified the stored request with the current model and sibling chat preserved. |
 | [ ] Live per-agent model routing | Confirm the stored pair survives a service restart and appears in the receipt of a real turn. |
 | [x] Open a seat’s session in Qubit | Open the native dashboard terminal in a new tab using the existing seat-owned session ID and its profile. Verify an unrelated session with the seat’s slug is never selected. |
 | [ ] Embedded conversation and terminal | Show live output in Office, send input, and carry completion or refusal back. Test cancel, disconnect recovery, and a real terminal turn. |

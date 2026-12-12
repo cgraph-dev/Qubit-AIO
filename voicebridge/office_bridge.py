@@ -7,12 +7,13 @@ import re
 import secrets
 import time
 from typing import Any, Callable
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, unquote
 
 PREFIX = "/api/office/v1/"
 TOKEN_HEADER = "X-Qubit-Office-Token"
 _CHAT_SOURCES = frozenset({"dashboard", "tui", "cli", "gui", "web", "webchat"})
 _AGENT_ROUTE = re.compile(r"agents/(?P<id>[0-9]+)(?:/(?P<action>model|message|session))?")
+_CHAT_MODEL_ROUTE = re.compile(r"chats/(?P<id>[a-zA-Z0-9._:-]{1,80})/model")
 
 
 def listener_profile(cfg: Any) -> str | None:
@@ -58,6 +59,10 @@ def dispatch_profile(cfg: Any, profile: str, *, path: str, query: str, method: s
 
     route = path.removeprefix(PREFIX).rstrip("/")
     agent = _AGENT_ROUTE.fullmatch(route)
+    chat = _CHAT_MODEL_ROUTE.fullmatch(unquote(route))
+    if chat and method in ("GET", "POST"):
+        change = (body or {}) if method == "POST" else None
+        return _chat_model(cfg, profile, chat["id"], change)
     if method == "POST":
         if agent and agent["action"] == "model":
             return _set_model(cfg, profile, agent["id"], body or {})
@@ -117,6 +122,41 @@ def _chat_sessions(cfg: Any) -> list[dict[str, Any]]:
         if row.get("last_active", 0) >= cutoff and row.get("source") in _CHAT_SOURCES
         and row.get("message_count", 0) > 0 and not str(row.get("id", "")).startswith("office-")
     ][:24]
+
+
+def _chat_model(cfg: Any, profile: str, session_id: str,
+                body: dict[str, Any] | None) -> tuple[int, dict[str, Any]]:
+    from . import qubit_compat
+
+    if not any(row["id"] == session_id for row in _chat_sessions(cfg)):
+        return failure(404, "OFFICE_BRIDGE_CHAT_NOT_FOUND")
+    params = {"id": session_id}
+    if body is None:
+        status, current = qubit_compat._chat_terminal_model_status(cfg, {}, params)
+        if status != 200:
+            return status, current
+        status, options = qubit_compat.h_model_options(cfg, {"refresh": "0"}, {}, {})
+        if status != 200:
+            return failure(status, "OFFICE_BRIDGE_MODELS_UNAVAILABLE")
+        session = current["session"]
+        return 200, {
+            "ok": True, "target": "chat", "model": session.get("model") or "",
+            "provider": session.get("provider") or "", "inherits": False,
+            "providers": qubit_compat._strip_provider_secret_fields(options).get("providers") or [],
+            "terminal_model_request": current["terminal_model_request"],
+        }
+
+    provider, model = body.get("provider"), body.get("model")
+    if (not isinstance(provider, str) or not provider.strip() or len(provider) > 128
+            or not isinstance(model, str) or not model.strip() or len(model) > 256):
+        return failure(400, "OFFICE_MODEL_INVALID")
+    selection = {"provider": provider.strip(), "model": model.strip(),
+                 "confirm_expensive_model": body.get("confirm_expensive_model") is True}
+    return _confirm(
+        cfg, body, "office.bridge.chat_model", "Change this Qubit chat's model on its next turn",
+        {"id": session_id, "profile": profile, **selection},
+        lambda: qubit_compat._patch_chat_session(cfg, {**selection, "terminal_next_turn": True}, params),
+    )
 
 
 def _set_model(cfg: Any, profile: str, agent_id: str,

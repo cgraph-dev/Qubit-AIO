@@ -187,6 +187,51 @@ def test_office_discovers_chat_without_projecting_the_transcript(monkeypatch):
     assert "private" not in repr(sessions)
 
 
+def test_office_chat_model_approval_targets_one_interactive_session(tmp_path, monkeypatch):
+    from voicebridge import chat_transport, qubit_compat
+
+    home = tmp_path / "profiles" / "office-audit"
+    home.mkdir(parents=True)
+    monkeypatch.setenv("QUBIT_HOME", str(home))
+    cfg = Config(data={"logging": {"jsonl": False}})
+    store = chat_transport.store(cfg)
+    for session, source in (("chat:one", "tui"), ("chat:two", "dashboard"), ("cron", "cron")):
+        store.create(session, session_id=session, source=source)
+        store.append(session, "user", "fixture")
+        store.set_model(session, "old", provider="fixture")
+    monkeypatch.setattr(qubit_compat, "h_model_options", lambda *_: (200, {"providers": [
+        {"slug": "fixture", "models": ["new"], "api_key": "private"},
+    ]}))
+    monkeypatch.setattr(qubit_compat, "_chat_session_provider_pair", lambda _cfg, provider, model: {
+        "ok": True, "provider": provider, "model": model,
+    })
+
+    def request(session="chat%3Aone", body=None, profile="office-audit"):
+        return office_bridge.dispatch_profile(
+            cfg, "office-audit", path=f"/api/office/v1/chats/{session}/model",
+            query=f"profile={profile}", method="GET" if body is None else "POST", body=body,
+        )
+
+    status, initial = request()
+    assert status == 200 and initial["model"] == "old"
+    assert initial["terminal_model_request"] is None
+    assert "private" not in repr(initial)
+    assert request("cron")[0] == 404
+    assert request(profile="other")[0] == 403
+    choice = {"provider": "fixture", "model": "new", "confirm_expensive_model": True}
+    status, staged = request(body=choice)
+    assert status == 409
+    approved = {**choice, "confirmation_id": staged["confirmation_id"]}
+    assert request("chat%3Atwo", approved)[0] == 409
+    assert request(body={**approved, "confirm_expensive_model": False})[0] == 409
+    assert request(body=approved)[0] == 200
+    assert request(body=approved)[0] == 409
+    _, queued = request()
+    assert queued["terminal_model_request"]["state"] == "queued"
+    assert queued["terminal_model_request"]["model"] == "new"
+    assert queued["model"] == "old"
+    assert request("chat%3Atwo")[1]["terminal_model_request"] is None
+
 
 def test_office_discovery_publishes_private_profile_socket(tmp_path, monkeypatch):
     import os
