@@ -1480,6 +1480,52 @@ def test_custom_harness_binds_creation_and_refuses_coding_fallback(tmp_path, mon
     assert registry.read_text() == "invalid fixture content"
 
 
+def test_harness_coding_uses_the_approved_registered_project(tmp_path, monkeypatch):
+    import json
+
+    from voicebridge import chat_transport as CT, opencode as OC, projects, qubit_compat as HC
+    from voicebridge.dashboard_ops import _journal
+    from voicebridge.permissions import permissions_store
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    project = tmp_path / "project"
+    other = tmp_path / "other"
+    for folder in (project, other):
+        folder.mkdir()
+        projects.create(cfg, folder.name, [str(folder)], confirmed=True)
+    permissions_store(cfg).grant("act.opencode.run", requested_by="user",
+                                 confirmed=True, scopes=("code",))
+    marker = tmp_path / "calls.jsonl"
+
+    def fixture(envelope):
+        with marker.open("a") as stream:
+            stream.write(json.dumps(envelope["args"]) + "\n")
+        return '{"state":"OK"}'
+
+    runner = OC.opencode_runner
+    monkeypatch.setattr(OC, "opencode_runner", lambda cfg, **options: runner(
+        cfg, executors={"act.opencode.run": fixture}, **options))
+    route = "/api/qubit/harness/task_submit"
+    body = {"harness": "adapter:coding", "prompt": "Fixture task", "project": str(project)}
+    status, rejected = HC.dispatch(cfg, "POST", route, {}, {**body, "confirm": True})
+    assert rejected["code"] == "HARNESS_CODING_APPROVAL_REQUIRED" and not marker.exists()
+    status, staged = HC.dispatch(cfg, "POST", route, {}, body)
+    assert status == 409, staged
+    cid = staged["confirmation_id"]
+    status, changed = HC.dispatch(cfg, "POST", route, {}, {
+        **body, "project": str(other), "confirmation_id": cid})
+    assert status == 409 and not marker.exists(), changed
+    before = CT.store(cfg).list()["total"]
+    status, result = HC.dispatch(cfg, "POST", route, {}, {**body, "confirmation_id": cid})
+    assert status == 200 and result["state"] == "OK" and result["receipt_id"], result
+    assert CT.store(cfg).list()["total"] == before
+    assert json.loads(marker.read_text()) == {
+        "project": str(project), "task": "Fixture task", "disposable": True}
+    assert _journal(cfg).get(cid).state == "complete"
+    status, replay = HC.dispatch(cfg, "POST", route, {}, {**body, "confirmation_id": cid})
+    assert status == 409 and len(marker.read_text().splitlines()) == 1, replay
+
+
 def test_harness_resume_preserves_existing_session_and_exact_approval(tmp_path, monkeypatch):
     from voicebridge import chat_transport as CT, qubit_compat as HC
     from voicebridge.dashboard_ops import _journal

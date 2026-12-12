@@ -43,7 +43,7 @@ import {
   type QubitHarnessTask,
 } from "@/lib/ocFamilyHarnessApi";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { ConfirmRequiredError } from "@/lib/api";
+import { api, ConfirmRequiredError } from "@/lib/api";
 import { taskControlIssue } from "@/lib/ocFamilyTasksApi";
 import { refusalOrError } from "@/lib/policy-refusal";
 import { Button, Checkbox, Input, Select, emitFx } from "@/sakuga/ui";
@@ -176,6 +176,9 @@ export default function HarnessRouterPage() {
   const [tasks, setTasks] = useState<QubitHarnessTask[]>([]);
   const [prompt, setPrompt] = useState("");
   const [harness, setHarness] = useState("");
+  const [project, setProject] = useState("");
+  const [projectOptions, setProjectOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const [projectError, setProjectError] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
@@ -261,6 +264,8 @@ export default function HarnessRouterPage() {
   // The console's two folder groups: the user-created harnesses ("Your
   // harnesses") and the runtime roster ("System harnesses").
   const sidebarHarnesses = [...customHarnesses, ...harnesses];
+  const codingSelected = harness === "adapter:coding" ||
+    customHarnesses.some((row) => row.id === harness && row.backend === "adapter:coding");
   const visibleHarnesses = sidebarHarnesses.filter(matchHarness);
   const visibleCustom = customHarnesses.filter(matchHarness);
   const visibleSystem = harnesses.filter(matchHarness);
@@ -338,6 +343,27 @@ export default function HarnessRouterPage() {
   }, [refreshLists]);
 
   useEffect(() => {
+    if (!codingSelected) return;
+    let active = true;
+    setProject("");
+    setProjectOptions([]);
+    setProjectError("");
+    void api.getChatWorkspaces("").then(({ projects }) => {
+      if (!active) return;
+      const options = new Map<string, string>();
+      for (const project of projects.filter((row) => !row.archived)) {
+        for (const folder of project.folders) {
+          options.set(folder.path, `${project.name} · ${folder.path}`);
+        }
+      }
+      setProjectOptions([...options].map(([value, label]) => ({ value, label })));
+    }).catch((error: unknown) => {
+      if (active) setProjectError(errText(error));
+    });
+    return () => { active = false; };
+  }, [codingSelected]);
+
+  useEffect(() => {
     if (!live || !sessionId.trim()) return;
     let active = true;
     let pending = false;
@@ -394,11 +420,18 @@ export default function HarnessRouterPage() {
   }
 
   function onSubmit() {
-    return runAction(`Submit task for ${harness}`, async (confirm) => {
+    return runAction(codingSelected ? "Run OpenCode in a disposable worktree" : `Submit task for ${harness}`, async (confirm) => {
       try {
-        const created = await submitHarnessTask({ prompt, harness }, confirm);
-        selectSession(created.session);
-        setNotice(`Task completed in session ${created.session}.`);
+        const created = await submitHarnessTask(
+          { prompt, harness, project: codingSelected ? project : undefined },
+          (detail) => confirm(codingSelected ? `${project}\n\n${detail}` : detail),
+        );
+        if ("receiptId" in created) {
+          setNotice(`OpenCode completed. Receipt ${created.receiptId}.`);
+        } else {
+          selectSession(created.session);
+          setNotice(`Task completed in session ${created.session}.`);
+        }
         emitFx("success");
         setPrompt("");
         await refreshLists();
@@ -939,11 +972,15 @@ export default function HarnessRouterPage() {
                     }))}
                     onChange={(value) => setHarness(value)}
                   />
+                  {codingSelected ? <Select label="Project folder" value={project}
+                    options={projectOptions} onChange={setProject}
+                    disabled={actionBusy || projectOptions.length === 0} /> : null}
+                  {codingSelected && projectError ? <p role="alert">{projectError}</p> : null}
                   <Button variant="secondary"
                     type="button"
                     className="hx-primary"
                     data-testid="harness-submit"
-                    disabled={actionBusy || !prompt.trim() || !harness}
+                    disabled={actionBusy || !prompt.trim() || !harness || (codingSelected && !project)}
                     onClick={() => void onSubmit()}
                   >
                     Submit
