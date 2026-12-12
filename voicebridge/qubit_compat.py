@@ -3788,6 +3788,7 @@ def _cron_mutate(fn_name: str, cfg: Any, q: Dict[str, str],
         return 400, {"ok": False, "code": "MALFORMED",
                      "detail": "cron job id required"}
     profile = str(q.get("profile") or "").strip()
+    approval_id = ""
     if fn_name in ("pause", "resume"):
         guard = _compat_confirm(
             cfg, f"cron.{fn_name}",
@@ -3795,9 +3796,11 @@ def _cron_mutate(fn_name: str, cfg: Any, q: Dict[str, str],
             q, b, payload={"id": job_id, "profile": profile}, match_payload=True)
         if guard is not None:
             return guard
+        approval_id = str(b.get("confirmation_id") or q.get("confirmation_id") or "").strip()
     elif _estop(cfg):
         return 403, {"ok": False, "code": "EMERGENCY_STOP",
                      "detail": "emergency stop latched; cron trigger refused"}
+    applied = False
     try:
         with CB.profile_scope(cfg, profile) as selected:
             if fn_name == "pause":
@@ -3808,8 +3811,14 @@ def _cron_mutate(fn_name: str, cfg: Any, q: Dict[str, str],
                 res = CB.trigger(cfg, job_id)
             if res is not None:
                 res = CB.shape_job(res, profile=selected)
+        applied = res is not None
     except Exception as exc:
         return _cron_failure(exc)
+    finally:
+        if approval_id:
+            from .dashboard_ops import finish_local_approval
+
+            finish_local_approval(cfg, approval_id, applied=applied)
     if res is None:
         return 404, {"ok": False, "code": "CRON_NOT_FOUND",
                      "detail": f"cron job {job_id!r} not found"}
@@ -21447,14 +21456,14 @@ def _qubit_family_dispatch(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     if kind == "mutation" and (family in ("board", "canvas", "viking", "memory")
                                or bot_task_control or receipt_retry or harness_control):
         if approval_id:
-            from .dashboard_ops import finish_local_family_approval
+            from .dashboard_ops import finish_local_approval
 
             status, body = response
             applied = body.get("ok") is True or body.get("state") == "OK"
             if bot_task_control or receipt_retry or harness_control:
                 applied = _task_control_applied(
                     "tasks-retry" if receipt_retry else entry["action"], body)
-            finish_local_family_approval(scope, approval_id, applied=200 <= status < 300 and applied)
+            finish_local_approval(scope, approval_id, applied=200 <= status < 300 and applied)
     return response
 
 

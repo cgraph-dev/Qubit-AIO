@@ -63,6 +63,7 @@ def _paused(cfg, job_id) -> bool:
 
 def test_staged_cron_pause_settles_through_banner(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path, monkeypatch)
+    from voicebridge.approvals import COMPLETE
     from voicebridge import dashboard_ops as OPS
     from voicebridge import qubit_compat as HC
 
@@ -81,6 +82,7 @@ def test_staged_cron_pause_settles_through_banner(tmp_path, monkeypatch):
                          session="dashboard")
     assert out["state"] == "executed", out
     assert _paused(cfg, job_id) is True
+    assert OPS._journal(cfg).get(cid).state == COMPLETE
 
     # settle-once: a replay cannot double-apply
     again = OPS.confirm_op(cfg, cid, actor="dashboard:user",
@@ -93,6 +95,7 @@ def test_staged_cron_resume_settles_through_banner(tmp_path, monkeypatch):
     from voicebridge import cron_bridge as CB
     from voicebridge import dashboard_ops as OPS
     from voicebridge import qubit_compat as HC
+    from voicebridge.approvals import COMPLETE
 
     job_id = _make_job(cfg)
     CB.pause(cfg, job_id)
@@ -107,6 +110,24 @@ def test_staged_cron_resume_settles_through_banner(tmp_path, monkeypatch):
                          session="dashboard")
     assert out["state"] == "executed", out
     assert _paused(cfg, job_id) is False
+    assert OPS._journal(cfg).get(cid).state == COMPLETE
+
+
+@pytest.mark.parametrize("operation", ["pause", "resume"])
+@pytest.mark.parametrize("job_exists", [True, False])
+def test_cron_form_approval_records_handler_outcome(tmp_path, monkeypatch, operation, job_exists):
+    from voicebridge import dashboard_ops as OPS
+    from voicebridge import qubit_compat as HC
+    from voicebridge.approvals import ABORTED, COMPLETE
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    path = {"id": _make_job(cfg) if job_exists else "missing"}
+    code, staged = HC._cron_mutate(operation, cfg, {}, {}, path)
+    assert code == 409, staged
+    approval = staged["confirmation_id"]
+    code, response = HC._cron_mutate(operation, cfg, {}, {"confirmation_id": approval}, path)
+    assert code == (200 if job_exists else 404), response
+    assert OPS._journal(cfg).get(approval).state == (COMPLETE if job_exists else ABORTED)
 
 
 def test_cron_profile_scope_and_exact_approval_replay(tmp_path, monkeypatch):
