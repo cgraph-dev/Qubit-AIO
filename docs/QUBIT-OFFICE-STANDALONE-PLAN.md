@@ -39,10 +39,10 @@ sources. Host Office discovers a running local Qubit listener when both services
 | [x] Let recurring message passes reach eligible seats | Verify a one-turn pass leaves unfunded and exhausted seats' tasks queued and executes the next eligible task. Verify another pass can execute the next task. |
 | [x] Review unsettled Office charges | List the blocking receipts and record the confirmed provider charge or explicitly book the recorded cap in the existing ledger. Keep interrupted tasks excluded from replay. |
 | [ ] Overnight live worker qualification | Verify a recurring service, actual provider/tool turns, budget enforcement, restart recovery, and durable receipts on the operator's Qubit profile. |
-| [ ] Agent lifecycle | Create, resume, stop, and reopen the same Qubit agent session using Qubit's existing approvals and session store. |
+| [x] Agent lifecycle | The private bridge test created, stopped, resumed, and reopened the same seat's canonical session with a controlled runtime and Qubit's actual approval and session stores. |
 | [x] Per-agent model assignment | Read the profile catalog and save an exact provider/model pair for one seat. Chromium verified decline, approval and independent saved-state read-back with a fixture catalog. |
 | [x] Per-chat model selection | Use the same provider catalogue, retain the native cost warning and queue the approved pair for one chat. Chromium verified the stored request with the current model and sibling chat preserved. |
-| [ ] Live per-agent model routing | Confirm the stored pair survives a service restart and appears in the receipt of a real turn. |
+| [x] Live per-agent model routing | In an isolated Office profile, the selected pair survived process restarts and appeared in the durable receipt after a real local Gemma turn. A two-endpoint test independently confirmed that the seat used its selection. |
 | [x] Open a seat’s session in Qubit | Open the native dashboard terminal in a new tab using the existing seat-owned session ID and its profile. Verify an unrelated session with the seat’s slug is never selected. |
 | [x] Office terminal for Qubit | Open the agent panel terminal, stream saved messages for the exact seat or chat, and assign tasks through the worker composer. Chromium verified empty and populated sessions, live fixture updates, and sibling isolation. |
 | [x] Send and start a task from a worker terminal | Confirm one exact message and launch its task. Verify that a backlogged seat reopens its saved conversation, and that the native adapter receives prior messages. |
@@ -51,7 +51,7 @@ sources. Host Office discovers a running local Qubit listener when both services
 | [x] Recover an interrupted Office task | Persist the receipt link before execution. After the worker releases its lock without an outcome, report the interrupted state and retain the receipt without replaying the task. |
 | [ ] Interactive turns in Office | Qualify real provider turns, cancellation, and native approvals. |
 | [x] Run and review a queued task from Office | Open the worker's terminal, start one task after confirmation, and read the reported state. The CEO owner's accept and reject actions use the Qubit review store. |
-| [ ] Skills, MCP, and tools | Use the selected profile's enabled inventory and native approval policy. Exercise one real approved call and one denied call in every supported category. |
+| [x] Skills, MCP, plugins, and tools | A native Office worker exercised permitted and refused profile skill reads, file reads, stdio MCP calls, and portable plugin calls against a scripted local model. |
 | [ ] User setup and release | Verify Office-only install and optional Qubit setup, standalone and dashboard builds, both upstream providers, restart, and packaging. Retire the embedded route after the standalone workflows pass. |
 
 Implementation order follows the dependency chain above. Settle profile and agent identity

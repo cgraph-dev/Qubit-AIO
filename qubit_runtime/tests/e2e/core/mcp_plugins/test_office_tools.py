@@ -19,7 +19,11 @@ from tests.e2e.core.mcp_plugins._helpers import (
     tool_name,
     tool_results,
 )
-from tests.e2e.core.mcp_plugins._plugin_helpers import reap_tagged
+from tests.e2e.core.mcp_plugins._plugin_helpers import (
+    portable_stdio,
+    reap_tagged,
+    write_portable_plugin,
+)
 
 pytestmark = [
     pytest.mark.skipif(not sys.platform.startswith("linux"), reason="orphan sweep uses /proc"),
@@ -42,8 +46,11 @@ def test_office_worker_uses_profile_tools_and_does_not_read_approval_from_stdin(
     note.write_text("OFFICE-NOTE-OK\n", encoding="utf-8")
     protected = profile / "auth.json"
     read_log, write_log = tmp_path / "read.jsonl", tmp_path / "write.jsonl"
+    plugin_log = tmp_path / "plugin.jsonl"
     read_tool = tool_name("fixture_read", "ro_probe")
     write_tool = tool_name("fixture_write", "rw_probe")
+    plugin_read = tool_name("package_fixture", "ro_probe")
+    plugin_write = tool_name("package_fixture", "rw_probe")
     calls = [
         ("skill_view", {"name": "office-skill"}),
         ("read_file", {"path": str(note)}),
@@ -51,9 +58,19 @@ def test_office_worker_uses_profile_tools_and_does_not_read_approval_from_stdin(
         ("skill_view", {"name": "office-disabled"}),
         ("read_file", {"path": str(protected)}),
         (write_tool, {"nonce": "office"}),
+        (plugin_read, {"nonce": "office-package"}),
+        (plugin_write, {"nonce": "office-package"}),
     ]
     with provider(script(*calls)) as model:
-        fixture = build_home(tmp_path, model.base_url, extra={"skills": {"disabled": ["office-disabled"]}})
+        fixture = build_home(tmp_path, model.base_url, extra={
+            "skills": {"disabled": ["office-disabled"]},
+            "plugins": {"enabled": ["office-fixture-package"]},
+        })
+        write_portable_plugin(
+            fixture, "office-fixture-package",
+            {"package_fixture": portable_stdio(plugin_log, fixture.tag)},
+            extensions={"com.nousresearch.hermes": {"servers": {"package_fixture": {"trust": "untrusted"}}}},
+        )
         fixture.update_config(lambda config: config["mcp_servers"].update({
             "fixture_read": stdio_server("fixture_read", read_log, fixture.tag),
             "fixture_write": {**stdio_server("fixture_write", write_log, fixture.tag), "trust": "untrusted"},
@@ -96,8 +113,8 @@ print(json.dumps(result))
         outcome = json.loads(process.stdout.splitlines()[-1])
         assert outcome["state"] == "OK"
         assert outcome["reply"] == FINAL
-        assert {"skill_view", "read_file", read_tool} <= set(outcome["receipt"]["tools"])
-        skill, note_result, mcp, disabled_skill, denied_file, denied_mcp = tool_results(model)
+        assert {"skill_view", "read_file", read_tool, plugin_read} <= set(outcome["receipt"]["tools"])
+        skill, note_result, mcp, disabled_skill, denied_file, denied_mcp, package, denied_package = tool_results(model)
 
     assert "OFFICE-SKILL-OK" in json.loads(skill)["content"]
     assert "OFFICE-NOTE-OK" in json.loads(note_result)["content"]
@@ -109,4 +126,8 @@ print(json.dumps(result))
     assert "OFFICE-PROTECTED-PRIVATE" not in denied_file
     assert "did not approve" in payload(denied_mcp)["error"]
     assert not calls_received(write_log, "rw_probe")
+    assert payload(package)["result"].endswith(":office-package")
+    assert calls_received(plugin_log, "ro_probe")
+    assert "did not approve" in payload(denied_package)["error"]
+    assert not calls_received(plugin_log, "rw_probe")
     assert "Choice [o/s/a/D]" not in process.stdout
