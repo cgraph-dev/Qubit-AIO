@@ -126,7 +126,30 @@ def dispatch(cfg: Any, *, rounds: int = 1, pool: Optional[List[int]] = None,
              cwd: Optional[str] = None, model: Optional[str] = None,
              unmetered: bool = True, dry_run: bool = False,
              confirmed: bool = False,
-             requested_by: str = "cli:owner") -> Dict[str, Any]:
+             requested_by: str = "cli:owner", messages_only: bool = False) -> Dict[str, Any]:
+    """Run one bounded pass through the Qubit Office task queue."""
+    from filelock import FileLock, Timeout
+
+    options = dict(rounds=rounds, pool=pool, executor=executor, cwd=cwd,
+                   model=model, unmetered=unmetered, dry_run=dry_run,
+                   confirmed=confirmed, requested_by=requested_by, messages_only=messages_only)
+    if dry_run:
+        return _dispatch(cfg, **options)
+    if not confirmed:
+        raise OfficeError(store.CONFIRM_CODE, "office dispatch requires --confirm")
+    lock_path = store.db_path(cfg).with_suffix(".dispatch.lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with FileLock(str(lock_path), timeout=0):
+            return _dispatch(cfg, **options)
+    except Timeout:
+        return {"state": "BUSY", "results": [], "ran": 0}
+
+
+def _dispatch(cfg: Any, *, rounds: int, pool: Optional[List[int]],
+              executor: Optional[Callable], cwd: Optional[str], model: Optional[str],
+              unmetered: bool, dry_run: bool, confirmed: bool, requested_by: str,
+              messages_only: bool) -> Dict[str, Any]:
     """Run up to `rounds` worker turns across the open queue.
 
     `unmetered=True` by default: on a subscription-backed gateway a turn costs no
@@ -141,6 +164,9 @@ def dispatch(cfg: Any, *, rounds: int = 1, pool: Optional[List[int]] = None,
     if not confirmed and not dry_run:
         raise OfficeError(store.CONFIRM_CODE, "office dispatch requires --confirm")
     from . import runner as R
+
+    if not dry_run and store.estop_engaged(cfg):
+        return {"state": "HALTED", "results": [], "ran": 0}
 
     rounds = max(1, min(int(rounds), 200))
     results: List[Dict[str, Any]] = []
@@ -157,8 +183,11 @@ def dispatch(cfg: Any, *, rounds: int = 1, pool: Optional[List[int]] = None,
             # `running` is included on purpose: a task whose turn was refused or
             # whose exit check failed is still in progress, and leaving it out
             # strands it forever — nothing would ever pick it up again.
-            sql = ("SELECT * FROM office_task"
-                   " WHERE status IN ('open','fixing','running')")
+            sql = ("SELECT office_task.*, (SELECT agent_id FROM office_message"
+                   " WHERE task_id=office_task.id AND status='delivered' LIMIT 1) AS message_seat"
+                   " FROM office_task WHERE status IN ('open','fixing','running')")
+            if messages_only:
+                sql += " AND message_seat IS NOT NULL AND turns_used=0"
             if seen:            # `NOT IN (NULL)` is NULL, so it excludes EVERY
                                 # row — the clause must be absent, not empty
                 sql += " AND id NOT IN (%s)" % ",".join("?" * len(seen))
@@ -170,7 +199,12 @@ def dispatch(cfg: Any, *, rounds: int = 1, pool: Optional[List[int]] = None,
         task = dict(row)
         seen.append(int(task["id"]))
 
-        worker = pick_worker(cfg, task=task, pool=pool, extra_load=sim_load)
+        assigned_message = task.get("message_seat") is not None
+        worker = task["message_seat"] if assigned_message else pick_worker(
+            cfg, task=task, pool=pool, extra_load=sim_load,
+        )
+        if assigned_message and pool and worker not in pool:
+            continue
         if worker is None:
             results.append({"task": task["id"], "state": "NO_SEAT",
                             "detail": "no active seat may take this task"})
@@ -183,8 +217,8 @@ def dispatch(cfg: Any, *, rounds: int = 1, pool: Optional[List[int]] = None,
         # expensive possible way to read a file. This is the one place a task can
         # complete without spending anything, and it is the honest kind of free:
         # a check that passed, not a charge that was skipped.
-        pre = shell_checker(task["exit_check"], cwd=cwd)
-        if not dry_run and pre({}):
+        checker = None if assigned_message else shell_checker(task["exit_check"], cwd=cwd)
+        if not dry_run and checker is not None and checker({}):
             try:
                 W.claim(cfg, task["id"], agent_id=worker, confirmed=True,
                         requested_by=requested_by)
@@ -258,14 +292,14 @@ def dispatch(cfg: Any, *, rounds: int = 1, pool: Optional[List[int]] = None,
                             "code": budget["code"], "detail": budget["detail"]})
             break
 
-        brief = (f"{task['title']}\n\n{task['brief']}\n\n"
-                 f"Completion is checked by running:\n  {task['exit_check']}\n"
-                 f"The work is not finished until that command succeeds.")
+        brief = f"{task['title']}\n\n{task['brief']}"
+        if checker is not None:
+            brief += (f"\n\nCompletion is checked by running:\n  {task['exit_check']}\n"
+                      "The work is not finished until that command succeeds.")
         if task["status"] == "fixing" and task["review_note"]:
             brief += ("\n\nThe reviewer sent this back with:\n"
                       f"  {task['review_note']}\nAddress exactly that.")
 
-        checker = shell_checker(task["exit_check"], cwd=cwd)
         try:
             run = R.run_turn(cfg, worker, brief, executor=executor,
                              checker=checker, model=model,
@@ -283,21 +317,24 @@ def dispatch(cfg: Any, *, rounds: int = 1, pool: Optional[List[int]] = None,
             continue
 
         satisfied = bool(run.get("done"))
+        needs_review = assigned_message and run.get("state") == "OK"
+        outcome = "review_required" if needs_review else "satisfied" if satisfied else "not_satisfied"
         W.record_turn(cfg, task["id"], run_id=run.get("run_id", ""),
-                      outcome="satisfied" if satisfied else "not_satisfied",
+                      outcome=outcome,
                       payload={"cents": run.get("cents"),
                                "state": run.get("state"),
                                "turns_in_run": 1})
         results.append({
-            "task": task["id"], "state": "OK" if satisfied else "INCOMPLETE",
+            "task": task["id"], "state": "REVIEW" if needs_review else "OK" if satisfied else "INCOMPLETE",
             "worker": worker, "run_id": run.get("run_id"),
             "run_state": run.get("state"), "satisfied": satisfied,
             "cents": run.get("cents"),
-            "detail": ("the exit check passed" if satisfied else
-                       "the exit check did NOT pass, so the task is not done"),
+            "detail": ("the agent replied and the task needs human review" if needs_review
+                       else "the exit check passed" if satisfied
+                       else "completion was not verified"),
         })
     return {"state": "OK", "rounds": rounds, "results": results,
-            "ran": len([r for r in results if r.get("state") == "OK"]),
+            "ran": len([r for r in results if r.get("state") in ("OK", "REVIEW")]),
             "unmetered": bool(unmetered)}
 
 

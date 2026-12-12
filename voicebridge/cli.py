@@ -1937,6 +1937,8 @@ def build_parser() -> argparse.ArgumentParser:
     of_dsp.add_argument("--rounds", type=int, default=1)
     of_dsp.add_argument("--pool", default="",
                         help="comma-separated seat ids to draw workers from")
+    of_dsp.add_argument("--office-messages-only", action="store_true",
+                        help="run only new tasks assigned from Office messages")
     of_dsp.add_argument("--metered", action="store_true",
                         help="book real dollars instead of a flat-rate turn")
     of_dsp.add_argument("--confirm", action="store_true")
@@ -7707,7 +7709,8 @@ def _cmd_office(cfg, args) -> int:
             out = DSP.dispatch(cfg, rounds=args.rounds, pool=pool or None,
                                unmetered=not bool(args.metered),
                                dry_run=dry, confirmed=confirm,
-                               requested_by="cli:owner")
+                               requested_by="cli:owner",
+                               messages_only=args.office_messages_only)
         elif cmd == "adjudicate":
             # same provider as the workers, so the same flat-rate default (D16)
             out = DSP.adjudicate(cfg, rounds=args.rounds, unmetered=True,

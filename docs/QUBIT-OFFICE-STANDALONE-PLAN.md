@@ -32,7 +32,10 @@ sources. Host Office discovers a running local Qubit listener when both services
 | [ ] Launcher and rollback | Open the configured Office port from the dashboard, test readiness and Retry, and keep the old bundle available for rollback until native workflows pass. Verify the voice shortcut separately. |
 | [x] Local Qubit discovery | Start either app first, connect automatically over a private Unix socket, and reconnect after a Qubit restart. Keep manual connection and Office-only startup available. |
 | [x] Qubit connection and roster | Authenticate privately from Office to Qubit. See seated and unassigned agents, rooms, status, and activity history from the selected listener profile. Reject a bad token, sibling profile, and browser Origin. |
+| [x] Show Qubit in Office and explain how to connect | Header and sidebar show the connected profile. Recent dashboard chats reopen in their own Qubit session. The header offers setup help even when Qubit is absent. |
 | [x] Assign a Qubit task from Office | Decline without saving, then send through the composer and verify the exact task in Qubit’s work store. |
+| [x] Bounded assigned-task worker pass | Run a fixture Office task on the exact selected seat and send its reply to review. Overlapping dispatcher passes are refused. |
+| [ ] Overnight live worker qualification | Verify a recurring service, actual provider/tool turns, budget enforcement, restart recovery, and durable receipts on the operator's Qubit profile. |
 | [ ] Agent lifecycle | Create, resume, stop, and reopen the same Qubit agent session using Qubit's existing approvals and session store. |
 | [x] Per-agent model assignment | Read the profile catalog and save an exact provider/model pair for one seat. Chromium verified decline, approval and independent saved-state read-back with a fixture catalog. |
 | [ ] Live per-agent model routing | Confirm the stored pair survives a service restart and appears in the receipt of a real turn. |

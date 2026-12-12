@@ -86,6 +86,34 @@ def test_a_task_without_an_exit_check_cannot_be_created(tmp_path, monkeypatch):
     assert W.tasks(cfg)["count"] == 0
 
 
+def test_office_message_worker_targets_the_assigned_seat_and_waits_for_review(tmp_path, monkeypatch):
+    from filelock import FileLock
+    from voicebridge.office import dispatch as D, messages, store, work as W
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    ids = _org(cfg)
+    seat = ids["workers"][1]
+    _pay(cfg, seat)
+    ordinary = W.create(cfg, "Outside this pass", exit_check="true", confirmed=True)
+    delivery = messages.send(cfg, seat, "Review the fixture ledger", confirmed=True)
+    task_id = int(delivery["taskId"])
+    calls = []
+
+    def run(cfg_, agent_id, prompt):
+        calls.append((agent_id, prompt))
+        return _worker_stub()(cfg_, agent_id, prompt)
+
+    with FileLock(str(store.db_path(cfg).with_suffix(".dispatch.lock"))):
+        assert D.dispatch(cfg, messages_only=True, confirmed=True, executor=run)["state"] == "BUSY"
+    result = D.dispatch(cfg, messages_only=True, confirmed=True, executor=run)
+    assert result["results"][0]["state"] == "REVIEW", result
+    assert calls == [(seat, "Message: Review the fixture ledger\n\nReview the fixture ledger")]
+    tasks = {item["id"]: item for item in W.tasks(cfg)["tasks"]}
+    assert tasks[task_id]["status"] == "review"
+    assert tasks[ordinary["id"]]["status"] == "open"
+    assert D.dispatch(cfg, messages_only=True, confirmed=True, executor=run)["ran"] == 0
+
+
 # ==================================================================== the loop
 def test_the_loop_creates_runs_checks_and_accepts(tmp_path, monkeypatch):
     from voicebridge.office import dispatch as D, work as W
