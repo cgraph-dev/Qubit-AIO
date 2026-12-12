@@ -140,3 +140,26 @@ def test_office_message_binds_original_text_without_recording_it_in_approval(tmp
     assert post({"text": text, "confirmation_id": approval})[0] == 201
     assert sent == [{"agentId": "1", "text": text}]
     assert post({"text": text, "confirmation_id": approval})[0] == 409
+
+
+def test_office_terminal_follows_the_seat_owned_session(tmp_path, monkeypatch):
+    from voicebridge import chat_transport
+    from voicebridge.office import org, runner, sessions
+
+    profile = tmp_path / "profiles" / "office-audit"
+    profile.mkdir(parents=True)
+    monkeypatch.setenv("QUBIT_HOME", str(profile))
+    cfg = Config(data={"logging": {"jsonl": False}})
+    seat_id = org.hire(cfg, "finance", seat_type="ceo", confirmed=True)["id"]
+    seat = runner._seat(cfg, seat_id)
+    chat = chat_transport.store(cfg)
+    assert chat.create("Unrelated chat", session_id="finance")["state"] == "OK"
+    assert sessions.lookup(cfg, seat_id) is None
+
+    owned_id = sessions.open_for_turn(cfg, seat)
+    assert owned_id != "finance"
+    assert sessions.open_for_turn(cfg, seat) == owned_id
+    assert sessions.lookup(cfg, seat_id) == owned_id
+    assert chat.meta_get("finance")["session"]["name"] == "Unrelated chat"
+    chat.archive(owned_id, True)
+    assert sessions.lookup(cfg, seat_id) is None

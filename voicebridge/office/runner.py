@@ -435,7 +435,9 @@ def _default_executor(cfg: Any, agent_id: int,
     from .. import agent as _agent
 
     seat = _seat(cfg, agent_id)
-    session = seat.get("slug") or f"office-{agent_id}"
+    from .sessions import open_for_turn
+
+    session = open_for_turn(cfg, seat)
     seat_model = str(seat.get("model") or "").strip()
     seat_provider = str(seat.get("provider") or "").strip()
     result = _agent.run_agent_turn(

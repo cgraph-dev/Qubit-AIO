@@ -11,7 +11,7 @@ from urllib.parse import parse_qs
 
 PREFIX = "/api/office/v1/"
 TOKEN_HEADER = "X-Qubit-Office-Token"
-_AGENT_ROUTE = re.compile(r"agents/(?P<id>[0-9]+)(?:/(?P<action>model|message))?")
+_AGENT_ROUTE = re.compile(r"agents/(?P<id>[0-9]+)(?:/(?P<action>model|message|session))?")
 
 
 def listener_profile(cfg: Any) -> str | None:
@@ -73,6 +73,17 @@ def dispatch(cfg: Any, *, peer: str, origin: str, token: str,
         return 200, {
             "ok": True, "profile": profile, "rooms": snap["rooms"], "agents": snap["agents"],
         }
+    if agent and agent["action"] == "session":
+        from .office import sessions
+        from .office.errors import OfficeError
+
+        try:
+            session_id = sessions.lookup(cfg, int(agent["id"]))
+        except OfficeError as error:
+            if error.code == "OFFICE_NOT_FOUND":
+                return failure(404, "OFFICE_BRIDGE_AGENT_NOT_FOUND")
+            raise
+        return 200, {"ok": True, "profile": profile, "session_id": session_id}
     if agent and agent["action"] != "message":
         handler = (qubit_compat.h_office_habblaud_agent_model if agent["action"] == "model"
                    else qubit_compat.h_office_habblaud_agent)
