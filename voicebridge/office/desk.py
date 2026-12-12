@@ -92,20 +92,16 @@ def messages(cfg: Any, agent_id: int, *, task_id: int | None = None) -> list[dic
         )]
     finally:
         conn.close()
-    linked = any(row["receipt_status"] and not row["turns_used"] for row in rows)
-    dispatch_busy = False
-    if linked:
-        try:
-            with FileLock(str(dispatch.dispatch_lock_path(cfg)), timeout=0):
-                pass
-        except Timeout:
-            dispatch_busy = True
     for row in rows:
         row["active"] = row["id"] in active
         row["stopping"] = row["id"] in stopping
         row["recovery"] = None
         if row["receipt_status"] and not row["turns_used"] and not row["active"]:
-            row["recovery"] = "processing" if dispatch_busy else "interrupted"
+            try:
+                with FileLock(str(dispatch.message_lock_path(cfg, row["id"])), timeout=0):
+                    row["recovery"] = "interrupted"
+            except Timeout:
+                row["recovery"] = "processing"
     return rows
 
 

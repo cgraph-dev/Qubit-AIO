@@ -31,8 +31,11 @@ from __future__ import annotations
 
 import re
 import time
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
+
+from filelock import FileLock
 
 from . import store
 from . import work as W
@@ -131,7 +134,7 @@ def dispatch(cfg: Any, *, rounds: int = 1, pool: Optional[List[int]] = None,
              requested_by: str = "cli:owner", messages_only: bool = False,
              message_task_id: Optional[int] = None) -> Dict[str, Any]:
     """Run one bounded pass through the Qubit Office task queue."""
-    from filelock import FileLock, Timeout
+    from filelock import Timeout
 
     options = dict(rounds=rounds, pool=pool, executor=executor, cwd=cwd,
                    model=model, unmetered=unmetered, dry_run=dry_run,
@@ -152,6 +155,10 @@ def dispatch(cfg: Any, *, rounds: int = 1, pool: Optional[List[int]] = None,
 
 def dispatch_lock_path(cfg: Any) -> Path:
     return store.db_path(cfg).with_suffix(".dispatch.lock")
+
+
+def message_lock_path(cfg: Any, task_id: int) -> Path:
+    return store.db_path(cfg).with_suffix(f".message-{task_id}.lock")
 
 
 def _dispatch(cfg: Any, *, rounds: int, pool: Optional[List[int]],
@@ -340,43 +347,45 @@ def _dispatch(cfg: Any, *, rounds: int, pool: Optional[List[int]],
             brief += ("\n\nThe reviewer sent this back with:\n"
                       f"  {task['review_note']}\nAddress exactly that.")
 
-        try:
-            run = R.run_turn(cfg, worker, brief, executor=executor,
-                             checker=checker, model=model,
-                             department_id=task["department_id"],
-                             unmetered=unmetered,
-                             message_task_id=task["id"] if assigned_message and not task["turns_used"] else None)
-        except OfficeError as err:
-            # The turn did not happen, so the task is not in progress: put it
-            # back in the queue rather than leaving it claimed by a seat that
-            # never ran it.
-            W.record_turn(cfg, task["id"], outcome=f"refused:{err.code}")
-            W.requeue(cfg, task["id"], reason=f"{err.code}: {err.detail[:200]}")
-            results.append({"task": task["id"], "state": "REFUSED",
-                            "worker": worker, "code": err.code,
-                            "detail": err.detail[:200]})
-            continue
+        with (FileLock(str(message_lock_path(cfg, task["id"])))
+              if assigned_message else nullcontext()):
+            try:
+                run = R.run_turn(cfg, worker, brief, executor=executor,
+                                 checker=checker, model=model,
+                                 department_id=task["department_id"],
+                                 unmetered=unmetered,
+                                 message_task_id=task["id"] if assigned_message and not task["turns_used"] else None)
+            except OfficeError as err:
+                # The turn did not happen, so the task is not in progress: put it
+                # back in the queue rather than leaving it claimed by a seat that
+                # never ran it.
+                W.record_turn(cfg, task["id"], outcome=f"refused:{err.code}")
+                W.requeue(cfg, task["id"], reason=f"{err.code}: {err.detail[:200]}")
+                results.append({"task": task["id"], "state": "REFUSED",
+                                "worker": worker, "code": err.code,
+                                "detail": err.detail[:200]})
+                continue
 
-        satisfied = bool(run.get("done"))
-        cancelled = run.get("state") in ("CANCELLED", "CANCELLED_UNPRICED")
-        needs_review = assigned_message and run.get("state") == "OK"
-        outcome = ("cancelled" if cancelled else "review_required" if needs_review
-                   else "satisfied" if satisfied else "not_satisfied")
-        W.record_turn(cfg, task["id"], run_id=run.get("run_id", ""),
-                      outcome=outcome,
-                      payload={"cents": run.get("cents"),
-                               "state": run.get("state"),
-                               "turns_in_run": 1})
-        results.append({
-            "task": task["id"], "state": ("CANCELLED" if cancelled else "REVIEW" if needs_review
-                                          else "OK" if satisfied else "INCOMPLETE"),
-            "worker": worker, "run_id": run.get("run_id"),
-            "run_state": run.get("state"), "satisfied": satisfied,
-            "cents": run.get("cents"),
-            "detail": ("the agent replied and the task needs human review" if needs_review
-                       else "the exit check passed" if satisfied
-                       else "completion was not verified"),
-        })
+            satisfied = bool(run.get("done"))
+            cancelled = run.get("state") in ("CANCELLED", "CANCELLED_UNPRICED")
+            needs_review = assigned_message and run.get("state") == "OK"
+            outcome = ("cancelled" if cancelled else "review_required" if needs_review
+                       else "satisfied" if satisfied else "not_satisfied")
+            W.record_turn(cfg, task["id"], run_id=run.get("run_id", ""),
+                          outcome=outcome,
+                          payload={"cents": run.get("cents"),
+                                   "state": run.get("state"),
+                                   "turns_in_run": 1})
+            results.append({
+                "task": task["id"], "state": ("CANCELLED" if cancelled else "REVIEW" if needs_review
+                                              else "OK" if satisfied else "INCOMPLETE"),
+                "worker": worker, "run_id": run.get("run_id"),
+                "run_state": run.get("state"), "satisfied": satisfied,
+                "cents": run.get("cents"),
+                "detail": ("the agent replied and the task needs human review" if needs_review
+                           else "the exit check passed" if satisfied
+                           else "completion was not verified"),
+            })
     return {"state": "OK", "rounds": rounds, "results": results,
             "ran": len([r for r in results if r.get("state") in ("OK", "REVIEW")]),
             "unmetered": bool(unmetered)}
