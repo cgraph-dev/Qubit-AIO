@@ -29,7 +29,7 @@ sources. Host Office discovers a running local Qubit listener when both services
 | Work | Acceptance check |
 | --- | --- |
 | [x] Preserve the standalone Office and its upstream baseline | Start Office without Qubit configuration. Compare the pinned upstream tree and run the inherited Office tests. |
-| [ ] Launcher and rollback | Open the configured Office port from the dashboard, test readiness and Retry, and keep the old bundle available for rollback until native workflows pass. Verify the voice shortcut separately. |
+| [x] Launcher and rollback | Chromium checked the launcher and Retry. The server-side health check detected a retained Office build on a separate port, and focused tests checked the voice shortcut. |
 | [x] Local Qubit discovery | Start either app first, connect automatically over a private Unix socket, and reconnect after a Qubit restart. Keep manual connection and Office-only startup available. |
 | [x] Qubit connection and roster | Authenticate privately from Office to Qubit. See seated and unassigned agents, rooms, status, and activity history from the selected listener profile. Reject a bad token, sibling profile, and browser Origin. |
 | [x] Show Qubit in Office and explain how to connect | Header and sidebar show the connected profile. Recent dashboard chats reopen in their own Qubit session. The header offers setup help even when Qubit is absent. |
@@ -358,12 +358,29 @@ write without confirmation, no dashboard session token in the Office app.
 
 ## 4. Migration and rollback
 
-- **Do not delete the embedded Office first.** The standalone app must pass Phase 2 and Phase 4
-  acceptance before the route/nav is removed.
-- Feature flag `office.mode: embedded|standalone` for one release; the launcher reads it.
-- Keep the current plugin bundle and route as the rollback until the standalone release is tagged.
-- Rollback: set the launcher back to the embedded route, stop the Office service, keep the data
-  untouched (the Office repo stores no Qubit data).
+The dashboard launches the standalone server at `office.url`. Roll back by starting a previously
+built Qubit Office revision in a separate checkout with a separate data directory. The retained
+`c18e053` build is the tested fallback for the launcher and Office client. The embedded bundle is
+retained for the release cleanup tracked above.
+
+1. Prepare the fallback from the Qubit Office repo with
+   `git worktree add --detach ../Qubit-Office-rollback c18e053`. Run `npm ci` and `npm run build`
+   inside that checkout if you need to rebuild the artifact.
+2. Start the fallback on a separate port with a fresh Office data directory. For an isolated smoke
+   check, set `QUBIT_OFFICE_DISCOVERY=0` and use an empty home or dedicated provider directories.
+   The test used `QUBIT_OFFICE_PORT=4848`. Check that `GET http://127.0.0.1:4848/health` identifies
+   Qubit Office and that the root page returns HTTP 200.
+3. If switching the dashboard, set `office.url` to the fallback's loopback address, restart the
+   dashboard service to reload its configuration, and open `/qubit-office`. Confirm the running
+   address and use **Open Qubit Office**. An Office data migration requires its own rehearsal
+   before pointing an earlier binary at a production data directory.
+4. To return to the current Office build, restore the previous `office.url`, restart the dashboard,
+   verify **Open Qubit Office**, and stop the fallback process.
+
+Verification on December 12 used a browser-local stopped response followed by **Retry** against
+the live dashboard. Separately, the real launcher probe reported stopped, running, and stopped
+as the retained server was started and stopped on port 4848. Its client returned HTTP 200.
+No live Office service switch or production data migration was needed for the rehearsal.
 
 ---
 
