@@ -43,6 +43,7 @@ sources. Host Office discovers a running local Qubit listener when both services
 | [x] Open a seat’s session in Qubit | Open the native dashboard terminal in a new tab using the existing seat-owned session ID and its profile. Verify an unrelated session with the seat’s slug is never selected. |
 | [x] Office terminal for Qubit | Open the agent panel terminal, stream saved messages for the exact seat or chat, and assign tasks through the worker composer. Chromium verified empty and populated sessions, live fixture updates, and sibling isolation. |
 | [ ] Interactive turns in Office | Start a direct turn, stream output, cancel, and recover after disconnect. Verify a real provider turn and native approvals. |
+| [x] Run and review a queued task from Office | Open the worker's terminal, start one task after confirmation, and read the reported state. The CEO owner's accept and reject actions use the Qubit review store. |
 | [ ] Skills, MCP, and tools | Use the selected profile's enabled inventory and native approval policy. Exercise one real approved call and one denied call in every supported category. |
 | [ ] User setup and release | Verify Office-only install and optional Qubit setup, standalone and dashboard builds, both upstream providers, restart, and packaging. Retire the embedded route after the standalone workflows pass. |
 
@@ -111,6 +112,9 @@ build passed for both projects. The pin passed 1,330 tests with two skips. Offic
 [Habblaud 1.0.8](https://github.com/marmottajr/habblaud/tree/3c59c8d437f9d743bd3b6ebfe2e8253cbaedb587)
 is a separate upstream comparison. Its additions include Grok Build discovery, an OpenCode
 server observer, an external-agent event endpoint, and expanded Codex daemon integration.
+The isolated upstream 1.0.8 build and TypeScript check passed, with 3,239 tests passed
+and four skipped. A three-way preview against the pinned base reports 59 conflicting
+paths, including lockfiles and local and remote access controls.
 Decide which are needed for the Office release. Treat the online World and custom company
 branding as optional unless they become a release requirement. Keep business connectors,
 automated publishing and team schedules in the future business work.

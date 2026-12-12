@@ -126,13 +126,15 @@ def dispatch(cfg: Any, *, rounds: int = 1, pool: Optional[List[int]] = None,
              cwd: Optional[str] = None, model: Optional[str] = None,
              unmetered: bool = True, dry_run: bool = False,
              confirmed: bool = False,
-             requested_by: str = "cli:owner", messages_only: bool = False) -> Dict[str, Any]:
+             requested_by: str = "cli:owner", messages_only: bool = False,
+             message_task_id: Optional[int] = None) -> Dict[str, Any]:
     """Run one bounded pass through the Qubit Office task queue."""
     from filelock import FileLock, Timeout
 
     options = dict(rounds=rounds, pool=pool, executor=executor, cwd=cwd,
                    model=model, unmetered=unmetered, dry_run=dry_run,
-                   confirmed=confirmed, requested_by=requested_by, messages_only=messages_only)
+                   confirmed=confirmed, requested_by=requested_by, messages_only=messages_only,
+                   message_task_id=message_task_id)
     if dry_run:
         return _dispatch(cfg, **options)
     if not confirmed:
@@ -149,7 +151,7 @@ def dispatch(cfg: Any, *, rounds: int = 1, pool: Optional[List[int]] = None,
 def _dispatch(cfg: Any, *, rounds: int, pool: Optional[List[int]],
               executor: Optional[Callable], cwd: Optional[str], model: Optional[str],
               unmetered: bool, dry_run: bool, confirmed: bool, requested_by: str,
-              messages_only: bool) -> Dict[str, Any]:
+              messages_only: bool, message_task_id: Optional[int]) -> Dict[str, Any]:
     """Run up to `rounds` worker turns across the open queue.
 
     `unmetered=True` by default: on a subscription-backed gateway a turn costs no
@@ -188,12 +190,19 @@ def _dispatch(cfg: Any, *, rounds: int, pool: Optional[List[int]],
                    " FROM office_task WHERE status IN ('open','fixing','running')"
                    " AND NOT EXISTS (SELECT 1 FROM office_message"
                    " WHERE task_id=office_task.id AND status!='delivered')")
-            if messages_only:
+            args: list[int] = []
+            if messages_only or message_task_id is not None:
                 sql += " AND message_seat IS NOT NULL AND turns_used=0"
+                if pool:
+                    sql += " AND message_seat IN (%s)" % ",".join("?" * len(pool))
+                    args.extend(pool)
+            if message_task_id is not None:
+                sql += " AND id=?"
+                args.append(message_task_id)
             if seen:            # `NOT IN (NULL)` is NULL, so it excludes EVERY
                                 # row — the clause must be absent, not empty
                 sql += " AND id NOT IN (%s)" % ",".join("?" * len(seen))
-            row = conn.execute(sql + " ORDER BY id LIMIT 1", tuple(seen)).fetchone()
+            row = conn.execute(sql + " ORDER BY id LIMIT 1", (*args, *seen)).fetchone()
         finally:
             conn.close()
         if row is None:
