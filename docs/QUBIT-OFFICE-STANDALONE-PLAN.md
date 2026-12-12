@@ -93,9 +93,19 @@ to review work before publishing or spending.
 
 ## Habblaud comparison and release gaps
 
+Qubit Office advances to Habblaud 1.0.8 via merge `c18e053` with upstream
+`3c59c8d437f9d743bd3b6ebfe2e8253cbaedb587` as a parent. The earlier 0.11.0
+comparison below records the original import. The merged build passes
+TypeScript, translations and 3,247 tests with four skipped. Isolated runtime
+checks cover Grok discovery, the OpenCode v2 observer, and external events.
+Chromium verified the deployed launcher, Codex transcript, Qubit task panel and
+World launch dialog. The Node install rebuilt the PTY module and verified a
+local Claude Code CLI invocation through it. The standalone Docker image also
+served the 1.0.8 health response and client from a disposable loopback container.
+
 The [pinned Habblaud 0.11.0 source](https://github.com/marmottajr/habblaud/tree/4ccce2537472fe5a8d432f06974494d2e778ff15)
 contains 460 tracked paths. The original Office import has all 460, with 459 identical blobs.
-Current Office keeps 447 at the original paths. The other 13 are 12 rebranded plugin paths
+The 0.11.0-based Office kept 447 at the original paths. The other 13 are 12 rebranded plugin paths
 and one replaced README animation. In separate checkouts, TypeScript and the production
 build passed for both projects. The pin passed 1,330 tests with two skips. Office passed
 1,338 tests with two skips. The workflows below track installed behavior.
@@ -107,16 +117,16 @@ build passed for both projects. The pin passed 1,330 tests with two skips. Offic
 | Codex | Verify a real hooked session, usage, the transcript and a queued prompt. Compare the supported hook and daemon paths against the intended upstream version before calling parity. |
 | Qubit source | Discovery, profile isolation, agent models, task assignment and terminal transcript have browser fixture evidence. The CEO accepts messages and the owner reviews its work. |
 | Qubit execution | Add the direct-turn flow, persistent queue and run status, cancellation, reconnect and an owner review action. Qualify per-agent provider and tool calls and the supported one-click worker setup. The persistent agents checklist above tracks the lifecycle. |
-| Release and recovery | Qualify the voice launcher, the clean install, optional Qubit connection, rollback, and the intended standalone installation packages. |
+| Release and recovery | Node clean install, Docker startup, dashboard launcher, private discovery, and the voice command router have passing checks. The previous Node bundle was retained for rollback. Live microphone, installed Claude Code mod and unattended worker recovery still need qualification. |
 
 [Habblaud 1.0.8](https://github.com/marmottajr/habblaud/tree/3c59c8d437f9d743bd3b6ebfe2e8253cbaedb587)
-is a separate upstream comparison. Its additions include Grok Build discovery, an OpenCode
-server observer, an external-agent event endpoint, and expanded Codex daemon integration.
+adds Grok Build discovery, an OpenCode server observer, an external-agent event endpoint,
+and expanded Codex daemon integration.
 The isolated upstream 1.0.8 build and TypeScript check passed, with 3,239 tests passed
 and four skipped. A three-way preview against the pinned base reports 59 conflicting
-paths, including lockfiles and local and remote access controls.
-Decide which are needed for the Office release. Treat the online World and custom company
-branding as optional unless they become a release requirement. Keep business connectors,
+paths, including lockfiles and local and remote access controls. Office's merge keeps
+the upstream World and custom company branding, with account creation optional.
+Keep business connectors,
 automated publishing and team schedules in the future business work.
 
 Performance work starts with measuring roster and transcript loads with several active
