@@ -813,11 +813,11 @@ def test_receipted_office_message_survives_dispatch_restart(tmp_path, monkeypatc
     interrupted = int(messages.send(cfg, seat, "Interrupted message", confirmed=True)["taskId"])
     queued = int(messages.send(cfg, seat, "Still queued", confirmed=True)["taskId"])
 
-    with FileLock(str(dispatch.dispatch_lock_path(cfg))):
+    with FileLock(str(dispatch.message_lock_path(cfg, interrupted))):
         receipt = receipts.begin_run(cfg, seat, cap_cents=50, message_task_id=interrupted)
         assert desk.messages(cfg, seat, task_id=interrupted)[0]["recovery"] == "processing"
 
-    # The worker process dropped the lock before it could record the turn.
+    # The worker process dropped the task lock before it could record the turn.
     row = desk.messages(cfg, seat, task_id=interrupted)[0]
     assert row["recovery"] == "interrupted" and row["receipt_status"] == "open"
     assert row["run_id"] == receipt["run_id"]
@@ -831,6 +831,18 @@ def test_receipted_office_message_survives_dispatch_restart(tmp_path, monkeypatc
     assert row["recovery"] == "interrupted" and row["receipt_status"] == "settled"
     assert desk.start(cfg, seat, interrupted)[0] == 409
     assert work.tasks(cfg)["tasks"][0]["turns_used"] == 0
+
+    def execute(_cfg, worker, _text):
+        assert worker == seat
+        rows = {item["id"]: item for item in desk.messages(cfg, seat)}
+        assert rows[queued]["recovery"] == "processing"
+        assert rows[interrupted]["recovery"] == "interrupted"
+        return _worker_stub()(_cfg, worker, _text)
+
+    result = dispatch.dispatch(cfg, confirmed=True, messages_only=True,
+                               executor=execute, unmetered=False)
+    assert [(item["task"], item["state"]) for item in result["results"]] == [(queued, "REVIEW")]
+    assert desk.messages(cfg, seat, task_id=queued)[0]["recovery"] is None
 
 
 def test_blocked_office_message_keeps_its_turn_and_can_run_after_funding(tmp_path, monkeypatch):
