@@ -22,7 +22,7 @@ def test_private_office_bridge_binds_connection_to_listener_profile(tmp_path, mo
     }
 
     def get(**changes):
-        return office_bridge.read(cfg, **{**request, **changes})
+        return office_bridge.dispatch(cfg, **{**request, **changes})
 
     assert get()[0] == 503
     monkeypatch.setenv("QUBIT_OFFICE_BRIDGE_TOKEN", token)
@@ -33,6 +33,45 @@ def test_private_office_bridge_binds_connection_to_listener_profile(tmp_path, mo
     assert get(query="profile=office-audit&profile=other")[0] == 403
     assert get() == (200, {"ok": True, "schema": "qubit-office/1", "profile": "office-audit"})
     assert get(path="/api/office/v1/unknown")[0] == 404
+
+
+def test_office_model_approval_keeps_exact_seat_and_model(tmp_path, monkeypatch):
+    from voicebridge import dashboard_ops
+    from voicebridge import qubit_compat
+
+    profile = tmp_path / "profiles" / "office-audit"
+    profile.mkdir(parents=True)
+    monkeypatch.setenv("QUBIT_HOME", str(profile))
+    token = "office-fixture-token-not-a-credential"
+    monkeypatch.setenv("QUBIT_OFFICE_BRIDGE_TOKEN", token)
+    cfg = Config(data={"logging": {"jsonl": False}})
+    applied = []
+
+    def set_model(_cfg, _query, fields, path):
+        applied.append((path["id"], fields))
+        return 200, {"ok": True}
+
+    monkeypatch.setattr(qubit_compat, "h_office_habblaud_agent_model_set", set_model)
+    fields = {"provider": "fixture", "model": "chosen"}
+
+    def post(body, seat="1"):
+        return office_bridge.dispatch(
+            cfg, peer="127.0.0.1", origin="", token=token,
+            path=f"/api/office/v1/agents/{seat}/model", query="profile=office-audit",
+            method="POST", body=body,
+        )
+
+    code, staged = post({**fields, "confirm": True})
+    assert code == 409
+    approval = staged["confirmation_id"]
+    approved = {**fields, "confirmation_id": approval}
+    assert post(approved, seat="2")[0] == 409
+    assert post({**approved, "model": "other"})[0] == 409
+    assert applied == []
+    assert post(approved)[0] == 200
+    assert applied == [("1", fields)]
+    assert post(approved)[0] == 409
+    assert dashboard_ops._journal(cfg).get(approval).state == "complete"
 
 
 def test_office_launcher_uses_configured_port_and_checks_service_identity():
