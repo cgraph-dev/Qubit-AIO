@@ -43,7 +43,8 @@ sources. Host Office discovers a running local Qubit listener when both services
 | [x] Open a seat’s session in Qubit | Open the native dashboard terminal in a new tab using the existing seat-owned session ID and its profile. Verify an unrelated session with the seat’s slug is never selected. |
 | [x] Office terminal for Qubit | Open the agent panel terminal, stream saved messages for the exact seat or chat, and assign tasks through the worker composer. Chromium verified empty and populated sessions, live fixture updates, and sibling isolation. |
 | [x] Send and start a task from a worker terminal | Confirm one exact message and launch its task. Verify that a backlogged seat reopens its saved conversation, and that the native adapter receives prior messages. |
-| [ ] Interactive turns in Office | Start a direct turn, stream output, cancel, and recover after disconnect. Verify a real provider turn and native approvals. |
+| [x] Partial replies for Office-started tasks | Display Qubit runtime deltas separately from saved messages. Chromium verified recovery on reload, segment clear, final reply and sibling isolation with a controlled runtime. |
+| [ ] Interactive turns in Office | Verify in-flight cancellation, restart recovery and a real provider turn with native approvals. |
 | [x] Run and review a queued task from Office | Open the worker's terminal, start one task after confirmation, and read the reported state. The CEO owner's accept and reject actions use the Qubit review store. |
 | [ ] Skills, MCP, and tools | Use the selected profile's enabled inventory and native approval policy. Exercise one real approved call and one denied call in every supported category. |
 | [ ] User setup and release | Verify Office-only install and optional Qubit setup, standalone and dashboard builds, both upstream providers, restart, and packaging. Retire the embedded route after the standalone workflows pass. |
@@ -79,8 +80,8 @@ The next lifecycle work should settle these acceptance checks.
 
 - [x] Send and start a task, then reopen the same seat and transcript after reload.
   The Office runner restores active conversation history when it builds the next turn.
-- [ ] Stream partial replies and qualify the seat workspace and live tool policies
-  for interactive and assigned turns.
+- [x] Show partial replies for Office-started tasks and restore them when the panel reopens.
+- [ ] Qualify the seat workspace and live tool policies for interactive and assigned turns.
 - [ ] Serialize turns for the same seat across Office and background workers.
   Keep the queue visible and let different seats progress independently.
 - [ ] Verify explicit cancellation and restart recovery with saved turn receipts.

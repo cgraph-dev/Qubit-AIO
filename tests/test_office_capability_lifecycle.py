@@ -43,9 +43,12 @@ def test_office_invokes_registry_capabilities(monkeypatch):
             assert kwargs['enabled_toolsets'] == ['office_probe']
             assert kwargs['disabled_toolsets'] == ['browser']
             self.tools = registry.get_definitions(set(names), quiet=True)
+            self.delta = kwargs['stream_delta_callback']
             assert {t['function']['name'] for t in self.tools} == set(names)
         def run_conversation(self, text, **kwargs):
             assert kwargs['conversation_history'] == history
+            self.delta("Preview")
+            self.delta(None)
             for name in names:
                 assert registry.dispatch(name, {'value': text}) == text
             return {'final_response': 'invoked', 'messages': [
@@ -58,10 +61,13 @@ def test_office_invokes_registry_capabilities(monkeypatch):
     monkeypatch.setattr(runner, '_seat', lambda cfg, aid: {'slug': 'office-capabilities'})
     monkeypatch.setattr(sessions, 'open_for_turn', lambda cfg, seat: 'office-capabilities')
     monkeypatch.setattr(runner.store, 'estop_engaged', lambda cfg: False)
-    out = runner._default_executor({'agent': {'enabled': True}}, 1, 'probe')
+    deltas = []
+    out = runner._default_executor({'agent': {'enabled': True}}, 1, 'probe',
+                                   stream_delta=deltas.append)
     assert out['state'] == 'OK'
     assert {name for name, args in calls} == set(names)
     assert captured['closed']
+    assert deltas == ["Preview", None]
 
 
 def test_office_toolset_resolution_failure_never_grants_defaults(monkeypatch):
