@@ -7,6 +7,8 @@
  * a new tab. No secret values are ever rendered: the gateway API key lives
  * in the Qubit runtime `.env` as `OMNIROUTE_API_KEY` and is only referenced.
  */
+import { useEffect, useState } from "react";
+import { api, type TerminalProfileInfo } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import "./OmniRoutePage.manga.css";
 
@@ -22,24 +24,44 @@ import { Button, emitFx } from "@/sakuga/ui";
 const GATEWAY_DASHBOARD = "http://127.0.0.1:20128";
 const GATEWAY_API_BASE = "http://127.0.0.1:20128/v1";
 
-const QUBIT_PROFILES = [
-  "omniroute-auto",
-  "omniroute-coding",
-  "omniroute-fast",
-  "omniroute-cheap",
-];
-
-function copyText(value: string) {
-  // The one shared helper (lib/clipboard.ts): the guard forbids direct
-  // navigator.clipboard writes outside it.
-  void copyTextToClipboard(value);
-}
-
 export default function OmniRoutePage() {
+  const [profiles, setProfiles] = useState<TerminalProfileInfo[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [copying, setCopying] = useState(false);
+  const [copyResult, setCopyResult] = useState<"copied" | "failed" | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    setProfiles(null);
+    void api.getTerminalProfiles().then((rows) => {
+      if (active) setProfiles(rows.filter((row) => row.provider.toLowerCase() === "omniroute"));
+    }).catch(() => {
+      if (active) setFailed(true);
+    });
+    return () => { active = false; };
+  }, [refresh]);
+
+  async function copyAddress() {
+    setCopying(true);
+    setCopyResult(null);
+    try {
+      const copied = await copyTextToClipboard(GATEWAY_API_BASE);
+      setCopyResult(copied ? "copied" : "failed");
+      emitFx(copied ? "success" : "error");
+    } catch {
+      setCopyResult("failed");
+      emitFx("error");
+    } finally {
+      setCopying(false);
+    }
+  }
+
   return (
     <SettingsPage>
       <SettingsPageHeader
-        description="When your primary provider reaches its rate limit, Qubit can switch to OmniRoute."
+        description="OmniRoute gateway links and model profiles registered in Qubit."
         actions={
           <a
             href={GATEWAY_DASHBOARD}
@@ -59,31 +81,31 @@ export default function OmniRoutePage() {
           testId="omniroute-status-row"
         />
         <SettingsRow
-          title="API base URL"
+          title="Default API base URL"
           description={
-            <SettingsValue mono>{GATEWAY_API_BASE}</SettingsValue>
+            <>
+              <SettingsValue mono>{GATEWAY_API_BASE}</SettingsValue>
+              {copyResult === "copied" ? <span role="status"> Copied.</span> : null}
+              {copyResult === "failed" ? <span role="alert"> Could not copy. Select and copy the address manually.</span> : null}
+            </>
           }
           control={
             <Button
               type="button"
               variant="secondary"
               className="btn btn--ghost btn--sm"
-              onClick={() => {
-                copyText(GATEWAY_API_BASE);
-                emitFx("success");
-              }}
+              disabled={copying}
+              onClick={() => void copyAddress()}
             >
               Copy
             </Button>
           }
         />
         <SettingsRow
-          title="Credential"
+          title="Default credential reference"
           description={
             <span>
-              Qubit profile key ref{" "}
-              <SettingsValue mono>env:OMNIROUTE_API_KEY</SettingsValue>{" "}
-              (value stays in the runtime .env, never shown here).
+              <SettingsValue mono>env:OMNIROUTE_API_KEY</SettingsValue>
             </span>
           }
         />
@@ -91,23 +113,28 @@ export default function OmniRoutePage() {
 
       <SettingsSection
         title="Qubit wiring"
-        description="Profiles selectable in the Models list; every external profile falls back to omniroute-auto, and the agent fallback chain carries omniroute/auto after the primary."
+        description="Profile settings come from Qubit's model registry. Check gateway availability in OmniRoute."
       >
         <SettingsRow
           title="Profiles"
           description={
-            <SettingsValue mono>{QUBIT_PROFILES.join(" · ")}</SettingsValue>
+            failed ? <span role="alert">Could not load OmniRoute profiles.</span>
+              : profiles === null ? <span role="status">Loading model profiles…</span>
+              : profiles.length === 0 ? "No OmniRoute profiles are registered."
+              : <span role="list">{profiles.map((profile) => (
+                <span key={profile.id} role="listitem" className="block">
+                  <SettingsValue mono>{profile.id}</SettingsValue> · {profile.enabled ? "Enabled" : "Disabled"}
+                </span>
+              ))}</span>
           }
-        />
-        <SettingsRow
-          title="Failover"
-          description="Rate-limit / overload / connection error → omniroute/auto (quota-aware internal fallback), primary auto-restores after cooldown."
+          control={<Button type="button" variant="secondary" onClick={() => setRefresh((value) => value + 1)}>
+            {failed ? "Retry" : "Refresh"}
+          </Button>}
         />
       </SettingsSection>
 
       <SettingsSection
         title="Next step"
-        description="The gateway has no providers connected until you add them."
       >
         <SettingsRow
           title="Connect providers"

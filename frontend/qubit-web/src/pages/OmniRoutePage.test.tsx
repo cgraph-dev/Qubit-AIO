@@ -27,8 +27,10 @@ function stubFetch() {
     return {
       ok: true,
       status: 200,
-      json: async () => ({ status: "ok" }),
-      text: async () => '{"status":"ok"}',
+      json: async () => [
+        { id: "fixture-omni", provider: "omniroute", enabled: true },
+        { id: "other-profile", provider: "other", enabled: true },
+      ],
     };
   });
 }
@@ -68,11 +70,14 @@ describe("OmniRoutePage", () => {
     expect(dashboard).not.toBeNull();
     expect(dashboard?.getAttribute("target")).toBe("_blank");
     // Wiring rows name the Qubit profiles, never a secret value.
-    expect(text()).toContain("omniroute-auto");
+    await act(async () => {});
+    expect(text()).toContain("fixture-omni");
+    expect(text()).not.toContain("omniroute-auto");
+    expect(text()).not.toContain("other-profile");
     expect(text()).not.toContain("sk-");
     // The CSP forbids a cross-origin probe; the page must not attempt one.
-    await act(async () => {});
-    expect(fetchUrls).toEqual([]);
+    expect(fetchUrls).toHaveLength(1);
+    expect(fetchUrls[0]).toMatch(/^(\/(?:agent\/)?api\/terminal\/profiles)$/);
     expect(text()).toContain("Live status is unavailable here");
   });
 });
