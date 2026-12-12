@@ -166,9 +166,14 @@ provenance/licence/attribution and the kept upstream changelog. The Qubit-specif
 the health gate shows the real state; the embedded Office is either flagged or removed; no dead
 link; voice opens the same URL.
 
-**Current state (2026-12-12):** not implemented. The Qubit dashboard still serves the embedded
-Office page; the launcher is a Qubit-side change and stays behind the code freeze. The standalone
-app already exposes `/health` for this gate.
+**Phase 4 state (2026-12-12):** launcher implemented in commit `683fcb3d5`. `/qubit-office` now
+renders `OfficeLauncherPage`, which checks the standalone app's public `/health` probe (CORS added
+in Qubit-Office commit `eea9408`), opens `http://<host>:4747/` in a new tab, and shows a typed
+not-running state with a Retry action. The dashboard no longer loads or routes the old
+`qubit-office` plugin bundle (`usePlugins` filters it; the `PluginPage` special case is removed).
+The old embedded plugin code and its server routes remain dead for a separate cleanup; the Qubit
+backend (`voicebridge/office`, `voicebridge/business`) stays as the source of truth. The served
+dashboard bundle and live service were not rebuilt/restarted in this change; Codex verifies after.
 
 ### Phase 5 — optional client-only plugin (later)
 
