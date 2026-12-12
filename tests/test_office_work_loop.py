@@ -166,6 +166,32 @@ def test_failed_office_message_is_excluded_from_general_dispatch(tmp_path, monke
     assert [row["task"] for row in preview["results"]] == [ordinary]
 
 
+def test_office_task_dispatch_targets_the_explicit_message_id(tmp_path, monkeypatch):
+    from voicebridge.office import dispatch as D, messages, work as W
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    ids = _org(cfg)
+    sibling, target = ids["workers"]
+    _pay(cfg, target)
+    first = messages.send(cfg, sibling, "Older message", confirmed=True)
+    second = messages.send(cfg, target, "Selected message", confirmed=True)
+    another = messages.send(cfg, target, "Another message", confirmed=True)
+    seen = []
+
+    def run(cfg_, agent_id, prompt):
+        seen.append((agent_id, prompt))
+        return _worker_stub()(cfg_, agent_id, prompt)
+
+    result = D.dispatch(cfg, confirmed=True, rounds=1, pool=[target],
+                        message_task_id=int(second["taskId"]), executor=run)
+    assert result["ran"] == 1
+    assert seen == [(target, "Message: Selected message\n\nSelected message")]
+    tasks = {row["id"]: row for row in W.tasks(cfg)["tasks"]}
+    assert tasks[int(first["taskId"])]["turns_used"] == 0
+    assert tasks[int(another["taskId"])]["turns_used"] == 0
+    assert D.dispatch(cfg, confirmed=True, message_task_id=int(second["taskId"]), executor=run)["ran"] == 0
+
+
 # ==================================================================== the loop
 def test_the_loop_creates_runs_checks_and_accepts(tmp_path, monkeypatch):
     from voicebridge.office import dispatch as D, work as W

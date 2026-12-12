@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, unquote
 PREFIX = "/api/office/v1/"
 TOKEN_HEADER = "X-Qubit-Office-Token"
 _CHAT_SOURCES = frozenset({"dashboard", "tui", "cli", "gui", "web", "webchat"})
-_AGENT_ROUTE = re.compile(r"agents/(?P<id>[0-9]+)(?:/(?P<action>model|message|session|transcript))?")
+_AGENT_ROUTE = re.compile(r"agents/(?P<id>[0-9]+)(?:/(?P<action>model|message|session|transcript|tasks))?")
 _CHAT_ROUTE = re.compile(r"chats/(?P<id>[a-zA-Z0-9._:-]{1,80})/(?P<action>model|transcript)")
 
 
@@ -60,6 +60,9 @@ def dispatch_profile(cfg: Any, profile: str, *, path: str, query: str, method: s
     route = path.removeprefix(PREFIX).rstrip("/")
     agent = _AGENT_ROUTE.fullmatch(route)
     chat = _CHAT_ROUTE.fullmatch(unquote(route))
+    if agent and agent["action"] == "tasks" and method in ("GET", "POST"):
+        change = (body or {}) if method == "POST" else None
+        return _seat_tasks(cfg, profile, int(agent["id"]), change)
     if chat and chat["action"] == "model" and method in ("GET", "POST"):
         change = (body or {}) if method == "POST" else None
         return _chat_model(cfg, profile, chat["id"], change)
@@ -200,6 +203,45 @@ def _set_model(cfg: Any, profile: str, agent_id: str,
     payload = {"id": agent_id, "profile": profile, "provider": provider, "model": model}
     return _confirm(cfg, body, "office.bridge.model", "Change this Qubit agent's model",
                     payload, lambda: apply_model(cfg, payload))
+
+
+def _seat_tasks(cfg: Any, profile: str, agent_id: int,
+                body: dict[str, Any] | None) -> tuple[int, dict[str, Any]]:
+    from .office import desk, work
+    from .office.errors import OfficeError
+
+    try:
+        rows = desk.messages(cfg, agent_id)
+        if body is None:
+            return 200, {"ok": True, "tasks": rows}
+        task_id, action = body.get("task_id"), body.get("action")
+        if type(task_id) is not int or action not in ("run", "accept", "reject"):
+            return failure(400, "OFFICE_TASK_INVALID")
+        row = next((row for row in rows if row["id"] == task_id), None)
+        if row is None:
+            return failure(404, "OFFICE_TASK_NOT_FOUND")
+        if action != "run" and (row["status"] != "review" or row["reviewer_id"] is not None):
+            return failure(409, "OFFICE_TASK_NOT_OWNER_REVIEW")
+        note = body.get("note", "")
+        if not isinstance(note, str) or len(note) > 4000 or (action == "reject" and not note.strip()):
+            return failure(400, "OFFICE_TASK_NOTE_INVALID")
+
+        def apply() -> tuple[int, dict[str, Any]]:
+            if action == "run":
+                return desk.start(cfg, agent_id, task_id)
+            result = work.review(
+                cfg, task_id, verdict=action, note=note.strip(), confirmed=True,
+                requested_by="dashboard:office",
+            )
+            return 200, {"ok": True, "status": result["status"]}
+
+        return _confirm(
+            cfg, body, "office.bridge.task", f"{action.capitalize()} Qubit Office task #{task_id}",
+            {"profile": profile, "id": agent_id, "task_id": task_id, "action": action,
+             "note_digest": hashlib.sha256(note.strip().encode()).hexdigest()}, apply,
+        )
+    except OfficeError as error:
+        return failure(404 if error.code == "OFFICE_NOT_FOUND" else 409, error.code)
 
 
 def _send_message(cfg: Any, profile: str, agent_id: str,
