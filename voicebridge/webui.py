@@ -3474,15 +3474,25 @@ class WebUIHandler(BaseHTTPRequestHandler):
     def _serve_office_bridge(self, method: str, path: str, query: str) -> None:
         from . import office_bridge
 
-        if method != "GET":
-            self._json({"ok": False, "code": "OFFICE_BRIDGE_READ_ONLY"}, 405)
-            return
+        body = {}
+        if method == "POST":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 4096:
+                    raise ValueError("invalid body length")
+                body = json.loads(self.rfile.read(length))
+                if not isinstance(body, dict):
+                    raise ValueError("invalid body")
+            except ValueError:
+                self.close_connection = True
+                self._json({"ok": False, "code": "OFFICE_BRIDGE_BAD_BODY"}, 400)
+                return
         try:
-            status, payload = office_bridge.read(
+            status, payload = office_bridge.dispatch(
                 self.app.orch.cfg, peer=self.client_address[0],
                 origin=self.headers.get("Origin", ""),
                 token=self.headers.get(office_bridge.TOKEN_HEADER, ""),
-                path=path, query=query,
+                path=path, query=query, method=method, body=body,
             )
         except Exception:
             self._json({"ok": False, "code": "OFFICE_BRIDGE_UNAVAILABLE"}, 503)
@@ -5311,6 +5321,9 @@ class WebUIHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         path = self.path.split("?")[0]
+        if path.startswith("/api/office/v1/"):
+            self._serve_office_bridge("POST", path, self.path.partition("?")[2])
+            return
         if self._serve_workbench_ui("POST"):
             return
         if path == "/api/permissions":

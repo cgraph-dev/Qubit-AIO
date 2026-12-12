@@ -1076,6 +1076,10 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
             }
             return HC.h_mcp_catalog_install(cfg, query, body, {})
         return _run
+    if action == "office.bridge.model":
+        from .office_bridge import apply_model
+
+        return apply_model
     if action in ("cron.pause", "cron.resume", "cron.run_due"):
         # Replay the persisted job id and owning profile through the same
         # handler used by the original row action.
@@ -1288,7 +1292,7 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
                     or action == "family.tasks.retry")
     finish_approval = (
         task_control
-        or action in ("cron.pause", "cron.resume")
+        or action in ("cron.pause", "cron.resume", "office.bridge.model")
         or action.startswith(("family.board.", "family.canvas.", "family.viking."))
     )
     runner = _compat_runner(action)
@@ -1306,7 +1310,7 @@ def _confirm_compat_one(cfg: Any, item: Any, *, actor: str, session: str,
     if isinstance(supplied, dict) and not task_control and not (
             action.startswith(("cron.", "mcp_server_", "skills_", "sessions.", "webhook_", "kanban.", "obsidian.",
                                "family.devices.", "family.board.", "family.canvas.", "family.viking."))
-            or action in {"config.write", "mcp.catalog_install", "messaging.platform_update", "agent_plugin_update",
+            or action in {"config.write", "mcp.catalog_install", "messaging.platform_update", "agent_plugin_update", "office.bridge.model",
                           "workspaces.reorder"}):
         payload.update(supplied)
     if _estop(cfg):
