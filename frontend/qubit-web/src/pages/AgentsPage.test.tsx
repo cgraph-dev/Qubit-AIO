@@ -9,6 +9,7 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ProfileContext } from "@/contexts/profile-context";
 
 let container: HTMLDivElement;
 let root: Root;
@@ -50,7 +51,7 @@ async function renderAgents(ui: ReactNode) {
   await act(async () => root.render(ui));
 }
 
-async function renderAgentsPage() {
+async function renderAgentsPage(profile = "") {
   const [{ default: AgentsPage }, { I18nProvider }] = await Promise.all([
     import("./AgentsPage"),
     import("@/i18n"),
@@ -58,7 +59,9 @@ async function renderAgentsPage() {
   await renderAgents(
     <I18nProvider>
       <MemoryRouter initialEntries={["/agents"]}>
-        <AgentsPage />
+        <ProfileContext.Provider value={{ profile, currentProfile: "default", profiles: [], setProfile: () => {} }}>
+          <AgentsPage />
+        </ProfileContext.Provider>
       </MemoryRouter>
     </I18nProvider>,
   );
@@ -100,5 +103,14 @@ describe("AgentsPage roster (A41)", () => {
     const links = container.querySelectorAll('[aria-label="Agent settings"] a');
     expect(Array.from(links, (link) => [link.textContent?.trim(), link.getAttribute("href")]))
       .toEqual([["Model settings", "/models"], ["Manage profiles", "/profiles"]]);
+  });
+
+  it("uses the selected profile for the roster and its settings links", async () => {
+    await renderAgentsPage("work");
+    const fetches = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+    expect(fetches.some((url) => url.endsWith("/api/qubit/agents?profile=work"))).toBe(true);
+    const links = container.querySelectorAll('[aria-label="Agent settings"] a');
+    expect(Array.from(links, (link) => link.getAttribute("href")))
+      .toEqual(["/models?profile=work", "/profiles?profile=work"]);
   });
 });
