@@ -597,7 +597,8 @@ const STATUS_TONE: Record<string, "success" | "warning" | "destructive"> = {
 };
 
 export default function CronPage() {
-  const [jobs, setJobs] = useState<CronJob[]>([]);
+  const [jobSnapshot, setJobSnapshot] = useState<{ profile: string; jobs: CronJob[] }>();
+  const [jobRequest, setJobRequest] = useState<{ profile: string; pending: boolean; failed: boolean }>();
   const [triggeringJobKeys, setTriggeringJobKeys] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -622,7 +623,11 @@ export default function CronPage() {
   const [profiles, setProfiles] = useState<ProfileInfo[]>([]);
   const [selectedProfile, setSelectedProfile] = useState("all");
   const [view, setView] = useState<"jobs" | "blueprints">("jobs");
-  const [loading, setLoading] = useState(true);
+  const currentSnapshot = jobSnapshot?.profile === selectedProfile ? jobSnapshot : undefined;
+  const jobs = currentSnapshot?.jobs ?? [];
+  const currentRequest = jobRequest?.profile === selectedProfile ? jobRequest : undefined;
+  const loading = currentRequest?.pending ?? true;
+  const jobsFailed = currentRequest?.failed ?? false;
   const { toast, showToast } = useToast();
   const { t, locale } = useI18n();
   const { setEnd } = usePageHeader();
@@ -693,30 +698,22 @@ export default function CronPage() {
     if (!jobsActiveRef.current || selectedProfileRef.current !== profile) return;
 
     const generation = ++jobsRequestGenerationRef.current;
+    const isCurrent = () =>
+      jobsRequestGenerationRef.current === generation &&
+      selectedProfileRef.current === profile;
+    setJobRequest({ profile, pending: true, failed: false });
 
     api
       .getCronJobs(profile)
       .then((nextJobs) => {
-        if (
-          jobsRequestGenerationRef.current === generation &&
-          selectedProfileRef.current === profile
-        ) setJobs(Array.isArray(nextJobs) ? nextJobs : []);
+        if (!isCurrent()) return;
+        setJobSnapshot({ profile, jobs: Array.isArray(nextJobs) ? nextJobs : [] });
+        setJobRequest({ profile, pending: false, failed: false });
       })
       .catch(() => {
-        if (
-          jobsRequestGenerationRef.current === generation &&
-          selectedProfileRef.current === profile
-        ) {
-          showToast(t.common.loading, "error");
-        }
-      })
-      .finally(() => {
-        if (
-          jobsRequestGenerationRef.current === generation &&
-          selectedProfileRef.current === profile
-        ) setLoading(false);
+        if (isCurrent()) setJobRequest({ profile, pending: false, failed: true });
       });
-  }, [showToast, t.common.loading]);
+  }, []);
 
   useEffect(() => {
     api
@@ -929,15 +926,7 @@ export default function CronPage() {
     return () => {
       setEnd(null);
     };
-  }, [setEnd, t.common.create, loading, selectedProfile]);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-24" aria-busy="true">
-        <SakugaLoading label="Loading schedules…" />
-      </div>
-    );
-  }
+  }, [setEnd, t.common.create, selectedProfile]);
 
   const pendingJob = jobDelete.pendingId
     ? jobs.find((j) => getJobKey(j) === jobDelete.pendingId)
@@ -1122,7 +1111,7 @@ export default function CronPage() {
             className="flex items-center gap-2 text-muted-foreground"
           >
             <Clock className="h-4 w-4" />
-            {t.cron.scheduledJobs} ({jobs.length})
+            {t.cron.scheduledJobs}{currentSnapshot && ` (${jobs.length})`}
           </H2>
 
           <div className="grid gap-1 min-w-[220px]">
@@ -1138,16 +1127,29 @@ export default function CronPage() {
                   label: profileLabel(profile.name),
                 })),
               ]}
-              onChange={(v) => {
-                if (v === selectedProfile) return;
-                setJobs([]);
-                setSelectedProfile(v);
-              }}
+              onChange={setSelectedProfile}
             />
           </div>
         </div>
 
-        {jobs.length === 0 && (
+        {loading && (
+          <div className="flex items-center justify-center py-6" role="status">
+            <SakugaLoading label={t.common.loading} />
+          </div>
+        )}
+        {jobsFailed && (
+          <Card>
+            <CardContent className="flex flex-col items-center gap-3 py-6 text-center text-sm">
+              <span role="alert">
+                {t.common.loadFailed.replace("{what}", t.cron.scheduledJobs)}
+              </span>
+              <Button size="sm" onClick={() => loadJobs(selectedProfile)}>
+                {t.common.retry}
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+        {!loading && !jobsFailed && currentSnapshot && jobs.length === 0 && (
           <Card>
             <CardContent className="flex flex-col items-center gap-3 py-8 text-center text-sm text-muted-foreground">
               <span>{t.cron.noJobs}</span>
@@ -1184,10 +1186,10 @@ export default function CronPage() {
 
           return (
             <Card key={jobKey}>
-              <CardContent className="flex items-start gap-4 py-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-medium text-sm truncate">
+              <CardContent className="flex flex-col items-start gap-4 py-4 sm:flex-row">
+                <div className="w-full min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <span className="w-full font-medium text-sm break-words sm:w-auto sm:max-w-full">
                       {title}
                     </span>
                     <Badge tone={STATUS_TONE[state] ?? "secondary"}>
@@ -1232,7 +1234,7 @@ export default function CronPage() {
                       {truncateText(promptText, 100)}
                     </p>
                   )}
-                  <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     <span className="font-mono-ui">
                       {getJobScheduleDisplay(job, scheduleDescribeStrings)}
                     </span>
