@@ -24,12 +24,13 @@ and owned.
 ## Implementation checklist
 
 Qubit Office is independently installable. Claude Code and Codex run through their existing
-sources. Enable the separate Qubit connection only on a machine that also runs Qubit.
+sources. Host Office discovers a running local Qubit listener when both services share the same OS user and discovery directory.
 
 | Work | Acceptance check |
 | --- | --- |
 | [x] Preserve the standalone Office and its upstream baseline | Start Office without Qubit configuration. Compare the pinned upstream tree and run the inherited Office tests. |
 | [ ] Launcher and rollback | Open the configured Office port from the dashboard, test readiness and Retry, and keep the old bundle available for rollback until native workflows pass. Verify the voice shortcut separately. |
+| [x] Local Qubit discovery | Start either app first, connect automatically over a private Unix socket, and reconnect after a Qubit restart. Keep manual connection and Office-only startup available. |
 | [x] Qubit connection and roster | Authenticate privately from Office to Qubit. See seated and unassigned agents, rooms, status, and activity history from the selected listener profile. Reject a bad token, sibling profile, and browser Origin. |
 | [x] Assign a Qubit task from Office | Decline without saving, then send through the composer and verify the exact task in Qubit’s work store. |
 | [ ] Agent lifecycle | Create, resume, stop, and reopen the same Qubit agent session using Qubit's existing approvals and session store. |

@@ -6872,6 +6872,13 @@ class WebUI:
         self._thread = threading.Thread(target=self._server.serve_forever,
                                         daemon=True, name="webui-http")
         self._thread.start()
+        if self.port:
+            from .office_discovery import publish
+
+            try:
+                self._office_discovery = publish(self.orch.cfg, self.host, self.port)
+            except Exception:
+                log.warning("Qubit Office discovery could not start", exc_info=True)
         # Start the PTY reaper up front, not lazily on the first connect: the
         # terminals it retires are orphans whose browser is already gone, and
         # those never connect. Only when the PTY server already exists — this
@@ -7096,6 +7103,13 @@ class WebUI:
                 pass
 
     def stop(self) -> None:
+        office_discovery = getattr(self, "_office_discovery", None)
+        if office_discovery is not None:
+            self._office_discovery = None
+            try:
+                office_discovery.close()
+            except Exception:
+                log.warning("Qubit Office discovery could not stop cleanly", exc_info=True)
         # Packet 8K closure: wake and close every event-stream subscriber FIRST
         # so in-flight SSE handler threads exit their drain loop instead of
         # blocking server_close() (ThreadingHTTPServer joins handler threads
