@@ -123,6 +123,11 @@ Performance work starts with measuring roster and transcript loads with several 
 agents. The Office terminal currently polls and replaces its saved transcript snapshot when
 it changes. Benchmark cursor-based updates and shared polling per agent before changing it.
 Measure cold provider catalogue loads and bundle startup on the same fixtures.
+On the installed loopback services, a read-only sample across ten workers
+measured a 31 ms median and 125 ms maximum for concurrent task reads. Four
+concurrent terminal opens measured a 31 ms median and 105 ms maximum for initial
+transcripts, with four messages total. Two provider catalogue reads took 49 ms and
+44 ms. These measurements establish a small-workload baseline.
 
 ## 1. Target architecture
 
