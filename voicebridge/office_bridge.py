@@ -216,7 +216,18 @@ def _seat_tasks(cfg: Any, profile: str, agent_id: int,
 
     try:
         if body is None:
-            return 200, {"ok": True, "tasks": desk.messages(cfg, agent_id)}
+            return 200, {"ok": True, "tasks": desk.messages(cfg, agent_id),
+                         "receipts": desk.unsettled_receipts(cfg)}
+        if body.get("action") == "settle":
+            run_id, cents = body.get("run_id"), body.get("cents")
+            if (not isinstance(run_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", run_id)
+                    or type(cents) is not int or not 0 <= cents <= 2**53 - 1):
+                return failure(400, "OFFICE_RECEIPT_INVALID")
+            return _confirm(
+                cfg, body, "office.bridge.task", f"Record {cents} USD cents for Office receipt {run_id}",
+                {"profile": profile, "id": agent_id, "action": "settle", "run_id": run_id, "cents": cents},
+                lambda: desk.settle_receipt(cfg, run_id, cents),
+            )
         task_id, action = body.get("task_id"), body.get("action")
         if type(task_id) is not int or action not in ("run", "stop", "accept", "reject"):
             return failure(400, "OFFICE_TASK_INVALID")
@@ -248,7 +259,11 @@ def _seat_tasks(cfg: Any, profile: str, agent_id: int,
              "note_digest": hashlib.sha256(note.strip().encode()).hexdigest()}, apply,
         )
     except OfficeError as error:
-        return failure(404 if error.code == "OFFICE_NOT_FOUND" else 409, error.code)
+        from .redaction import redact_text
+
+        return (404 if error.code == "OFFICE_NOT_FOUND" else 409), {
+            "ok": False, "code": error.code, "detail": redact_text(error.detail)[:300],
+        }
 
 
 def _send_message(cfg: Any, profile: str, agent_id: str,
