@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Cron profile list and recovery (2026-12-12).** Desktop and mobile Chromium verified pending profile switches, late responses, HTTP 503 recovery, a successful empty profile, and visible job titles. Retry matched an independent authenticated read of the selected profile. This pass covered the job list. Item 13 remains open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
+
 **WebChat session navigation and recovery (2026-12-12).** Browser and store evidence cover New Chat, reload, Back, initial history retry, interrupted-stream recovery without re-sending, and stale-stream isolation. The browser pass did not invoke live inference. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Agents roster profile scope and retry (2026-12-12).** Browser and configuration evidence cover named profiles, stale refreshes, failure recovery and scoped settings links. The pass used saved profile settings and did not invoke a live model. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
