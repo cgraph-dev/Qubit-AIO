@@ -874,6 +874,13 @@ class QubitSessionStore:
                 "message": latest[-1] if latest else None,
                 "message_count": int(self._db.message_count(sid))}
 
+    def conversation_history(self, session_id: str) -> List[Dict[str, Any]]:
+        """Restore model context through the same active-history reader as the terminal."""
+        return self._db.get_messages_as_conversation(
+            _bounded(session_id, 80), include_ancestors=True,
+            repair_alternation=True, include_row_ids=True,
+        )
+
     def messages(self, session_id: str, *, limit: int = 500,
                  offset: int = 0, latest: bool = False) -> Dict[str, Any]:
         sid = _bounded(session_id, 80)
