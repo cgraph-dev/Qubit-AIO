@@ -1,8 +1,8 @@
 https://github.com/finktheartist/aura-clash-ui @ 5097316240b75a64fe9958ef4700c2f141d59bc3
-src/controls/{button,checkbox,input,meter,toast,toggle}.js and runtime.js, styles.css, engine dependencies.
-Bundled as an ES module. Scheduler pauses shader work on detached surfaces. Gallery captions and test buttons hidden in the host.
+aura-clash.js shipped byte-for-byte as aura.js.
 https://github.com/finktheartist/sakuga-vfx @ 7528b254aad27dbb60273ad37961457139da6680
-button/button.js and select/select.js, bundled with one shared core supplied by button.js and separate select lettering. Native form semantics retained by the host.
+button/button.js and select/select.js shipped byte-for-byte.
+Both packages use the MIT license below. Local controls.js adapts placement, event delivery and motion preferences outside the vendor files.
 MIT License
 
 Copyright (c) 2026 Justin Finkelman

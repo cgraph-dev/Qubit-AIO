@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Dashboard loading and controls (2026-12-14).** The boot screen and indeterminate loading slots use the Aura Clash meter. The three local scripts matched the published Aura and Sakuga gallery checksums. The production dashboard built and eight focused tests passed. Chromium preview checks at 390 and 1280 pixels covered a delayed boot, a mounted loading fixture, reduced motion and notification dismissal. No backend or provider work ran in that preview. The meter displays an animation, not measured task progress.
+
 **Dashboard notifications (2026-12-14).** One accessible card hosts the local Aura effect above the message. Eight focused tests passed. In a Chromium production preview, the card wrapped text and dismissed at 390 and 1280 pixels. The preview had no connected backend, so this covers the display and controls only.
 
 **Overnight worker result (2026-12-13).** The isolated local canary passed. At 06:03 Bucharest time the verifier recorded 33 processes, one session, one run and zero repeat selections. Worker journal rows independently confirmed a single settled turn. The operator queue remained outside the test. The [standalone checklist](QUBIT-OFFICE-STANDALONE-PLAN.md) now records 24 of 25 checks passed. Hosted Claude delivery remains open. Operator-profile rollout is tracked separately.

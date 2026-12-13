@@ -1,9 +1,11 @@
 // One reusable upstream visual per interaction. Native fields own values, focus,
 // keyboard behavior and submission. No entered text is sent to the FX layer.
-import './aura.js';
+import { AuraClash } from './aura.js';
 import './button/button.js';
 import './select/select.js';
 
+// The app owns sound preferences and playback.
+AuraClash.muted = true;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const topLayer = 'dialog[open],:popover-open';
 const ignored = '.xterm,.qsk-notice button,.ui-toast button,[data-place],.town-terrain,[data-arcade-fx]';
@@ -16,16 +18,14 @@ const timers = new Map();
 const common = `
  :host{pointer-events:none!important;display:block!important;position:fixed!important;z-index:2147483645!important;transform-origin:top left;margin:0!important;padding:0!important}
  .ac-body,.cell,.stage{width:100%!important;height:100%!important;min-height:0!important;min-width:0!important;margin:0!important;padding:0!important;background:none!important;border:none!important;box-shadow:none!important;overflow:visible!important}
- .line,.sr,.chip,.meter-chips,.tp-chips,.nm-send,.tp-cap,.nm .dim,.ki-combo,.all-clear-pill,.parry-row:not(:first-child),.parry-row .word,.meter .lv,.meter .num{display:none!important}
+ .line,.sr,.chip,.meter-chips,.tp-chips,.nm-send,.tp-cap,.nm .dim,.ki-combo,.all-clear-pill,.parry-row:not(:first-child),.parry-row .word{display:none!important}
  .unleash,.btn.alt,.ki input{opacity:0!important;min-width:0!important;width:100%!important;height:100%!important;padding:0!important}
- .ki,.tp-wrap,.tp-row,.parry-wrap,.parry-list,.parry-row,.nm-outer,.nm,.meter-wrap{min-width:0!important;width:100%!important;height:100%!important;padding:0!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+ .ki,.tp-wrap,.tp-row,.parry-wrap,.parry-list,.parry-row,.nm-outer,.nm{min-width:0!important;width:100%!important;height:100%!important;padding:0!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important}
  .tp-row,.parry-row{display:flex!important;align-items:center!important;justify-content:center!important}
  .parry-row .box{flex:none!important}
  .toast-slot{top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;width:100%!important}
  .nm .toast{visibility:hidden!important}
- :host(aura-meter){clip-path:inset(104px -14px 0);overflow:hidden!important}
- .meter{height:220px!important}
- .meter .pill{height:32px!important}
+ #s-button .unleash{width:var(--trigger-w)!important;height:var(--trigger-h)!important;min-height:0!important}
 `;
 function canPlay(el) {
   return (
@@ -40,6 +40,7 @@ function release(tag) {
   const node = cache.get(tag);
   if (!node?.isConnected) return;
   if (tag === 'aura-input') node.shadowRoot?.querySelector('input')?.dispatchEvent(new Event('blur'));
+  node._trigger = undefined;
   node.remove();
 }
 function mount(tag, target, w, h, scale = 1, dy = 0, life = 720, box = target.getBoundingClientRect()) {
@@ -54,8 +55,15 @@ function mount(tag, target, w, h, scale = 1, dy = 0, life = 720, box = target.ge
     cache.set(tag, node);
   }
   const host = target.closest(topLayer) || document.body;
-  const x = box.left + (box.width - w * scale) / 2,
+  let x = box.left + (box.width - w * scale) / 2,
     y = box.top + (box.height - h * scale) / 2 + dy;
+  if (tag === 'aura-button') {
+    // The impact has a fixed radius in stage coordinates. Move the entire
+    // stage in at screen edges, including the lettering above the hit.
+    const pad = 40 * scale; // Canvas bleed plus the upstream shake.
+    x = Math.max(pad, Math.min(x, innerWidth - w * scale - pad));
+    y = Math.max(pad, Math.min(y, innerHeight - h * scale - pad));
+  }
   const layout =
     'width:' + w + 'px;height:' + h + 'px;left:' + x + 'px;top:' + y + 'px;transform:scale(' + scale + ')';
   const moved = node.parentNode !== host || node._arcadeLayout !== layout || host !== document.body;
@@ -63,6 +71,11 @@ function mount(tag, target, w, h, scale = 1, dy = 0, life = 720, box = target.ge
     node.style.cssText = layout;
     node._arcadeLayout = layout;
     if (node.parentNode !== host) host.append(node);
+  }
+  if (tag === 'aura-button') {
+    node.style.setProperty('--trigger-w', Math.min(228, box.width / scale) + 'px');
+    node.style.setProperty('--trigger-h', Math.min(72, box.height / scale) + 'px');
+    node._trigger = target;
   }
   if (!node.shadowRoot) return;
   if (!node.shadowRoot.querySelector('[data-fit]')) {
@@ -114,7 +127,8 @@ function control(e) {
       node.setRow(0, checked);
     }
   } else if (el.matches(primary)) {
-    mount('aura-button', el, w, h, 1, 0, 950, bounds)?.fire(1);
+    const scale = Math.min(0.58, Math.max(0.34, w / 210), innerWidth / 440, innerHeight / 440);
+    mount('aura-button', el, 360, 360, scale, 0, 950, bounds)?.fire(1);
   } else {
     mount('sakuga-button', el, w, h, 1, 0, 720, bounds)?.shadowRoot.querySelector('button')?.click();
   }
@@ -122,15 +136,15 @@ function control(e) {
 document.addEventListener('click', control, true);
 // A control may move inside a scrolling drawer while its effect is running.
 // Never leave the old impact floating over a different control.
-function clearTransientEffects() {
-  for (const tag of cache.keys()) if (tag !== 'aura-meter') release(tag);
-  if (loading && !pendingLayout) pendingLayout = requestAnimationFrame(() => {
-    pendingLayout = 0;
-    checkLoader();
-    if (loading) alignMeter(loading);
-  });
+function clearTransientEffects(event) {
+  for (const [tag, node] of cache) {
+    // Opening the map can scroll an unrelated panel during the first hit.
+    if (tag === 'aura-button' && event.type === 'scroll' && !event.target.contains(node._trigger)) continue;
+    release(tag);
+  }
 }
 window.addEventListener('resize', clearTransientEffects);
+window.addEventListener('resize', alignMeter);
 document.addEventListener('scroll', clearTransientEffects, { capture: true, passive: true });
 function typing(e) {
   const field = e.target?.matches?.('sakuga-input') ? e.composedPath()[0] : e.target;
@@ -162,50 +176,77 @@ document.addEventListener(
   },
   true,
 );
+// Keep the full gallery stage in flow. The native status stays accessible.
+// Reuse the element because the upstream canvas runtime has its own frame loop.
+const loaders =
+  '.qsk-loading,[data-arcade-loading],.ui-city-loading:not([hidden]),.city-busy,.ui-lapse.is-loading .ui-lapse__track';
 let loading;
-let pendingLayout = 0;
 let replayTimer;
 const watchLoader = new MutationObserver(checkLoader);
+const fitLoader = new ResizeObserver(alignMeter);
+const slot = document.createElement('span');
+slot.inert = true;
+slot.dataset.arcadeFx = '';
+slot.setAttribute('aria-hidden', 'true');
+slot.style.cssText = 'display:block;position:relative;flex:none;pointer-events:none;overflow:visible;margin-inline:auto';
+const meter = document.createElement('aura-meter');
+slot.append(meter);
 function stopLoading() {
+  if (!loading) return;
   clearInterval(replayTimer);
   watchLoader.disconnect();
-  loading?.classList.remove('arcade-charging');
-  release('aura-meter');
+  fitLoader.disconnect();
+  loading.classList.remove('arcade-charging');
+  meter.set(0);
+  slot.remove();
   loading = undefined;
 }
 function checkLoader() {
-  if (loading && (!loading.matches(loaders) || !loading.isConnected || !loading.offsetWidth)) stopLoading();
+  if (loading && (!loading.matches(loaders) || !slot.isConnected || !loading.offsetWidth)) stopLoading();
 }
-function alignMeter(target) {
-  const scale = Math.min(0.74, Math.max(0.32, target.clientWidth / 440));
-  return mount('aura-meter', target, 440, 220, scale, -46 * scale, 0);
+function alignMeter() {
+  if (!loading) return;
+  const inline = loading.closest('.qchat__manga-loader-inline');
+  const width = Math.min(inline ? 96 : 440, loading.clientWidth, innerWidth * 0.8);
+  const scale = Math.min(width / 440, innerHeight / 480);
+  slot.style.width = 440 * scale + 'px';
+  slot.style.height = 245 * scale + 'px';
+  meter.style.cssText = 'display:block;position:absolute;left:0;top:0;width:440px;transform-origin:top left;transform:scale(' + scale + ')';
+  meter._layout?.();
 }
 function charge(target) {
-  if (!canPlay(target) || !target.offsetWidth) return;
-  if (loading) stopLoading();
-  const node = alignMeter(target);
-  if (!node) return;
+  if (!canPlay(target) || !target.offsetWidth || !customElements.get('aura-meter')) return;
+  stopLoading();
   loading = target;
+  target.append(slot);
+  alignMeter();
   target.classList.add('arcade-charging');
-  for (const owner of [target, target.parentElement, target.closest('.ui-splash,.ui-lapse,.qsk-loading')]) {
-    if (owner)
-      watchLoader.observe(owner, { attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+  fitLoader.observe(target);
+  for (const owner of [target, target.parentElement, target.closest('.ui-splash,.ui-lapse')]) {
+    if (owner) watchLoader.observe(owner, { attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
   }
-  node.replay();
+  meter.replay();
   replayTimer = setInterval(() => {
     checkLoader();
-    if (loading && node.value >= 99) node.replay();
-  }, 500);
+    if (loading && meter.value >= 99) meter.replay();
+  }, 1000);
 }
-const loaders =
-  '.qsk-loading sakuga-progress,.qsk-loading [role=progressbar],.ui-splash:not(.is-hidden) .ui-splash__bar,.ui-city-loading:not([hidden]),.city-busy,[data-arcade-loading],.ui-lapse.is-loading .ui-lapse__track';
 const notices = '.qsk-notice,.ui-toast,[data-sonner-toast],[data-radix-toast-root],[role=alert].toast';
+// Gallery cut-ins keep their own animation callbacks. Reuse a stage once
+// the previous arrival has landed, including after an early dismissal.
+const freeCutIns = [];
 const activeNotices = new Map();
 function finishNotice(card) {
   const active = activeNotices.get(card);
   if (!active) return;
   clearTimeout(active.timer);
   active.band.remove();
+  const recycle = () => {
+    active.node.remove();
+    freeCutIns.push(active.node);
+  };
+  if (active.node.open) recycle();
+  else setTimeout(recycle, 700);
   card.style.paddingTop = active.padding;
   card.style.position = active.position;
   activeNotices.delete(card);
@@ -227,13 +268,19 @@ function announce(target) {
   band.setAttribute('aria-hidden', 'true');
   band.inert = true;
   band.style.cssText = 'position:absolute;inset:0 0 auto;height:42px;display:block;overflow:hidden;pointer-events:none;contain:strict;background:linear-gradient(105deg,#231737,#6b3564)';
-  const node = document.createElement('aura-toast');
+  const node = freeCutIns.pop() ?? document.createElement('aura-toast');
   node.dataset.arcadeFx = '';
   band.append(node);
   card.append(band);
-  activeNotices.set(card, { band, padding, position, timer: setTimeout(() => finishNotice(card), 1100) });
+  activeNotices.set(card, { band, node, padding, position, timer: setTimeout(() => finishNotice(card), 1100) });
   if (!node.shadowRoot) return;
+  if (node.shadowRoot.querySelector('[data-fit]')) {
+    node._layout?.();
+    node.arrive('');
+    return;
+  }
   const style = document.createElement('style');
+  style.dataset.fit = '';
   style.textContent = common + `
     :host(aura-toast){position:absolute!important;inset:0!important;width:100%!important;height:100%!important;overflow:hidden!important}
     .nm .cutin{inset:0 -4%!important;height:100%!important;box-sizing:border-box;rotate:7deg}
@@ -257,7 +304,7 @@ function scan(el) {
   if (target && loading !== target) charge(target);
 }
 new MutationObserver((records) => {
-  if (loading && !loading.isConnected) stopLoading();
+  if (loading && !slot.isConnected) stopLoading();
   for (const item of records) {
     const nodes = item.addedNodes;
     for (let i = 0; i < nodes.length; i++) scan(nodes[i]);
@@ -266,7 +313,7 @@ new MutationObserver((records) => {
 document.addEventListener(
   'animationstart',
   (e) => {
-    if (e.animationName === 'hud-busy' || e.animationName === 'hud-charge') scan(e.target);
+    if (e.animationName === 'hud-busy') scan(e.target);
   },
   true,
 );
