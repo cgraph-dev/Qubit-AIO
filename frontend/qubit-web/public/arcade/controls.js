@@ -6,7 +6,7 @@ import './select/select.js';
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const topLayer = 'dialog[open],:popover-open';
-const ignored = '.xterm,[data-place],.town-terrain,[data-arcade-fx]';
+const ignored = '.xterm,.qsk-notice button,.ui-toast button,[data-place],.town-terrain,[data-arcade-fx]';
 const primary =
   '.q5t-primary,sakuga-button:not([variant=secondary]),.ui-btn-town,.ui-spawn__go,.ui-btn--primary,.ui-perm__btn--allow,button[type=submit],[data-variant=primary],[data-variant=default],button.bg-primary,button.primary,[data-primary=true]';
 const fields =
@@ -38,7 +38,7 @@ function canPlay(el) {
 function release(tag) {
   clearTimeout(timers.get(tag));
   const node = cache.get(tag);
-  if (!node) return;
+  if (!node?.isConnected) return;
   if (tag === 'aura-input') node.shadowRoot?.querySelector('input')?.dispatchEvent(new Event('blur'));
   node.remove();
 }
@@ -120,6 +120,18 @@ function control(e) {
   }
 }
 document.addEventListener('click', control, true);
+// A control may move inside a scrolling drawer while its effect is running.
+// Never leave the old impact floating over a different control.
+function clearTransientEffects() {
+  for (const tag of cache.keys()) if (tag !== 'aura-meter') release(tag);
+  if (loading && !pendingLayout) pendingLayout = requestAnimationFrame(() => {
+    pendingLayout = 0;
+    checkLoader();
+    if (loading) alignMeter(loading);
+  });
+}
+window.addEventListener('resize', clearTransientEffects);
+document.addEventListener('scroll', clearTransientEffects, { capture: true, passive: true });
 function typing(e) {
   const field = e.target?.matches?.('sakuga-input') ? e.composedPath()[0] : e.target;
   if (
@@ -151,6 +163,7 @@ document.addEventListener(
   true,
 );
 let loading;
+let pendingLayout = 0;
 let replayTimer;
 const watchLoader = new MutationObserver(checkLoader);
 function stopLoading() {
@@ -163,11 +176,14 @@ function stopLoading() {
 function checkLoader() {
   if (loading && (!loading.matches(loaders) || !loading.isConnected || !loading.offsetWidth)) stopLoading();
 }
+function alignMeter(target) {
+  const scale = Math.min(0.74, Math.max(0.32, target.clientWidth / 440));
+  return mount('aura-meter', target, 440, 220, scale, -46 * scale, 0);
+}
 function charge(target) {
   if (!canPlay(target) || !target.offsetWidth) return;
   if (loading) stopLoading();
-  const scale = Math.min(0.74, Math.max(0.32, target.clientWidth / 440));
-  const node = mount('aura-meter', target, 440, 220, scale, -46 * scale, 0);
+  const node = alignMeter(target);
   if (!node) return;
   loading = target;
   target.classList.add('arcade-charging');
@@ -183,20 +199,57 @@ function charge(target) {
 }
 const loaders =
   '.qsk-loading sakuga-progress,.qsk-loading [role=progressbar],.ui-splash:not(.is-hidden) .ui-splash__bar,.ui-city-loading:not([hidden]),.city-busy,[data-arcade-loading],.ui-lapse.is-loading .ui-lapse__track';
-const notices = '.ui-toast,[data-sonner-toast],[data-radix-toast-root],[role=alert].toast';
+const notices = '.qsk-notice,.ui-toast,[data-sonner-toast],[data-radix-toast-root],[role=alert].toast';
+const activeNotices = new Map();
+function finishNotice(card) {
+  const active = activeNotices.get(card);
+  if (!active) return;
+  clearTimeout(active.timer);
+  active.band.remove();
+  card.style.paddingTop = active.padding;
+  card.style.position = active.position;
+  activeNotices.delete(card);
+}
 function announce(target) {
   if (!canPlay(target)) return;
-  const width = Math.min(440, target.offsetWidth);
-  if (!width) return;
-  const node = mount('aura-toast', target, 440, 170, width / 440, 0, 1250);
-  node?.arrive('');
+  // The host can slide, resize or be displaced by a second notification.
+  // Keep the upstream cut-in attached to the *moving* card, with its own
+  // space above the live message. Nothing here duplicates the accessible text.
+  const card = target;
+  if (!card || !card.offsetWidth) return;
+  finishNotice(card);
+  const position = card.style.position, padding = card.style.paddingTop;
+  const css = getComputedStyle(card);
+  if (css.position === 'static') card.style.position = 'relative';
+  card.style.paddingTop = (parseFloat(css.paddingTop) + 22) + 'px';
+  const band = document.createElement('span');
+  band.dataset.arcadeFx = '';
+  band.setAttribute('aria-hidden', 'true');
+  band.inert = true;
+  band.style.cssText = 'position:absolute;inset:0 0 auto;height:22px;display:block;overflow:hidden;pointer-events:none;contain:strict;background:linear-gradient(105deg,#231737,#6b3564)';
+  const node = document.createElement('aura-toast');
+  node.dataset.arcadeFx = '';
+  band.append(node);
+  card.append(band);
+  activeNotices.set(card, { band, padding, position, timer: setTimeout(() => finishNotice(card), 1100) });
+  if (!node.shadowRoot) return;
+  const style = document.createElement('style');
+  style.textContent = common + `
+    :host(aura-toast){position:absolute!important;inset:0!important;width:100%!important;height:100%!important;overflow:hidden!important}
+    .nm .cutin{inset:0 -4%!important;height:100%!important;box-sizing:border-box;rotate:7deg}
+    .nm .cutin svg{width:100%!important;height:100%!important}
+    .nm .toast-slot{top:0!important;transform:translateX(-50%)!important}
+  `;
+  node.shadowRoot.append(style);
+  node._layout?.();
+  node.arrive('');
 }
 function scan(el) {
   if (!(el instanceof HTMLElement) || !el.isConnected || el.hasAttribute('data-arcade-fx')) return;
   // Text runs, icons and typing updates normally have no child elements.
   if (!el.firstElementChild && !el.matches(notices + ',' + loaders)) return;
-  const notice = el.matches(notices) ? el : el.querySelector(notices);
-  if (notice) announce(notice);
+  if (el.matches(notices)) announce(el);
+  else el.querySelectorAll(notices).forEach(announce);
   const target = el.matches(loaders) ? el : el.querySelector(loaders);
   if (target && loading !== target) charge(target);
 }
@@ -223,6 +276,7 @@ document.addEventListener(
 );
 motion.addEventListener('change', () => {
   if (motion.matches) {
+    for (const card of activeNotices.keys()) finishNotice(card);
     stopLoading();
     for (const key of cache.keys()) release(key);
   } else scan(document.body);
