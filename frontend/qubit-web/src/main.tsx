@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import "./index.css";
 import "./sakuga/sakuga.css";
+import "./sakuga/arcade.css";
 import App from "./App";
 import { MangaSkinGate } from "./manga-skin/MangaSkin";
 import { bootstrapMangaSkin } from "./manga-skin/manga-store";
@@ -38,6 +39,9 @@ exposePluginSDK();
 // canvas engine after first paint. Components load lazily, so this is ~40 KB
 // and never the 506 KB toggle. Presentation failures are swallowed by the bus.
 installFxBridge();
+// The effects module attaches to native events and leaves the terminal alone.
+const arcadeModule = QUBIT_BASE_PATH + "/arcade/controls.js";
+void import(/* @vite-ignore */ arcadeModule).catch(() => { /* Keep native controls usable offline. */ });
 const warmSakuga = () => { void loadSakugaCore().catch(() => {}); };
 if (typeof window !== "undefined" && "requestIdleCallback" in window) {
   (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => void })

@@ -1,0 +1,42 @@
+/* Theme-aware reinforcement for native controls and compact inspector panels. */
+.qsk-loading .arcade-charging { opacity:0 }
+.qsk-loading .qsk-loading__label {
+  color:var(--foreground);
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+#root :is([role=dialog],[role=menu],aside) :is(label,p,[role=menuitem]) {
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+#root :is(input[type=search],input[type=text],textarea,[contenteditable=true]):focus-visible {
+  outline:2px solid var(--primary);
+  outline-offset:2px;
+}
+#root :is(button,sakuga-button,[role=switch]):focus-visible {
+  outline:2px solid currentColor;
+  outline-offset:3px;
+}
+html[data-qubit-manga=on] #root :is(input[type=search],input[type=text],textarea):focus-visible {
+  outline-color:#ffe72b;
+  box-shadow:0 0 0 4px #571e46;
+}
+html[data-qubit-manga=on] #root :is(button.bg-primary,button[data-variant=primary],button.primary) {
+  color:#fff9e8;
+  background:#93274f;
+  border:2px solid #170f22;
+  box-shadow:inset 0 2px #ff8cb4,inset 0 -3px #661535,0 3px #170f22;
+}
+@media (prefers-reduced-motion:no-preference) {
+  html[data-qubit-manga=on] #root :is(button.bg-primary,button.primary):enabled:active {translate:0 2px}
+}
+
+html[data-qubit-manga=on] #root .text-destructive:not(button) {
+  color: #ff9da7;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+html[data-qubit-manga=on] #root :is(aside,[role=dialog]) input::placeholder {
+  color:#c8b9d1;
+  opacity:1;
+}

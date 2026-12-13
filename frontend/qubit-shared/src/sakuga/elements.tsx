@@ -925,6 +925,7 @@ export function showSakugaToast(message: string, options: SakugaToastOptions = {
   if (options.duration) toastElement.setAttribute('duration', String(options.duration));
   const el = toastElement as unknown as { show?: (text?: string) => void };
   el.show?.(message);
+  toastElement.dispatchEvent(new Event('qubit-notice', { bubbles: true }));
 }
 
 /** Mount once near the app root so the toast element exists before first use. */
