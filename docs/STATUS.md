@@ -1,6 +1,6 @@
 # Qubit Office — session status (2026-10-24)
 
-**Overnight worker result (2026-12-13).** The isolated local canary passed. At 06:03 Bucharest time the verifier recorded 33 processes, one session, one run and zero repeat selections. Worker journal rows independently confirmed a single settled turn. The operator queue remained outside the test. The [standalone checklist](QUBIT-OFFICE-STANDALONE-PLAN.md) retains the operator-profile and hosted Claude checks.
+**Overnight worker result (2026-12-13).** The isolated local canary passed. At 06:03 Bucharest time the verifier recorded 33 processes, one session, one run and zero repeat selections. Worker journal rows independently confirmed a single settled turn. The operator queue remained outside the test. The [standalone checklist](QUBIT-OFFICE-STANDALONE-PLAN.md) now records 24 of 25 checks passed. Hosted Claude delivery remains open. Operator-profile rollout is tracked separately.
 
 **Dashboard rendering (2026-12-13).** Reused the Sakuga button runtime for dropdowns and avoided repeated Aura layout calls while typing. The packaged select module shrank from 87,440 to about 17,800 bytes. Chromium preview exercised dropdown selection with all three lettering assets registered. The production frontend built and 19 focused tests passed. Backend time was outside the preview measurement.
 
