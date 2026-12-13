@@ -42,8 +42,7 @@ function release(tag) {
   if (tag === 'aura-input') node.shadowRoot?.querySelector('input')?.dispatchEvent(new Event('blur'));
   node.remove();
 }
-function mount(tag, target, w, h, scale = 1, dy = 0, life = 720) {
-  const box = target.getBoundingClientRect();
+function mount(tag, target, w, h, scale = 1, dy = 0, life = 720, box = target.getBoundingClientRect()) {
   if (!box.width || !box.height) return;
   let node = cache.get(tag);
   if (!node) {
@@ -57,9 +56,14 @@ function mount(tag, target, w, h, scale = 1, dy = 0, life = 720) {
   const host = target.closest(topLayer) || document.body;
   const x = box.left + (box.width - w * scale) / 2,
     y = box.top + (box.height - h * scale) / 2 + dy;
-  node.style.cssText =
+  const layout =
     'width:' + w + 'px;height:' + h + 'px;left:' + x + 'px;top:' + y + 'px;transform:scale(' + scale + ')';
-  if (node.parentNode !== host) host.append(node);
+  const moved = node.parentNode !== host || node._arcadeLayout !== layout || host !== document.body;
+  if (moved) {
+    node.style.cssText = layout;
+    node._arcadeLayout = layout;
+    if (node.parentNode !== host) host.append(node);
+  }
   if (!node.shadowRoot) return;
   if (!node.shadowRoot.querySelector('[data-fit]')) {
     const style = document.createElement('style');
@@ -72,7 +76,7 @@ function mount(tag, target, w, h, scale = 1, dy = 0, life = 720) {
     node.style.left = 2 * x - b.left + 'px';
     node.style.top = 2 * y - b.top + 'px';
   }
-  node._layout?.();
+  if (moved) node._layout?.();
   clearTimeout(timers.get(tag));
   if (life)
     timers.set(
@@ -88,7 +92,8 @@ function control(e) {
     'sakuga-button,sakuga-checkbox,sakuga-toggle,button,[role=button],[role=switch],[role=checkbox],input[type=checkbox]',
   );
   if (!el || el.matches(':disabled,[disabled],[aria-disabled=true],sakuga-button[variant=secondary]')) return;
-  const { width: w, height: h } = el.getBoundingClientRect();
+  const bounds = el.getBoundingClientRect();
+  const { width: w, height: h } = bounds;
   if (
     el.matches('sakuga-checkbox,sakuga-toggle,[role=switch],.ui-switch,[role=checkbox],input[type=checkbox]')
   ) {
@@ -100,8 +105,8 @@ function control(e) {
           : el.getAttribute('aria-checked') !== 'true';
     const sw = el.matches('sakuga-toggle,[role=switch],.ui-switch');
     const node = sw
-      ? mount('aura-toggle', el, 148, 68, Math.min(0.6, h / 68, w / 148), 0, 1000)
-      : mount('aura-checkbox', el, 54, 54, 0.44, 0, 800);
+      ? mount('aura-toggle', el, 148, 68, Math.min(0.6, h / 68, w / 148), 0, 1000, bounds)
+      : mount('aura-checkbox', el, 54, 54, 0.44, 0, 800, bounds);
     if (!node) return;
     if (sw) {
       node.checked = checked;
@@ -109,9 +114,9 @@ function control(e) {
       node.setRow(0, checked);
     }
   } else if (el.matches(primary)) {
-    mount('aura-button', el, w, h, 1, 0, 950)?.fire(1);
+    mount('aura-button', el, w, h, 1, 0, 950, bounds)?.fire(1);
   } else {
-    mount('sakuga-button', el, w, h)?.shadowRoot.querySelector('button')?.click();
+    mount('sakuga-button', el, w, h, 1, 0, 720, bounds)?.shadowRoot.querySelector('button')?.click();
   }
 }
 document.addEventListener('click', control, true);
@@ -125,7 +130,7 @@ function typing(e) {
   )
     return;
   const box = field.getBoundingClientRect();
-  const node = mount('aura-input', field, box.width, box.height, 1, 0, 1100);
+  const node = mount('aura-input', field, box.width, box.height, 1, 0, 1100, box);
   if (!node) return;
   const input = node.shadowRoot.querySelector('input');
   if (e.type === 'focusin' || !input.value) input.dispatchEvent(new Event('focus'));
@@ -187,7 +192,9 @@ function announce(target) {
   node?.arrive('');
 }
 function scan(el) {
-  if (!(el instanceof HTMLElement) || el.matches('[data-arcade-fx]')) return;
+  if (!(el instanceof HTMLElement) || !el.isConnected || el.hasAttribute('data-arcade-fx')) return;
+  // Text runs, icons and typing updates normally have no child elements.
+  if (!el.firstElementChild && !el.matches(notices + ',' + loaders)) return;
   const notice = el.matches(notices) ? el : el.querySelector(notices);
   if (notice) announce(notice);
   const target = el.matches(loaders) ? el : el.querySelector(loaders);
@@ -195,7 +202,10 @@ function scan(el) {
 }
 new MutationObserver((records) => {
   if (loading && !loading.isConnected) stopLoading();
-  for (const item of records) for (const el of item.addedNodes) scan(el);
+  for (const item of records) {
+    const nodes = item.addedNodes;
+    for (let i = 0; i < nodes.length; i++) scan(nodes[i]);
+  }
 }).observe(document.body, { subtree: true, childList: true });
 document.addEventListener(
   'animationstart',
@@ -219,7 +229,7 @@ motion.addEventListener('change', () => {
 });
 scan(document.body);
 
-// Use the gallery listbox on short, single-choice desktop menus. Retain the
+// Use the gallery listbox on single-choice desktop menus. Retain the
 // platform picker for touch, complex lists, disabled choices and keyboard entry.
 let dismiss;
 document.addEventListener(
@@ -236,7 +246,7 @@ document.addEventListener(
       field.multiple ||
       field.disabled ||
       field.size > 1 ||
-      field.options.length > 12 ||
+      (field.options.length > 12 && !field.matches('.town-follow,.town-destinations')) ||
       !field.options.length ||
       field.querySelector('optgroup,option:disabled')
     )
@@ -245,7 +255,8 @@ document.addEventListener(
     const menu = document.createElement('sakuga-select');
     menu.dataset.arcadeFx = '';
     if (typeof menu.openMenu !== 'function') return;
-    for (const option of field.options) menu.append(new Option(option.text, String(option.index)));
+    const choices = Array.from(field.options);
+    for (const option of choices) menu.append(new Option(option.text, String(option.index)));
     menu.setAttribute('value', String(field.selectedIndex));
     const up = rect.top > innerHeight - rect.bottom;
     const width = Math.min(innerWidth - 16, Math.max(rect.width, 190));
@@ -269,9 +280,9 @@ document.addEventListener(
       rect.height +
       'px;padding:2px 9px;border-radius:4px;font-size:13px}.menu{position:absolute;width:100%;margin:0;' +
       (up ? 'bottom' : 'top') +
-      ':100%;overflow:auto;max-height:' +
+      ':100%;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;max-height:' +
       Math.max(60, (up ? rect.top : innerHeight - rect.bottom) - 12) +
-      'px}.opt{padding:9px;font-size:13px;overflow-wrap:anywhere;white-space:normal}';
+      'px}.menu::-webkit-scrollbar{display:none}.lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.opt{padding:9px;font-size:13px;overflow-wrap:anywhere;white-space:normal}';
     menu.shadowRoot.append(style);
     menu.trig.setAttribute(
       'aria-label',
@@ -295,7 +306,10 @@ document.addEventListener(
       }
     };
     menu.addEventListener('change', () => {
-      field.selectedIndex = Number(menu.value);
+      // Agent membership can change while the menu is open.
+      const option = choices[Number(menu.value)];
+      if (!field.isConnected || option?.parentElement !== field) return clean();
+      field.selectedIndex = option.index;
       clean();
       field.dispatchEvent(new Event('input', { bubbles: true }));
       field.dispatchEvent(new Event('change', { bubbles: true }));
