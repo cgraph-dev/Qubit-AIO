@@ -1,0 +1,312 @@
+// One reusable upstream visual per interaction. Native fields own values, focus,
+// keyboard behavior and submission. No entered text is sent to the FX layer.
+import './aura.js';
+import './button/button.js';
+import './select/select.js';
+
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const topLayer = 'dialog[open],:popover-open';
+const ignored = '.xterm,[data-place],.town-terrain,[data-arcade-fx]';
+const primary =
+  '.q5t-primary,sakuga-button:not([variant=secondary]),.ui-btn-town,.ui-spawn__go,.ui-btn--primary,.ui-perm__btn--allow,button[type=submit],[data-variant=primary],[data-variant=default],button.bg-primary,button.primary,[data-primary=true]';
+const fields =
+  'textarea,input:not([type]),input:is([type=text],[type=search],[type=email],[type=url],[type=tel],[type=number]),[contenteditable=true]';
+const cache = new Map();
+const timers = new Map();
+const common = `
+ :host{pointer-events:none!important;display:block!important;position:fixed!important;z-index:2147483645!important;transform-origin:top left;margin:0!important;padding:0!important}
+ .ac-body,.cell,.stage{width:100%!important;height:100%!important;min-height:0!important;min-width:0!important;margin:0!important;padding:0!important;background:none!important;border:none!important;box-shadow:none!important;overflow:visible!important}
+ .line,.sr,.chip,.meter-chips,.tp-chips,.nm-send,.tp-cap,.nm .dim,.ki-combo,.all-clear-pill,.parry-row:not(:first-child),.parry-row .word,.meter .lv,.meter .num{display:none!important}
+ .unleash,.btn.alt,.ki input{opacity:0!important;min-width:0!important;width:100%!important;height:100%!important;padding:0!important}
+ .ki,.tp-wrap,.tp-row,.parry-wrap,.parry-list,.parry-row,.nm-outer,.nm,.meter-wrap{min-width:0!important;width:100%!important;height:100%!important;padding:0!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+ .tp-row,.parry-row{display:flex!important;align-items:center!important;justify-content:center!important}
+ .parry-row .box{flex:none!important}
+ .toast-slot{top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;width:100%!important}
+ .nm .toast{visibility:hidden!important}
+ :host(aura-meter){clip-path:inset(104px -14px 0);overflow:hidden!important}
+ .meter{height:220px!important}
+ .meter .pill{height:32px!important}
+`;
+function canPlay(el) {
+  return (
+    !motion.matches &&
+    el?.isConnected &&
+    !el.closest(ignored) &&
+    !el.closest('.town')?.querySelector('.town-reduce:checked')
+  );
+}
+function release(tag) {
+  clearTimeout(timers.get(tag));
+  const node = cache.get(tag);
+  if (!node) return;
+  if (tag === 'aura-input') node.shadowRoot?.querySelector('input')?.dispatchEvent(new Event('blur'));
+  node.remove();
+}
+function mount(tag, target, w, h, scale = 1, dy = 0, life = 720) {
+  const box = target.getBoundingClientRect();
+  if (!box.width || !box.height) return;
+  let node = cache.get(tag);
+  if (!node) {
+    node = document.createElement(tag);
+    node.inert = true;
+    node.dataset.arcadeFx = '';
+    node.setAttribute('aria-hidden', 'true');
+    if (tag === 'sakuga-button') node.setAttribute('variant', 'secondary');
+    cache.set(tag, node);
+  }
+  const host = target.closest(topLayer) || document.body;
+  const x = box.left + (box.width - w * scale) / 2,
+    y = box.top + (box.height - h * scale) / 2 + dy;
+  node.style.cssText =
+    'width:' + w + 'px;height:' + h + 'px;left:' + x + 'px;top:' + y + 'px;transform:scale(' + scale + ')';
+  if (node.parentNode !== host) host.append(node);
+  if (!node.shadowRoot) return;
+  if (!node.shadowRoot.querySelector('[data-fit]')) {
+    const style = document.createElement('style');
+    style.dataset.fit = '';
+    style.textContent = common;
+    node.shadowRoot.append(style);
+  }
+  if (host !== document.body) {
+    const b = node.getBoundingClientRect();
+    node.style.left = 2 * x - b.left + 'px';
+    node.style.top = 2 * y - b.top + 'px';
+  }
+  node._layout?.();
+  clearTimeout(timers.get(tag));
+  if (life)
+    timers.set(
+      tag,
+      setTimeout(() => release(tag), life),
+    );
+  return node;
+}
+function control(e) {
+  const target = e.target;
+  if (!(target instanceof Element) || !canPlay(target)) return;
+  const el = target.closest(
+    'sakuga-button,sakuga-checkbox,sakuga-toggle,button,[role=button],[role=switch],[role=checkbox],input[type=checkbox]',
+  );
+  if (!el || el.matches(':disabled,[disabled],[aria-disabled=true],sakuga-button[variant=secondary]')) return;
+  const { width: w, height: h } = el.getBoundingClientRect();
+  if (
+    el.matches('sakuga-checkbox,sakuga-toggle,[role=switch],.ui-switch,[role=checkbox],input[type=checkbox]')
+  ) {
+    const checked =
+      el instanceof HTMLInputElement
+        ? el.checked
+        : el.localName.startsWith('sakuga-')
+          ? !el.checked
+          : el.getAttribute('aria-checked') !== 'true';
+    const sw = el.matches('sakuga-toggle,[role=switch],.ui-switch');
+    const node = sw
+      ? mount('aura-toggle', el, 148, 68, Math.min(0.6, h / 68, w / 148), 0, 1000)
+      : mount('aura-checkbox', el, 54, 54, 0.44, 0, 800);
+    if (!node) return;
+    if (sw) {
+      node.checked = checked;
+    } else {
+      node.setRow(0, checked);
+    }
+  } else if (el.matches(primary)) {
+    mount('aura-button', el, w, h, 1, 0, 950)?.fire(1);
+  } else {
+    mount('sakuga-button', el, w, h)?.shadowRoot.querySelector('button')?.click();
+  }
+}
+document.addEventListener('click', control, true);
+function typing(e) {
+  const field = e.target?.matches?.('sakuga-input') ? e.composedPath()[0] : e.target;
+  if (
+    !(field instanceof HTMLElement) ||
+    !canPlay(field) ||
+    !field.matches(fields) ||
+    field.matches(':read-only:not([contenteditable=true])')
+  )
+    return;
+  const box = field.getBoundingClientRect();
+  const node = mount('aura-input', field, box.width, box.height, 1, 0, 1100);
+  if (!node) return;
+  const input = node.shadowRoot.querySelector('input');
+  if (e.type === 'focusin' || !input.value) input.dispatchEvent(new Event('focus'));
+  if (e.type === 'input') {
+    // An anonymized caret proxy keeps private text out of gallery elements.
+    input.value = 'x'.repeat(Math.min(96, Math.max(1, field.selectionStart ?? 1)));
+    input.dispatchEvent(new Event('input'));
+  }
+}
+document.addEventListener('focusin', typing, true);
+document.addEventListener('input', typing, true);
+document.addEventListener(
+  'focusout',
+  (e) => {
+    if (e.target instanceof Element && (e.target.matches(fields) || e.target.matches('sakuga-input')))
+      release('aura-input');
+  },
+  true,
+);
+let loading;
+let replayTimer;
+const watchLoader = new MutationObserver(checkLoader);
+function stopLoading() {
+  clearInterval(replayTimer);
+  watchLoader.disconnect();
+  loading?.classList.remove('arcade-charging');
+  release('aura-meter');
+  loading = undefined;
+}
+function checkLoader() {
+  if (loading && (!loading.matches(loaders) || !loading.isConnected || !loading.offsetWidth)) stopLoading();
+}
+function charge(target) {
+  if (!canPlay(target) || !target.offsetWidth) return;
+  if (loading) stopLoading();
+  const scale = Math.min(0.74, Math.max(0.32, target.clientWidth / 440));
+  const node = mount('aura-meter', target, 440, 220, scale, -46 * scale, 0);
+  if (!node) return;
+  loading = target;
+  target.classList.add('arcade-charging');
+  for (const owner of [target, target.parentElement, target.closest('.ui-splash,.ui-lapse,.qsk-loading')]) {
+    if (owner)
+      watchLoader.observe(owner, { attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+  }
+  node.replay();
+  replayTimer = setInterval(() => {
+    checkLoader();
+    if (loading && node.value >= 99) node.replay();
+  }, 500);
+}
+const loaders =
+  '.qsk-loading sakuga-progress,.qsk-loading [role=progressbar],.ui-splash:not(.is-hidden) .ui-splash__bar,.ui-city-loading:not([hidden]),.city-busy,[data-arcade-loading],.ui-lapse.is-loading .ui-lapse__track';
+const notices = '.ui-toast,[data-sonner-toast],[data-radix-toast-root],[role=alert].toast';
+function announce(target) {
+  if (!canPlay(target)) return;
+  const width = Math.min(440, target.offsetWidth);
+  if (!width) return;
+  const node = mount('aura-toast', target, 440, 170, width / 440, 0, 1250);
+  node?.arrive('');
+}
+function scan(el) {
+  if (!(el instanceof HTMLElement) || el.matches('[data-arcade-fx]')) return;
+  const notice = el.matches(notices) ? el : el.querySelector(notices);
+  if (notice) announce(notice);
+  const target = el.matches(loaders) ? el : el.querySelector(loaders);
+  if (target && loading !== target) charge(target);
+}
+new MutationObserver((records) => {
+  if (loading && !loading.isConnected) stopLoading();
+  for (const item of records) for (const el of item.addedNodes) scan(el);
+}).observe(document.body, { subtree: true, childList: true });
+document.addEventListener(
+  'animationstart',
+  (e) => {
+    if (e.animationName === 'hud-busy' || e.animationName === 'hud-charge') scan(e.target);
+  },
+  true,
+);
+document.addEventListener(
+  'qubit-notice',
+  (e) => {
+    if (e.target instanceof HTMLElement) announce(e.target);
+  },
+  true,
+);
+motion.addEventListener('change', () => {
+  if (motion.matches) {
+    stopLoading();
+    for (const key of cache.keys()) release(key);
+  } else scan(document.body);
+});
+scan(document.body);
+
+// Use the gallery listbox on short, single-choice desktop menus. Retain the
+// platform picker for touch, complex lists, disabled choices and keyboard entry.
+let dismiss;
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (e.composedPath().some((n) => n.localName === 'sakuga-select')) return;
+    dismiss?.();
+    const field = e.target;
+    if (
+      !(field instanceof HTMLSelectElement) ||
+      !canPlay(field) ||
+      e.button !== 0 ||
+      e.pointerType !== 'mouse' ||
+      field.multiple ||
+      field.disabled ||
+      field.size > 1 ||
+      field.options.length > 12 ||
+      !field.options.length ||
+      field.querySelector('optgroup,option:disabled')
+    )
+      return;
+    const rect = field.getBoundingClientRect();
+    const menu = document.createElement('sakuga-select');
+    menu.dataset.arcadeFx = '';
+    if (typeof menu.openMenu !== 'function') return;
+    for (const option of field.options) menu.append(new Option(option.text, String(option.index)));
+    menu.setAttribute('value', String(field.selectedIndex));
+    const up = rect.top > innerHeight - rect.bottom;
+    const width = Math.min(innerWidth - 16, Math.max(rect.width, 190));
+    menu.style.cssText =
+      'display:block;position:fixed;z-index:2147483646;min-width:0;width:' +
+      width +
+      'px;left:' +
+      Math.max(8, Math.min(innerWidth - width - 8, rect.left)) +
+      'px;top:' +
+      rect.top +
+      'px;--sk-ink:#fff5da;--sk-card:#30233f;--sk-soft:#813357';
+    const host = field.closest(topLayer) || document.body;
+    host.append(menu);
+    if (!menu.trig) {
+      menu.remove();
+      return;
+    }
+    const style = document.createElement('style');
+    style.textContent =
+      '.trig{height:' +
+      rect.height +
+      'px;padding:2px 9px;border-radius:4px;font-size:13px}.menu{position:absolute;width:100%;margin:0;' +
+      (up ? 'bottom' : 'top') +
+      ':100%;overflow:auto;max-height:' +
+      Math.max(60, (up ? rect.top : innerHeight - rect.bottom) - 12) +
+      'px}.opt{padding:9px;font-size:13px;overflow-wrap:anywhere;white-space:normal}';
+    menu.shadowRoot.append(style);
+    menu.trig.setAttribute(
+      'aria-label',
+      field.getAttribute('aria-label') || field.title || field.options[field.selectedIndex]?.text || '',
+    );
+    const clean = () => {
+      menu.close(false);
+      menu.remove();
+      dismiss = undefined;
+      window.removeEventListener('resize', clean);
+      document.removeEventListener('keydown', key, true);
+      if (field.isConnected) field.focus({ preventScroll: true });
+    };
+    const key = (e) => {
+      if (e.key === 'Escape' || e.key === 'Tab') {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        clean();
+      }
+    };
+    menu.addEventListener('change', () => {
+      field.selectedIndex = Number(menu.value);
+      clean();
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    menu.trig.addEventListener('click', clean);
+    document.addEventListener('keydown', key, true);
+    window.addEventListener('resize', clean);
+    e.preventDefault();
+    dismiss = clean;
+    menu.trig.focus();
+    menu.openMenu();
+  },
+  true,
+);
