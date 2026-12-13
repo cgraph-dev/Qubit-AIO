@@ -38,7 +38,7 @@ sources. Host Office discovers a running local Qubit listener when both services
 | [x] Check Office worker admission before taking a turn | A dry run and manual run report blocked assigned tasks without consuming their turns. A denied task remains available when the blocker is cleared. |
 | [x] Let recurring message passes reach eligible seats | Verify a one-turn pass leaves unfunded and exhausted seats' tasks queued and executes the next eligible task. Verify another pass can execute the next task. |
 | [x] Review unsettled Office charges | List the blocking receipts and record the confirmed provider charge or explicitly book the recorded cap in the existing ledger. Keep interrupted tasks excluded from replay. |
-| [ ] Overnight live worker qualification | A temporary timer repeated preview on the operator's profile after the outstanding receipt was settled. Twenty messages were eligible and seven lacked seat funding. Actual unattended turns and recovery on this profile remain to be verified. |
+| [ ] Overnight live worker qualification | **Isolated live canary passed** on December 13. One local model turn and 32 later checks across fresh processes, with no repeat selection. Operator-profile qualification remains open. Its last preview showed 20 eligible and seven unfunded tasks. |
 | [x] Agent lifecycle | The private bridge test created, stopped, resumed, and reopened the same seat's canonical session with a controlled runtime and Qubit's actual approval and session stores. |
 | [x] Per-agent model assignment | Read the profile catalog and save an exact provider/model pair for one seat. Chromium verified decline, approval and independent saved-state read-back with a fixture catalog. |
 | [x] Per-chat model selection | Use the same provider catalogue, retain the native cost warning and queue the approved pair for one chat. Chromium verified the stored request with the current model and sibling chat preserved. |
@@ -53,6 +53,17 @@ sources. Host Office discovers a running local Qubit listener when both services
 | [x] Run and review a queued task from Office | Open the worker's terminal, start one task after confirmation, and read the reported state. The CEO owner's accept and reject actions use the Qubit review store. |
 | [x] Skills, MCP, plugins, and tools | A native Office worker exercised permitted and refused profile skill reads, file reads, stdio MCP calls, and portable plugin calls against a scripted local model. |
 | [ ] User setup and release | Clean Office-only install, optional Qubit discovery and restart, standalone and dashboard builds, and Node and Docker packaging passed. The deployed embedded plugin route returns 404. Authenticated Codex queued delivery passed. Hosted Claude verification still requires a signed-in Claude account. |
+
+### Overnight worker evidence · 2026-12-13
+
+The isolated Gemma worker ran under the user timer. The verifier reported `passed=true` at 06:03 Europe/Bucharest after 7.981 hours. An independent count of the worker journal found 33 distinct processes, one run and one session. Only the first process selected the task. All 33 rows recorded one cumulative turn and a settled receipt. The initial local route reported `UNKNOWN_SPEND` and the zero provider charge was attested. This checks restart behavior after settlement. It does not exercise the operator queue or recovery during an interrupted turn.
+
+The temporary result file is gone. Read the retained verifier output and worker records on the original machine with these commands.
+
+```sh
+journalctl --user -u qubit-office-canary-verify-1nnn5u.service --no-pager -o cat
+journalctl --user -u qubit-office-canary-worker-1nnn5u.service --no-pager -o cat
+```
 
 Implementation order follows the dependency chain above. Settle profile and agent identity
 before exposing writes. Reuse Qubit for execution, approvals, and model resolution. Office
