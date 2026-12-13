@@ -1,5 +1,10 @@
 /* Theme-aware reinforcement for native controls and compact inspector panels. */
-.qsk-loading .arcade-charging { opacity:0 }
+.qsk-loading.arcade-charging > :is(sakuga-progress, [role=progressbar]) {
+  position:absolute;
+  opacity:0;
+  pointer-events:none;
+}
+.qsk-loading.arcade-charging { width:min(var(--sk-progress-width, 280px), 100%); }
 .qsk-loading .qsk-loading__label {
   color:var(--foreground);
   line-height:1.45;

@@ -1162,3 +1162,13 @@ at commit `cd5227bd1f61dff3bbd6c814ceaf7ffd95e947d9`. The upstream binary
 `frontend/qubit-web/public/fonts-terminal/` with the upstream SIL Open Font
 License 1.1 and copyright notice in `OFL-JetBrainsMono.txt`. The 500 weight
 lets the default dashboard theme retain its fonts with local assets.
+
+## Dashboard arcade controls
+
+The dashboard ships these MIT scripts by Justin Finkelman (2026) in
+`frontend/qubit-web/public/arcade/`. The full license ships alongside them in
+`NOTICE.txt`. The scripts are unmodified. Local `controls.js` handles layout,
+motion preferences and events while the application owns native input.
+
+- https://github.com/finktheartist/aura-clash-ui at `5097316240b75a64fe9958ef4700c2f141d59bc3`, `aura-clash.js` renamed to `aura.js`.
+- https://github.com/finktheartist/sakuga-vfx at `7528b254aad27dbb60273ad37961457139da6680`, `button/button.js` and `select/select.js`.
