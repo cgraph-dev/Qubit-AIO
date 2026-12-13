@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Dashboard rendering (2026-12-13).** Reused the Sakuga button runtime for dropdowns and avoided repeated Aura layout calls while typing. The packaged select module shrank from 87,440 to about 17,800 bytes. Chromium preview exercised dropdown selection with all three lettering assets registered. The production frontend built and 19 focused tests passed. Backend time was outside the preview measurement.
+
 **Dashboard controls (2026-12-13).** Added local Aura and Sakuga effects with native input handling, focus outlines and narrow-panel wrapping. The Vite preview built and the two focused control suites passed 19 tests. Checked the dashboard shell at 390 and 1280 pixels. Backend requests returned HTTP 502 in preview, so connected chat and model actions remain unverified.
 
 **Office hosted Codex delivery verified (2026-12-12).** A loopback Office instance using Codex 0.177.3 and the existing ChatGPT sign-in submitted a queued message to the dedicated read-only smoke session. Office reported delivery and the exact hosted reply marker appeared in the same thread's transcript. The temporary server and app-server were stopped. Hosted Claude verification is blocked by the lack of a signed-in account. [Office release checklist](QUBIT-OFFICE-STANDALONE-PLAN.md)
