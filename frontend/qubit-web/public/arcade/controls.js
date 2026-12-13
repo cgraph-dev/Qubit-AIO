@@ -221,12 +221,12 @@ function announce(target) {
   const position = card.style.position, padding = card.style.paddingTop;
   const css = getComputedStyle(card);
   if (css.position === 'static') card.style.position = 'relative';
-  card.style.paddingTop = (parseFloat(css.paddingTop) + 22) + 'px';
+  card.style.paddingTop = (parseFloat(css.paddingTop) + 42) + 'px';
   const band = document.createElement('span');
   band.dataset.arcadeFx = '';
   band.setAttribute('aria-hidden', 'true');
   band.inert = true;
-  band.style.cssText = 'position:absolute;inset:0 0 auto;height:22px;display:block;overflow:hidden;pointer-events:none;contain:strict;background:linear-gradient(105deg,#231737,#6b3564)';
+  band.style.cssText = 'position:absolute;inset:0 0 auto;height:42px;display:block;overflow:hidden;pointer-events:none;contain:strict;background:linear-gradient(105deg,#231737,#6b3564)';
   const node = document.createElement('aura-toast');
   node.dataset.arcadeFx = '';
   band.append(node);
@@ -237,6 +237,9 @@ function announce(target) {
   style.textContent = common + `
     :host(aura-toast){position:absolute!important;inset:0!important;width:100%!important;height:100%!important;overflow:hidden!important}
     .nm .cutin{inset:0 -4%!important;height:100%!important;box-sizing:border-box;rotate:7deg}
+    /* The upstream lettering has a 70px stage. Centre its origin even
+       while its translation and squash keyframes are active. */
+    .nm .sfx-pop{scale:.39;top:50%!important;left:74%!important;transform-origin:center!important}
     .nm .cutin svg{width:100%!important;height:100%!important}
     .nm .toast-slot{top:0!important;transform:translateX(-50%)!important}
   `;
