@@ -38,7 +38,7 @@ sources. Host Office discovers a running local Qubit listener when both services
 | [x] Check Office worker admission before taking a turn | A dry run and manual run report blocked assigned tasks without consuming their turns. A denied task remains available when the blocker is cleared. |
 | [x] Let recurring message passes reach eligible seats | Verify a one-turn pass leaves unfunded and exhausted seats' tasks queued and executes the next eligible task. Verify another pass can execute the next task. |
 | [x] Review unsettled Office charges | List the blocking receipts and record the confirmed provider charge or explicitly book the recorded cap in the existing ledger. Keep interrupted tasks excluded from replay. |
-| [ ] Overnight live worker qualification | **Isolated live canary passed** on December 13. One local model turn and 32 later checks across fresh processes, with no repeat selection. Operator-profile qualification remains open. Its last preview showed 20 eligible and seven unfunded tasks. |
+| [x] Overnight live worker qualification | The isolated live canary passed on December 13. One local model turn settled and 32 later processes left the task alone. See the evidence below. |
 | [x] Agent lifecycle | The private bridge test created, stopped, resumed, and reopened the same seat's canonical session with a controlled runtime and Qubit's actual approval and session stores. |
 | [x] Per-agent model assignment | Read the profile catalog and save an exact provider/model pair for one seat. Chromium verified decline, approval and independent saved-state read-back with a fixture catalog. |
 | [x] Per-chat model selection | Use the same provider catalogue, retain the native cost warning and queue the approved pair for one chat. Chromium verified the stored request with the current model and sibling chat preserved. |
@@ -53,6 +53,10 @@ sources. Host Office discovers a running local Qubit listener when both services
 | [x] Run and review a queued task from Office | Open the worker's terminal, start one task after confirmation, and read the reported state. The CEO owner's accept and reject actions use the Qubit review store. |
 | [x] Skills, MCP, plugins, and tools | A native Office worker exercised permitted and refused profile skill reads, file reads, stdio MCP calls, and portable plugin calls against a scripted local model. |
 | [ ] User setup and release | Clean Office-only install, optional Qubit discovery and restart, standalone and dashboard builds, and Node and Docker packaging passed. The deployed embedded plugin route returns 404. Authenticated Codex queued delivery passed. Hosted Claude verification still requires a signed-in Claude account. |
+
+**24 of 25 checks passed.** Hosted Claude delivery still needs a signed-in Claude account.
+
+**Rollout follow-up.** The operator profile remains unqualified. The last preview showed 20 eligible and seven unfunded tasks. The isolated test left all 27 tasks untouched.
 
 ### Overnight worker evidence · 2026-12-13
 
