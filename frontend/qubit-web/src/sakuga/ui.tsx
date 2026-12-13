@@ -2,7 +2,7 @@
  *
  * Pages import from here rather than from `@qubit/shared/sakuga` directly, so
  * a future decision (a wrapper API change, a themed variant) has one place to
- * land. The wrappers are the shared layer; this file adds no behaviour.
+ * land. The wrappers are shared except for the dashboard notification host.
  */
 export {
   SakugaCheckbox as Checkbox,
@@ -30,7 +30,6 @@ export {
   installFxBridge,
   loadSakugaComponent,
   loadSakugaCore,
-  showSakugaToast,
   type FxCue,
   type SakugaButtonProps,
   type SakugaCheckboxProps,
@@ -59,6 +58,7 @@ export {
   type SakugaTooltipProps,
 } from '@qubit/shared/sakuga';
 
+export { showSakugaToast } from './dashboardNotice';
 export { MangaAwareSelect as Select } from './MangaAwareSelect';
 
 /* Backwards-compatible Button.
