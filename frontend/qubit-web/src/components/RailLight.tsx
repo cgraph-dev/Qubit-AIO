@@ -13,16 +13,16 @@ function Star() {
 
 // The crest and all seven plates share a clock. Keep the slash behind the
 // live text, and send the return stroke back along the shorter lower rail.
-export function RailLight({ masthead = false }: { masthead?: boolean }) {
+export function RailLight({ masthead = false, panel = false }: { masthead?: boolean; panel?: boolean }) {
   const id = useId();
-  const outline = masthead
+  const outline = panel ? "M1 63V1H319V63Z" : masthead
     ? "M101 90L138 54H643L693 104V272L662 302H137L102 272"
     : "M5 59V6H312L271 55H227L223 59H5";
   return (
     <g className="qm-rail-light" aria-hidden="true">
       <defs>
         <clipPath id={id}>
-          <path d={masthead
+          <path d={panel ? outline : masthead
             ? "M130 53H643L693 104V272L662 302H135L107 272L205 185L185 105L105 90Z"
             : "M6 7H310L270 55H225L223 58H6Z"} />
         </clipPath>
