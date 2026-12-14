@@ -1,6 +1,7 @@
 import type { StatusResponse } from "@/lib/api";
 import { formatProductVersion } from "@/lib/format";
 import { useI18n } from "@/i18n";
+import { OrbitAtom } from "./SidebarBrand";
 import "./sidebar-footer.css";
 
 /**
@@ -14,13 +15,7 @@ export function SidebarFooter({ status }: SidebarFooterProps) {
   return (
     <div className="flex w-full items-center justify-between gap-2 qm-manga-footer-content">
       <span className="qm-manga-footer-leds" aria-hidden="true"><i /><i /><i /></span>
-      <img
-        className="qm-manga-footer-atom"
-        src="/manga-ui/studio-atom.svg"
-        alt=""
-        aria-hidden="true"
-        draggable={false}
-      />
+      <OrbitAtom className="qm-manga-footer-atom" />
       <span className="tabular-nums qm-manga-footer-version">
         {formatProductVersion(status?.version)}
       </span>

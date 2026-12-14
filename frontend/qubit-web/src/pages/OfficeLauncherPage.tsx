@@ -6,6 +6,7 @@
  * DOM. This page checks the app's public `/health` probe and opens it in a new
  * tab, with an honest "not running" state when the app is down.
  */
+import { ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   SettingsPage,
@@ -85,7 +86,7 @@ export default function OfficeLauncherPage() {
           control={
             status.state === "running" ? (
               <a className="btn btn--primary btn--sm" href={status.url} target="_blank" rel="noopener noreferrer">
-                Open Qubit Office
+                Open Qubit Office <ExternalLink size={16} aria-hidden="true" />
               </a>
             ) : (
               <button type="button" className="btn btn--primary btn--sm" disabled>

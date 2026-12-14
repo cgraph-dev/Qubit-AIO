@@ -1,66 +1,21 @@
-/* Manga section titles use the owner SYSTEM plate art (system-banner.svg).
-   The same plate was previously only painted in the sidebar; it is now the
-   shared SettingsSection / page section heading and is removed from the rail. */
-html:root[data-qubit-manga="on"] body #qubit-main-content .settings-section__heading:not(:has(.settings-count)) {
-  display: inline-flex !important;
-  align-items: center !important;
-  align-self: flex-start !important;
-  flex: 0 0 auto !important;
-  box-sizing: border-box !important;
+/* Section labels use a single responsive plate. Keep count and tab layouts independent. */
+html:root[data-qubit-manga="on"] #qubit-main-content .settings-section__copy > .settings-section__heading:not(:has(.settings-count)) {
   width: fit-content !important;
-  max-width: 380px !important;
-  min-width: 0 !important;
-  height: 42px !important;
-  min-height: 42px !important;
-  margin: 0 !important;
-  justify-content: center !important;
-  padding: 0 90px 6px !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  background-color: transparent !important;
-  background-image: url("../components/system-banner.svg") !important;
-  background-position: center !important;
-  background-size: 100% 100% !important;
-  background-repeat: no-repeat !important;
-  box-shadow: none !important;
+  min-width: min(13rem, 100%) !important;
+  max-width: 100% !important;
+  height: auto !important;
+  min-height: 36px !important;
+  padding: 8px 20px !important;
+  background: linear-gradient(115deg,#98105e,#580e50 50%,#27112f 86%) !important;
+  color: #fff6fd !important;
+  font: italic 850 max(.85rem,13px)/1.24 var(--theme-font-sans,sans-serif) !important;
+  text-shadow: 1px 2px #190415 !important;
+  border: 1px solid #ff7ec6 !important;
+  border-left: 3px solid #ffe76b !important;
+  border-image: none !important;
   clip-path: none !important;
-  filter: none !important;
-  overflow: hidden !important;
-  color: #ffe500 !important;
-  font-family: var(--qm-display, "Arial Black", system-ui, sans-serif) !important;
-  font-size: clamp(11px, 1.15vw, 13.5px) !important;
-  font-style: italic !important;
-  font-weight: 900 !important;
-  letter-spacing: 0.045em !important;
-  line-height: 1 !important;
-  text-shadow: 1px 2px 0 #080615, 0 0 6px rgba(255, 173, 0, 0.8) !important;
-  text-align: center !important;
-  text-transform: uppercase !important;
-  white-space: nowrap !important;
-  text-overflow: ellipsis !important;
+  overflow: visible !important;
 }
-
-html:root[data-qubit-manga="on"] body #qubit-main-content .settings-section__heading:not(:has(.settings-count))::before,
-html:root[data-qubit-manga="on"] body #qubit-main-content .settings-section__heading:not(:has(.settings-count))::after {
-  content: none !important;
-  display: none !important;
-  background: none !important;
-}
-
-
-
-@media (max-width: 640px) {
-  html:root[data-qubit-manga="on"] body #qubit-main-content .settings-section__heading:not(:has(.settings-count)) {
-    width: fit-content !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    height: 40px !important;
-    min-height: 40px !important;
-    padding: 0 58px 6px !important;
-    font-size: 11px !important;
-  }
-}
-
 /* The SYSTEM plate left the rail, so its 190px reservation would leave a
    dead gap above the theme/language strip. Collapse it to content height and
    tighten the strip that follows. */

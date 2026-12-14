@@ -60,6 +60,9 @@ sakuga-tooltip {
  * shadow tree keeps ownership of the palette and the effects.
  */
 sakuga-button::part(button) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
   display: inline-flex;
   align-items: center;

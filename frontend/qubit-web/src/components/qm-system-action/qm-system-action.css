@@ -1,9 +1,4 @@
-/* Manga-only system actions.
-   Restart Gateway and Update Qubit share the owner-supplied plate
-   (restart-gateway.svg); the collapsed rail uses its square cut
-   (restart-gateway-compact.svg). Classic themes never render these, and every
-   rule is scoped to html[data-qubit-manga="on"] so the rest of the skin is
-   untouched. */
+/* System actions share the rail palette. The button owns its only frame. */
 
 html[data-qubit-manga="on"] .qm-manga-system-actions {
   list-style: none;
@@ -31,91 +26,84 @@ html[data-qubit-manga="on"]
   justify-content: center;
 }
 
+html[data-qubit-manga="on"] .qm-manga-system-actions__item > .q5t-important-trigger {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
 html[data-qubit-manga="on"] .qm-system-action {
+  --action-bright: #ffeb68;
+  --action-shade: #ec881a;
+  --action-ink: #351227;
   box-sizing: border-box;
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.38rem;
-  min-width: 0;
-  max-width: 100%;
-  padding: 0.5rem 0.65rem;
-  border: 0;
-  border-radius: 4px;
-  background-color: transparent;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
-  color: #fff5fc;
-  font-family: var(--qm-display, "Bangers", system-ui, sans-serif);
-  font-size: 0.75rem;
-  font-style: italic;
-  font-weight: 750;
-  letter-spacing: 0.045em;
-  line-height: 1.05;
-  text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    transform 120ms ease,
-    filter 120ms ease;
-}
-
-html[data-qubit-manga="on"] .qm-system-action--plate {
   width: 100%;
-  min-height: 2.9rem;
-  flex: 1 1 auto;
-  background-image: url("./restart-gateway.svg");
-  text-shadow: 0 1px 2px #080410, 0 0 4px rgba(255, 60, 168, 0.35);
+  min-height: 48px;
+  min-width: 0;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 0;
+  color: #fff7fe;
+  background: linear-gradient(116deg, #642355, #2c102f 68%);
+  box-shadow: inset 0 0 0 2px var(--action-bright), inset 0 -5px 0 #11051c;
+  clip-path: polygon(0 9px, 9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
+  cursor: pointer;
+  transition: transform 120ms ease, filter 120ms ease;
 }
-
-/* Icon-only compact cut. 40x40 keeps it inside the collapsed rail and the
-   smaller Manga system box without clipping. */
+html[data-qubit-manga="on"] .qm-system-action--update {
+  --action-bright: #ff8ad7;
+  --action-shade: #f22591;
+  --action-ink: #240925;
+  background: linear-gradient(116deg, #59145a, #210e38 68%);
+}
+html[data-qubit-manga="on"] .qm-system-action__art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, var(--action-bright) 8px, transparent 9px),
+    linear-gradient(-45deg, var(--action-bright) 8px, transparent 9px),
+    radial-gradient(#ffaff72e 1px, transparent 1px) right top / 5px 5px;
+}
+html[data-qubit-manga="on"] .qm-system-action__icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: var(--action-ink);
+  background: linear-gradient(165deg, #fff5cd, var(--action-bright) 30%, var(--action-shade));
+  clip-path: polygon(0 25%,25% 0,100% 0,100% 75%,75% 100%,0 100%);
+}
+html[data-qubit-manga="on"] .qm-system-action__icon svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 2.5;
+}
+html[data-qubit-manga="on"] .qm-system-action__label {
+  position: relative;
+  min-width: 0;
+  font: italic 850 clamp(11px, .7rem, 13px)/1.13 var(--theme-font-sans, sans-serif);
+  letter-spacing: .025em;
+  text-shadow: 1px 2px #160619;
+  text-transform: uppercase;
+  text-align: left;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
 html[data-qubit-manga="on"] .qm-system-action--compact {
   flex: 0 0 40px;
   width: 40px;
   height: 40px;
   min-height: 40px;
   padding: 0;
-  gap: 0;
-  background-image: url("./restart-gateway-compact.svg");
-}
-
-html[data-qubit-manga="on"] .qm-system-action__art {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-html[data-qubit-manga="on"] .qm-system-action__icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-}
-
-html[data-qubit-manga="on"] .qm-system-action__icon svg {
-  width: 1.15rem;
-  height: 1.15rem;
-  flex: none;
-}
-
-html[data-qubit-manga="on"] .qm-system-action--restart .qm-system-action__icon {
-  color: #ffe500;
-}
-
-html[data-qubit-manga="on"] .qm-system-action--update .qm-system-action__icon {
-  color: #d9bcff;
-}
-
-html[data-qubit-manga="on"] .qm-system-action__label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 html[data-qubit-manga="on"] .qm-system-action__spinner {
@@ -138,14 +126,14 @@ html[data-qubit-manga="on"] .qm-system-action:active:not(:disabled) {
 }
 
 html[data-qubit-manga="on"] .qm-system-action:focus-visible {
-  outline: 2px solid #ffd45e;
-  outline-offset: 2px;
+  outline: 3px solid white;
+  outline-offset: -5px;
 }
 
 html[data-qubit-manga="on"] .qm-system-action:disabled,
 html[data-qubit-manga="on"] .qm-system-action.is-busy:disabled {
   cursor: not-allowed;
-  opacity: 0.62;
+  opacity: 0.84;
   filter: saturate(0.45);
 }
 

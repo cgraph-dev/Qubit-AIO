@@ -738,6 +738,20 @@ html[data-qubit-manga="on"] sakuga-input::part(input):focus {
   box-shadow: 4px 5px 0 rgba(185, 101, 255, 0.55);
 }
 
+/* Let the inner button fill the row. Utility padding on the host would
+   leave a second inset selection rectangle and a dead zone at the edge. */
+html[data-qubit-manga="on"] sakuga-button.qsk-list-item {
+  padding: 0 !important;
+  align-items: stretch;
+}
+html[data-qubit-manga="on"] sakuga-button.qsk-list-item::part(button) {
+  min-height: 100%;
+  flex: 1;
+}
+html[data-qubit-manga="on"] sakuga-button.qsk-file-drop::part(button) {
+  padding: .9rem 1.2rem;
+  justify-content: center;
+}
 /* Active rows in Sakuga list compositions (config sections, picker rows). */
 html[data-qubit-manga="on"] sakuga-button.qsk-list-item[data-active="true"]::part(button),
 html[data-qubit-manga="on"] sakuga-button.qsk-list-item[aria-current="true"]::part(button),

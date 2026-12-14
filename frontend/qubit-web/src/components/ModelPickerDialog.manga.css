@@ -1,13 +1,4 @@
-/*
- * Manga skin correction for the model picker footer.
- *
- * The shared manga layer paints an offset plate (`box-shadow: 3px 4px 0`) on
- * every Sakuga button. Inside the picker's action row that reads as a stray
- * purple/black container beneath "Refresh Models", "Cancel" and "Switch".
- * Drop the offset plate for these three actions only; their border, background
- * and hover treatment from ModelPickerDialog.css stay intact, and keyboard
- * focus gets an explicit ring instead of the removed shadow.
- */
+/* The dialog frame already supplies the depth behind the actions. */
 html[data-qubit-manga="on"] .qmodel-picker .qmodel-picker__actions sakuga-button.qmodel-picker__action::part(button) {
   box-shadow: none !important;
 }
@@ -20,4 +11,44 @@ html[data-qubit-manga="on"] .qmodel-picker .qmodel-picker__actions sakuga-button
   box-shadow: none !important;
   outline: 2px solid var(--qm-magenta, var(--qmp-accent));
   outline-offset: 2px;
+}
+
+html[data-qubit-manga="on"] .qmodel-picker[data-qm-panel] .qmodel-picker__header {
+  padding-inline-end: 72px;
+}
+html[data-qubit-manga="on"] .qmodel-picker .qmodel-picker__close::part(button) {
+  box-shadow: none !important;
+}
+html[data-qubit-manga="on"] .qmodel-picker .qmodel-picker__search:focus-within {
+  border-color: var(--qm-yellow);
+  box-shadow: 0 0 0 2px var(--qm-panel-2);
+}
+html[data-qubit-manga="on"] .qmodel-picker .qmodel-picker__current-name {
+  white-space: nowrap !important;
+}
+@media (max-width: 680px) {
+  html[data-qubit-manga="on"] .qmodel-picker[data-qm-panel] .qmodel-picker__header {
+    padding: .6rem;
+  }
+  html[data-qubit-manga="on"] .qmodel-picker[data-qm-panel] .qmodel-picker__close {
+    top: 2rem;
+    right: .55rem;
+  }
+  html[data-qubit-manga="on"] .qmodel-picker .qmodel-picker__title { font-size: 16px !important; }
+}
+
+html[data-qubit-manga="on"] .qmodel-picker .qmodel-picker__provider-item,
+html[data-qubit-manga="on"] .qmodel-picker .qmodel-picker__model-item {
+  border-inline-start: 0;
+  box-shadow: none;
+  background: transparent;
+}
+html[data-qubit-manga="on"] .qmodel-picker .qsk-list-item::part(button) {
+  padding: .6rem .8rem;
+}
+@media (max-width:680px) {
+  html[data-qubit-manga="on"] .qmodel-picker .qmodel-picker__provider-column .qmodel-picker__provider-item {
+    width: 100%;
+    min-height: 2.8rem;
+  }
 }

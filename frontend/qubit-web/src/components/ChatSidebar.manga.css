@@ -7,6 +7,10 @@
  * underline, drop only the offset plate.
  */
 html[data-qubit-manga="on"] .qchat__model-panel .qchat__model-trigger::part(button) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding-inline: 6px;
   box-shadow: none !important;
 }
 
