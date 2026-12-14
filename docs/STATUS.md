@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Connected city rooms (2026-12-14).** Office 906c4c2 adds two connected galleries per guardian visit, route-specific speech, a timed return and matching reward timing. The city checklist records R20–R21 for review. Regression cases were added but remain unrun under the implementation-first schedule. No gate changed.
+
 **City guardian visits (2026-12-14).** Office d9c6f08 adds three route variants within the existing guardian rooms, lantern returns, half-health cues, local chest rewards, a phoenix and a cosmetic preview. Connected multi-room generation remains open. Regression cases were written and left unrun for the city review. No gate changed.
 
 **City dialogue and deliveries (2026-12-14).** Office 4984429 adds overhead speech and activity captions, venue replies and a local market–café delivery journal. The city checklist lists R15 and bubble behavior for review. Tests, browser observation and setup remain deferred to the workstream review. No gate changed.
