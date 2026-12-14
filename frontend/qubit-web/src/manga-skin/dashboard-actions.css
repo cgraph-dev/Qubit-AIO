@@ -327,38 +327,3 @@ html:root[data-qubit-manga="on"] #qubit-main-content .hx-proj-row sakuga-button.
   padding: 0 !important;
   box-shadow: none !important;
 }
-
-/* Follow the three stepped edges of the 742 × 351 header artwork.
-   Clip the moving light locally so it never crosses the eye or controls. */
-@media (prefers-reduced-motion: no-preference) {
-  .qm-visor-trim {
-    position: absolute;
-    inset: 0 0 auto;
-    aspect-ratio: 742 / 351;
-    pointer-events: none;
-    clip-path: polygon(18% 14%, 56% 14%, 59% 8%, 89% 8%, 96% 24%, 96% 33%, 86% 20%,
-      20% 20%, 18% 24%, 87% 24%, 93% 35%, 91% 36%, 86% 29%, 16% 29%, 13% 25%);
-  }
-  .qm-visor-trim::before, .qm-visor-trim::after {
-    content: "";
-    position: absolute;
-    width: 29%;
-    height: 100%;
-    background:
-      radial-gradient(ellipse 32% 3% at 61% 11%, white, #e1eeff91 50%, transparent),
-      radial-gradient(ellipse 49% 4% at 50% 17%, white 6%, #fff8feab 33%, transparent),
-      radial-gradient(ellipse 38% 3% at 39% 26%, white, #ffabedaa 42%, transparent);
-    animation: qm-trim-reflection 4.8s ease-in-out infinite;
-  }
-  .qm-visor-trim::after {
-    animation-delay: -2.4s;
-    animation-direction: reverse;
-  }
-  html[data-qm-motion="paused"] .qm-visor-trim::before,
-  html[data-qm-motion="paused"] .qm-visor-trim::after { animation-play-state: paused; }
-}
-@keyframes qm-trim-reflection {
-  0%, 100% { transform: translateX(0); opacity: 0; }
-  20%, 64% { opacity: .96; }
-  80% { transform: translateX(310%); opacity: 0; }
-}
