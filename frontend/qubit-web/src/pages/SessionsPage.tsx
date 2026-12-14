@@ -2099,7 +2099,7 @@ function ProfileSessionsPage({ profile }: { profile: string }) {
             <div ref={sourceMenuRef} className="relative shrink-0">
               <Button
                 variant="secondary"
-                className="h-8 min-w-[10rem] max-w-[14rem] justify-between text-xs"
+                className="min-h-8 min-w-[10rem] max-w-[14rem] justify-between text-xs"
                 aria-label={t.sessions.sourceFilter}
                 {...{ "aria-expanded": String(sourceMenuOpen) }}
                 onClick={() => setSourceMenuOpen((open) => !open)}

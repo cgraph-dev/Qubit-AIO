@@ -284,3 +284,45 @@ html:root[data-qubit-manga="on"] #qubit-main-content sakuga-button:is(.hx-index,
   62% { scale: 1.08; rotate: 5deg; opacity: 1; }
   to { scale: 1; rotate: 0deg; opacity: 1; }
 }
+
+/* The mobile strip scrolls horizontally. Each category needs room for
+   its name, counter and icon even when dozens of categories are loaded. */
+@media (width < 640px) {
+  html[data-qubit-manga="on"] .qm-config-categories sakuga-button.qm-config-category {
+    flex: none;
+    width: max-content;
+    max-width: 100%;
+  }
+}
+
+/* Keep the responsive column definitions from the Harness table. Its
+   actual cells are slotted into the shadow button, one level below the host. */
+html:root[data-qubit-manga="on"] #qubit-main-content .hx-bases sakuga-button:is(.hx-base,.hx-row) {
+  display: block;
+  flex: none;
+  border: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html:root[data-qubit-manga="on"] #qubit-main-content .hx-bases sakuga-button:is(.hx-base,.hx-row)::part(button) {
+  display: grid;
+  grid-template-columns: inherit;
+  gap: inherit;
+  align-items: center;
+  width: 100%;
+  padding: 10px 12px;
+  white-space: normal;
+  text-align: start;
+  box-shadow: none !important;
+}
+html:root[data-qubit-manga="on"] #qubit-main-content .hx-bases sakuga-button.hx-base.is-on::part(button) {
+  border-color: var(--qm-yellow) !important;
+}
+html:root[data-qubit-manga="on"] #qubit-main-content .hx-proj-row sakuga-button.hx-ic::part(button) {
+  width: 24px !important;
+  height: 24px !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}

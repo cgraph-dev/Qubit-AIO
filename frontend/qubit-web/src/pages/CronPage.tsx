@@ -1202,7 +1202,7 @@ export default function CronPage() {
             <Card key={jobKey}>
               <CardContent className="flex flex-col items-start gap-4 py-4 sm:flex-row">
                 <div className="w-full min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                  <div className="flex flex-wrap items-center gap-2 mb-1 [&>span]:max-w-full [&>span]:whitespace-normal [&>span]:[overflow-wrap:anywhere]">
                     <span className="w-full font-medium text-sm break-words sm:w-auto sm:max-w-full">
                       {title}
                     </span>
