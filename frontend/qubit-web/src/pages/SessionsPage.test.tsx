@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from "react";
+import "./sakuga-test-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -331,6 +332,10 @@ describe("SessionsPage overview recent-session cards", () => {
   });
 });
 describe("SessionsPage tab families + source popover dismissal", () => {
+  const segments = () => Array.from(
+    document.querySelectorAll<HTMLElement>('[role="radiogroup"] > sakuga-button'),
+  ).filter(host => host.shadowRoot?.querySelector('button[role="radio"]'));
+
   const oneRow = () => [
     { id: "sid-1", profile: null, source: "cli", model: null, title: "One", started_at: 1,
       ended_at: null, last_active: 1, is_active: false, message_count: 1,
@@ -339,7 +344,7 @@ describe("SessionsPage tab families + source popover dismissal", () => {
 
   it("renders the Chats/Automation/All and Overview/History tab families", async () => {
     await renderSessionsPage(oneRow());
-    const labels = Array.from(document.querySelectorAll('[role="radio"]')).map(
+    const labels = segments().map(
       (node) => node.textContent?.trim(),
     );
     expect(labels).toEqual(
@@ -355,9 +360,7 @@ describe("SessionsPage tab families + source popover dismissal", () => {
 
   it("switches between the Overview and History panels", async () => {
     await renderSessionsPage(oneRow(), oneRow());
-    const radios = Array.from(
-      document.querySelectorAll<HTMLElement>('[role="radio"]'),
-    );
+    const radios = segments();
     const overview = radios.find((n) => n.textContent?.trim() === "Overview")!;
     const history = radios.find((n) => n.textContent?.trim() === "History")!;
     expect(overview).toBeTruthy();
