@@ -40,7 +40,7 @@ exposePluginSDK();
 // and never the 506 KB toggle. Presentation failures are swallowed by the bus.
 installFxBridge();
 // The effects module attaches to native events and leaves the terminal alone.
-const arcadeModule = QUBIT_BASE_PATH + "/manga-ui/arcade/controls.js?v=frame4";
+const arcadeModule = QUBIT_BASE_PATH + "/manga-ui/arcade/controls.js?v=frame5";
 void import(/* @vite-ignore */ arcadeModule).catch(() => { /* Keep native controls usable offline. */ });
 const warmSakuga = () => { void loadSakugaCore().catch(() => {}); };
 if (typeof window !== "undefined" && "requestIdleCallback" in window) {
