@@ -408,7 +408,7 @@ html[data-qubit-manga="on"][data-qubit-manga-zip="ready"] :is(
  color:#fff3ff!important;
 }
 html[data-qubit-manga="on"][data-qubit-manga-zip="ready"] :is(
- [role="tooltip"]:not([data-rail-tooltip],.qsk-hover-tip__bubble)
+ [role="tooltip"]:not([data-rail-tooltip],.qsk-hover-tip__bubble,.q5t-tooltip-shell,.q5t-page-tooltip,.q5t-tooltip,:where(#qm-kanban-tip))
 ) {
  border:0!important;border-radius:0!important;
  background:url("/manga-ui/zip/tooltip.svg") center/100% 100% no-repeat!important;

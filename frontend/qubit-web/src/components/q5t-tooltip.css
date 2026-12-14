@@ -1,1 +1,33 @@
-.q5t-tooltip{position:relative;width:min(100%,340px);isolation:isolate;color:#fff2fa;font:500 14px/1.35 system-ui}.q5t-tooltip svg{display:block;width:100%;height:auto;pointer-events:none}.q5t-tooltip__copy{position:absolute;inset:35% 19% 23% 11%;overflow-wrap:anywhere}.q5t-tooltip__copy strong{display:block;color:#ffe574;margin-bottom:.2em;font-weight:850;letter-spacing:.035em}
+/* Let the copy size the middle band of the plate (y 54–119 of 155).
+   A longer localized message expands the surrounding artwork with it. */
+.q5t-tooltip {
+  position: relative;
+  display: grid;
+  grid-template-rows: 54fr 65fr 36fr;
+  width: min(100%, 340px);
+  min-height: 155px;
+  isolation: isolate;
+  color: #fff2fa;
+  font: 500 14px/1.35 system-ui;
+}
+.q5t-tooltip > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.q5t-tooltip__copy {
+  position: relative;
+  grid-row: 2;
+  min-width: 0;
+  margin-inline: 11% 19%;
+  overflow-wrap: anywhere;
+}
+.q5t-tooltip__copy strong {
+  display: block;
+  color: #ffe574;
+  margin-bottom: .2em;
+  font-weight: 850;
+  letter-spacing: .035em;
+}

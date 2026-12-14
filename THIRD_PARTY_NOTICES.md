@@ -1166,7 +1166,7 @@ lets the default dashboard theme retain its fonts with local assets.
 ## Dashboard arcade controls
 
 The dashboard ships these MIT scripts by Justin Finkelman (2026) in
-`frontend/qubit-web/public/arcade/`. The full license ships alongside them in
+`frontend/qubit-web/public/manga-ui/arcade/`. The full license ships alongside them in
 `NOTICE.txt`. The scripts are unmodified. Local `controls.js` handles layout,
 motion preferences and events while the application owns native input.
 

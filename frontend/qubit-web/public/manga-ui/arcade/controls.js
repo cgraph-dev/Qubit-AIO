@@ -8,9 +8,9 @@ import './select/select.js';
 AuraClash.muted = true;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const topLayer = 'dialog[open],:popover-open';
-const ignored = '.xterm,.qsk-notice button,.ui-toast button,[data-place],.town-terrain,[data-arcade-fx]';
+const ignored = '.xterm,[data-place],.town-terrain,[data-arcade-fx]';
 const primary =
-  '.q5t-primary,sakuga-button:not([variant=secondary]),.ui-btn-town,.ui-spawn__go,.ui-btn--primary,.ui-perm__btn--allow,button[type=submit],[data-variant=primary],[data-variant=default],button.bg-primary,button.primary,[data-primary=true]';
+  '.btn--primary,.btn.primary,.q5t-primary,sakuga-button:not([variant=secondary]),.ui-btn-town,.ui-spawn__go,.ui-btn--primary,.ui-perm__btn--allow,button[type=submit],[data-variant=primary],[data-variant=default],button.bg-primary,button.primary,[data-primary=true]';
 const fields =
   'textarea,input:not([type]),input:is([type=text],[type=search],[type=email],[type=url],[type=tel],[type=number]),[contenteditable=true]';
 const cache = new Map();
@@ -146,15 +146,122 @@ function strikeEdge(el, channel, bounds) {
   });
   edge.timer = setTimeout(() => clearEdge(edge), 320);
 }
+// Some pages show hundreds of switches. Use the gallery's actual resting
+// artwork and shared stylesheet in each one, with a single live Flash-Step
+// stage for the switch being operated. Keep the form-associated control,
+// its focus ring, disabled state, accessible name and change event intact.
+const switches = new WeakMap();
+let flashStep;
+let resting;
+let activeSwitch;
+let resetSwitch;
+function endFlash() {
+  clearTimeout(resetSwitch);
+  if (!activeSwitch) return;
+  activeSwitch.track.hidden = false;
+  flashStep.remove();
+  activeSwitch = undefined;
+}
+function prepareFlashStep() {
+  flashStep = document.createElement('aura-toggle');
+  flashStep.inert = true;
+  flashStep.setAttribute('aria-hidden', 'true');
+  flashStep.dataset.arcadeFx = 'toggle';
+  // The gallery dispatches its own composed change. Never echo that
+  // decorative event into the host form or React's change handler.
+  flashStep.addEventListener('change', event => event.stopPropagation());
+  document.body.append(flashStep);
+  const root = flashStep.shadowRoot;
+  const track = root.querySelector('.tp');
+  const body = root.querySelector('.ac-body').cloneNode(false);
+  // Only the visible artwork is needed here. Avoid a second interactive
+  // button or the gallery's example text in the accessibility tree.
+  const face = document.createElement('span');
+  face.className = track.className;
+  face.append(...Array.from(track.children, child => child.cloneNode(true)));
+  body.append(face);
+  resting = { body, sheets: root.adoptedStyleSheets, styles: [...root.querySelectorAll('style')] };
+  const fit = document.createElement('style');
+  fit.textContent = common + ':host{position:absolute!important;transform:none!important;inset:0!important}';
+  root.append(fit);
+  flashStep.remove();
+}
+function dressSwitch(el) {
+  const button = el.shadowRoot?.querySelector('[part=switch]');
+  if (!button || switches.has(el) || document.documentElement.dataset.qubitManga !== 'on') return;
+  if (!flashStep) prepareFlashStep();
+  const slot = document.createElement('span');
+  slot.className = 'flash-step';
+  slot.setAttribute('aria-hidden', 'true');
+  const root = slot.attachShadow({ mode: 'open' });
+  root.adoptedStyleSheets = resting.sheets;
+  const body = resting.body.cloneNode(true);
+  const track = body.querySelector('.tp');
+  const style = document.createElement('style');
+  style.textContent = `
+    .ac-body { display:block; min-height:0; background:none; padding:0; }
+    .tp { display:block; }
+    .tp[hidden] { display:none; }
+    @media(prefers-reduced-motion:reduce) { .tp,.tp * { transition:none!important; } }
+  `;
+  root.append(...resting.styles.map(sheet => sheet.cloneNode(true)), style, body);
+  const fit = document.createElement('style');
+  fit.textContent = `
+    .tog canvas { display:var(--qm-original-switch,block); }
+    .flash-step { display:var(--qm-flash-step,none); position:absolute; width:148px; height:68px;
+      left:50%; top:50%; transform:translate(-50%,-50%) scale(.72973); pointer-events:none; }
+  `;
+  el.shadowRoot.append(fit);
+  button.append(slot);
+  switches.set(el, { track, root });
+  track.setAttribute('aria-checked', String(el.checked));
+}
+function syncSwitch(el) {
+  const ui = switches.get(el);
+  if (!ui) return;
+  ui.track.setAttribute('aria-checked', String(el.checked));
+  if (ui === activeSwitch && el.checked !== flashStep.checked) endFlash();
+}
+document.addEventListener('change', event => {
+  // A shadow event retargets to the switch, too. Only react to its own change.
+  const el = event.composedPath()[0];
+  const ui = switches.get(el);
+  if (!ui || document.documentElement.dataset.qubitManga !== 'on' || el.disabled || !canPlay(el)) return;
+  if (document.documentElement.dataset.qmMotion === 'paused') return;
+  endFlash();
+  ui.root.append(flashStep);
+  flashStep.reset();
+  // Start from the previous value even on consecutive flips of different rows.
+  flashStep.shadowRoot.querySelector('.tp').setAttribute('aria-checked', String(!el.checked));
+  flashStep.checked = el.checked;
+  ui.track.hidden = true;
+  activeSwitch = ui;
+  resetSwitch = setTimeout(endFlash, 900);
+}, true);
+customElements.whenDefined('sakuga-toggle').then(() => {
+  const refresh = () => {
+    endFlash();
+    document.querySelectorAll('sakuga-toggle').forEach(dressSwitch);
+  };
+  refresh();
+  new MutationObserver(refresh).observe(document.documentElement, { attributeFilter: ['data-qubit-manga'] });
+  new MutationObserver(records => {
+    for (const { target } of records) if (target.localName === 'sakuga-toggle') syncSwitch(target);
+  }).observe(document.body, { subtree: true, attributeFilter: ['checked'] });
+});
+
 function control(e) {
   const target = e.target;
   if (!(target instanceof Element) || !canPlay(target)) return;
   const el = target.closest(
-    'a[data-stage-row="nav"],sakuga-button,sakuga-checkbox,sakuga-toggle,button,[role=button],[role=switch],[role=checkbox],input[type=checkbox]',
+    'a[href],sakuga-button,sakuga-checkbox,sakuga-toggle,sakuga-select,sakuga-tabs,sakuga-radio,button,[role=button],[role=tab],[role=menuitem],[role=option],[role=switch],[role=checkbox],[role=radio],input:is([type=checkbox],[type=radio],[type=submit],[type=button],[type=reset])',
   );
-  if (!el || el.matches(':disabled,[disabled],[aria-disabled=true]')) return;
+  if (!el || el.matches(':disabled,[disabled],[aria-disabled=true]') || el.closest('[inert]')) return;
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const bounds = el.getBoundingClientRect();
   const { width: w, height: h } = bounds;
+  strikeEdge(el, 'control', bounds);
+  if (switches.has(el) && document.documentElement.dataset.qubitManga === 'on') return;
   if (
     el.matches('sakuga-checkbox,sakuga-toggle,[role=switch],.ui-switch,[role=checkbox],input[type=checkbox]')
   ) {
@@ -176,10 +283,9 @@ function control(e) {
     }
     return;
   }
-  const nav = el.matches('a[data-stage-row="nav"]');
-  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) strikeEdge(el, 'control', bounds);
-  // The sidebar and secondary web component already own their press effects.
-  if (nav || el.matches('sakuga-button[variant=secondary]')) return;
+  // Navigation, inline links and web components already own their press
+  // animation. Button-shaped links such as Open Qubit Office get the full hit.
+  if (el.matches('a:not(.btn,[role=button],[data-variant]),sakuga-button[variant=secondary],sakuga-select,sakuga-tabs,sakuga-radio')) return;
   if (el.matches(primary)) {
     const scale = Math.min(0.58, Math.max(0.34, w / 210), innerWidth / 440, innerHeight / 440);
     mount('aura-button', el, 360, 360, scale, 0, 950, bounds)?.fire(1);
@@ -188,6 +294,8 @@ function control(e) {
   }
 }
 document.addEventListener('click', control, true);
+// Let the React bridge fall back to its own cue only when this module failed.
+document.documentElement.dataset.arcadeReady = 'true';
 // A control may move inside a scrolling drawer while its effect is running.
 // Never leave the old impact floating over a different control.
 function clearTransientEffects(event) {
@@ -213,6 +321,7 @@ function typing(e) {
   )
     return;
   const box = field.getBoundingClientRect();
+  if (e.type === 'focusin') strikeEdge(e.target, 'field');
   const node = mount('aura-input', field, box.width, box.height, 1, 0, 1100, box);
   if (!node) return;
   const input = node.shadowRoot.querySelector('input');
@@ -353,15 +462,37 @@ function announce(card) {
   node._layout?.();
   node.arrive('');
 }
-const tooltip = '[role="tooltip"]';
-const watched = notices + ',' + loaders + ',' + tooltip + ',#qubit-build-notice';
+const tooltip = '[role="tooltip"],.qsk-hover-tip__bubble,[data-slot="tooltip-content"]';
+const pendingTips = new Set();
+function scheduleTip(tip) {
+  if (pendingTips.has(tip)) return;
+  pendingTips.add(tip);
+  requestAnimationFrame(() => {
+    pendingTips.delete(tip);
+    if (tip.isConnected && !tip.closest('[hidden],[aria-hidden=true],[data-state=closed]'))
+      strikeEdge(tip, 'tooltip');
+  });
+}
+const panel = '[role="menu"],[role="listbox"],[role="dialog"],dialog[open],.dropdown-panel';
+const watched = [notices, loaders, tooltip, panel, 'sakuga-toggle', '#qubit-build-notice'].join(',');
+function lightPanel(el) {
+  requestAnimationFrame(() => {
+    if (!el.isConnected || el.closest('[hidden],[aria-hidden=true],[data-state=closed]')) return;
+    const box = el.getBoundingClientRect();
+    if (box.height < innerHeight * .95) strikeEdge(el, 'panel', box);
+  });
+}
 function scan(el) {
   if (!(el instanceof HTMLElement) || !el.isConnected || el.hasAttribute('data-arcade-fx')) return;
   // Text runs, icons and typing updates normally have no child elements.
   if (!el.firstElementChild && !el.matches(watched)) return;
+  if (el.matches('sakuga-toggle')) dressSwitch(el);
+  else el.querySelectorAll('sakuga-toggle').forEach(dressSwitch);
+  const opened = el.matches(panel) ? el : el.querySelector(panel);
+  if (opened) lightPanel(opened);
   if (el.id === 'qubit-build-notice') strikeEdge(el, 'notice');
-  const tip = el.matches(tooltip) ? el : el.querySelector(tooltip);
-  if (tip) requestAnimationFrame(() => strikeEdge(tip, 'tooltip'));
+  if (el.matches(tooltip)) scheduleTip(el);
+  else el.querySelectorAll(tooltip).forEach(scheduleTip);
   if (el.matches(notices)) announce(el);
   else el.querySelectorAll(notices).forEach(announce);
   const target = el.matches(loaders) ? el : el.querySelector(loaders);
@@ -405,6 +536,7 @@ document.addEventListener(
 );
 motion.addEventListener('change', () => {
   if (motion.matches) {
+    endFlash();
     edges.forEach(clearEdge);
     for (const card of activeNotices.keys()) finishNotice(card);
     stopLoading();
@@ -505,6 +637,7 @@ document.addEventListener(
     dismiss = clean;
     menu.trig.focus();
     menu.openMenu();
+    lightPanel(menu.shadowRoot.querySelector('.menu') || menu);
   },
   true,
 );

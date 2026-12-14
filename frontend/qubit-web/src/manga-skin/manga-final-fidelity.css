@@ -368,7 +368,7 @@ html[data-qubit-manga="on"] :is([role="menuitem"],[role="option"]):is(:hover,[da
   background:rgba(255,229,0,.2)!important;
   color:#fff4ff!important;
 }
-html[data-qubit-manga="on"] [role="tooltip"]:not([data-rail-tooltip],.qsk-hover-tip__bubble) {
+html[data-qubit-manga="on"] [role="tooltip"]:not([data-rail-tooltip],.qsk-hover-tip__bubble,.q5t-tooltip-shell,.q5t-page-tooltip,.q5t-tooltip,:where(#qm-kanban-tip)) {
   border:2px solid #f8ebff!important;
   border-radius:3px!important;
   background:#1b1030!important;

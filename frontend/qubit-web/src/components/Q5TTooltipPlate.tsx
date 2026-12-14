@@ -4,7 +4,7 @@ import "./q5t-tooltip.css";
 export function Q5TTooltipPlate({ title, children, tooltipId }: { title?: ReactNode; children?: ReactNode; tooltipId?: string }) {
   const id = useId();
   return <div className="q5t-tooltip" id={tooltipId} role={tooltipId ? "tooltip" : undefined}>
-<svg viewBox="0 0 300 155" aria-hidden="true"><defs>
+<svg viewBox="0 0 300 155" preserveAspectRatio="none" aria-hidden="true"><defs>
 <linearGradient id={`${id}-metal`} x2="0" y2="1"><stop stopColor="#fff5ff"/><stop offset=".12" stopColor="#a78db7"/><stop offset=".29" stopColor="#fff0ff"/><stop offset=".57" stopColor="#7e225b"/><stop offset=".82" stopColor="#ff52ae"/><stop offset="1" stopColor="#ffe8fa"/></linearGradient>
 <linearGradient id={`${id}-face`} x2="0" y2="1"><stop stopColor="#130911"/><stop offset=".62" stopColor="#210d22"/><stop offset="1" stopColor="#460b34"/></linearGradient>
 <linearGradient id={`${id}-gold`} x2="0" y2="1"><stop stopColor="#fff8a8"/><stop offset=".44" stopColor="#ffd62b"/><stop offset="1" stopColor="#c86500"/></linearGradient>

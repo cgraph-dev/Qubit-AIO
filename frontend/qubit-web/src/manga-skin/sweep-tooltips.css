@@ -27,7 +27,7 @@ html:root[data-qubit-manga="on"] body > .manga-rail-tooltip {
   padding: 0 0 18px !important;
   border: 0 !important;
   border-image: none !important;
-  background: #0a0a1f url("/manga-ui/sidebar-menu-tooltip.svg") center / 100% 100% no-repeat !important;
+  background: transparent url("/manga-ui/sidebar-menu-tooltip.svg") center / 100% 100% no-repeat !important;
   color: #fff0ff !important;
   font: 600 10.5px/1.32 var(--theme-font-sans, system-ui, sans-serif) !important;
   text-align: start !important;
