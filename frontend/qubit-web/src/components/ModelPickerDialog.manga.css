@@ -23,7 +23,9 @@ html[data-qubit-manga="on"] .qmodel-picker .qmodel-picker__search:focus-within {
   border-color: var(--qm-yellow);
   box-shadow: 0 0 0 2px var(--qm-panel-2);
 }
-html[data-qubit-manga="on"] .qmodel-picker .qmodel-picker__current-name {
+html:root[data-qubit-manga="on"] .qmodel-picker :is(.qmodel-picker__current-name, .qmodel-picker__models-heading > span:first-child) {
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
   white-space: nowrap !important;
 }
 @media (max-width: 680px) {
@@ -31,8 +33,8 @@ html[data-qubit-manga="on"] .qmodel-picker .qmodel-picker__current-name {
     padding: .6rem;
   }
   html[data-qubit-manga="on"] .qmodel-picker[data-qm-panel] .qmodel-picker__close {
-    top: 2rem;
-    right: .55rem;
+    top: 29px;
+    right: 19px;
   }
   html[data-qubit-manga="on"] .qmodel-picker .qmodel-picker__title { font-size: 16px !important; }
 }
@@ -50,5 +52,12 @@ html[data-qubit-manga="on"] .qmodel-picker .qsk-list-item::part(button) {
   html[data-qubit-manga="on"] .qmodel-picker .qmodel-picker__provider-column .qmodel-picker__provider-item {
     width: 100%;
     min-height: 2.8rem;
+  }
+}
+
+@media (min-width: 510px) and (max-width: 680px) and (max-height: 570px) {
+  html[data-qubit-manga="on"] .qmodel-picker[data-qm-panel] .qmodel-picker__header {
+    min-height: 42px;
+    padding: .25rem 44px .25rem .55rem;
   }
 }
