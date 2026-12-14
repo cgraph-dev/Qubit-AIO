@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City traffic (2026-12-14).** Office 96b1572 adds demand-driven crossing lights, queue clearance, local yielding at the civic bend and an eastern detour for ambient cars. Walkers check scheduled vehicles before entering. R27 remains pending street review. The added regression cases have not run. No gate changed.
+
 **City sports (2026-12-14).** Office ec2570e adds a shared basketball and football match timeline, local players, two-sided scores, court dialogue, a bench break and a locker-room routine. R26 awaits the scheduled city review. The added regression cases have not run. No gate changed.
 
 **Connected city rooms (2026-12-14).** Office 906c4c2 adds two connected galleries per guardian visit, route-specific speech, a timed return and matching reward timing. The city checklist records R20–R21 for review. Regression cases were added but remain unrun under the implementation-first schedule. No gate changed.
