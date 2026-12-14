@@ -1,5 +1,9 @@
 # Qubit Office — session status (2026-10-24)
 
+**Dashboard dialogs and source filters (2026-12-14).** Switch Model focuses its search field, keeps the current provider and model visible, and disables Switch when filtering hides the choice. Dialog keyboard navigation includes native controls inside Sakuga components and restores focus on dismissal. The Sessions source list fits above or below the trigger and scrolls independently. Checking a source now handles one change event. Reserving Clear's space removed a 15px first-click shift between the row and its lightning.
+
+The production build, TypeScript check and 56 focused tests across nine files passed. On port 8890 Chromium checked the model picker in Q6 and Q6-L, source filter clicks and Space, and access to the last option and Escape focus return at seven viewport sizes from 320×568 to 1440×900. The lightning canvas matched the source button's 204×30 resting bounds at 390px and 1440px widths. These checks used read-only requests and did not switch a live model.
+
 **Dashboard controls and layout (2026-12-14).** Q6 and Q6-L draw the bundled Aura Clash lightning around the four edges of the activated control. Checkboxes keep a single checkmark, and the Kanban header reserves the full 24px slot. Tooltip copy enters in stages. The layout pass addressed duplicate frames, narrow Config navigation, long Cron badges, Harness rows and the chat inspector. Sessions keeps keyboard focus on category changes while results load.
 
 Chromium sampled 45 dashboard routes at 1440px and 390px, with focused rechecks on affected views. The local build on port 8890 passed the arcade checks for both themes and the live Sessions Home, ArrowRight, End, Home sequence. The production build, TypeScript check and 99 focused tests across 16 files passed. These checks cover sampled layouts and controls. They do not cover every dialog, service state or browser.
