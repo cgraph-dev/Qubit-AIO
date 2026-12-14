@@ -66,7 +66,7 @@ export function QubitSidebarTitle({ label = "QUBIT AIO", index, className }: { l
         </g>
         <path d="M208 53L243 16H257 M233 49L265 16H279 M255 49L287 16H301" fill="none" stroke="#fff7b2" strokeWidth="1.5" />
 
-        <g fill={`url(#${uid}-glint)`}>
+        <g className="qubit-sidebar-title__reflections" fill={`url(#${uid}-glint)`}>
           <ellipse cx="103" cy="7" rx="36" ry="3.5" />
           <ellipse cx="261" cy="7" rx="26" ry="3" />
           <ellipse cx="61" cy="57" rx="29" ry="3.5" />
