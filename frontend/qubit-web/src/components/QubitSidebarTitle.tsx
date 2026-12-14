@@ -1,3 +1,4 @@
+import { RailLight } from "./RailLight";
 import "@/styles/qubit-sidebar-title.css";
 
 /**
@@ -37,11 +38,6 @@ export function QubitSidebarTitle({ label = "QUBIT AIO", index, className }: { l
             <stop offset=".43" stopColor="#ffcf27" />
             <stop offset="1" stopColor="#e87500" />
           </linearGradient>
-          <radialGradient id={`${uid}-glint`}>
-            <stop stopColor="#fff" />
-            <stop offset=".28" stopColor="#ffd2f3" stopOpacity=".92" />
-            <stop offset="1" stopColor="#ff3eae" stopOpacity="0" />
-          </radialGradient>
           <clipPath id={`${uid}-face-clip`}>
             <path d="M13 13H237L202 51H13Z" />
           </clipPath>
@@ -66,12 +62,7 @@ export function QubitSidebarTitle({ label = "QUBIT AIO", index, className }: { l
         </g>
         <path d="M208 53L243 16H257 M233 49L265 16H279 M255 49L287 16H301" fill="none" stroke="#fff7b2" strokeWidth="1.5" />
 
-        <g className="qubit-sidebar-title__reflections" fill={`url(#${uid}-glint)`}>
-          <ellipse cx="103" cy="7" rx="36" ry="3.5" />
-          <ellipse cx="261" cy="7" rx="26" ry="3" />
-          <ellipse cx="61" cy="57" rx="29" ry="3.5" />
-          <ellipse cx="159" cy="57" rx="35" ry="4" />
-        </g>
+        <RailLight track="M5 6H312L271 55H228L224 59H5Z" corner="translate(308 7)" />
       </svg>
 
       <span className="qubit-sidebar-title__label">{index ? <><span className="qubit-sidebar-title__index">{index}</span> <span className="qubit-sidebar-title__text">{label}</span></> : label}</span>

@@ -1,0 +1,53 @@
+.qm-visor-trim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+.qm-rail-light { display: none; pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* One 7.2s cycle. The first section starts when the header passes its
+     lower edge. All seven section sweeps finish before the next cycle. */
+  #app-sidebar .qagent-sidebar__section:nth-child(1 of .qagent-sidebar__section) { --rail-order: 1; }
+  #app-sidebar .qagent-sidebar__section:nth-child(2 of .qagent-sidebar__section) { --rail-order: 2; }
+  #app-sidebar .qagent-sidebar__section:nth-child(3 of .qagent-sidebar__section) { --rail-order: 3; }
+  #app-sidebar .qagent-sidebar__section:nth-child(4 of .qagent-sidebar__section) { --rail-order: 4; }
+  #app-sidebar .qagent-sidebar__section:nth-child(5 of .qagent-sidebar__section) { --rail-order: 5; }
+  #app-sidebar .qagent-sidebar__section:nth-child(6 of .qagent-sidebar__section) { --rail-order: 6; }
+  #app-sidebar .qagent-sidebar__section:nth-child(7 of .qagent-sidebar__section) { --rail-order: 7; }
+  html[data-qubit-manga="on"] #app-sidebar:not([data-collapsed="true"]) .qm-rail-light {
+    display: inline;
+    --delay: calc(.84s + var(--rail-order, 1) * .58s);
+    --weight: 1;
+    mix-blend-mode: screen;
+  }
+  html[data-qubit-manga="on"] #app-sidebar:not([data-collapsed="true"]) .qm-visor-trim .qm-rail-light {
+    --delay: 0s;
+    --weight: 2.2;
+  }
+  .qm-rail-light > path {
+    stroke-dasharray: var(--tail) 110;
+    animation: qm-track 7.2s linear var(--delay) infinite both;
+  }
+  .qm-rail-light__halo { --tail: 24; stroke: #ff6ebc80; stroke-width: calc(7 * var(--weight)); filter: blur(3px); }
+  .qm-rail-light__bloom { --tail: 17; stroke: #ffd2f6d9; stroke-width: calc(4 * var(--weight)); filter: blur(1.6px); }
+  .qm-rail-light__core { --tail: 10; stroke: #fff; stroke-width: calc(1.75 * var(--weight)); }
+  .qm-rail-light__echo { --tail: 3; stroke: #fff6ad; stroke-width: calc(1.4 * var(--weight)); animation-delay: calc(var(--delay) + .21s) !important; }
+  .qm-rail-light__flare { animation: qm-corner 7.2s ease-out var(--delay) infinite both; }
+  .qm-visor-trim .qm-rail-light__flare { animation-delay: -.13s; }
+  html[data-qm-motion="paused"] .qm-rail-light :is(path,g) { animation-play-state: paused; }
+}
+@keyframes qm-track {
+  0% { stroke-dashoffset: var(--tail); opacity: 0; }
+  3% { opacity: .8; }
+  11% { opacity: 1; }
+  21% { opacity: .9; }
+  26%,100% { stroke-dashoffset: -100; opacity: 0; }
+}
+@keyframes qm-corner {
+  0%, 10% { opacity: 0; transform: scale(.1); }
+  11.6% { opacity: 1; transform: scale(1.1); }
+  15%,100% { opacity: 0; transform: scale(.45); }
+}

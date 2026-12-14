@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City and dashboard (2026-12-15).** The sidebar now traces the bevels in a single 7.2-second sequence from the masthead through seven headings. Chromium sampled the corner and return frames on 8890 and confirmed reduced motion. Office 67cf37f and 0348e74 added two-map route validation and the City Hall plan exchange. The counter at 8d83587 reports 92/200.
+
 **Dashboard rail (2026-12-14).** Animated existing section reflections and added a moving masthead highlight. Vite built the dashboard. Chromium at port 8890 showed movement on the header and title trim and static trim with reduced motion. No release change.
 
 **City outings and room use (2026-12-14).** Office 72453a9 isolates discoveries by mode and cancels stale inventory confirmations. f967262 keeps shared lounge turns in arrival order. 3b8bbec and 6575db3 cover council meetings and HQ interaction in isolated Chromium. 63 focused tests passed. The city plan counter at 810de82 reports 90/200 checked, including 37/132 numbered requirements. Full street review and live provider interruption remain open. No change to release status.
