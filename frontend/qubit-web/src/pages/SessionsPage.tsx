@@ -7,6 +7,8 @@ import {
   useRef,
 } from "react";
 import { useNavigate } from "react-router";
+import { focusTarget } from "@/lib/focus-trap";
+import { panelPlacement, visibleViewport } from "@/manga-skin/panelPlacement";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -1023,6 +1025,7 @@ function ProfileSessionsPage({ profile }: { profile: string }) {
   const [sourceMenuOpen, setSourceMenuOpen] = useState(false);
   const [archivedOnly, setArchivedOnly] = useState(false);
   const sourceMenuRef = useRef<HTMLDivElement | null>(null);
+  const sourcePanelRef = useRef<HTMLDivElement | null>(null);
   const sessionsRequestRef = useRef(0);
   // Count of empty (no-message, ended, non-archived) sessions across the
   // entire DB, populated by /api/sessions/empty/count. Used to:
@@ -1215,6 +1218,42 @@ function ProfileSessionsPage({ profile }: { profile: string }) {
     };
   }, [setEnd]);
 
+  // The main pane clips absolutely positioned children. Keep this menu in
+  // the top layer and size its scrollable list to the visible side of the trigger.
+  useLayoutEffect(() => {
+    const anchor = sourceMenuRef.current;
+    const panel = sourcePanelRef.current;
+    if (!sourceMenuOpen || !anchor || !panel) return;
+    panel.showPopover?.();
+    const place = () => {
+      const box = anchor.getBoundingClientRect();
+      const viewport = visibleViewport();
+      const space = panelPlacement(box, viewport, { width: 300, height: 400, avoidAnchor: true });
+      panel.style.width = space.width + "px";
+      panel.style.maxHeight = space.maxHeight + "px";
+      const fit = panelPlacement(box, viewport, { width: space.width, height: panel.offsetHeight, avoidAnchor: true });
+      panel.style.left = fit.left + "px";
+      panel.style.top = fit.top + "px";
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(anchor);
+    observer.observe(panel);
+    const parent = anchor.closest("main");
+    parent?.addEventListener("scroll", place);
+    window.addEventListener("resize", place);
+    window.visualViewport?.addEventListener("resize", place);
+    window.visualViewport?.addEventListener("scroll", place);
+    return () => {
+      observer.disconnect();
+      parent?.removeEventListener("scroll", place);
+      window.removeEventListener("resize", place);
+      window.visualViewport?.removeEventListener("resize", place);
+      window.visualViewport?.removeEventListener("scroll", place);
+      if (panel.isConnected) panel.hidePopover?.();
+    };
+  }, [sourceMenuOpen]);
+
   useEffect(() => {
     if (!sourceMenuOpen) return;
 
@@ -1229,6 +1268,7 @@ function ProfileSessionsPage({ profile }: { profile: string }) {
     // popover contract.
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        focusTarget(sourceMenuRef.current?.querySelector<HTMLElement>("[aria-expanded]") ?? null)?.focus();
         setSourceMenuOpen(false);
       }
     };
@@ -2105,7 +2145,12 @@ function ProfileSessionsPage({ profile }: { profile: string }) {
 
               {sourceMenuOpen && (
                 <div
-                  className="absolute left-0 top-full z-30 mt-1 w-[18rem] max-w-[calc(100vw-2rem)] border border-border bg-background-base shadow-lg"
+                  ref={sourcePanelRef}
+                  popover="manual"
+                  data-qm-panel=""
+                  role="group"
+                  aria-label={sourceMenuTitle}
+                  className="fixed inset-auto z-30 m-0 flex flex-col overflow-hidden border border-border bg-background-base text-foreground shadow-lg"
                 >
                   <div className="flex items-center justify-between gap-2 border-b border-border px-2 py-1.5">
                     <span className="min-w-0 truncate text-xs text-muted-foreground">
@@ -2121,7 +2166,7 @@ function ProfileSessionsPage({ profile }: { profile: string }) {
                       </Button>
                     )}
                   </div>
-                  <div className="max-h-64 overflow-y-auto p-1">
+                  <div className="min-h-0 max-h-64 overflow-y-auto overscroll-contain p-1">
                     {sourceOptions.length === 0 ? (
                       <div className="px-2 py-2 text-xs text-muted-foreground">
                         {sourceMenuTitle}

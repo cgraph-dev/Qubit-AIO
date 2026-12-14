@@ -16,6 +16,13 @@ describe("Manga popup layout", () => {
     )).toEqual({ width: 266, maxHeight: 296, left: 37, top: 52 });
   });
 
+  it("keeps a long source list above a low trigger without covering it", () => {
+    expect(panelPlacement({ left: 242, right: 437, top: 216, bottom: 254 },
+      { width: 568, height: 320, x: 0, y: 0 },
+      { width: 300, height: 360, avoidAnchor: true },
+    )).toEqual({ width: 300, maxHeight: 196, left: 242, top: 12 });
+  });
+
   it("fits menus above bottom anchors and clamps them horizontally", () => {
     expect(panelPlacement({ left: 295, right: 314, top: 580, bottom: 610 },
       { width: 320, height: 640, x: 0, y: 0 },
