@@ -95,3 +95,23 @@
   9.5% { filter: brightness(1.8) drop-shadow(0 0 3px #ffd625); }
   13% { filter: brightness(1.15); }
 }
+
+/* The inspector answers the left rail after its seventh section. */
+.qm-panel-light { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-qubit-manga="on"] .qchat__side .qplate-module__head > .qm-panel-light {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: -1;
+  }
+  .qm-panel-light .qm-rail-light { display: inline; --delay: 4s; }
+  .qchat__tools .qm-panel-light .qm-rail-light { --delay: 4.44s; }
+  .qchat__sessions .qm-panel-light .qm-rail-light { --delay: 4.88s; }
+  .qm-panel-light .qm-speed-cut { opacity: .68; }
+  html[data-qm-motion="paused"] .qm-panel-light * { animation-play-state: paused; }
+}

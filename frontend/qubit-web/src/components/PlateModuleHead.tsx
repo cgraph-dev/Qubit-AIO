@@ -1,3 +1,4 @@
+import { RailLight } from "./RailLight";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,9 @@ export function PlateModuleHead({
 }: PlateModuleHeadProps) {
   return (
     <span className={cn("qplate-module__head", className)} id={id}>
+      <svg aria-hidden="true" className="qm-panel-light" viewBox="0 0 320 64" preserveAspectRatio="none">
+        <RailLight panel />
+      </svg>
       {index && <span className="qplate-module__index">{index}</span>}
       <span className="min-w-0 truncate">{label}</span>
       {trailing}

@@ -323,6 +323,42 @@ function clearTransientEffects(event) {
 window.addEventListener('resize', clearTransientEffects);
 window.addEventListener('resize', alignMeter);
 document.addEventListener('scroll', clearTransientEffects, { capture: true, passive: true });
+// These composite controls paint the border on the row around the icon,
+// text and clear button. A plain Sakuga field can include a separate label.
+const fieldFrames = '.qm-chat-session-search,.qmodel-picker__search,div.hx-search,[data-aura-field]';
+let fieldFrame;
+function followField(frame, node, previous) {
+  cancelAnimationFrame(fieldFrame);
+  function align() {
+    if (!node.isConnected) return;
+    const rect = frame.getBoundingClientRect();
+    if (!canPlay(frame) || !rect.width || !rect.height) {
+      release('aura-input');
+      const edge = edges.get('field');
+      if (edge?.target === frame) clearEdge(edge);
+      return;
+    }
+    // Focus, clear buttons and async panel contents can all shift the frame
+    // without firing scroll or resize. Only read during the short ignition.
+    if (rect.left !== previous.left || rect.top !== previous.top ||
+        rect.width !== previous.width || rect.height !== previous.height) {
+      const edge = edges.get('field');
+      for (const layer of [node, edge?.target === frame && edge.fx.host]) {
+        if (!layer) continue;
+        const actual = layer.getBoundingClientRect();
+        layer.style.left = parseFloat(layer.style.left) + rect.left - actual.left + 'px';
+        layer.style.top = parseFloat(layer.style.top) + rect.top - actual.top + 'px';
+        layer.style.width = rect.width + 'px';
+        layer.style.height = rect.height + 'px';
+      }
+      node._arcadeLayout = null;
+      if (rect.width !== previous.width || rect.height !== previous.height) node._layout?.();
+      previous = rect;
+    }
+    fieldFrame = requestAnimationFrame(align);
+  }
+  fieldFrame = requestAnimationFrame(align);
+}
 function typing(e) {
   const field = e.target?.matches?.('sakuga-input') ? e.composedPath()[0] : e.target;
   if (
@@ -332,10 +368,12 @@ function typing(e) {
     field.matches(':read-only:not([contenteditable=true])')
   )
     return;
-  const box = field.getBoundingClientRect();
-  if (e.type === 'focusin') strikeEdge(e.target, 'field');
-  const node = mount('aura-input', field, box.width, box.height, 1, 0, 1100, box);
+  const frame = e.target.closest(fieldFrames) || field;
+  const box = frame.getBoundingClientRect();
+  if (e.type === 'focusin') strikeEdge(frame, 'field', box);
+  const node = mount('aura-input', frame, box.width, box.height, 1, 0, 1100, box);
   if (!node) return;
+  followField(frame, node, box);
   const input = node.shadowRoot.querySelector('input');
   if (e.type === 'focusin' || !input.value) input.dispatchEvent(new Event('focus'));
   if (e.type === 'input') {
