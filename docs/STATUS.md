@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City street review (2026-12-15).** The Office plan counter reports 97/200 checked, 103 open. The three newly checked rows cover solo basketball, activity cycles with shared arrivals, and the street review. The Chromium demo covered 49 destinations and 91 routines, including 26 prop exchanges. HQ's caption now clears the roof. The 60-session crowd run used mock data. A real provider interruption during a visit remains unobserved.
+
 **Hover and search (2026-12-15).** The web and Office adapters pair Aura edge flashes with Sakuga corner highlights on sustained hover and keyboard focus. Mock Office on 4747 matched the input effect to its 280 × 34 frame. The alert stack passed the 1440 and 390 checks. Chromium exercised the dashboard rail on 8890.
 **Chat inspector and city (2026-12-15).** Aura follows the outer session search, model filter and harness prompt during focus and typing. Both chat inspectors reuse the sidebar light sweep for Model, Tools and Sessions. Vite built successfully. In Chromium on 8890 the session frame and flame matched at 263 × 44 with and without the clear button, the model filter matched at 1069 × 39.75, and reduced motion hid the three sweeps. Terminal sockets were blocked for this visual check. Office dfdaa6e and e40e9b0 cover the café outing, including an interruption in isolated Chromium. City progress is 94/200. Live provider interruption remains open.
 
