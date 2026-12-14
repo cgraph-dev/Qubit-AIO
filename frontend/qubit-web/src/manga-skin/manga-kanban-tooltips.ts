@@ -26,7 +26,7 @@ function suppressTitle(el: HTMLElement): boolean {
 }
 
 /**
- * Turns plain `title` tooltips inside the Kanban board into one fixed,
+ * Turns plain `title` tooltips on dashboard controls and the Kanban board into one fixed,
  * portaled Manga bubble. A trigger that the bundle already wraps in
  * `.qsk-hover-tip` keeps that single bubble; its native ancestor title is
  * suppressed instead of opening a second tooltip. Returns the cleanup.
