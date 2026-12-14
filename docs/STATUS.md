@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City sports (2026-12-14).** Office ec2570e adds a shared basketball and football match timeline, local players, two-sided scores, court dialogue, a bench break and a locker-room routine. R26 awaits the scheduled city review. The added regression cases have not run. No gate changed.
+
 **Connected city rooms (2026-12-14).** Office 906c4c2 adds two connected galleries per guardian visit, route-specific speech, a timed return and matching reward timing. The city checklist records R20–R21 for review. Regression cases were added but remain unrun under the implementation-first schedule. No gate changed.
 
 **City guardian visits (2026-12-14).** Office d9c6f08 adds three route variants within the existing guardian rooms, lantern returns, half-health cues, local chest rewards, a phoenix and a cosmetic preview. Connected multi-room generation remains open. Regression cases were written and left unrun for the city review. No gate changed.
