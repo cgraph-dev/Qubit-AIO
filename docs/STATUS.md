@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City dialogue and deliveries (2026-12-14).** Office 4984429 adds overhead speech and activity captions, venue replies and a local market–café delivery journal. The city checklist lists R15 and bubble behavior for review. Tests, browser observation and setup remain deferred to the workstream review. No gate changed.
+
 **City implementation queue (2026-12-14).** Office c436468 adds the local sighting journal and simulated tide catches. a466422 adds an alternating aircraft stop at stand 02. 518627e lets idle companions reserve a shared break. R16, R18, R25 and the airport changes await workstream verification. The owner deferred setup, builds and tests until the corresponding implementation workstream is finished. These changes have no new runtime evidence and do not advance the prior 75/200 checked count.
 
 **City owner brief and wildlife (2026-12-14).** Office 339aba6 maps the owner brief in `docs/de facut.txt` to existing city and business requirements. Office 4552724 adds scheduled wildlife to Firefly Woods and detects stale checklist totals. R17 brings the city count to 75/200, including 22/132 numbered requirements. Regions remain 6/7 and business 3/12. The focused run passed 25 tests, type checking and client build passed with a bundle warning, and Chromium demo views at 06, 13 and 22 showed all three species. No business execution or live qualification was performed.
