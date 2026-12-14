@@ -442,3 +442,9 @@ makes the Office a real app; it does not make the business real or the HUD compl
 7. `test: Qubit/Claude/Codex modes, rebrand, security, restart`.
 8. `docs: install, API v1, compatibility, rollback`.
 9. `chore: remove the embedded Office nav/route after the standalone release`.
+
+## City and business follow-up · 2026-12-14
+
+The owner's [city brief](de%20facut.txt) sets the direction for the separate Qubit Office client. The [nine department guide](https://docs.google.com/document/u/0/d/16RKSTbYzbiVX_1eUy-33ve3lYiFzMhNhTT8AitgtBCU/mobilebasic) contributes the department split. Replace Slack with native Office panels for goal threads, handoffs, files, review, approvals, costs and reports. Keep tenant data separate and the dashboard launcher independent of the city client. A visible light, an idle interaction and a delivery receipt are different things. Only a recorded worker result supports a delivery claim.
+
+The standalone repository tracks these steps in its city business plan, W1–W12. Begin at City Hall with live session data and a synthetic pilot. Preserve the current approval rules and the separate standalone qualification count.

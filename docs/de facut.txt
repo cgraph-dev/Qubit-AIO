@@ -1,0 +1,306 @@
+What to add
+
+Buildings and places
+
+    Mission control screen in City Hall. A big board showing goals, tasks, costs and approvals.
+
+    Mail and courier office. A visible place where tasks and files are handed between teams.
+
+    Meeting hall or conference center. Agents from several teams gather here for a launch or a review, and you can join.
+
+    Library. A real, visible building for shared memory, so people see where knowledge is stored.
+
+    Bank vault. Shows budgets and cost caps as a fill level.
+
+    Customer district. Shops, a market or a main street where customers appear when a business has real ones.
+
+    Train and tram line. Connects Central Station to the Airport and carries work between zones.
+
+    Ferry to Billionaire Island. The approval route to you.
+
+    Newspaper or radio tower. Posts the daily report and the city news.
+
+    Construction sites. New projects start as a building under construction and open when ready.
+
+City systems
+
+    Weather and day/night cycle tied to real activity (see below).
+
+    Agent profiles. Name, role, mood, skills, history and cost; click an agent to see them.
+
+    Relationships. Agents that work well together walk together and chat more.
+
+    Events. A launch party, an audit, an incident or a holiday, so the city feels alive.
+
+    Leaderboard. Best QA score, most tasks done, lowest cost per task.
+
+    Search and filters. "Show me everyone blocked" or "show the marketing zone".
+
+Animations
+
+    Agents: walking cycles, sitting down at desks, typing, reading, talking in pairs, carrying folders, drinking coffee, waving at you.
+
+    Idle behavior: strolling in the park, playing table tennis, fishing at the marina, sunbathing at the beach, visiting the zoo, shopping.
+
+    Work signals: a raised hand when an agent needs approval, a thought bubble while it reasons, a spinning gear when it runs a long job, a checkmark when it finishes.
+
+    Vehicles: cars, buses, a tram, boats, planes landing at the airport, with traffic density showing real workload.
+
+    Handoffs: a courier or paper plane that flies from one building to the next when work moves.
+
+    Environment: swaying trees, waves, moving clouds, birds, smoke from chimneys, a flickering fountain, a lighthouse beam.
+
+Lights and effects
+
+    Status lights on buildings: green is working, blue is idle, amber is waiting for review, red is blocked or failed, and a pulsing white or gold light means it needs you.
+
+    Window lights at night: windows are lit only in buildings with active agents, so the night view shows where work is happening.
+
+    Day/night tied to time or activity: night falls when the queue is empty, and morning starts with the stand-up.
+
+    Weather as signals: rain for rising error rates, a storm for an incident, sunshine for a good day with goals met, fog for an unclear or stalled project.
+
+    Glow trails on roads: work paths light up while a task moves along them.
+
+    Fireworks or confetti when a goal is delivered or revenue arrives.
+
+    Alarm effects: a siren and flashing lights at Police or Hospital for compliance or QA failures, and a searchlight sweep for security alerts.
+
+    Neon signs: keep the Neon Alley glow, but let the sign brightness show the marketing queue.
+
+    Particles: sparks in the Garage when building, steam from the Restaurant, a purple aura from the portal or castle for experiments, and falling snow on the mountain.
+
+    Camera: a soft zoom into the building when you click it, and a smooth follow-camera when you track one agent.
+
+Sound (optional)
+
+Light ambient city sound, with ocean waves near the coast and birds in the park. Add a soft chime for completed tasks, a distinct tone for "needs you", and a mute switch.
+Suggested order
+
+    Status lights, day/night and the raised-hand signal. They carry the most meaning for the least effort.
+
+    Walking, working and idle animations.
+
+    Handoff couriers, road glow and traffic that reflects real load.
+
+    Weather and events.
+
+    Sound and cinematic camera moves.
+
+Keep effects tied to real data, not just decoration. If a light or animation doesn't tell you something, it's noise. I can add all of this to the blueprint file as a new section.
+Qubit City Blueprint: One City, Any Business
+
+The city is a permanent company platform. Businesses are "tenants" that run on top of it. You never rebuild the city; you only switch on departments and give them a business brief.
+1. Core principles
+
+    Two layers. Platform agents (shared, always the same) and business agents (created per business from templates).
+
+    One chain of command: You -> City Hall (COO) -> Team leads -> Workers. Only leads talk to workers.
+
+    Every agent has a written charter (template in section 5). No charter, no work.
+
+    Humans approve anything involving money, public posts, customer messages, legal commitments or deletion.
+
+    Every agent lives in the city all the time. Idle agents wander, visit places and interact (Park, Beach, Restaurant, Table tennis plaza, etc.). When given a task, an agent walks to its office building and works there; when done, it goes back to wandering. Presence is free; only working costs tokens. Start by giving real tasks to the Starter 10, and keep the others as idle residents until a task needs them.
+
+    Everything is logged to the shared library (memory) so a new business starts with the lessons of earlier ones.
+
+2. Platform layer (shared by all businesses)
+Building	Agent	Mission	Reports to
+Billionaire Island	Owner (you)	Sets goals, approves risky actions	none
+City Hall	COO / Orchestrator	Turns goals into plans, assigns teams, runs stand-ups, reports to you	Owner
+Stock exchange + Bank	CFO	Budgets, token and tool cost per agent, pricing, revenue tracking, invoices	COO
+Police	Compliance Officer	Legal, privacy, platform rules, ad rules, contract review (flags only, human decides)	COO
+Military base	Security Chief	Secrets, access rights, abuse and fraud monitoring	COO
+Prison	Quarantine Warden	Holds failed, looping or misbehaving tasks and agents until reviewed	Security
+Dungeon	Red Team	Tries to break products, prompts, flows and plans before launch	Security
+Hospital	QA and Reliability Lead	Reviews every deliverable, monitors health, fixes failures	COO
+School	Training Lead	Onboards new agents, improves charters from past mistakes	COO
+Library / Homes / Suburbs	Knowledge Keeper	Shared memory: brand, customers, decisions, playbooks	COO
+Cemetery	Archivist	Closed projects, retired agents, post-mortems	Knowledge Keeper
+3. Business layer (templates, spawn per business)
+Function	Buildings	Template agents
+Strategy and research	Crystal cave, Haunted castle	Market Researcher, Competitor Analyst (the "Market Street" building renamed "Competitive Intel"), Idea Lab (risky experiments)
+Product	Arcade, Gardens	Product Manager, UX Designer, Prototype Builder
+Engineering	Garage, Iron Borough, Harbor	Tech Lead, Backend Dev, Frontend Dev, DevOps, Integrations Dev
+Marketing	Cinema, TV, Neon Alley (rename "Nightlife Ads" or "Social Alley"), Central Station	Brand and Copy Lead, Video Producer, Social Manager, SEO and Content, Ads Buyer
+Sales	Airport, Marina	Lead Qualifier (lead-quality fits here or in QA), Outbound Rep, Partnerships Manager
+Customer	Restaurant, Pool	Support Agent, Community Manager, Onboarding Guide
+Operations	Farm, Harbor	Data Collector, Process Automator, Supplier or Vendor Manager
+People and culture	Park, Beach, Zoo, Table tennis plaza, Firefly woods	Idle and brainstorm spaces. Agents without tasks go here, so you can see capacity at a glance.
+4. Business types: which departments to switch on
+Business type	Switch on first	Notes
+Software / SaaS	Product, Engineering, Marketing, Support, Sales	Garage and Iron Borough are the busiest
+Content / media / YouTube	Research, Marketing (Cinema, TV), Data, Finance	Cinema becomes the main production studio
+E-commerce / dropshipping	Research, Marketing, Operations (Harbor), Support, Finance	Harbor = suppliers and shipping
+Agency / freelance services	Sales, Customer, Marketing, Finance	Airport = inbound leads
+Trading / investing	Stock exchange, Research, Compliance, Security	Add strict human approval on any real money
+Education / courses	School, Marketing, Support, Product	School serves customers too, not just agents
+Local business (restaurant, clinic, etc.)	Customer, Operations, Marketing, Finance	Map names fit naturally
+Games / apps	Arcade, Engineering, Marketing, Community	Arcade becomes the main studio
+5. Charter template (copy for every agent)
+
+text
+Name / building:
+Business (or Platform):
+Mission (one sentence):
+Owns (outputs it is responsible for):
+Inputs (who gives it work, what format):
+Tools and access allowed:
+Must NOT do:
+Needs human approval for:
+Reports to / works with:
+Success metrics (3 max):
+Escalation rule (when to ask for help):
+Output format (how it reports done):
+
+6. Business brief template (one per business, lives in the library)
+
+text
+Business name:
+One-line pitch:
+Customer (who exactly):
+Problem solved:
+Offer and price:
+Brand voice (3 adjectives, 3 examples, 3 banned words):
+Goals (30 / 90 days, measurable):
+Budget (money and agent-cost cap):
+Constraints (legal, region, platforms):
+Competitors:
+Approvals required:
+
+7. Workflow (same for all businesses)
+
+    You write a goal and pick a business -> City Hall.
+
+    City Hall drafts a plan with tasks, owners, deadlines and cost estimate -> you approve.
+
+    Team leads split tasks to workers.
+
+    Worker delivers -> Hospital (QA) reviews -> Police (compliance) checks if public or legal.
+
+    Red Team tests anything customer-facing before launch.
+
+    Ready items go to you for approval -> publish or ship.
+
+    Results and lessons go to the Library. School updates charters.
+
+    Daily: morning stand-up at City Hall, evening summary to you. Weekly: CFO cost report and metric review.
+
+8. Starter 10 (give tasks to these first)
+
+    COO (City Hall)
+
+    CFO (Stock exchange)
+
+    Compliance Officer (Police)
+
+    QA Lead (Hospital)
+
+    Knowledge Keeper (Library)
+
+    Market Researcher (Crystal cave)
+
+    Product Manager (Arcade)
+
+    Tech Lead (Garage)
+
+    Brand and Copy Lead (Cinema)
+
+    Lead Qualifier / Sales Rep (Airport)
+
+Everyone else stays in the city as an idle resident, wandering and socializing, and goes to work only when a task is assigned. Idle interactions should be light (short chats, shared notes to the Library), with no expensive model calls unless you enable them.
+9. How to organize the map
+
+Rule: do not move buildings unless you must. First assign roles so each team lands where its buildings already sit (Option A). Move or redraw only what Option A cannot fix (Option B).
+9.1 Target zones (using the current geography)
+Zone	Where on the map	Buildings	Teams
+1. Government and finance (center)	Around the central plaza and fountain	City Hall, Stock exchange, Bank, Hospital	COO, CFO, QA. This is the heart: every road should lead here.
+2. Security district	Center-north, between Police and Hospital	Police, Military base, Prison, Dungeon	Compliance, Security, Quarantine, Red Team. Keep them side by side so reviews are short walks.
+3. Tech and product quarter	South-west and center-west	Garage, Harbor, Arcade, Iron Borough	Engineering, DevOps, Integrations, Prototypes
+4. Media and marketing strip	East grid, north half	Cinema, TV, Neon Alley, Central Station	Brand, video, social, ads, outbound
+5. Sales and customer gate	North-east and south	Airport (inbound leads), Restaurant, Marina	Sales, Support, Partnerships
+6. Research and mystic quarter	North and center-north	Crystal cave, Haunted castle, Cemetery	Research, experiments, archive. Keep away from the customer-facing zones.
+7. Data and growth belt	East-center	Farm, Gardens	Data collection, content pipeline
+8. Learning and living	North-west	School, Suburbs, Homes, Library	Training, agent memory, profiles
+9. Leisure and wandering area	West coast and south coast	Park, Firefly woods, Pool, Zoo, Beach, Table tennis plaza	Idle wandering, informal chats and brainstorming
+10. Owner island	South-east	Billionaire Island	You: approvals and goals
+9.2 Option A: change roles, not buildings
+
+    Police (center) is beside Hospital already, so make Police and Hospital the compliance and QA gate next to City Hall.
+
+    Move the Prison role to Military base if Prison cannot be moved. Prison stays on the south coast as a "holding" location for stuck tasks.
+
+    Put Marketing on the east strip next to Cinema and Neon Alley; do not use the west buildings for it.
+
+    Use Central Station (west) as outbound distribution and the Airport (east) as inbound, so the whole city is one east-to-west pipeline.
+
+    Make the southern harbor area (Harbor, Marina) integrations and partners, since boats and docks read naturally as imports and exports.
+
+9.3 Option B: moves and redraws (do only if needed)
+
+    Move Stock exchange one block closer to City Hall, or swap it with the Restaurant.
+
+    Move Prison next to Police, or swap Prison with a lower-value building near Police.
+
+    Move Military base from the east grid to the security district, or swap it with Iron Borough.
+
+    Merge the duplicate Zoo labels into one.
+
+    Merge Homes and Suburbs, or give them different roles: Homes = agent profiles and memory, Suburbs = customer community.
+
+9.4 Roads and navigation
+
+    Build one main avenue: Airport -> City Hall -> Harbor. Inbound work, decisions and delivery all follow it.
+
+    Add one ring road around the central plaza. Remove dead ends in the west.
+
+    Connect the island to the mainland by ferry or bridge. Approvals travel across it.
+
+    Draw a coastal road along the south for leisure and Marina access.
+
+    Make all roads on the east grid the same width, and keep blocks the same size.
+
+9.5 Readability
+
+    Give each zone a small colored border or ground tint (e.g. gold government, red security, blue tech, purple media, green data, grey leisure).
+
+    Show one clear label per building: the department name first, the agent name second.
+
+    Each building shows a status light (idle, working, blocked, needs you) and a queue number.
+
+    Add a mini legend and a zone filter, so clicking "Security" highlights those four buildings.
+
+    Keep wandering paths in parks and plazas, and keep work traffic on roads, so you can tell leisure from work at a glance.
+
+9.6 Order of work
+
+    Assign roles to existing buildings (Option A). Takes an hour and costs nothing.
+
+    Fix labels and duplicates.
+
+    Add zone tints and status lights.
+
+    Reorder roads.
+
+    Move buildings last, and only the ones that still feel wrong.
+
+10. First-week checklist
+
+Day 1: Write the 10 charters. Fill the business brief for your first idea.
+Day 2: Run a test goal through the whole workflow with fake data.
+Day 3: Add the approval rules and cost caps per agent.
+Day 4: Run the Red Team and QA on the test output; improve the charters.
+Day 5: Launch the first small real task. Review metrics and the cost report.
+Weekend: Archive lessons, decide which departments to switch on next.
+11. Common mistakes to avoid
+
+    Too many agents working at once: cost grows and quality drops. Idle wandering is fine; limit simultaneous work.
+
+    Vague missions: agents duplicate each other's work.
+
+    No review step: errors reach customers.
+
+    Unlimited spending or posting rights.
+
+    No shared memory: every business restarts from zero.
