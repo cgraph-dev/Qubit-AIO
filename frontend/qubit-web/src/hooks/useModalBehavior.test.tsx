@@ -159,3 +159,60 @@ it("lets only the top layer trap focus and handle Escape", async () => {
   document.dispatchEvent(key("Escape"));
   expect(outerClose).toHaveBeenCalledOnce();
 });
+
+describe("dialogs with Sakuga controls", () => {
+  function control(tag: string, markup: string) {
+    const host = document.createElement(tag);
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = markup;
+    return host;
+  }
+
+  it("wraps at the native endpoints and ignores inactive controls", () => {
+    container = document.createElement("div");
+    document.body.append(container);
+    const field = control("sakuga-input", '<input type="hidden"><input type="text">');
+    const cancel = control("sakuga-button", "<button>Cancel</button>");
+    const disabled = control("sakuga-button", "<button disabled>Switch</button>");
+    const background = document.createElement("section");
+    background.setAttribute("inert", "");
+    background.append(control("sakuga-button", "<button>Behind</button>"));
+    container.append(field, cancel, disabled, background);
+    const input = field.shadowRoot!.querySelector<HTMLInputElement>('input[type="text"]')!;
+    const button = cancel.shadowRoot!.querySelector("button")!;
+    expect(focusableElements(container)).toEqual([input, button]);
+    button.focus();
+    expect(trapTabKey(container, key("Tab"))).toBe(true);
+    expect(field.shadowRoot?.activeElement).toBe(input);
+    expect(trapTabKey(container, key("Tab", true))).toBe(true);
+    expect(cancel.shadowRoot?.activeElement).toBe(button);
+  });
+
+  it("focuses a preferred shadow field, then restores the original native opener", async () => {
+    const opener = control("sakuga-button", "<button>Open</button>");
+    document.body.append(opener);
+    const trigger = opener.shadowRoot!.querySelector("button")!;
+    trigger.focus();
+    function Picker() {
+      const ref = useModalBehavior({ open: true, onClose: vi.fn(), initialFocusSelector: "sakuga-input" });
+      return <div ref={ref}>
+        <button>Close</button>
+        <div ref={node => {
+          if (node) node.replaceChildren(control("sakuga-input", "<input>"));
+        }} />
+      </div>;
+    }
+    try {
+      container = document.createElement("div");
+      document.body.append(container);
+      root = createRoot(container);
+      await act(async () => root!.render(<Picker />));
+      const field = container.querySelector("sakuga-input")!;
+      expect(field.shadowRoot?.activeElement).toBe(field.shadowRoot?.querySelector("input"));
+      await act(async () => root!.render(null));
+      expect(opener.shadowRoot?.activeElement).toBe(trigger);
+    } finally {
+      opener.remove();
+    }
+  });
+});
