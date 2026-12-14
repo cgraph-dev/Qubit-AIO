@@ -228,7 +228,11 @@ export function ModelPickerDialog(props: Props) {
     }
   }, [currentOverride]);
 
-  const dialogRef = useModalBehavior({ open: true, onClose });
+  const dialogRef = useModalBehavior({
+    open: true,
+    onClose,
+    initialFocusSelector: ".qmodel-picker__input",
+  });
 
   const selectedProvider = useMemo(
     () => providers.find((p) => p.slug === selectedSlug) ?? null,
@@ -407,7 +411,7 @@ export function ModelPickerDialog(props: Props) {
           </div>
           <p className="qmodel-picker__current">
             <span className="qmodel-picker__current-label">{currentOverride ? (currentOverrideLabel ?? "THIS CHAT") : "CURRENT MODEL"}</span>
-            <span className="qmodel-picker__current-name">{currentModel || "(unknown)"}</span>
+            <span className="qmodel-picker__current-name" title={currentModel || undefined}>{currentModel || "(unknown)"}</span>
             {currentProviderSlug && <span className="qmodel-picker__provider-slug">{currentProviderSlug}</span>}
           </p>
         </header>
