@@ -273,7 +273,13 @@ html[data-qubit-manga="on"] #qubit-main-content .qm-skill-row p {
 }
 html[data-qubit-manga="on"] #qubit-main-content .qm-skill-edit {
  opacity:1!important;visibility:visible!important;min-height:34px;
- justify-self:end;min-width:34px;max-width:40px;padding:6px!important;
+ justify-self:end;width:40px;max-width:100%;padding:0!important;
+}
+html[data-qubit-manga="on"] #qubit-main-content .qm-skill-edit::part(button) {
+ width:100%;padding:6px!important;
+}
+html[data-qubit-manga="on"] #qubit-main-content .qm-file-entry::part(button) {
+ width:100%;min-width:0;justify-content:flex-start;
 }
 /* Kitchen: make a guided intake form that occupies a reasonable width. */
 html[data-qubit-manga="on"] .kitchen-page {

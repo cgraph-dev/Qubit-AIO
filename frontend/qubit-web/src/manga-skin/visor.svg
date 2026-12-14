@@ -10,14 +10,14 @@
       <stop stop-color="#26dafa" stop-opacity=".22"/><stop offset=".7" stop-color="#729cfa" stop-opacity=".04"/>
       <stop offset="1" stop-color="#8cecff" stop-opacity=".28"/>
     </linearGradient>
-    <path id="frame" d="M259 199 Q357 140 477 120 L547 113 Q545 176 482 230 Q412 284 328 275 Q283 270 259 199Z"/>
-    <path id="arms" d="M207 240 Q223 205 261 205 M544 119 L624 100"/>
+    <!-- The bangs pass in front of the upper rim. -->
+    <clipPath id="fringe"><path d="M296 211Q398 151 444 116L525 116 480 221 475 286H312Z"/></clipPath>
   </defs>
-  <g stroke-linejoin="round" stroke-linecap="round">
-    <g stroke="#321031" stroke-width="16"><use href="#frame" fill="url(#glass)"/><use href="#arms"/></g>
-    <g stroke="url(#gold)" stroke-width="10"><use href="#frame"/><use href="#arms"/></g>
-    <path d="M313 178 L328 171 298 252 288 242Z M337 166L344 163 312 260 305 257Z M491 125L518 122 473 229 438 249Z" fill="#edfdff" opacity=".27"/>
-    <path d="M276 193 Q410 121 536 116 M358 277 Q454 279 512 198" stroke="#fff9ba" stroke-width="2.8"/>
-    <path d="M521 88L526 112 549 117 527 122 521 146 516 123 492 117 516 112Z" fill="#fffde1"/>
+  <g clip-path="url(#fringe)" stroke-linecap="round">
+    <circle cx="401" cy="194" r="87" fill="url(#glass)" stroke="#381331" stroke-width="14"/>
+    <circle cx="401" cy="194" r="87" stroke="url(#gold)" stroke-width="9"/>
+    <path d="M327 236A84 84 0 0 0 438 270 M461 136A84 84 0 0 1 485 185" stroke="#fffacc" stroke-width="2.8"/>
+    <path d="M351 182L367 174 338 243 329 230Z M380 164L386 161 348 254 344 250Z" fill="#edfdff" opacity=".28"/>
+    <path d="M466 232L469 247 485 251 469 254 466 270 463 254 448 251 463 247Z" fill="#fffde1"/>
   </g>
 </svg>

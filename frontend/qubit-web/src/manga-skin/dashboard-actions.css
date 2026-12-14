@@ -6,6 +6,17 @@ html[data-qubit-manga="on"][data-qm-approved-assets="ready"] #app-sidebar:not([d
   display: block;
   inset: 1px 0 -1px;
   pointer-events: none;
+  isolation: isolate;
+}
+.qm-visor > .qm-blink, .qm-visor > .qm-lens {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.qm-visor > .qm-blink { opacity: 0; }
+.qm-visor > .qm-lens {
   background: url("./visor.svg") center top / 100% auto no-repeat;
   isolation: isolate;
 }
@@ -20,9 +31,66 @@ html[data-qubit-manga="on"][data-qm-approved-assets="ready"] #app-sidebar:not([d
   filter: hue-rotate(-133deg) saturate(1.45) brightness(1.24);
 }
 .qm-visor::after {
-  clip-path: polygon(36% 57%,48% 44%,61% 36%,73% 33%,71% 48%,64% 66%,56% 76%,44% 77%,40% 72%);
+  clip-path: ellipse(11% 23% at 54% 55%);
   background: linear-gradient(113deg, transparent 38%, #b1faff42 39%, #fffefabe 42%, transparent 43%, #d2ffff9c 45%, transparent 46%) 0 0 / 220% 100% no-repeat;
   opacity: 0;
+}
+/* The orbital core covers only the printed emblem inside the silver bezel. */
+.qm-orbit {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle,#fff 3%,#fff262 8%,#fb941a 15%,#7d2107 32%,#300320 60%,#80193a 75%);
+}
+.qm-visor .qm-orbit {
+  position: absolute;
+  left: 7.65%;
+  top: 31.7%;
+  width: 17.9%;
+}
+.qm-orbit__rings, .qm-orbit__rings > i {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform-style: preserve-3d;
+}
+.qm-orbit__rings > i {
+  inset: 7%;
+  border-radius: 50%;
+  border: clamp(1px, .17vw, 3px) solid #fff9a6;
+  box-shadow: 0 0 5px #ff9a00, inset 0 0 5px #ff7400;
+  transform: rotateZ(var(--angle, 0deg)) rotateX(68deg);
+}
+.qm-orbit__rings > i:nth-child(2) { --angle: 60deg; }
+.qm-orbit__rings > i:nth-child(3) { --angle: 120deg; }
+.qm-orbit__rings > i::after {
+  content: "";
+  position: absolute;
+  left: 45%;
+  top: -9%;
+  width: 12%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 4px 1px #ffcd30;
+  transform: rotateX(-68deg);
+}
+.qm-manga-footer-atom .qm-orbit__rings > i { border-width: 1px; }
+@keyframes qm-orbit-spin {
+  from { transform: rotateX(0) rotateY(0) rotateZ(0) }
+  to { transform: rotateX(1turn) rotateY(1turn) rotateZ(2turn) }
+}
+@keyframes qm-blink {
+  0%, 94%, 99%, 100% { opacity: 0 }
+  95%, 98% { opacity: 1 }
+}
+@keyframes qm-lid {
+  0%, 94%, 99%, 100% { d: path("M317 228 Q370 154 489 132 Q370 154 317 228Z") }
+  96%, 97% { d: path("M317 228 Q370 154 489 132 Q458 285 317 228Z") }
+}
+@keyframes qm-lash {
+  0%, 94%, 99%, 100% { d: path("M317 228 Q370 154 489 132") }
+  96%, 97% { d: path("M317 228 Q458 285 317 228") }
 }
 @keyframes qm-lens-light {
   0%, 74% { opacity:0; background-position:100% 0 }
@@ -30,6 +98,10 @@ html[data-qubit-manga="on"][data-qm-approved-assets="ready"] #app-sidebar:not([d
   92%, 100% { opacity:0; background-position:0 0 }
 }
 @media (prefers-reduced-motion:no-preference) {
+  html[data-qm-motion="running"] .qm-orbit__rings { animation: qm-orbit-spin 10s linear infinite }
+  html[data-qm-motion="running"] .qm-blink { animation: qm-blink 6s ease infinite }
+  html[data-qm-motion="running"] .qm-blink__lid { animation: qm-lid 6s ease-in-out infinite }
+  html[data-qm-motion="running"] .qm-blink__lash { animation: qm-lash 6s ease-in-out infinite }
   html[data-qm-motion="running"] .qm-visor::after { animation:qm-lens-light 5.2s ease-in-out infinite }
 }
 

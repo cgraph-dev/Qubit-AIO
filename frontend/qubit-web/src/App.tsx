@@ -79,6 +79,7 @@ import { useBackdropPhase } from "@/lib/useBackdropPhase";
 import { QubitMark } from "@/components/QubitMark";
 import { QubitBrandSparks } from "@/components/QubitBrandSparks";
 import { QubitSidebarTitle } from "@/components/QubitSidebarTitle";
+import { SidebarBrand } from "@/components/SidebarBrand";
 import { SidebarFooter } from "@/components/SidebarFooter";
 import { SidebarFrame } from "@/components/SidebarFrame";
 import { ImportantTooltip } from "@/components/ImportantTooltip";
@@ -1070,7 +1071,7 @@ export default function App() {
                 collapsed ? "lg:justify-center lg:px-0" : "px-4 justify-between",
               )}
             >
-              <span className="qm-visor" aria-hidden="true" />
+              <SidebarBrand />
               <div
                 className={cn(
                   "flex min-w-0 flex-1 items-center gap-2.5",

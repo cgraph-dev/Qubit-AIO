@@ -1,0 +1,21 @@
+/** One shared orbital mark for the expanded masthead and compact rail. */
+export function OrbitAtom({ className = "" }: { className?: string }) {
+  return (
+    <i className={`qm-orbit ${className}`} aria-hidden="true">
+      <i className="qm-orbit__rings"><i /><i /><i /></i>
+    </i>
+  );
+}
+
+export function SidebarBrand() {
+  return (
+    <span className="qm-visor" aria-hidden="true">
+      <OrbitAtom />
+      <svg viewBox="0 0 742 351" className="qm-blink">
+        <path className="qm-blink__lid" fill="#fbe1e6" d="M317 228 Q370 154 489 132 Q370 154 317 228Z" />
+        <path className="qm-blink__lash" fill="none" stroke="#1b081e" strokeWidth="9" strokeLinecap="round" d="M317 228 Q370 154 489 132" />
+      </svg>
+      <i className="qm-lens" />
+    </span>
+  );
+}
