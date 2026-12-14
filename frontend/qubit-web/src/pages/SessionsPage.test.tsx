@@ -400,6 +400,19 @@ describe("SessionsPage tab families + source popover dismissal", () => {
     expect(overview.getAttribute("aria-checked")).toBe("false");
   });
 
+  it("applies a source check once when the shadow label also clicks its input", async () => {
+    apiMocks.getSessionStats.mockResolvedValue({ by_source: { cli: 1, tui: 2 } });
+    await renderSessionsPage(oneRow());
+    await act(async () => click(button("Session source")));
+    const check = document.querySelector<HTMLElement>("[popover] sakuga-checkbox")!;
+    const label = check.shadowRoot!.querySelector("label")!;
+    expect(check.getAttribute("aria-checked")).toBe("true");
+    await act(async () => label.click());
+    expect(check.getAttribute("aria-checked")).toBe("false");
+    await act(async () => label.click());
+    expect(check.getAttribute("aria-checked")).toBe("true");
+  });
+
   it("dismisses the Session source popover on Escape", async () => {
     await renderSessionsPage(oneRow());
     const trigger = button("Session source");

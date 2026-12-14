@@ -173,8 +173,8 @@ html[data-qubit-manga="on"] sakuga-toggle {
   flex-shrink: 0;
 }
 
-/* Compact column headers ship a 14px slot for a 38px checkbox.
-   Scale the whole original check (including its focus ring and tick). */
+/* Keep the original 38px check, focus ring and tick together in compact rows. */
+html:root[data-qubit-manga="on"] .qm-session-sources sakuga-checkbox,
 html:root[data-qubit-manga="on"] .qubit-kanban sakuga-checkbox.qubit-kanban-col-check {
   display: inline-flex !important;
   width: 24px !important;
@@ -183,6 +183,7 @@ html:root[data-qubit-manga="on"] .qubit-kanban sakuga-checkbox.qubit-kanban-col-
   align-items: center;
   margin-inline-end: 4px;
 }
+html[data-qubit-manga="on"] .qm-session-sources sakuga-checkbox::part(label),
 html[data-qubit-manga="on"] .qubit-kanban .qubit-kanban-col-check::part(label) {
   zoom: .63;
   gap: 0;
