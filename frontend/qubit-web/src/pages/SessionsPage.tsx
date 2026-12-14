@@ -2156,15 +2156,15 @@ function ProfileSessionsPage({ profile }: { profile: string }) {
                     <span className="min-w-0 truncate text-xs font-semibold text-foreground">
                       {sourceMenuTitle}
                     </span>
-                    {selectedSources !== null && (
-                      <Button
-                        variant="secondary"
-                        onClick={clearSourceFilters}
-                        className="shrink-0"
-                      >
-                        {t.common.clear}
-                      </Button>
-                    )}
+                    {/* Reserve the action's height so the first press stays under its effect. */}
+                    <Button
+                      variant="secondary"
+                      disabled={selectedSources === null}
+                      onClick={clearSourceFilters}
+                      className="shrink-0"
+                    >
+                      {t.common.clear}
+                    </Button>
                   </div>
                   <div className="min-h-0 max-h-64 overflow-y-auto overscroll-contain p-1">
                     {sourceOptions.length === 0 ? (
