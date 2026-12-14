@@ -68,7 +68,7 @@ export { MangaAwareSelect as Select } from './MangaAwareSelect';
  * unknown/quiet variants map to the secondary look, sizes are ignored because
  * the upstream control has one size, and `asChild` renders the supplied child
  * (links stay links) instead of wrapping it in a button. */
-import { cloneElement, createElement, forwardRef, isValidElement, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, createElement, forwardRef, isValidElement, type ReactElement, type ReactNode, type Ref } from 'react';
 import { SakugaButton, type SakugaButtonProps } from '@qubit/shared/sakuga';
 
 export type SakugaButtonVariant = 'primary' | 'secondary';
@@ -80,6 +80,7 @@ export function sakugaButtonVariant(variant: string | undefined | null): SakugaB
 export interface QubitButtonProps extends Omit<SakugaButtonProps, 'variant'> {
   variant?: string | null;
   size?: string;
+  ref?: Ref<HTMLElement>;
   asChild?: boolean;
   children?: ReactNode;
 }

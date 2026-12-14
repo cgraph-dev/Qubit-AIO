@@ -1043,8 +1043,12 @@ export function DelegateSheet({ onClose }: { onClose?: () => void }) {
         { prompt: text, harness: "qubit-worker" },
         () => new Promise<boolean>((settle) => setReview({ text, settle })),
       );
-      setSession(completed.session);
-      setResult(completed.turn.reply || "The delegated turn completed.");
+      if ("receiptId" in completed) {
+        setResult(`Delegated turn completed. Receipt ${completed.receiptId}`);
+      } else {
+        setSession(completed.session);
+        setResult(completed.turn.reply || "The delegated turn completed.");
+      }
       setPrompt("");
     } catch (err) {
       if (err instanceof ConfirmRequiredError) setResult("Delegation cancelled.");
