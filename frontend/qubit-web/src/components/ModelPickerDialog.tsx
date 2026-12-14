@@ -4,7 +4,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ListItem, Button, Checkbox, Input } from "@/sakuga/ui";
 import type { GatewayClient } from "@/lib/gatewayClient";
 import { Check, RefreshCw, Search, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useModalBehavior } from "@/hooks/useModalBehavior";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
@@ -294,7 +294,38 @@ export function ModelPickerDialog(props: Props) {
     [models, trimmedQuery, queryMatchesSelectedProviderOnly],
   );
 
-  const canConfirm = !!selectedProvider && !!selectedModel && !applying;
+  // Keep the draft across searches, but never let Switch apply a row the
+  // operator cannot see in the filtered catalog.
+  const canConfirm = !applying && !refreshing && !!selectedModel &&
+    filteredProviders.some((provider) => provider.slug === selectedSlug) &&
+    filteredModels.some(({ model }) => model === selectedModel);
+
+  useLayoutEffect(() => {
+    const panel = dialogRef.current;
+    if (!panel || loading) return;
+    // Scroll only the two lists. scrollIntoView would also move the page
+    // under the dialog. Filtered results start at their highest-ranked row.
+    for (const column of panel.querySelectorAll<HTMLElement>(
+      ".qmodel-picker__provider-column, .qmodel-picker__model-column",
+    )) {
+      if (trimmedQuery) {
+        column.scrollTop = 0;
+        continue;
+      }
+      const row = column.querySelector<HTMLElement>(".is-active") ??
+        column.querySelector(".qmodel-picker__current-tag")?.closest<HTMLElement>(".qsk-list-item");
+      if (!row) {
+        column.scrollTop = 0;
+        continue;
+      }
+      const heading = column.querySelector<HTMLElement>(".qmodel-picker__column-heading");
+      const top = heading?.offsetHeight ?? 0;
+      const offset = row.getBoundingClientRect().top - column.getBoundingClientRect().top;
+      if (offset < top || offset + row.offsetHeight > column.clientHeight) {
+        column.scrollTop += offset - top;
+      }
+    }
+  }, [dialogRef, loading, providers, selectedSlug, trimmedQuery, currentModel, currentProviderSlug]);
 
   const applySelection = async (
     confirmExpensiveModel = false,

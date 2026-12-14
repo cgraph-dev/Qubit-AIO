@@ -135,6 +135,31 @@ describe("ModelPickerDialog current-model header", () => {
     ],
   });
 
+  it("does not apply a hidden draft and restores it when the filter clears", async () => {
+    const onApply = vi.fn();
+    await renderPicker(
+      <ModelPickerDialog loader={loader} onApply={onApply} onClose={onClose} />,
+    );
+    const field = document.querySelector(".qmodel-picker__input")!.shadowRoot!.querySelector("input")!;
+    const select = document.querySelector<HTMLElement>(".qmodel-picker__model-item")!;
+    const confirm = document.querySelector<HTMLElement>(".qmodel-picker__action--confirm")!;
+    const filter = (value: string) => act(async () => {
+      field.value = value;
+      field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    });
+    await act(async () => select.click());
+    expect(confirm.hasAttribute("disabled")).toBe(false);
+    await filter("muse-spark");
+    expect(document.querySelectorAll(".qmodel-picker__model-item")).toHaveLength(1);
+    expect(confirm.hasAttribute("disabled")).toBe(true);
+    await act(async () => confirm.click());
+    expect(onApply).not.toHaveBeenCalled();
+    await filter("");
+    expect(confirm.hasAttribute("disabled")).toBe(false);
+    await act(async () => confirm.click());
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ model: "deepseek-v4.1-flash" }));
+  });
+
   it("labels an authority override as THIS CHAT by default", async () => {
     await renderPicker(
       <ModelPickerDialog

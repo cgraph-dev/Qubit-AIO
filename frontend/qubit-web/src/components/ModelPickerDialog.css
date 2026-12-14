@@ -15,6 +15,7 @@
   --qmp-wash: color-mix(in srgb, var(--qmp-accent) 9%, transparent);
   --qmp-secondary: color-mix(in srgb, var(--qmp-accent) 64%, var(--qmp-fg));
   isolation: isolate;
+  height: 84dvh;
   min-height: min(34rem, 76vh);
   overflow: hidden;
   border: 1px solid var(--qmp-line);
@@ -162,7 +163,7 @@
 }
 @media (max-width: 680px) {
   .qmodel-picker__backdrop { padding: .65rem; }
-  .qmodel-picker { max-height: 92vh; min-height: min(30rem, 86vh); }
+  .qmodel-picker { height: 92dvh; max-height: 92dvh; min-height: 0; }
   .qmodel-picker__header { align-items: flex-start; flex-direction: column; gap: .75rem; padding: .9rem 3rem .8rem .85rem; }
   .qmodel-picker__mark { width: 2.35rem; height: 2.35rem; }
   .qmodel-picker__current { width: 100%; min-width: 0; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; text-align: left; }
@@ -216,7 +217,7 @@
 
 @media (max-height: 570px) {
   .qmodel-picker__backdrop { padding-block: 4px; }
-  .qmodel-picker__backdrop .qmodel-picker { min-height: 0; max-height: calc(100dvh - 8px); }
+  .qmodel-picker__backdrop .qmodel-picker { min-height: 0; height: calc(100dvh - 8px); max-height: calc(100dvh - 8px); }
   .qmodel-picker__header { min-height: 0; padding-block: .4rem; }
   .qmodel-picker__eyebrow, .qmodel-picker__mark { display: none; }
   .qmodel-picker__footer { min-height: 0; padding-block: .35rem; gap: .35rem; }
