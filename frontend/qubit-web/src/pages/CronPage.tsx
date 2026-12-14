@@ -1153,7 +1153,7 @@ export default function CronPage() {
           <Card>
             <CardContent className="flex flex-col items-center gap-3 py-6 text-center text-sm">
               <span role="alert">
-                {t.common.loadFailed.replace("{what}", t.cron.scheduledJobs)}
+                {(t.common.loadFailed ?? "Could not load {what}.").replace("{what}", t.cron.scheduledJobs)}
               </span>
               <Button size="sm" onClick={() => loadJobs(selectedProfile)}>
                 {t.common.retry}
