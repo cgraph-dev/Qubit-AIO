@@ -163,7 +163,7 @@ export function MangaSkinGate(): null {
     };
   }, [active]);
 
-  // Kanban plain-title tooltips become one Manga bubble, never OS tooltips.
+  // Kanban and dashboard controls share a single portaled tooltip.
   useEffect(() => {
     if (!active) return;
     return installKanbanTooltips();
@@ -191,7 +191,7 @@ export function MangaSkinGate(): null {
     if (!active || isTerminalChatPath(pathname)) return;
     let lastCue = 0;
     const onAction = (event: MouseEvent) => {
-      if (document.hidden ||
+      if (document.documentElement.dataset.arcadeReady === "true" || document.hidden ||
           (typeof window.matchMedia === "function" &&
             window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
       const target = event.target;
@@ -228,3 +228,4 @@ import "./sweep-text.css";
 import "./sweep-position.css";
 import "./sweep-system-actions.css";
 import "./manga-plugin-controls.css";
+import "./dashboard-actions.css";

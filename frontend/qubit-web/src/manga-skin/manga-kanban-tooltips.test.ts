@@ -100,6 +100,30 @@ describe("kanban manga tooltips", () => {
     expect(header.hasAttribute("data-qm-header-tip")).toBe(false);
   });
 
+  it("keeps a single accessible dashboard hint across child icons and restores the title on dismissal", () => {
+    document.body.innerHTML = '<button title="Save changes">Save<span>!</span></button>';
+    const action = document.querySelector("button")!;
+    cleanup = installKanbanTooltips();
+    action.focus();
+    const tip = document.querySelector('[role="tooltip"]')!;
+    expect(tip.textContent).toBe("Save changes");
+    expect(action.getAttribute("aria-describedby")).toBe(tip.id);
+    hover(action.firstElementChild!);
+    expect(document.querySelector('[role="tooltip"]')).toBe(tip);
+    action.click();
+    expect(action.title).toBe("Save changes");
+    expect(action.hasAttribute("aria-describedby")).toBe(false);
+    expect(tip.isConnected).toBe(false);
+  });
+
+  it("leaves dedicated tooltips and title-only accessible names alone", () => {
+    document.body.innerHTML = '<button title="Icon"></button><span class="qsk-hover-tip"><button title="Existing">Info</button></span>';
+    cleanup = installKanbanTooltips();
+    document.querySelectorAll("button").forEach(hover);
+    expect(document.querySelectorAll("button[title]")).toHaveLength(2);
+    expect(document.querySelector('[role="tooltip"]')).toBeNull();
+  });
+
   it("cleans up the bubble and listeners on unmount", () => {
     const board = document.createElement("div");
     board.className = "qubit-kanban";

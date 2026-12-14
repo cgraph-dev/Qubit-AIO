@@ -1,0 +1,82 @@
+/* The header art's native coordinate system is 742 × 351. Keep the iris
+   mask, lens and highlight registered to it at both dashboard scales. */
+.qm-visor { display: none; }
+html[data-qubit-manga="on"][data-qm-approved-assets="ready"] #app-sidebar:not([data-collapsed="true"]) .qm-visor {
+  position: absolute;
+  display: block;
+  inset: 1px 0 -1px;
+  pointer-events: none;
+  background: url("./visor.svg") center top / 100% auto no-repeat;
+  isolation: isolate;
+}
+.qm-visor::before, .qm-visor::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.qm-visor::before {
+  background: url("/manga-ui/approved/01_sidebar_header.webp") center top / 100% auto no-repeat;
+  clip-path: ellipse(5.96% 12.35% at 53.1% 53.4%);
+  filter: hue-rotate(-133deg) saturate(1.45) brightness(1.24);
+}
+.qm-visor::after {
+  clip-path: polygon(36% 57%,48% 44%,61% 36%,73% 33%,71% 48%,64% 66%,56% 76%,44% 77%,40% 72%);
+  background: linear-gradient(113deg, transparent 38%, #b1faff42 39%, #fffefabe 42%, transparent 43%, #d2ffff9c 45%, transparent 46%) 0 0 / 220% 100% no-repeat;
+  opacity: 0;
+}
+@keyframes qm-lens-light {
+  0%, 74% { opacity:0; background-position:100% 0 }
+  81% { opacity:.9 }
+  92%, 100% { opacity:0; background-position:0 0 }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html[data-qm-motion="running"] .qm-visor::after { animation:qm-lens-light 5.2s ease-in-out infinite }
+}
+
+/* Reuse the faceted gold star. Leave the first digit and the status badge clear. */
+html:root[data-qubit-manga="on"] #qubit-main-content :is(.settings-page__title,.settings-section__heading,.settings-section__title,.qplate-module__head)::before {
+  width: 38px !important;
+  height: 38px !important;
+  top: -19px !important;
+  left: -19px !important;
+  transform: rotate(-17deg) !important;
+  filter: drop-shadow(1px 2px 0 #450b38) drop-shadow(0 0 3px #ffbd3c88) !important;
+  pointer-events: none !important;
+}
+html[data-qubit-manga="on"] #qubit-main-content .btn.btn--primary:not(sakuga-button) {
+  display: inline-flex;
+  gap: .5rem;
+  align-items: center;
+  justify-content: center;
+  padding: .55rem .85rem;
+  min-height: 38px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  font-weight: 850;
+  background: linear-gradient(#fff4a8 0 8%,#ffe431 10%,#ffb72a) !important;
+  border: 2px solid #2a0a29 !important;
+  color: #280d2d !important;
+  box-shadow: 2px 3px #f51c8a !important;
+}
+html[data-qubit-manga="on"] #qubit-main-content .btn.btn--primary:not(sakuga-button):is(:focus-visible,:hover):not(:disabled,[aria-disabled=true]) {
+  filter: brightness(1.12);
+  box-shadow: 2px 3px #f51c8a, 0 0 12px #fa459768 !important;
+}
+html[data-qubit-manga="on"] #qubit-main-content .btn.btn--primary:not(sakuga-button):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+
+/* Only the shadow button paints the control. */
+html:root[data-qubit-manga="on"] #qubit-main-content sakuga-button.btn {
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+html[data-qubit-manga="on"] sakuga-toggle {
+  --qm-original-switch: none;
+  --qm-flash-step: block;
+}

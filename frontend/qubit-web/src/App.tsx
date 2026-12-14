@@ -1070,6 +1070,7 @@ export default function App() {
                 collapsed ? "lg:justify-center lg:px-0" : "px-4 justify-between",
               )}
             >
+              <span className="qm-visor" aria-hidden="true" />
               <div
                 className={cn(
                   "flex min-w-0 flex-1 items-center gap-2.5",

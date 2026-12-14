@@ -1,4 +1,5 @@
 const BOARD = ".qubit-kanban";
+const CONTROL = "button, sakuga-button, a[href], [role=button], [role=tab], [role=menuitem]";
 const BUBBLE_CLASS = "qm-kanban-tip";
 
 function clamp(value: number, min: number, max: number): number {
@@ -52,7 +53,11 @@ export function installKanbanTooltips(): () => void {
   };
 
   const hidePortal = () => {
-    if (portalTrigger) restoreTitle(portalTrigger);
+    if (portalTrigger) {
+      restoreTitle(portalTrigger);
+      if (portalTrigger.getAttribute("aria-describedby") === BUBBLE_CLASS)
+        portalTrigger.removeAttribute("aria-describedby");
+    }
     portalTrigger = null;
     bubble?.remove();
     bubble = null;
@@ -76,6 +81,7 @@ export function installKanbanTooltips(): () => void {
     if (el === suppressed) suppressed = null;
     if (el.hasAttribute("title")) suppressTitle(el);
     portalTrigger = el;
+    if (!el.hasAttribute("aria-describedby")) el.setAttribute("aria-describedby", BUBBLE_CLASS);
     bubble = document.createElement("div");
     bubble.id = BUBBLE_CLASS;
     bubble.className = BUBBLE_CLASS;
@@ -88,7 +94,17 @@ export function installKanbanTooltips(): () => void {
   };
 
   const enter = (target: Element) => {
-    if (!isInsideBoard(target)) return;
+    if (portalTrigger?.contains(target)) return;
+    if (!isInsideBoard(target)) {
+      // Share the portal across dashboard actions, including React portals.
+      // Dedicated help, rail and terminal surfaces manage their own titles.
+      const el = target.closest<HTMLElement>(CONTROL);
+      if (!el?.title || el.closest("#app-sidebar,.qsk-hover-tip,.q5t-important-trigger,.xterm,[data-arcade-fx],[aria-describedby],dialog[open]")) return;
+      if (!el.textContent?.trim() && !el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby")) return;
+      unsuppress();
+      showPortal(el);
+      return;
+    }
     if (target.closest(".qsk-hover-tip")) {
       hidePortal();
       const titled =
@@ -116,7 +132,8 @@ export function installKanbanTooltips(): () => void {
     }
   };
 
-  const onPointerOver = (event: Event) => {
+  const onPointerOver = (event: PointerEvent) => {
+    if (event.pointerType === "touch") return;
     if (!(event.target instanceof Element)) return;
     enter(event.target);
   };
@@ -172,6 +189,7 @@ export function installKanbanTooltips(): () => void {
   });
   observer.observe(document.body, { childList: true, subtree: true });
 
+  document.addEventListener("click", hidePortal, true);
   document.addEventListener("pointerover", onPointerOver, true);
   document.addEventListener("pointerout", onPointerOut, true);
   document.addEventListener("focusin", onFocusIn, true);
@@ -185,6 +203,7 @@ export function installKanbanTooltips(): () => void {
     unsuppress();
     restoreHeaderTitles();
     observer.disconnect();
+    document.removeEventListener("click", hidePortal, true);
     document.removeEventListener("pointerover", onPointerOver, true);
     document.removeEventListener("pointerout", onPointerOut, true);
     document.removeEventListener("focusin", onFocusIn, true);
