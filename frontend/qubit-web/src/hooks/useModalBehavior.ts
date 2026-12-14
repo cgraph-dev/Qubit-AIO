@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { firstFocusable, trapTabKey } from "@/lib/focus-trap";
+import { firstFocusable, focusedControl, focusTarget, trapTabKey } from "@/lib/focus-trap";
 
 type ModalLayer = { focus: () => void; element: HTMLElement };
 const layers: ModalLayer[] = [];
@@ -52,20 +52,21 @@ export function useModalBehavior<T extends HTMLElement = HTMLDivElement>({
 
     const container = containerRef.current;
     if (!container) return;
-    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousHost = document.activeElement as HTMLElement | null;
+    const previousFocus = focusedControl(previousHost);
     const layer: ModalLayer = {
       element: container,
       focus: () => {
         const preferred = initialFocusSelector
           ? container.querySelector<HTMLElement>(initialFocusSelector)
           : null;
-        (preferred ?? firstFocusable(container))?.focus();
+        (focusTarget(preferred) ?? firstFocusable(container))?.focus();
       },
     };
     const isTop = () => layers.at(-1) === layer;
     if (layers.length === 0) lockDocument(previousFocus);
     layers.push(layer);
-    if (!container.contains(previousFocus)) layer.focus();
+    if (!container.contains(previousHost)) layer.focus();
 
     const onKey = (event: KeyboardEvent) => {
       if (!isTop() || event.defaultPrevented) return;
@@ -94,7 +95,7 @@ export function useModalBehavior<T extends HTMLElement = HTMLDivElement>({
       if (!remaining) {
         unlockDocument();
       } else if (wasTop) {
-        if (remaining.element.contains(previousFocus)) previousFocus?.focus?.();
+        if (remaining.element.contains(previousHost) && previousFocus?.isConnected) previousFocus.focus();
         else remaining.focus();
       }
     };
