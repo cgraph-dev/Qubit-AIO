@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City navigation and inventory (2026-12-14).** Office 5eaf709 and 6ce6202 add map search, recent places, a minimap and visitor preference on entry. Office 0b994db groups all 110 open numbered requirements into 35 work groups. The documentation counter reports 75 of 200 checked. Runtime review remains deferred until workstream implementation ends. No release gate changed.
+
 **City movement and idle visits (2026-12-14).** Office d6f6834 and d11bb39 add reversible courtyard walks, visible waits and reserved stair transitions. 3881e7a adds timed lines across 40 yards, zoo actions and café toasts. f156b36 keeps outings alive behind HQ and 798ba2d adds session-local pause and HQ pins. The city plan records pending review against P01, B4, C2, C4, C5, D1–D3, R13 and P05. No new checks ran or gates changed.
 
 **City café route (2026-12-14).** Office 4c3c7eb adds two reserved café routes and cup returns on the city clock. 96dcded connects desk departures and returns through the Office elevators. P01 and P02 remain open for stairs, rerouting, interruption and shared-space review. Regression cases are written and unrun pending the city review. No gate changed.
