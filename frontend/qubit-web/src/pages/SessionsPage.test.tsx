@@ -358,6 +358,31 @@ describe("SessionsPage tab families + source popover dismissal", () => {
     );
   });
 
+  it("keeps keyboard focus on the category while its results are loading", async () => {
+    await renderSessionsPage(oneRow());
+    let finish!: () => void;
+    const pending = new Promise(resolve => {
+      finish = () => resolve({ sessions: [], total: 0 });
+    });
+    // The overview also refreshes on category changes, independently of the list.
+    apiMocks.getSessions.mockImplementation((limit: number) =>
+      limit >= 50 ? Promise.resolve({ sessions: [], total: 0 }) : pending,
+    );
+    const [chats, automation] = segments();
+    const button = chats.shadowRoot!.querySelector("button")!;
+    button.focus();
+    await act(async () => {
+      button.dispatchEvent(new KeyboardEvent("keydown", {
+        key: "ArrowRight", bubbles: true, composed: true,
+      }));
+    });
+    expect(document.querySelector('[aria-busy="true"]')).toBeTruthy();
+    expect(document.activeElement).toBe(automation);
+    await act(async () => finish());
+    expect(document.activeElement).toBe(automation);
+    expect(automation.getAttribute("aria-checked")).toBe("true");
+  });
+
   it("switches between the Overview and History panels", async () => {
     await renderSessionsPage(oneRow(), oneRow());
     const radios = segments();

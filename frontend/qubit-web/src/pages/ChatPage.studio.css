@@ -1043,7 +1043,8 @@
 
 /* ── Layout ───────────────────────────────────────────────────────────── */
 @media (min-width: 1024px) {
-  .qchat__workspace { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; }
+  /* Reserve the inspector's actual width, including its responsive clamp. */
+  .qchat__workspace { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .qchat__workspace:not(:has(> .qchat__side)) { grid-template-columns: minmax(0, 1fr); }
   .qchat__side { height: 100%; }
 }

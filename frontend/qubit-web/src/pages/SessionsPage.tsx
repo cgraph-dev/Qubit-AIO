@@ -1856,14 +1856,6 @@ function ProfileSessionsPage({ profile }: { profile: string }) {
   if (loadError) return <div role="alert" className="p-6">
     <p>{loadError}</p><Button variant="secondary" disabled={loading} onClick={() => loadSessions(page)}>Retry</Button>
   </div>;
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-24" aria-busy="true">
-        <SakugaLoading label="Loading sessions…" />
-      </div>
-    );
-  }
-
   return (
     <div className="flex min-w-0 w-full max-w-full flex-col gap-4">
       <PluginSlot name="sessions:top" />
@@ -2264,7 +2256,7 @@ function ProfileSessionsPage({ profile }: { profile: string }) {
             )}
           </div>
 
-          {showPagination && (
+          {!loading && showPagination && (
             <SessionsPagination
               compact
               className="shrink-0 sm:ml-auto"
@@ -2276,7 +2268,7 @@ function ProfileSessionsPage({ profile }: { profile: string }) {
         </div>
       ) : null}
 
-      {showList && selectedIds.size > 0 && (
+      {!loading && showList && selectedIds.size > 0 && (
         <div
           className="flex flex-wrap items-center gap-2 border border-primary/30 bg-primary/[0.06] px-3 py-2"
           role="region"
@@ -2337,7 +2329,12 @@ function ProfileSessionsPage({ profile }: { profile: string }) {
         </div>
       )}
 
-      {showList ? (
+      {/* Keep the focused filter mounted while its new results load. */}
+      {loading ? (
+        <div className="flex items-center justify-center py-24" aria-busy="true">
+          <SakugaLoading label="Loading sessions…" />
+        </div>
+      ) : showList ? (
         filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
             <Clock className="h-8 w-8 mb-3 opacity-40" />
