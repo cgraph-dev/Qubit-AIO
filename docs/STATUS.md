@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City floor occupancy (2026-12-14).** Office 034f3c9 separates reception, upper floors and project overflow. 57bb0f7 connects desk and lounge routes. bf340ec shares HQ Street object approaches between pointer and keyboard. Focused TypeScript diagnostics passed. Behavioral checks are queued for city review, with no change to the release verdict.
+
 **City returns and council meetings (2026-12-14).** Office 54700e7, 585b1a4 and a364161 cover lift returns, approval-first notices and session selection during roster changes. c5d6f84 pairs idle visitors at City Hall for a timed discussion. Focused TypeScript diagnostics reported no errors during implementation. Runtime checks including live interruptions are deferred to the city review. No release verdict changed.
 
 **City walking and reservations (2026-12-14).** Office 147c56a, c413125, 2e9cb92 and 665a2fa cover café exits, double stair redirects, lounge queues, bench sharing and transit access. Focused TypeScript diagnostics reported no errors. New regression cases await the city workstream run. No release gate changed.
