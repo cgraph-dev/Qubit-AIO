@@ -11,6 +11,7 @@ export function SidebarBrand() {
   return (
     <span className="qm-visor" aria-hidden="true">
       <OrbitAtom />
+      <i className="qm-visor-trim" />
       <svg viewBox="0 0 742 351" className="qm-blink">
         <path className="qm-blink__lid" fill="#fbe1e6" d="M317 228 Q370 154 489 132 Q370 154 317 228Z" />
         <path className="qm-blink__lash" fill="none" stroke="#1b081e" strokeWidth="9" strokeLinecap="round" d="M317 228 Q370 154 489 132" />
