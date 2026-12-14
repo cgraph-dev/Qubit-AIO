@@ -2150,10 +2150,10 @@ function ProfileSessionsPage({ profile }: { profile: string }) {
                   data-qm-panel=""
                   role="group"
                   aria-label={sourceMenuTitle}
-                  className="fixed inset-auto z-30 m-0 flex flex-col overflow-hidden border border-border bg-background-base text-foreground shadow-lg"
+                  className="qm-session-sources fixed inset-auto z-30 m-0 flex flex-col overflow-hidden border border-border bg-background-base text-foreground shadow-lg"
                 >
-                  <div className="flex items-center justify-between gap-2 border-b border-border px-2 py-1.5">
-                    <span className="min-w-0 truncate text-xs text-muted-foreground">
+                  <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-2 py-1.5">
+                    <span className="min-w-0 truncate text-xs font-semibold text-foreground">
                       {sourceMenuTitle}
                     </span>
                     {selectedSources !== null && (
@@ -2181,14 +2181,11 @@ function ProfileSessionsPage({ profile }: { profile: string }) {
                         return (
                           <div
                             key={source}
-                            className="flex min-w-0 items-center gap-2 px-2 py-1.5 hover:bg-secondary/40"
+                            className="flex min-w-0 items-center gap-2 px-2 py-1 hover:bg-secondary/40"
                           >
                             <Checkbox
                               checked={selected}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                toggleSourceFilter(source);
-                              }}
+                              onChange={() => toggleSourceFilter(source)}
                               aria-label={`${t.sessions.sourceFilter}: ${sourceLabel(source)}`}
                             />
                             <ListItem
