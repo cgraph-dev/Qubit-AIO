@@ -98,13 +98,61 @@ function mount(tag, target, w, h, scale = 1, dy = 0, life = 720, box = target.ge
     );
   return node;
 }
+// VfxCanvas stays registered with the vendor's frame loop. Keep only one
+// small surface per channel, so a tooltip can coexist with a click and alert.
+const edges = new Map();
+function clearEdge(edge) {
+  clearTimeout(edge.timer);
+  edge.fx.clear();
+  edge.fx.host.remove();
+  edge.target = null;
+}
+function strikeEdge(el, channel, bounds) {
+  const root = document.documentElement.dataset;
+  if (root.qubitManga !== 'on' || root.qmMotion === 'paused' || !canPlay(el)) return;
+  const box = bounds ?? el.getBoundingClientRect();
+  if (!box.width || !box.height || getComputedStyle(el).visibility !== 'visible') return;
+  let edge = edges.get(channel);
+  if (!edge) {
+    const host = document.createElement('span');
+    host.dataset.arcadeFx = 'lightning';
+    host.dataset.edge = channel;
+    host.inert = true;
+    host.setAttribute('aria-hidden', 'true');
+    host.style.cssText = 'position:fixed;display:block;pointer-events:none;z-index:2147483646;height:1px';
+    edge = { fx: new AuraClash.VfxCanvas(host, { bleed: 20 }) };
+    edges.set(channel, edge);
+  }
+  clearEdge(edge);
+  edge.target = el;
+  const parent = el.closest(topLayer) || document.body;
+  const { host } = edge.fx;
+  const top = box.top + (el.hasAttribute('data-rail-tooltip') ? 6 : 1);
+  host.style.width = box.width + 'px';
+  host.style.left = box.left + 'px';
+  host.style.top = top + 'px';
+  parent.append(host);
+  if (parent !== document.body) {
+    const actual = host.getBoundingClientRect();
+    host.style.left = 2 * box.left - actual.left + 'px';
+    host.style.top = 2 * top - actual.top + 'px';
+  }
+  const { boltMid, boltOut, boltDark } = AuraClash.ELEMENTS.arcane.hex;
+  const span = Math.min(84, box.width * 0.9);
+  const x = (box.width - span) / 2;
+  edge.fx.bolt(x, 1, x + span, -3, {
+    dur: 280, width: 1.5, jag: 0.25, anchorFlare: false,
+    midColor: boltMid, outerColor: boltOut, outerColorDark: boltDark,
+  });
+  edge.timer = setTimeout(() => clearEdge(edge), 320);
+}
 function control(e) {
   const target = e.target;
   if (!(target instanceof Element) || !canPlay(target)) return;
   const el = target.closest(
-    'sakuga-button,sakuga-checkbox,sakuga-toggle,button,[role=button],[role=switch],[role=checkbox],input[type=checkbox]',
+    'a[data-stage-row="nav"],sakuga-button,sakuga-checkbox,sakuga-toggle,button,[role=button],[role=switch],[role=checkbox],input[type=checkbox]',
   );
-  if (!el || el.matches(':disabled,[disabled],[aria-disabled=true],sakuga-button[variant=secondary]')) return;
+  if (!el || el.matches(':disabled,[disabled],[aria-disabled=true]')) return;
   const bounds = el.getBoundingClientRect();
   const { width: w, height: h } = bounds;
   if (
@@ -126,7 +174,13 @@ function control(e) {
     } else {
       node.setRow(0, checked);
     }
-  } else if (el.matches(primary)) {
+    return;
+  }
+  const nav = el.matches('a[data-stage-row="nav"]');
+  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) strikeEdge(el, 'control', bounds);
+  // The sidebar and secondary web component already own their press effects.
+  if (nav || el.matches('sakuga-button[variant=secondary]')) return;
+  if (el.matches(primary)) {
     const scale = Math.min(0.58, Math.max(0.34, w / 210), innerWidth / 440, innerHeight / 440);
     mount('aura-button', el, 360, 360, scale, 0, 950, bounds)?.fire(1);
   } else {
@@ -137,6 +191,9 @@ document.addEventListener('click', control, true);
 // A control may move inside a scrolling drawer while its effect is running.
 // Never leave the old impact floating over a different control.
 function clearTransientEffects(event) {
+  for (const edge of edges.values()) {
+    if (edge.target && (event.type !== 'scroll' || event.target.contains(edge.target))) clearEdge(edge);
+  }
   for (const [tag, node] of cache) {
     // Opening the map can scroll an unrelated panel during the first hit.
     if (tag === 'aura-button' && event.type === 'scroll' && !event.target.contains(node._trigger)) continue;
@@ -232,14 +289,14 @@ function charge(target) {
   }, 1000);
 }
 const notices = '.qsk-notice,.ui-toast,[data-sonner-toast],[data-radix-toast-root],[role=alert].toast';
-// Gallery cut-ins keep their own animation callbacks. Reuse a stage once
-// the previous arrival has landed, including after an early dismissal.
+// The gallery owns the cut-in, lightning and idle sparks. Its animation
+// callbacks survive disconnection, so reuse stages across notifications.
 const freeCutIns = [];
+let stageCount = 0;
 const activeNotices = new Map();
 function finishNotice(card) {
   const active = activeNotices.get(card);
   if (!active) return;
-  clearTimeout(active.timer);
   active.band.remove();
   const recycle = () => {
     active.node.remove();
@@ -247,57 +304,64 @@ function finishNotice(card) {
   };
   if (active.node.open) recycle();
   else setTimeout(recycle, 700);
-  card.style.paddingTop = active.padding;
   card.style.position = active.position;
   activeNotices.delete(card);
 }
-function announce(target) {
-  if (!canPlay(target)) return;
-  // The host can slide, resize or be displaced by a second notification.
-  // Keep the upstream cut-in attached to the *moving* card, with its own
-  // space above the live message. Nothing here duplicates the accessible text.
-  const card = target;
-  if (!card || !card.offsetWidth) return;
-  finishNotice(card);
-  const position = card.style.position, padding = card.style.paddingTop;
-  const css = getComputedStyle(card);
-  if (css.position === 'static') card.style.position = 'relative';
-  card.style.paddingTop = (parseFloat(css.paddingTop) + 42) + 'px';
+function announce(card) {
+  if (!canPlay(card) || !card.offsetWidth || !customElements.get('aura-toast')) return;
+  strikeEdge(card, 'notice');
+  const current = activeNotices.get(card);
+  if (current) {
+    if (current.node.open) current.node.arrive('');
+    return;
+  }
+  // The upstream frame loop retains created instances even after removal.
+  // Never accumulate stages during a flood of short-lived notifications.
+  if (!freeCutIns.length && stageCount >= 8) return;
+  if (!freeCutIns.length) stageCount++;
+  const position = card.style.position;
+  if (getComputedStyle(card).position === 'static') card.style.position = 'relative';
   const band = document.createElement('span');
   band.dataset.arcadeFx = '';
   band.setAttribute('aria-hidden', 'true');
   band.inert = true;
-  band.style.cssText = 'position:absolute;inset:0 0 auto;height:42px;display:block;overflow:hidden;pointer-events:none;contain:strict;background:linear-gradient(105deg,#231737,#6b3564)';
+  band.style.cssText = 'position:absolute;inset:0;display:block;border-radius:inherit;overflow:clip;overflow-clip-margin:4px;pointer-events:none;z-index:0';
   const node = freeCutIns.pop() ?? document.createElement('aura-toast');
   node.dataset.arcadeFx = '';
   band.append(node);
   card.append(band);
-  activeNotices.set(card, { band, node, padding, position, timer: setTimeout(() => finishNotice(card), 1100) });
-  if (!node.shadowRoot) return;
-  if (node.shadowRoot.querySelector('[data-fit]')) {
-    node._layout?.();
-    node.arrive('');
-    return;
+  activeNotices.set(card, { band, node, position });
+  if (!node.shadowRoot.querySelector('[data-fit]')) {
+    // Leave room inside the FX canvas for bolts above the top edge.
+    // The accessible card and its buttons retain their original bounds.
+    const style = document.createElement('style');
+    style.dataset.fit = '';
+    style.textContent = common + `
+      :host(aura-toast){position:absolute!important;inset:0!important;width:100%!important;height:100%!important}
+      .nm{top:-10px;height:calc(100% + 10px)!important}
+      /* The gallery flame bar paints a solid white seam on a compact card.
+         Hide only its own layer. The separate bolt canvas stays live. */
+      .nm > canvas:first-of-type{display:none!important}
+      .nm .cutin{top:calc(50% - 33px)!important;border:0!important}
+      /* The bolt anchors are 6px from opposite corners of the gallery slot.
+         A 12px slot makes them meet along the card's upper edge. */
+      .nm .toast-slot{top:12px!important;left:0!important;height:12px!important;transform:none!important}
+      .nm .toast{box-sizing:border-box;width:100%;height:100%;min-height:0!important;padding:0!important;border:0!important}
+    `;
+    node.shadowRoot.append(style);
   }
-  const style = document.createElement('style');
-  style.dataset.fit = '';
-  style.textContent = common + `
-    :host(aura-toast){position:absolute!important;inset:0!important;width:100%!important;height:100%!important;overflow:hidden!important}
-    .nm .cutin{inset:0 -4%!important;height:100%!important;box-sizing:border-box;rotate:7deg}
-    /* The upstream lettering has a 70px stage. Centre its origin even
-       while its translation and squash keyframes are active. */
-    .nm .sfx-pop{scale:.39;top:50%!important;left:74%!important;transform-origin:center!important}
-    .nm .cutin svg{width:100%!important;height:100%!important}
-    .nm .toast-slot{top:0!important;transform:translateX(-50%)!important}
-  `;
-  node.shadowRoot.append(style);
   node._layout?.();
   node.arrive('');
 }
+const tooltip = '[role="tooltip"]';
+const watched = notices + ',' + loaders + ',' + tooltip + ',#qubit-build-notice';
 function scan(el) {
   if (!(el instanceof HTMLElement) || !el.isConnected || el.hasAttribute('data-arcade-fx')) return;
   // Text runs, icons and typing updates normally have no child elements.
-  if (!el.firstElementChild && !el.matches(notices + ',' + loaders)) return;
+  if (!el.firstElementChild && !el.matches(watched)) return;
+  if (el.id === 'qubit-build-notice') strikeEdge(el, 'notice');
+  const tip = el.matches(tooltip) ? el : el.querySelector(tooltip);
+  if (tip) requestAnimationFrame(() => strikeEdge(tip, 'tooltip'));
   if (el.matches(notices)) announce(el);
   else el.querySelectorAll(notices).forEach(announce);
   const target = el.matches(loaders) ? el : el.querySelector(loaders);
@@ -305,6 +369,14 @@ function scan(el) {
 }
 new MutationObserver((records) => {
   if (loading && !slot.isConnected) stopLoading();
+  if ((edges.size || activeNotices.size) && records.some((item) => item.removedNodes.length)) {
+    for (const edge of edges.values()) {
+      if (edge.target && !edge.target.isConnected) clearEdge(edge);
+    }
+    for (const [card, { band }] of activeNotices) {
+      if (!band.isConnected) finishNotice(card);
+    }
+  }
   for (const item of records) {
     const nodes = item.addedNodes;
     for (let i = 0; i < nodes.length; i++) scan(nodes[i]);
@@ -317,6 +389,13 @@ document.addEventListener(
   },
   true,
 );
+// The design system's Toast is a plain live region. Wait until its slide
+// finishes before measuring it, and leave all other status updates alone.
+document.addEventListener('animationend', (event) => {
+  if (event.animationName === 'toast-in' && event.target.matches('[role="status"][aria-live="polite"]')) {
+    strikeEdge(event.target, 'notice');
+  }
+});
 document.addEventListener(
   'qubit-notice',
   (e) => {
@@ -326,6 +405,7 @@ document.addEventListener(
 );
 motion.addEventListener('change', () => {
   if (motion.matches) {
+    edges.forEach(clearEdge);
     for (const card of activeNotices.keys()) finishNotice(card);
     stopLoading();
     for (const key of cache.keys()) release(key);

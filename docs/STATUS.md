@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Dashboard lightning (2026-12-14).** Q6 and Q6-L (stored as g4 and g4-l) use the bundled Aura Clash Arcane bolt on button activation, sidebar selection, tooltip opening and notifications. The alert stage shares the existing card and suppresses the gallery flame strip. The production preview passed the Chromium checks in `frontend/qubit-web/scripts/check-arcade-edges.cjs` for both sizes. They exercise real sidebar navigation plus local control and alert fixtures, reduced motion and a disabled skin. The Vite build and 11 focused tests passed. No provider requests were sent. This supersedes the earlier extra space above alerts.
+
 **Dashboard loading and controls (2026-12-14).** The boot screen and indeterminate loading slots use the Aura Clash meter. The three local scripts matched the published Aura and Sakuga gallery checksums. The production dashboard built and eight focused tests passed. Chromium preview checks at 390 and 1280 pixels covered a delayed boot, a mounted loading fixture, reduced motion and notification dismissal. No backend or provider work ran in that preview. The meter displays an animation, not measured task progress.
 
 **Dashboard notifications (2026-12-14).** One accessible card hosts the local Aura effect above the message. Eight focused tests passed. In a Chromium production preview, the card wrapped text and dismissed at 390 and 1280 pixels. The preview had no connected backend, so this covers the display and controls only.
