@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City outings and room use (2026-12-14).** Office 72453a9 isolates discoveries by mode and cancels stale inventory confirmations. f967262 keeps shared lounge turns in arrival order. 3b8bbec and 6575db3 cover council meetings and HQ interaction in isolated Chromium. 63 focused tests passed. The city plan counter at 810de82 reports 90/200 checked, including 37/132 numbered requirements. Full street review and live provider interruption remain open. No change to release status.
+
 **City floor occupancy (2026-12-14).** Office 034f3c9 separates reception, upper floors and project overflow. 57bb0f7 connects desk and lounge routes. bf340ec shares HQ Street object approaches between pointer and keyboard. Focused TypeScript diagnostics passed. Behavioral checks are queued for city review, with no change to the release verdict.
 
 **City returns and council meetings (2026-12-14).** Office 54700e7, 585b1a4 and a364161 cover lift returns, approval-first notices and session selection during roster changes. c5d6f84 pairs idle visitors at City Hall for a timed discussion. Focused TypeScript diagnostics reported no errors during implementation. Runtime checks including live interruptions are deferred to the city review. No release verdict changed.
