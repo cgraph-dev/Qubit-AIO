@@ -18,11 +18,10 @@ const timers = new Map();
 const common = `
  :host{pointer-events:none!important;display:block!important;position:fixed!important;z-index:2147483645!important;transform-origin:top left;margin:0!important;padding:0!important}
  .ac-body,.cell,.stage{width:100%!important;height:100%!important;min-height:0!important;min-width:0!important;margin:0!important;padding:0!important;background:none!important;border:none!important;box-shadow:none!important;overflow:visible!important}
- .line,.sr,.chip,.meter-chips,.tp-chips,.nm-send,.tp-cap,.nm .dim,.ki-combo,.all-clear-pill,.parry-row:not(:first-child),.parry-row .word{display:none!important}
+ .line,.sr,.chip,.meter-chips,.tp-chips,.nm-send,.tp-cap,.nm .dim,.ki-combo,.all-clear-pill{display:none!important}
  .unleash,.btn.alt,.ki input{opacity:0!important;min-width:0!important;width:100%!important;height:100%!important;padding:0!important}
- .ki,.tp-wrap,.tp-row,.parry-wrap,.parry-list,.parry-row,.nm-outer,.nm{min-width:0!important;width:100%!important;height:100%!important;padding:0!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important}
- .tp-row,.parry-row{display:flex!important;align-items:center!important;justify-content:center!important}
- .parry-row .box{flex:none!important}
+ .ki,.tp-wrap,.tp-row,.nm-outer,.nm{min-width:0!important;width:100%!important;height:100%!important;padding:0!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important;overflow:visible!important}
+ .tp-row{display:flex!important;align-items:center!important;justify-content:center!important}
  .toast-slot{top:50%!important;left:50%!important;transform:translate(-50%,-50%)!important;width:100%!important}
  .nm .toast{visibility:hidden!important}
  #s-button .unleash{width:var(--trigger-w)!important;height:var(--trigger-h)!important;min-height:0!important}
@@ -111,7 +110,7 @@ function strikeEdge(el, channel, bounds) {
   const root = document.documentElement.dataset;
   if (root.qubitManga !== 'on' || root.qmMotion === 'paused' || !canPlay(el)) return;
   const box = bounds ?? el.getBoundingClientRect();
-  if (!box.width || !box.height || getComputedStyle(el).visibility !== 'visible') return;
+  if (box.width < 8 || box.height < 8 || getComputedStyle(el).visibility !== 'visible') return;
   let edge = edges.get(channel);
   if (!edge) {
     const host = document.createElement('span');
@@ -119,33 +118,60 @@ function strikeEdge(el, channel, bounds) {
     host.dataset.edge = channel;
     host.inert = true;
     host.setAttribute('aria-hidden', 'true');
-    host.style.cssText = 'position:fixed;display:block;pointer-events:none;z-index:2147483646;height:1px';
+    host.style.cssText = 'position:fixed;display:block;pointer-events:none;z-index:2147483646;' +
+      'box-sizing:border-box;overflow:clip;overflow-clip-margin:2px;padding:5px;' +
+      'mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);mask-composite:exclude';
     edge = { fx: new AuraClash.VfxCanvas(host, { bleed: 20 }) };
     edges.set(channel, edge);
   }
   clearEdge(edge);
   edge.target = el;
   const parent = el.closest(topLayer) || document.body;
+  // Follow the control box, including keyboard activations. Leave the text
+  // clear even when a long gallery bolt forks towards the centre.
   const { host } = edge.fx;
-  const top = box.top + (el.hasAttribute('data-rail-tooltip') ? 6 : 1);
-  host.style.width = box.width + 'px';
-  host.style.left = box.left + 'px';
+  const rail = el.hasAttribute('data-rail-tooltip');
+  const plate = el.matches('.q5t-tooltip-shell,.q5t-page-tooltip,.q5t-tooltip');
+  const x = rail ? 10 : plate ? box.width * .045 : 0;
+  const y = rail ? 10 : plate ? box.height * .22 : 0;
+  const width = Math.max(1, box.width - 2 * x);
+  const height = Math.max(1, box.height - y - (rail ? 13 : plate ? box.height * .19 : 0));
+  const top = box.top + y;
+  const left = box.left + x;
+  const panel = channel === 'panel' || (channel !== 'control' && height > 240);
+  host.style.padding = panel ? '3px' : '5px';
+  host.style.width = width + 'px';
+  host.style.height = (panel ? 6 : height) + 'px';
+  host.style.left = left + 'px';
   host.style.top = top + 'px';
+  host.style.borderRadius = getComputedStyle(el).borderRadius;
   parent.append(host);
   if (parent !== document.body) {
     const actual = host.getBoundingClientRect();
-    host.style.left = 2 * box.left - actual.left + 'px';
+    host.style.left = 2 * left - actual.left + 'px';
     host.style.top = 2 * top - actual.top + 'px';
   }
   const { boltMid, boltOut, boltDark } = AuraClash.ELEMENTS.arcane.hex;
-  const span = Math.min(84, box.width * 0.9);
-  const x = (box.width - span) / 2;
-  edge.fx.bolt(x, 1, x + span, -3, {
-    dur: 280, width: 1.5, jag: 0.25, anchorFlare: false,
-    midColor: boltMid, outerColor: boltOut, outerColorDark: boltDark,
-  });
-  edge.timer = setTimeout(() => clearEdge(edge), 320);
+  const compact = Math.min(width, height) < 28;
+  const arc = (x1, y1, x2, y2, delay) => {
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    edge.fx.bolt(x1, y1, x2, y2, {
+      delay, dur: 300, width: compact ? 1 : 1.8, jag: Math.min(.25, 9 / length),
+      anchorFlare: false, midColor: boltMid, outerColor: boltOut, outerColorDark: boltDark,
+    });
+  };
+  const inset = compact ? 1 : 2;
+  const right = width - inset;
+  const bottom = height - inset;
+  arc(inset, inset, right, inset, 0);
+  if (!panel) {
+    arc(right, inset, right, bottom, 35);
+    arc(right, bottom, inset, bottom, 55);
+    arc(inset, bottom, inset, inset, 80);
+  }
+  edge.timer = setTimeout(() => clearEdge(edge), 400);
 }
+
 // Some pages show hundreds of switches. Use the gallery's actual resting
 // artwork and shared stylesheet in each one, with a single live Flash-Step
 // stage for the switch being operated. Keep the form-associated control,
@@ -258,31 +284,17 @@ function control(e) {
   );
   if (!el || el.matches(':disabled,[disabled],[aria-disabled=true]') || el.closest('[inert]')) return;
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  const bounds = el.getBoundingClientRect();
+  // The actual checkbox owns its checkmark. The gallery checkbox
+  // includes a second square, demo badge and label, so never mount it here.
+  if (el.matches('sakuga-checkbox,[role=checkbox],input[type=checkbox]')) return;
+  // A tab strip exposes several buttons through one shadow host.
+  const tab = el.matches('sakuga-tabs') &&
+    e.composedPath().find(node => node instanceof Element && node.matches('button,[role=tab]'));
+  const frame = tab || el.shadowRoot?.querySelector('[part=switch],[part=button]') || el;
+  const bounds = frame.getBoundingClientRect();
   const { width: w, height: h } = bounds;
   strikeEdge(el, 'control', bounds);
-  if (switches.has(el) && document.documentElement.dataset.qubitManga === 'on') return;
-  if (
-    el.matches('sakuga-checkbox,sakuga-toggle,[role=switch],.ui-switch,[role=checkbox],input[type=checkbox]')
-  ) {
-    const checked =
-      el instanceof HTMLInputElement
-        ? el.checked
-        : el.localName.startsWith('sakuga-')
-          ? !el.checked
-          : el.getAttribute('aria-checked') !== 'true';
-    const sw = el.matches('sakuga-toggle,[role=switch],.ui-switch');
-    const node = sw
-      ? mount('aura-toggle', el, 148, 68, Math.min(0.6, h / 68, w / 148), 0, 1000, bounds)
-      : mount('aura-checkbox', el, 54, 54, 0.44, 0, 800, bounds);
-    if (!node) return;
-    if (sw) {
-      node.checked = checked;
-    } else {
-      node.setRow(0, checked);
-    }
-    return;
-  }
+  if (el.matches('sakuga-toggle,[role=switch],.ui-switch')) return;
   // Navigation, inline links and web components already own their press
   // animation. Button-shaped links such as Open Qubit Office get the full hit.
   if (el.matches('a:not(.btn,[role=button],[data-variant]),sakuga-button[variant=secondary],sakuga-select,sakuga-tabs,sakuga-radio')) return;

@@ -30,7 +30,13 @@ async function check(browser, theme) {
     engine.bolt = function (...args) {
       const channel = this.host.dataset.edge;
       if (channel) {
-        window.strikes.push({ channel, color: args[4].midColor, width: this.host.offsetWidth });
+        if (args[4].delay === 0) {
+          window.strikes.push({
+            channel, color: args[4].midColor, width: this.host.offsetWidth,
+            height: this.host.offsetHeight, segments: [],
+          });
+        }
+        window.strikes.at(-1).segments.push(args.slice(0, 4));
       }
       return bolt.apply(this, args);
     };
@@ -45,6 +51,9 @@ async function check(browser, theme) {
   const rail = page.locator('[data-rail-tooltip]').first();
   assert.equal(await rail.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
   assert.match(await rail.evaluate(el => getComputedStyle(el).backgroundImage), /sidebar-menu-tooltip\.svg/);
+  assert.ok(await rail.evaluate(el => [...el.querySelectorAll('span,div')].some(
+    child => getComputedStyle(child).animationName.includes('qm-tip-reveal'),
+  )), 'rail tooltip copy animates');
   await sessions.click();
   await waitFor('control');
   await page.locator('a[href="/sessions"][aria-current="page"]').first().waitFor();
@@ -52,7 +61,7 @@ async function check(browser, theme) {
     const fixture = document.createElement('div');
     fixture.style.cssText = 'position:fixed;left:540px;top:270px;z-index:200000';
     fixture.innerHTML =
-      '<button id="primary" data-variant="primary">Save changes</button>' +
+      '<button id="primary" style="width:260px;height:42px" data-variant="primary">Save changes</button>' +
       '<button id="other">Other action</button><button id="disabled" disabled>Disabled</button>' +
       '<a class="btn btn--primary" id="office-link" href="#test">Launch</a>' +
       '<div role="tab" id="tab" tabindex="0">Details</div>';
@@ -60,8 +69,18 @@ async function check(browser, theme) {
   });
   await page.locator('#primary').press('Enter');
   await waitFor('control', 2);
-  await page.locator('#other').click();
+  const frame = await page.evaluate(() => strikes.filter(s => s.channel === 'control').at(-1));
+  assert.equal(frame.width, 260);
+  assert.equal(frame.height, 42);
+  assert.deepEqual(frame.segments, [
+    [2, 2, 258, 2], [258, 2, 258, 40], [258, 40, 2, 40], [2, 40, 2, 2],
+  ]);
+  await page.locator('#other').click({ position: { x: 4, y: 5 } });
   await waitFor('control', 3);
+  const other = await page.locator('#other').boundingBox();
+  const offCenter = await page.evaluate(() => strikes.filter(s => s.channel === 'control').at(-1));
+  assert.equal(offCenter.width, Math.round(other.width));
+  assert.equal(offCenter.segments.length, 4);
   const height = await page.evaluate(() => {
     const card = document.createElement('div');
     card.className = 'qsk-notice';
@@ -98,6 +117,30 @@ async function check(browser, theme) {
     document.querySelector('#tab').click();
   });
   await waitFor('control', 5);
+  if (!await page.evaluate(() => !!customElements.get('sakuga-checkbox'))) {
+    await page.addScriptTag({ url: '/sakuga-vfx/checkbox/checkbox.js' });
+  }
+  await page.evaluate(() => {
+    const row = document.createElement('div');
+    row.className = 'qubit-kanban';
+    row.style.cssText = 'display:flex;align-items:center;gap:8px;position:fixed;left:540px;top:490px;z-index:200001';
+    row.innerHTML = '<sakuga-checkbox class="qubit-kanban-col-check" id="column"></sakuga-checkbox>' +
+      '<span id="column-title">Todo</span><input type="checkbox" id="native-check">';
+    document.body.append(row);
+  });
+  const col = page.locator('#column');
+  const box = col.locator('[part=box]');
+  const checkBounds = await box.boundingBox();
+  const hostBounds = await col.boundingBox();
+  assert.ok(Math.abs(checkBounds.width - hostBounds.width) < 1);
+  assert.ok(checkBounds.x + checkBounds.width < (await page.locator('#column-title').boundingBox()).x);
+  await box.click();
+  assert.equal(await col.evaluate(el => el.checked), true);
+  assert.equal(await page.locator('aura-checkbox').count(), 0);
+  await page.locator('#native-check').press('Space');
+  assert.equal(await page.locator('#native-check').isChecked(), true);
+  assert.equal(await page.locator('aura-checkbox').count(), 0);
+  assert.equal(await page.evaluate(() => strikes.filter(s => s.channel === 'control').length), 5);
   if (!await page.evaluate(() => !!customElements.get('sakuga-toggle'))) {
     await page.addScriptTag({ url: '/sakuga-vfx/toggle/toggle.js' });
   }
@@ -132,7 +175,7 @@ async function check(browser, theme) {
   await toggle.evaluate(el => { el.disabled = true; el.checked = true; });
   assert.equal(await actual.isDisabled(), true);
   assert.equal(await toggle.locator('.tp').getAttribute('aria-checked'), 'true');
-  await page.locator('#other').click();
+  await page.locator('#other').click({ position: { x: 4, y: 5 } });
   await sessions.hover();
   await page.locator('[role="tooltip"]').first().waitFor();
   assert.equal(await page.locator('[data-arcade-fx="lightning"]').count(), 0);
@@ -142,12 +185,12 @@ async function check(browser, theme) {
     delete document.documentElement.dataset.qubitManga;
   });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.locator('#other').click();
+  await page.locator('#other').click({ position: { x: 4, y: 5 } });
   assert.equal(await page.evaluate(() => strikes.length), count);
   assert.equal(await toggle.locator('.tp').isVisible(), false);
   assert.deepEqual(errors, []);
   await page.close();
-  console.log(theme, 'passed control, sidebar, tooltip, switch, field, menu, notification, motion and theme checks');
+  console.log(theme, 'passed full-frame lightning, checkbox, sidebar, tooltip, switch, field, menu, notification, motion and theme checks');
 }
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
