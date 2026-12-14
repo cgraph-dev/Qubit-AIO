@@ -62,7 +62,7 @@ export function QubitSidebarTitle({ label = "QUBIT AIO", index, className }: { l
         </g>
         <path d="M208 53L243 16H257 M233 49L265 16H279 M255 49L287 16H301" fill="none" stroke="#fff7b2" strokeWidth="1.5" />
 
-        <RailLight track="M5 6H312L271 55H228L224 59H5Z" corner="translate(308 7)" />
+        <RailLight />
       </svg>
 
       <span className="qubit-sidebar-title__label">{index ? <><span className="qubit-sidebar-title__index">{index}</span> <span className="qubit-sidebar-title__text">{label}</span></> : label}</span>
