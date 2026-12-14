@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City café route (2026-12-14).** Office 4c3c7eb adds two reserved café routes and cup returns on the city clock. 96dcded connects desk departures and returns through the Office elevators. P01 and P02 remain open for stairs, rerouting, interruption and shared-space review. Regression cases are written and unrun pending the city review. No gate changed.
+
 **City order and visits (2026-12-14).** Office bc0d90b routes idle departures through the HQ forecourt. 352d0e9 adds ID-based lounge seating and reading trips. f51c4e3 reconciles the plan around P01–P02 and R13–R14. The city file has 75 checked boxes and 125 open. The continuous desk-to-venue journey and shared fixture ownership remain partial. Regression cases were added and left unrun for the scheduled reviews. No gate changed.
 
 **City traffic (2026-12-14).** Office 96b1572 adds demand-driven crossing lights, queue clearance, local yielding at the civic bend and an eastern detour for ambient cars. Walkers check scheduled vehicles before entering. R27 remains pending street review. The added regression cases have not run. No gate changed.
