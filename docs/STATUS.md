@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City movement and idle visits (2026-12-14).** Office d6f6834 and d11bb39 add reversible courtyard walks, visible waits and reserved stair transitions. 3881e7a adds timed lines across 40 yards, zoo actions and café toasts. f156b36 keeps outings alive behind HQ and 798ba2d adds session-local pause and HQ pins. The city plan records pending review against P01, B4, C2, C4, C5, D1–D3, R13 and P05. No new checks ran or gates changed.
+
 **City café route (2026-12-14).** Office 4c3c7eb adds two reserved café routes and cup returns on the city clock. 96dcded connects desk departures and returns through the Office elevators. P01 and P02 remain open for stairs, rerouting, interruption and shared-space review. Regression cases are written and unrun pending the city review. No gate changed.
 
 **City order and visits (2026-12-14).** Office bc0d90b routes idle departures through the HQ forecourt. 352d0e9 adds ID-based lounge seating and reading trips. f51c4e3 reconciles the plan around P01–P02 and R13–R14. The city file has 75 checked boxes and 125 open. The continuous desk-to-venue journey and shared fixture ownership remain partial. Regression cases were added and left unrun for the scheduled reviews. No gate changed.
