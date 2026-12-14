@@ -17,6 +17,13 @@
   height: 100%;
   pointer-events: none;
 }
+/* Let the frame stretch without squashing the circular information badge. */
+.q5t-tooltip > .q5t-tooltip__badge {
+  inset: 25.8% auto auto 85%;
+  width: 23.33%;
+  height: auto;
+  transform: translate(-50%, -50%);
+}
 .q5t-tooltip__copy {
   position: relative;
   grid-row: 2;

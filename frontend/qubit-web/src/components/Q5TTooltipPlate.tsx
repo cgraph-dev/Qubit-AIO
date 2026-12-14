@@ -18,6 +18,8 @@ export function Q5TTooltipPlate({ title, children, tooltipId }: { title?: ReactN
 <path d="M20 68V50L30 41H49Z M248 121H266L275 112V95Z" fill={`url(#${id}-gold)`} stroke="#5d2d03" strokeWidth="2"/>
 <path d="M22 62V51L31 43H44 M254 119H265L273 111V100" fill="none" stroke="#fff7b0" strokeWidth="1.3"/>
 <g fill={`url(#${id}-flare)`}><ellipse cx="50" cy="35" rx="26" ry="5"/><ellipse cx="202" cy="35" rx="29" ry="5"/><ellipse cx="61" cy="124" rx="33" ry="5"/><ellipse cx="226" cy="124" rx="34" ry="5"/><ellipse cx="279" cy="79" rx="4" ry="25"/></g>
+</svg>
+<svg className="q5t-tooltip__badge" viewBox="220 5 70 70" aria-hidden="true">
 <g filter={`url(#${id}-glow)`}><circle cx="255" cy="40" r="26" fill="#700c47" stroke="#ffb6da" strokeWidth="2"/><circle cx="255" cy="40" r="23.5" fill={`url(#${id}-metal)`} stroke="#fff5fb" strokeWidth="1.3"/></g>
 <circle cx="255" cy="40" r="19.5" fill={`url(#${id}-badge)`} stroke="#290517" strokeWidth="2"/><circle cx="255" cy="40" r="17" fill="none" stroke="#ff75ba" strokeWidth=".8"/><path d="M255 36h4l-4 13h4l-.5 2h-8l.4-2h1.8l3.2-11h-3z" fill="#fff4f8"/><circle cx="259" cy="31" r="2.6" fill="#fff4f8"/>
 </svg>

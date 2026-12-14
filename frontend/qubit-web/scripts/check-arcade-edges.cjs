@@ -42,6 +42,9 @@ async function check(browser, theme) {
     );
   await sessions.hover();
   await waitFor('tooltip');
+  const rail = page.locator('[data-rail-tooltip]').first();
+  assert.equal(await rail.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
+  assert.match(await rail.evaluate(el => getComputedStyle(el).backgroundImage), /sidebar-menu-tooltip\.svg/);
   await sessions.click();
   await waitFor('control');
   await page.locator('a[href="/sessions"][aria-current="page"]').first().waitFor();
