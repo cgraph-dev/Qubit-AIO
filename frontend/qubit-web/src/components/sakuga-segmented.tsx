@@ -35,7 +35,9 @@ export interface SakugaSegmentedProps<T extends string = string> {
 function segmentsOf(event: KeyboardEvent<HTMLElement>): HTMLElement[] {
   const group = event.currentTarget.parentElement;
   if (!group) return [];
-  return Array.from(group.querySelectorAll<HTMLElement>('[role="radio"]:not([disabled])'));
+  // The host carries the value. Only its native shadow button owns the
+  // radio role and tab stop, so the document cannot query that role directly.
+  return Array.from(group.querySelectorAll<HTMLElement>(':scope > sakuga-button[data-value]:not([disabled])'));
 }
 
 export function SakugaSegmented<T extends string>({
@@ -52,7 +54,7 @@ export function SakugaSegmented<T extends string>({
     const nextValue = next?.dataset.value as T | undefined;
     if (!next || !nextValue) return;
     onChange(nextValue);
-    next.focus();
+    next.shadowRoot?.querySelector("button")?.focus();
   };
 
   const step = (event: KeyboardEvent<HTMLElement>, delta: 1 | -1) => {
