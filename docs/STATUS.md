@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City interiors (2026-12-15).** Qubit-Office commit 925302d routes all 48 venues through the Office simulation. Visiting projects use the venue's own furnishings, with work desks in 24 sites and social seating elsewhere. The Office suite passed 3,764 tests with four skipped. Chromium demo checks covered all 48 entrances, 140 activity registrations and room creation and removal. The prior 48-card visual review predates the new rooms. The city plan remains at 199/200 pending L04. This does not certify live providers or the other plans.
+
 **City request audit (2026-12-15).** Reviewed 148 user messages from the preceding 48 hours. The Office plan counter reports 131/132 numbered requirements and 68/68 supporting entries. L04 still awaits human venue recognition. Street review (0/5), design milestones (0/8) and business workflows (3/12) are separate, overlapping lists. Local Office and dashboard health endpoints returned HTTP 200. The recorded integrated run still lacks live Claude coverage. No new release verdict.
 
 **City visitors (2026-12-15).** The bridge now recognizes 84 named recruits. Compared the ordered City and bridge lists and exercised both street and activity hires under a temporary supervisor. All 11 standalone bridge tests passed. No live hires or tasks were submitted.
