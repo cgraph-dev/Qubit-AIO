@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Dashboard and City (2026-12-15).** Shared manga page and section headings now sweep in sequence within each mounted group. Scheduler and panel integrity checks passed (17 tests), the Vite build passed, and Chromium on port 8890 showed both scheduler animations running and zero with reduced motion. Office cdbae66 added direct visitor selection in Explore scenes. Live work interruption remains unobserved.
+
 **City sessions (2026-12-15).** Qubit-Office through 9b309b2. The city plan counter reports 127/200 checked and 73 open. The Office simulation opens at 24 workplaces. The client catalog lists 139 automatic routines in 48 venues outside HQ. In 145 seconds of passive live observation on port 4747, nine sessions reached the street and six participated in activities. No visitor started work during the sample. Recall and temporary room removal passed in the isolated demo only. Special activities still use authored local timing and full cross-venue movement parity remains open.
 
 **City street review (2026-12-15).** The Office plan counter reports 97/200 checked, 103 open. The three newly checked rows cover solo basketball, activity cycles with shared arrivals, and the street review. The Chromium demo covered 49 destinations and 91 routines, including 26 prop exchanges. HQ's caption now clears the roof. The 60-session crowd run used mock data. A real provider interruption during a visit remains unobserved.
