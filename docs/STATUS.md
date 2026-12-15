@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City sessions (2026-12-15).** Qubit-Office through 9b309b2. The city plan counter reports 127/200 checked and 73 open. The Office simulation opens at 24 workplaces. The client catalog lists 139 automatic routines in 48 venues outside HQ. In 145 seconds of passive live observation on port 4747, nine sessions reached the street and six participated in activities. No visitor started work during the sample. Recall and temporary room removal passed in the isolated demo only. Special activities still use authored local timing and full cross-venue movement parity remains open.
+
 **City street review (2026-12-15).** The Office plan counter reports 97/200 checked, 103 open. The three newly checked rows cover solo basketball, activity cycles with shared arrivals, and the street review. The Chromium demo covered 49 destinations and 91 routines, including 26 prop exchanges. HQ's caption now clears the roof. The 60-session crowd run used mock data. A real provider interruption during a visit remains unobserved.
 
 **Hover and search (2026-12-15).** The web and Office adapters pair Aura edge flashes with Sakuga corner highlights on sustained hover and keyboard focus. Mock Office on 4747 matched the input effect to its 280 × 34 frame. The alert stack passed the 1440 and 390 checks. Chromium exercised the dashboard rail on 8890.
