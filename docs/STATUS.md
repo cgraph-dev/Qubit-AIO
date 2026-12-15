@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City visitors (2026-12-15).** The bridge now recognizes 84 named recruits. Compared the ordered City and bridge lists and exercised both street and activity hires under a temporary supervisor. All 11 standalone bridge tests passed. No live hires or tasks were submitted.
+
 **City recruitment (2026-12-15).** The private Office bridge accepts confirmed resident hires under an active supervisor and includes the resident identity in snapshots. All 11 standalone bridge tests passed, including a temporary-profile hire and duplicate rejection. The reloaded local service rejected an empty hire with HTTP 400. No production hire was submitted.
 
 **Star animation (2026-12-15).** Manga heading stars now trigger Sakuga glints on impact. Sampled five frames each at 390 and 1440 CSS pixels on the running scheduler. Both widths matched the document width. Vite build and 17 focused tests passed.

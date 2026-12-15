@@ -567,3 +567,8 @@ def test_city_hire_requires_confirmation_and_creates_one_supervised_worker(tmp_p
         path="/api/office/v1/snapshot", method="GET", query="profile=office-audit")
     assert status == 200
     assert [a["id"] for a in snapshot["agents"] if a.get("cityResident") == "Mika"] == [str(worker["id"])]
+    assert hire(dict(request, resident="Unknown"))[0] == 400
+    for name in ("Vera", "Pia", "Eli"):
+        code, hired = hire(dict(request, resident=name))
+        assert code == 201
+        assert runner._seat(cfg, hired["id"])["supervisor_id"] == chief

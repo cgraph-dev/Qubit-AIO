@@ -51,8 +51,20 @@ def dispatch(cfg: Any, *, peer: str, origin: str, token: str,
 
 
 # Stable across reconnects. A resident becomes a worker only through org.hire.
-_RESIDENTS = ("Mika", "Theo", "Nadia", "Ravi", "Iris", "Mateo", "Yuna", "Felix",
-              "Amara", "Luca", "Noor", "Emil")
+_RESIDENTS = (
+    "Mika", "Theo", "Nadia", "Ravi", "Iris", "Mateo", "Yuna", "Felix",
+    "Amara", "Luca", "Noor", "Emil", "Ada", "Ken", "Ruby", "Omar",
+    "Nina", "Uma", "Jade", "Otis", "Sana", "Remy", "Cleo", "Ida",
+    "Ben", "Maya", "Hugo", "Lina", "Ivan", "Eden", "Zane", "Aya",
+    "June", "Nico", "Lea", "Ren", "Ola", "Milo", "Esme", "Arlo",
+    "Dara", "Kira", "Rosa", "Finn", "Mina", "Elio", "Alma", "Gus",
+    "Vera",
+    "Pia", "Kai", "Jo", "Luis", "Bea", "Sam", "Nia", "Tara", "Marc", "Owen",
+    "Zoe", "Andrei", "Liv", "Gabi", "Anya", "Drew", "Lily", "Dina", "Ari", "Eva", "Ezra",
+    "Levi", "Mai", "Jules", "Eli",
+    "Rhea", "Alba", "Max", "Luna", "Nova", "Rio", "Leo", "Skye",
+    "Belle", "Alexis",
+)
 
 
 def _hire_resident(cfg: Any, supervisor: int, body: Any) -> tuple[int, dict[str, Any]]:
