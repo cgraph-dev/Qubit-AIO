@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City venue paths (2026-12-15).** Standalone Qubit-Office f45df4b updated all 48 venue paths and removed phantom wall interactions on open grounds. Chromium opened 48 venues and captured 144 fixed-scale seasonal frames. Type checks and the client build passed, with 3,770 tests passing and four skipped. L04 awaits human recognition on the v2 review.
+
 **City grounds (2026-12-15).** Qubit-Office e89c179 adds a central feature to 48 venues, including 18 open layouts. The standalone suite passed 3,770 tests with four skipped. Chromium opened all 48 venues and confirmed temporary project rooms appear and leave with a visitor in the demo. This does not establish human recognition for L04.
 
 **Themed city interiors (2026-12-15).** Qubit-Office 6f41b36 gives each of 48 venues a distinct combination of four public rooms while retaining the shared corridor and dynamic project rooms. The standalone suite passed 3,766 tests with four skipped. Chromium opened all 48 venues and exercised room creation and removal. Visual comparison covered the base, airport and Prostitution Street. L04 remains open.
