@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Themed city interiors (2026-12-15).** Qubit-Office 6f41b36 gives each of 48 venues a distinct combination of four public rooms while retaining the shared corridor and dynamic project rooms. The standalone suite passed 3,766 tests with four skipped. Chromium opened all 48 venues and exercised room creation and removal. Visual comparison covered the base, airport and Prostitution Street. L04 remains open.
+
 **City interiors (2026-12-15).** Qubit-Office commit 925302d routes all 48 venues through the Office simulation. Visiting projects use the venue's own furnishings, with work desks in 24 sites and social seating elsewhere. The Office suite passed 3,764 tests with four skipped. Chromium demo checks covered all 48 entrances, 140 activity registrations and room creation and removal. The prior 48-card visual review predates the new rooms. The city plan remains at 199/200 pending L04. This does not certify live providers or the other plans.
 
 **City request audit (2026-12-15).** Reviewed 148 user messages from the preceding 48 hours. The Office plan counter reports 131/132 numbered requirements and 68/68 supporting entries. L04 still awaits human venue recognition. Street review (0/5), design milestones (0/8) and business workflows (3/12) are separate, overlapping lists. Local Office and dashboard health endpoints returned HTTP 200. The recorded integrated run still lacks live Claude coverage. No new release verdict.
