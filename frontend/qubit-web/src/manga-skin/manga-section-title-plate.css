@@ -39,3 +39,59 @@ html:root[data-qubit-manga="on"] [data-dashboard-page-header] .qubit-module-head
   font-size: clamp(0.85rem, 2.2vw, 1rem) !important;
   overflow: hidden !important;
 }
+
+/* The page catches the sidebar's last glint, then hands it to the section
+   beneath it. Keep the specular strokes on the enamel, away from the type. */
+@media (prefers-reduced-motion: no-preference) {
+  html:root[data-qubit-manga="on"] [data-dashboard-page-header] .qubit-module-header {
+    position: relative;
+  }
+  html:root[data-qubit-manga="on"] body [data-dashboard-page-header] .qubit-module-header::after,
+  html:root[data-qubit-manga="on"] body #qubit-main-content .settings-section__copy > .settings-section__heading:not(:has(.settings-count))::after {
+    content: "" !important;
+    display: block !important;
+    position: absolute !important;
+    inset: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    transform: none !important;
+    pointer-events: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background-color: transparent !important;
+    --flash: linear-gradient(110deg, transparent 37%, #ff50b900 40%, #ff75ce 47%, white 50%, #fff8cc 53%, transparent 62%);
+    background-image: var(--flash), var(--flash),
+      linear-gradient(121deg, transparent 46%, #ffddfa30 46% 49%, transparent 49% 50%, #fff5 50% 50.6%, transparent 50.6%) !important;
+    background-size: 180% 3px, 160% 2px, 180% 100% !important;
+    background-repeat: no-repeat !important;
+    animation: qm-enamel-pass 6s linear var(--plate-delay, 4s) infinite both !important;
+  }
+  html:root[data-qubit-manga="on"] body [data-dashboard-page-header] .qubit-module-header::after {
+    inset: 11% 1.4% !important;
+    clip-path: polygon(3% 0,97% 0,100% 32%,100% 68%,97% 100%,3% 100%,0 68%,0 32%);
+  }
+  html:root[data-qubit-manga="on"] #qubit-main-content .settings-section {
+    --plate-delay: 4.65s;
+  }
+  html:root[data-qubit-manga="on"] #qubit-main-content .settings-section:nth-child(3n+2 of .settings-section) { --plate-delay: 4.92s; }
+  html:root[data-qubit-manga="on"] #qubit-main-content .settings-section:nth-child(3n of .settings-section) { --plate-delay: 5.19s; }
+  html:root[data-qubit-manga="on"] body #qubit-main-content .settings-section__copy > .settings-section__heading:not(:has(.settings-count))::before {
+    animation: qm-star-catch 6s ease-out var(--plate-delay, 4.65s) infinite both !important;
+  }
+  html:root[data-qubit-manga="on"][data-qm-motion="paused"] body [data-dashboard-page-header] .qubit-module-header::after,
+  html:root[data-qubit-manga="on"][data-qm-motion="paused"] body #qubit-main-content .settings-section__copy > .settings-section__heading:not(:has(.settings-count))::before,
+  html:root[data-qubit-manga="on"][data-qm-motion="paused"] body #qubit-main-content .settings-section__copy > .settings-section__heading:not(:has(.settings-count))::after {
+    animation-play-state: paused !important;
+  }
+}
+@keyframes qm-enamel-pass {
+  0%, 100% { opacity: 0; background-position: 155% top, 180% bottom, 155% center; }
+  3% { opacity: 1; }
+  10% { opacity: 1; background-position: -55% top, 35% bottom, -55% center; }
+  15%, 99% { opacity: 0; background-position: -55% top, -80% bottom, -55% center; }
+}
+@keyframes qm-star-catch {
+  0%, 10%, 100% { scale: 1; rotate: 0deg; }
+  3% { scale: 1.12; rotate: 13deg; }
+  6% { scale: .98; rotate: -4deg; }
+}
