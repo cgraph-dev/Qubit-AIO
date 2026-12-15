@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, unquote
 PREFIX = "/api/office/v1/"
 TOKEN_HEADER = "X-Qubit-Office-Token"
 _CHAT_SOURCES = frozenset({"dashboard", "tui", "cli", "gui", "web", "webchat"})
-_AGENT_ROUTE = re.compile(r"agents/(?P<id>[0-9]+)(?:/(?P<action>model|message|session|transcript|tasks|preview))?")
+_AGENT_ROUTE = re.compile(r"agents/(?P<id>[0-9]+)(?:/(?P<action>model|message|session|transcript|tasks|preview|hire))?")
 _CHAT_ROUTE = re.compile(r"chats/(?P<id>[a-zA-Z0-9._:-]{1,80})/(?P<action>model|transcript)")
 
 
@@ -50,6 +50,34 @@ def dispatch(cfg: Any, *, peer: str, origin: str, token: str,
     return dispatch_profile(cfg, profile, path=path, query=query, method=method, body=body)
 
 
+# Stable across reconnects. A resident becomes a worker only through org.hire.
+_RESIDENTS = ("Mika", "Theo", "Nadia", "Ravi", "Iris", "Mateo", "Yuna", "Felix",
+              "Amara", "Luca", "Noor", "Emil")
+
+
+def _hire_resident(cfg: Any, supervisor: int, body: Any) -> tuple[int, dict[str, Any]]:
+    from .office import org, runner
+    from .office.errors import OfficeError
+    from .redaction import redact_text
+
+    if (not isinstance(body, dict) or set(body) != {"resident", "confirmed"}
+            or body["confirmed"] is not True or body["resident"] not in _RESIDENTS):
+        return failure(400, "OFFICE_INVALID_HIRE")
+    name = body["resident"]
+    try:
+        manager = runner._seat(cfg, supervisor)
+        if manager["status"] != "active":
+            return failure(409, "OFFICE_SUPERVISOR_INACTIVE")
+        worker = org.hire(cfg, "city-" + name.lower(), name=name,
+                          supervisor_id=supervisor, confirmed=True,
+                          requested_by="office:city")
+    except OfficeError as error:
+        return (404 if error.code == "OFFICE_NOT_FOUND" else 409), {
+            "ok": False, "code": error.code, "detail": redact_text(error.detail)[:300],
+        }
+    return 201, {"ok": True, "id": worker["id"]}
+
+
 def dispatch_profile(cfg: Any, profile: str, *, path: str, query: str, method: str,
                      body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
     """Handle a request after the loopback token or private socket verifies it."""
@@ -60,6 +88,10 @@ def dispatch_profile(cfg: Any, profile: str, *, path: str, query: str, method: s
     route = path.removeprefix(PREFIX).rstrip("/")
     agent = _AGENT_ROUTE.fullmatch(route)
     chat = _CHAT_ROUTE.fullmatch(unquote(route))
+    if agent and agent["action"] == "hire":
+        if method != "POST":
+            return failure(405, "OFFICE_BRIDGE_METHOD_NOT_ALLOWED")
+        return _hire_resident(cfg, int(agent["id"]), body)
     if agent and agent["action"] == "tasks" and method in ("GET", "POST"):
         change = (body or {}) if method == "POST" else None
         return _seat_tasks(cfg, profile, int(agent["id"]), change)
@@ -86,6 +118,13 @@ def dispatch_profile(cfg: Any, profile: str, *, path: str, query: str, method: s
         if status != 200:
             return failure(status, "OFFICE_BRIDGE_TOWER_UNAVAILABLE")
         snap = office_stream.to_snapshot(tower, 0, time.time(), include_unassigned=True)
+        residents = {"city-" + name.lower(): name for name in _RESIDENTS}
+        by_id = {str(ch.get("agent_id")): residents.get(ch.get("slug"))
+                 for ch in tower.get("characters") or []}
+        for agent_row in snap["agents"]:
+            resident = by_id.get(agent_row["id"])
+            if resident:
+                agent_row["cityResident"] = resident
         return 200, {
             "ok": True, "profile": profile, "rooms": snap["rooms"], "agents": snap["agents"],
             "sessions": _chat_sessions(cfg),
