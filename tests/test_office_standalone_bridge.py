@@ -535,3 +535,35 @@ def test_office_charge_settlement_binds_exact_receipt_and_amount(tmp_path, monke
         assert row["attested_as"] == "limit"
     finally:
         conn.close()
+
+
+def test_city_hire_requires_confirmation_and_creates_one_supervised_worker(tmp_path, monkeypatch):
+    from voicebridge.office import org, runner
+
+    profile = tmp_path / "profiles" / "office-audit"
+    profile.mkdir(parents=True)
+    monkeypatch.setenv("QUBIT_HOME", str(profile))
+    cfg = Config(data={"logging": {"jsonl": False}})
+    chief = org.hire(cfg, "chief", seat_type="ceo", confirmed=True)["id"]
+
+    def hire(body, method="POST", query="profile=office-audit"):
+        return office_bridge.dispatch_profile(cfg, "office-audit",
+            path=f"/api/office/v1/agents/{chief}/hire", method=method, query=query, body=body)
+
+    request = {"resident": "Mika", "confirmed": True}
+    assert hire(request, "GET")[0] == 405
+    assert hire(request, query="profile=other")[0] == 403
+    assert hire({"resident": "Mika"})[0] == 400
+    assert hire(dict(request, confirmed=1))[0] == 400
+    assert hire(dict(request, seat_type="ceo"))[0] == 400
+    status, result = hire(request)
+    assert status == 201
+    worker = runner._seat(cfg, result["id"])
+    assert worker["seat_type"] == "worker"
+    assert worker["supervisor_id"] == chief
+    assert worker["slug"] == "city-mika"
+    assert hire(request)[0] == 409
+    status, snapshot = office_bridge.dispatch_profile(cfg, "office-audit",
+        path="/api/office/v1/snapshot", method="GET", query="profile=office-audit")
+    assert status == 200
+    assert [a["id"] for a in snapshot["agents"] if a.get("cityResident") == "Mika"] == [str(worker["id"])]

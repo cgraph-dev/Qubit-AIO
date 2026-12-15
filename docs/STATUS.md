@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City recruitment (2026-12-15).** The private Office bridge accepts confirmed resident hires under an active supervisor and includes the resident identity in snapshots. All 11 standalone bridge tests passed, including a temporary-profile hire and duplicate rejection. The reloaded local service rejected an empty hire with HTTP 400. No production hire was submitted.
+
 **Star animation (2026-12-15).** Manga heading stars now trigger Sakuga glints on impact. Sampled five frames each at 390 and 1440 CSS pixels on the running scheduler. Both widths matched the document width. Vite build and 17 focused tests passed.
 
 **Dashboard and City (2026-12-15).** Shared manga page and section headings now sweep in sequence within each mounted group. Scheduler and panel integrity checks passed (17 tests), the Vite build passed, and Chromium on port 8890 showed both scheduler animations running and zero with reduced motion. Office cdbae66 added direct visitor selection in Explore scenes. Live work interruption remains unobserved.
