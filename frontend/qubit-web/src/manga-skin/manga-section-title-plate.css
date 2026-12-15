@@ -75,11 +75,11 @@ html:root[data-qubit-manga="on"] [data-dashboard-page-header] .qubit-module-head
   }
   html:root[data-qubit-manga="on"] #qubit-main-content .settings-section:nth-child(3n+2 of .settings-section) { --plate-delay: 4.92s; }
   html:root[data-qubit-manga="on"] #qubit-main-content .settings-section:nth-child(3n of .settings-section) { --plate-delay: 5.19s; }
-  html:root[data-qubit-manga="on"] body #qubit-main-content .settings-section__copy > .settings-section__heading:not(:has(.settings-count))::before {
+  html:root[data-qubit-manga="on"] body #qubit-main-content :is(.settings-page__title,.settings-section__heading,.settings-section__title,.qplate-module__head)::before {
     animation: qm-star-catch 6s ease-out var(--plate-delay, 4.65s) infinite both !important;
   }
   html:root[data-qubit-manga="on"][data-qm-motion="paused"] body [data-dashboard-page-header] .qubit-module-header::after,
-  html:root[data-qubit-manga="on"][data-qm-motion="paused"] body #qubit-main-content .settings-section__copy > .settings-section__heading:not(:has(.settings-count))::before,
+  html:root[data-qubit-manga="on"][data-qm-motion="paused"] body #qubit-main-content :is(.settings-page__title,.settings-section__heading,.settings-section__title,.qplate-module__head)::before,
   html:root[data-qubit-manga="on"][data-qm-motion="paused"] body #qubit-main-content .settings-section__copy > .settings-section__heading:not(:has(.settings-count))::after {
     animation-play-state: paused !important;
   }
@@ -90,8 +90,12 @@ html:root[data-qubit-manga="on"] [data-dashboard-page-header] .qubit-module-head
   10% { opacity: 1; background-position: -55% top, 35% bottom, -55% center; }
   15%, 99% { opacity: 0; background-position: -55% top, -80% bottom, -55% center; }
 }
+/* Wind up, snap into the light, then settle without moving the label. */
 @keyframes qm-star-catch {
-  0%, 10%, 100% { scale: 1; rotate: 0deg; }
-  3% { scale: 1.12; rotate: 13deg; }
-  6% { scale: .98; rotate: -4deg; }
+  0%, 11%, 100% { scale: 1; rotate: 0deg; translate: 0 0; }
+  1.5% { scale: 1.1 .84; rotate: -16deg; translate: 0 2px; }
+  2.5% { scale: 1.04 1.26; rotate: 18deg; translate: -1px -3px; }
+  4% { scale: 1.14 1.07; rotate: 28deg; translate: -1px -2px; }
+  6% { scale: .97 1.02; rotate: -8deg; translate: 0 1px; }
+  8% { scale: 1.03 .99; rotate: 4deg; translate: 0 0; }
 }

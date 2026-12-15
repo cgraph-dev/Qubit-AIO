@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Star animation (2026-12-15).** Manga heading stars now trigger Sakuga glints on impact. Sampled five frames each at 390 and 1440 CSS pixels on the running scheduler. Both widths matched the document width. Vite build and 17 focused tests passed.
+
 **Dashboard and City (2026-12-15).** Shared manga page and section headings now sweep in sequence within each mounted group. Scheduler and panel integrity checks passed (17 tests), the Vite build passed, and Chromium on port 8890 showed both scheduler animations running and zero with reduced motion. Office cdbae66 added direct visitor selection in Explore scenes. Live work interruption remains unobserved.
 
 **City sessions (2026-12-15).** Qubit-Office through 9b309b2. The city plan counter reports 127/200 checked and 73 open. The Office simulation opens at 24 workplaces. The client catalog lists 139 automatic routines in 48 venues outside HQ. In 145 seconds of passive live observation on port 4747, nine sessions reached the street and six participated in activities. No visitor started work during the sample. Recall and temporary room removal passed in the isolated demo only. Special activities still use authored local timing and full cross-venue movement parity remains open.

@@ -170,6 +170,33 @@ export function MangaSkinGate(): null {
   }, [active]);
 
   // One page-visibility listener governs all slow CSS reflection loops.
+  // The CSS star starts the beat. Use the existing Sakuga layer at impact
+  // so the sparks can clear the plate without changing its overflow or size.
+  useEffect(() => {
+    if (!active) return;
+    const catchLight = (event: AnimationEvent) => {
+      const title = event.target;
+      const fx = window.SakugaFX;
+      if (event.animationName !== "qm-star-catch" || !(title instanceof HTMLElement) ||
+          !fx || fx.calm || document.hidden) return;
+      fx.later(140, () => {
+        if (!title.isConnected || document.hidden || fx.calm ||
+            getComputedStyle(title, "::before").animationName !== "qm-star-catch") return;
+        const { left, top } = title.getBoundingClientRect();
+        if (top < 14 || top > innerHeight || left < 10 || left > innerWidth ||
+            !title.contains(document.elementFromPoint(left + 6, top + 6))) return;
+        fx.kira(left - 6, top - 8, { r: 13 });
+        fx.ticks(left - 2, top - 3, { n: 3, r: 16 });
+      });
+    };
+    document.addEventListener("animationstart", catchLight);
+    document.addEventListener("animationiteration", catchLight);
+    return () => {
+      document.removeEventListener("animationstart", catchLight);
+      document.removeEventListener("animationiteration", catchLight);
+    };
+  }, [active]);
+
   // Animation is also turned off for prefers-reduced-motion in CSS.
   useEffect(() => {
     const syncMotion = () => {
