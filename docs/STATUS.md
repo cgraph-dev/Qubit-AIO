@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Dashboard launcher (2026-12-16).** Item 13 now has timeout, invalid response, keyboard retry and focus recovery coverage at 390 and 1440 CSS pixels. Four Python checks and one frontend test passed. The route matrix has 695 rows and zero ownership violations. The 96 reconciled controls cover a 14-page sample only. The continuation count remains 24/30. Office 2e62abe passed Windows and Linux CI and packaging. Both macOS jobs were retried after runner allocation failed.
+
 **Office and Qubit follow-up (2026-12-16).** The isolated gateway, channel state and MCP checks passed (49 tests). The continuation audit stays at 24/30. Office main 8e926c2 and 2e62abe reuse visitor rosters and vary bench travel by path length and resident. All 40 focused tests, typecheck and client build passed. Chromium with 60 mock sessions measured median frame times of 51.6–56.9 ms versus 49.2–51.3 ms on the previous build. Slow frames remain open.
 
 **Qubit continuation (2026-12-16).** Cron now isolates profile drafts and preserves newer edits across delayed approvals. Chromium fixture checks passed at 390 and 1440 px, along with 29 frontend and 37 Python checks. Plugin tests now check the seeded storage directory and validate curated and catalog pins separately. The continuation audit remains at 24/30. Standalone Office 8458172 passed CI run 49855016989 after retrying macOS runner allocation and Desktop run 49855016801. Those runs cover Office only.
