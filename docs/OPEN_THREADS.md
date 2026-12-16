@@ -6,6 +6,8 @@ sidebar/route, change `voicebridge/office`/`business`, restart services, or edit
 `/qubit-office` surface while this constraint is in force. Qubit-Office currently sits at
 commit `338ed34` (Phase 1: configurable port, `/health`, backend switch).
 
+**Qubit continuation lane (2026-12-16).** Rows 13, 15, 18, 22, 25 and 30 remain open. See dashboard_cron_editor_profile_approval_2026_12_16 in the dashboard audit. Continue independent action readbacks and verify vault rotation, devices and external integrations with designated test targets. Resolve Media Studio pin availability before install tests. Keep main product platform qualification last.
+
 **Cron Pause and Resume approvals (2026-12-12).** Current Chromium evidence covers pending actions, approval and decline, delayed refresh, reload and isolation when two profiles share a job ID. Direct form and Approvals banner confirmations record their terminal state, and a confirmed mutation for a missing job records an abort. Scheduled execution and delivery remain outside this pass. Item 13 remains open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
 
 **Cron profile list and recovery (2026-12-12).** Desktop and mobile Chromium verified pending profile switches, late responses, HTTP 503 recovery, a successful empty profile, and visible job titles. Retry matched an independent authenticated read of the selected profile. This pass covered the job list. Item 13 remains open. [Audit evidence](e2e/2026-11-22-dashboard-cli-audit-results.json)
