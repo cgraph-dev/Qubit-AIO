@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**HQ street timing (2026-12-16).** Standalone main 60740d7 advances pedestrians and the van in collision-checked steps after a delayed frame. 86a992e reuses winter light patterns. Office typecheck and client build passed, 3,835 tests passed and four skipped. Local port 4747 served the built town bundle. Chromium overview at 60 mock sessions remains slow (50.3 ms baseline median callback time, then 48.2 and 50.9 ms). No sustained overview improvement established. New CI and desktop runs pending.
+
 **Street rendering (2026-12-16).** Standalone main f0ef0d5 keeps the complete vehicle simulation and skips painting offscreen traffic. The same 60-session headless Chromium street view measured median callback work of 5.4 ms before and 4.5 ms after, with p95 of 19.3 and 10.3 ms respectively. These samples do not establish an overview improvement. Local Office tests passed (3833, four skipped), as did typecheck and client build.
 
 **Delayed city frames (2026-12-16).** Standalone main 6c11306 bounds walker substeps and checks crossing entry and service driveways. Typecheck and client build passed. Office tests passed (3832, four skipped). A 60-session headless Chromium comparison measured median animation callback work of 2.4 ms in Office and 61.8 ms on the city overview. The timing fix does not establish a rendering speedup.
