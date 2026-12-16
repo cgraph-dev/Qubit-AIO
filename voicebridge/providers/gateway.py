@@ -263,12 +263,14 @@ def _local_generate(prompt: str, cfg: Any, max_tokens: int, *,
             payload["system"] = system_prompt
         if structured_schema is not None:
             payload["format"] = structured_schema
-        from ..local_llm import post_json
+        from ..local_llm import _local_request, post_json
+        endpoint, payload = _local_request(rc.url, payload)
         t0 = time.time()
         body = json.loads(post_json(
-            f"{rc.url}/api/generate", payload, timeout,
+            endpoint, payload, timeout,
             cancel=cancel).decode())
-        text = str(body.get("response") or "")
+        from ..local_llm import _extract_reply
+        text = _extract_reply(body) if "choices" in body else str(body.get("response") or "")
         ms = int((time.time() - t0) * 1000)
         if not text:
             return ProviderResult(ok=False, code="PROVIDER_OUTAGE",
@@ -340,10 +342,11 @@ def _local_chat_raw(messages: Any, cfg: Any, max_tokens: int, *,
             "options": opts}
         if structured_schema is not None:
             payload["format"] = structured_schema
-        from ..local_llm import post_json
+        from ..local_llm import _local_request, post_json
+        endpoint, payload = _local_request(rc.url, payload)
         t0 = time.time()
         body = json.loads(post_json(
-            f"{rc.url}/api/chat", payload, timeout,
+            endpoint, payload, timeout,
             cancel=cancel).decode())
         text = _extract_reply(body)
         ms = int((time.time() - t0) * 1000)

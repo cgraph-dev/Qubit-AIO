@@ -54,6 +54,8 @@ def _fetch_digest(url: str, alias: str, timeout_s: float = 1.0) -> Optional[str]
     Never fabricates a value: None means the digest could not be obtained and
     callers must fail closed."""
     base = url.rstrip("/")
+    if base.endswith("/v1"):
+        return None  # The OpenAI protocol has no Ollama digest.
     try:
         req = urllib.request.Request(
             f"{base}/api/show",
