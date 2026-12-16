@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Street rendering (2026-12-16).** Standalone main f0ef0d5 keeps the complete vehicle simulation and skips painting offscreen traffic. The same 60-session headless Chromium street view measured median callback work of 5.4 ms before and 4.5 ms after, with p95 of 19.3 and 10.3 ms respectively. These samples do not establish an overview improvement. Local Office tests passed (3833, four skipped), as did typecheck and client build.
+
 **Delayed city frames (2026-12-16).** Standalone main 6c11306 bounds walker substeps and checks crossing entry and service driveways. Typecheck and client build passed. Office tests passed (3832, four skipped). A 60-session headless Chromium comparison measured median animation callback work of 2.4 ms in Office and 61.8 ms on the city overview. The timing fix does not establish a rendering speedup.
 
 **City visitors (2026-12-16).** Standalone main f2174d7 staggers farm and garden breaks, varies solo routes and reduces visitor marker updates. Local Office tests passed (3827, four skipped). A 60-session Chromium demo measured median animation callback work of 51.3 ms after changes versus 56.5 ms in the comparison run. Intermittent slow motion remains under investigation.
