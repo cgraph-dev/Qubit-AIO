@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City movement and Activity (2026-12-16).** Standalone main 22c0796 supersedes the distance carry in 215bbb9 after CI exposed a stride overrun. Typecheck and client build passed, with 3,826 standalone tests passing and 4 skipped. Chromium traffic and motion checks passed. In a 12-second headless Office sample with 60 mock sessions, layouts fell from 1,105 to 727 and mean animation callback time from 3.27 to 2.66 ms. This sample does not rule out intermittent slowdowns. Local preview serves the new bundle. Desktop release remains v1.1.0.
+
 **City release (2026-12-16).** [Qubit City v1.1.0](https://github.com/cgraph-dev/Qubit-Office/releases/tag/v1.1.0) shipped from 8baf162. CI and desktop packaging passed on Windows x64, Linux x64 and macOS arm64. Unsigned builds, manual Mac updates. Optional account integrations and future update installation remain unverified.
 **City preview (2026-12-16).** Standalone main 450f810 moves overview trees to a worker while keeping camera changes synchronous. Two paired headless Chromium runs (1380 × 840, seeded demo) measured median animation callback times of 46.5–46.6 ms with the worker and 60.3–61.2 ms with direct rendering. This change postdates the published packages.
 **City movement (2026-12-16).** Standalone main 215bbb9 includes walking distance carry and frame pacing. 441 focused tests passed. Chromium demo recorded four distinct arrivals and kept the second visitor in place when the first resumed work. This was a mock recall, not a live provider test.
