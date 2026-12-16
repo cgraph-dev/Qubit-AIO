@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City walkthroughs (2026-12-16).** Qubit-Office main 7db1335 records seven of eight design walkthroughs. Occupancy lighting, local resident reloads and HQ artwork changed. Signed-in World and longer memory observation remain open. The separate visual recognition review remains pending.
+
 **City interiors (2026-12-16).** Qubit-Office main c82efb1 adds local venue shifts and nearby street traffic. 144 focused tests passed including staff dialogue across 48 destinations. Chromium demo showed street traffic at Neon Club and restored the venue on reload. Human recognition L04 remains open.
 
 **Qubit City (2026-12-16).** Standalone Qubit-Office main abc5fc4 publishes four localized READMEs, a field guide and seven simulated Chromium views. Weather presets now sit beside daylight, map search is in the header, and the mixer separates music from traffic. Client build, typecheck, translation coverage, local doc links and 37 focused tests passed. Chromium audio samples produced signal in all six categories. Device playback and the eight design walkthroughs remain unconfirmed.
