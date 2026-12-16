@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Qubit continuation (2026-12-16).** Cron now isolates profile drafts and preserves newer edits across delayed approvals. Chromium fixture checks passed at 390 and 1440 px, along with 29 frontend and 37 Python checks. Plugin tests now check the seeded storage directory and validate curated and catalog pins separately. The continuation audit remains at 24/30. Standalone Office 8458172 passed CI run 49855016989 after retrying macOS runner allocation and Desktop run 49855016801. Those runs cover Office only.
+
 **City visitor rendering (2026-12-16).** Standalone main 8458172 limits map caption styling and visitor visibility changes to the map. In two seven-second Chromium samples per build with 60 mock sessions, style recalculation fell from 0.91/0.85 s to 0.35/0.43 s. Median animation callback time remained 49–51 ms. Typecheck and client build passed, port 4747 matched the bundle, 3,836 tests passed with four skipped, and the recruitment browser check passed. No change to release gates.
 
 **Overview fixtures (2026-12-16).** Standalone main 75c3c5a caches the park pavilion, benches and traffic signals at settled overview scales. Two paired Chromium samples with 60 mock sessions showed median callback times of 62.5 → 58.1 and 52.2 → 49.0 ms. Tail latency varied. Typecheck and client build passed, local port 4747 matched the bundle, and Office tests reported 3,836 passed and four skipped. This is local evidence only.
