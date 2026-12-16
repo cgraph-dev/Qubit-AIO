@@ -13,9 +13,10 @@ def status(cfg: Any) -> dict[str, Any]:
     try:
         target = urlsplit(configured)
         host = target.hostname
-        port = target.port or 80
+        port = target.port if target.port is not None else 80
         if (
             target.scheme != "http"
+            or port == 0
             or host not in ("127.0.0.1", "::1", "localhost")
             or target.username is not None
             or target.path not in ("", "/")
