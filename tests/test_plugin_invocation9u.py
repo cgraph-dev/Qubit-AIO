@@ -59,7 +59,7 @@ def _seed_history(cfg, monkeypatch):
                           tool_calls=[{"function": {"name": "terminal"}}])
     finally:
         db.close()
-    return "sess-local"
+    return home
 
 
 def _no_exec(monkeypatch):
@@ -182,7 +182,7 @@ def test_host_adapter_invokes_the_real_achievements_engine(tmp_path,
     from voicebridge import qubit_plugins as HP
 
     cfg = _cfg(tmp_path, monkeypatch)
-    _seed_history(cfg, monkeypatch)
+    home = _seed_history(cfg, monkeypatch)
     HP.reset_plugin_caches()
     _no_exec(monkeypatch)
 
@@ -204,7 +204,7 @@ def test_host_adapter_invokes_the_real_achievements_engine(tmp_path,
     assert status["result"]["run_count"] >= 1, status["result"]
 
     # The canonical engine persisted its durable state under QUBIT_HOME.
-    state_root = _qubit_home(cfg) / "plugin-data" / "qubit-achievements"
+    state_root = home / "plugin-data" / "qubit-achievements"
     assert (state_root / "scan_snapshot.json").is_file(), sorted(
         p.name for p in state_root.iterdir())
     assert (state_root / "state.json").is_file()
