@@ -2,6 +2,8 @@
 
 **City release (2026-12-16).** [Qubit City v1.1.0](https://github.com/cgraph-dev/Qubit-Office/releases/tag/v1.1.0) shipped from 8baf162. CI and desktop packaging passed on Windows x64, Linux x64 and macOS arm64. Unsigned builds, manual Mac updates. Optional account integrations and future update installation remain unverified.
 **City preview (2026-12-16).** Standalone main 450f810 moves overview trees to a worker while keeping camera changes synchronous. Two paired headless Chromium runs (1380 × 840, seeded demo) measured median animation callback times of 46.5–46.6 ms with the worker and 60.3–61.2 ms with direct rendering. This change postdates the published packages.
+**City movement (2026-12-16).** Standalone main 215bbb9 includes walking distance carry and frame pacing. 441 focused tests passed. Chromium demo recorded four distinct arrivals and kept the second visitor in place when the first resumed work. This was a mock recall, not a live provider test.
+
 **City routes (2026-12-16).** Standalone main 8402d3d connects the station, theatre, precinct and waterfront. The town suite passed 411 tests including all 2,352 directed walks. Chromium geometry, traffic and street checks passed. This change is newer than the v1.1.0 installers.
 
 
