@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City transport (2026-12-16).** Qubit-Office main 8b2a11a adds scheduled station rides, updates campground and parade scenery and removes the sky bands. Typecheck, strict unused checks, client build, translations and 377 focused tests passed. Mock Chromium exercised boarding and alighting. City L04 was accepted by owner direction without a recorded blind score. No change to the separate Qubit release gates.
+
 **City routines (2026-12-16).** Qubit-Office main b50cee2 adds local needs, recent outings, friendships and time-of-day preferences, gate layering, speech and winter effects. Client build and typecheck passed with 217 focused tests. Browser simulation showed a park companion continuing alone after a work interruption. No live provider qualification.
 
 **City room lifecycle (2026-12-16).** Qubit-Office main 8c7c5af preserves occupied rooms during partial updates and supports 50 new route routines. Client build, typecheck, 184 focused tests and Chromium demo checks for paired visits and return to work passed. Human venue recognition, device checks and signed-in World verification remain open. No release verdict.
