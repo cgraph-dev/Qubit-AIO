@@ -449,7 +449,7 @@ def _default_spawn(cols: int, rows: int, resume: str, profile: str,
     vendored tree on sys.path. ``env_overrides`` carries the resolved Qubit
     model profile (model/provider/credentials) into the child so the TUI does
     not resolve an independent model from ``QUBIT_HOME``; ``home_config`` is
-    merged into the Qubit QUBIT_HOME ``config.yaml`` so the vendored runtime
+    used to seed an unconfigured QUBIT_HOME so the vendored runtime
     resolves the exact provider/model/base_url. Before spawning it also bridges
     the Qubit MCP registry into that config and maps the session onto the
     canonical conversation (:mod:`voicebridge.terminal_bridge`); both are
@@ -521,7 +521,7 @@ def _default_spawn(cols: int, rows: int, resume: str, profile: str,
 
 def _write_terminal_profile_config(qubit_home: Any,
                                    guard: Dict[str, Any]) -> bool:
-    """Merge the selected profile's provider/model/base_url into the Qubit home.
+    """Seed an unconfigured home without changing an existing global route.
 
     The vendored runtime honours ``model.base_url`` only when ``model.provider``
     matches, so this is how a non-default endpoint reaches the TUI. Only
@@ -544,6 +544,15 @@ def _write_terminal_profile_config(qubit_home: Any,
             if isinstance(loaded, dict):
                 data = loaded
         model_cfg = data.get("model")
+        # Browser reconnects may carry a stale selection even without a
+        # session pin. Only explicit settings may change a saved route.
+        # terminal_profile_env already seeds the child independently.
+        if isinstance(model_cfg, str) and model_cfg.strip():
+            return False
+        if isinstance(model_cfg, dict) and any(
+            model_cfg.get(key) for key in ("default", "model", "name", "provider", "base_url")
+        ):
+            return False
         if not isinstance(model_cfg, dict):
             model_cfg = {}
         model_cfg["provider"] = provider
