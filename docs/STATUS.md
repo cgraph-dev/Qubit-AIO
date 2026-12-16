@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City interface (2026-12-16).** Standalone Qubit-Office 9367423 includes the Q emblem, animated panel skyline, charged Aura Clash loader, amusement park caption and office lighting changes. Client build, TypeScript checks and 178 focused tests passed. Chromium demo checks covered desktop and mobile startup and Map effects, plus desktop park caption and entry. Human venue recognition remains pending.
+
 **City weather and landmarks (2026-12-16).** Standalone Qubit-Office ef98531 restores rain streaks and adds themed menus, loading artwork and nine room types. The client build, typecheck, 156 targeted tests and desktop/mobile Map checks passed. The v4 recognition review supersedes v3 and still needs a human result.
 
 **City public wings (2026-12-16).** Standalone Qubit-Office 1969f99 adds walkable themed wings and removes the generic patio from the 48 venue layouts. HQ retains its patio. Chromium exercised demo arrival and recall, and the Map effect alignment passed at two viewport sizes. Human venue recognition on the v3 review remains pending.
