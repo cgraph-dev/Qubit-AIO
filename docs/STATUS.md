@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**Delayed city frames (2026-12-16).** Standalone main 6c11306 bounds walker substeps and checks crossing entry and service driveways. Typecheck and client build passed. Office tests passed (3832, four skipped). A 60-session headless Chromium comparison measured median animation callback work of 2.4 ms in Office and 61.8 ms on the city overview. The timing fix does not establish a rendering speedup.
+
 **City visitors (2026-12-16).** Standalone main f2174d7 staggers farm and garden breaks, varies solo routes and reduces visitor marker updates. Local Office tests passed (3827, four skipped). A 60-session Chromium demo measured median animation callback work of 51.3 ms after changes versus 56.5 ms in the comparison run. Intermittent slow motion remains under investigation.
 
 **City movement and Activity (2026-12-16).** Standalone main 22c0796 supersedes the distance carry in 215bbb9 after CI exposed a stride overrun. Typecheck and client build passed, with 3,826 standalone tests passing and 4 skipped. Chromium traffic and motion checks passed. In a 12-second headless Office sample with 60 mock sessions, layouts fell from 1,105 to 727 and mean animation callback time from 3.27 to 2.66 ms. This sample does not rule out intermittent slowdowns. Local preview serves the new bundle. Desktop release remains v1.1.0.
