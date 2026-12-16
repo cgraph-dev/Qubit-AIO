@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City weather and landmarks (2026-12-16).** Standalone Qubit-Office ef98531 restores rain streaks and adds themed menus, loading artwork and nine room types. The client build, typecheck, 156 targeted tests and desktop/mobile Map checks passed. The v4 recognition review supersedes v3 and still needs a human result.
+
 **City public wings (2026-12-16).** Standalone Qubit-Office 1969f99 adds walkable themed wings and removes the generic patio from the 48 venue layouts. HQ retains its patio. Chromium exercised demo arrival and recall, and the Map effect alignment passed at two viewport sizes. Human venue recognition on the v3 review remains pending.
 
 **City venue paths (2026-12-15).** Standalone Qubit-Office f45df4b updated all 48 venue paths and removed phantom wall interactions on open grounds. Chromium opened 48 venues and captured 144 fixed-scale seasonal frames. Type checks and the client build passed, with 3,770 tests passing and four skipped. L04 awaits human recognition on the v2 review.
