@@ -483,6 +483,8 @@ def _extract_reply(body: Dict[str, Any]) -> str:
     answer. The old thinking-fallback would have read reasoning junk aloud,
     so it is gone; an empty content is a typed failure for the caller's
     bounded retry instead."""
+    if body.get("choices"):
+        body = body["choices"][0]
     msg = body.get("message", {}) or {}
     reply = (msg.get("content") or "").strip()
     if not reply and (msg.get("thinking") or "").strip():
@@ -835,6 +837,20 @@ def _chat_payload(text: str, conversation_prompt: str, model: str,
     }
 
 
+def _local_request(url: str, payload: Dict[str, Any]):
+    """An explicit /v1 base selects the local OpenAI chat protocol."""
+    base = url.rstrip("/")
+    if not base.endswith("/v1"):
+        return base + "/api/chat", payload
+    options = payload["options"]
+    return base + "/chat/completions", {
+        "model": payload["model"], "messages": payload["messages"],
+        "stream": payload["stream"], "max_tokens": options["num_predict"],
+        "temperature": options["temperature"], "top_p": options["top_p"],
+        "chat_template_kwargs": {"enable_thinking": payload["think"]},
+    }
+
+
 def chat_local(text: str, conversation_prompt: str = "",
                model: str = "qubit-brain", url: str = "http://127.0.0.1:11434",
                timeout_s: float = 4.0, max_tokens: int = 100,
@@ -859,10 +875,11 @@ def chat_local(text: str, conversation_prompt: str = "",
         max_tokens = resolve_reasoning_budget(reasoning)
     payload = _chat_payload(text, conversation_prompt, model, max_tokens,
                             context, stream=False, num_ctx=num_ctx)
+    endpoint, payload = _local_request(url, payload)
     t0 = __import__("time").time()
     try:
         body = json.loads(_post_chat(
-            f"{url}/api/chat", payload, timeout_s, cancel).decode())
+            endpoint, payload, timeout_s, cancel).decode())
         reply = _extract_reply(body)
     except LocalLlmCancelled:
         log_event("conversation.local.cancelled", model=model)
@@ -879,7 +896,7 @@ def chat_local(text: str, conversation_prompt: str = "",
         log_event("conversation.local.empty_retry", model=model)
         try:
             body2 = json.loads(_post_chat(
-                f"{url}/api/chat", payload, timeout_s, cancel).decode())
+                endpoint, payload, timeout_s, cancel).decode())
             reply = _extract_reply(body2)
         except LocalLlmCancelled:
             raise
@@ -900,7 +917,7 @@ def chat_local(text: str, conversation_prompt: str = "",
         ]
         try:
             body2 = json.loads(_post_chat(
-                f"{url}/api/chat", payload, timeout_s, cancel).decode())
+                endpoint, payload, timeout_s, cancel).decode())
             fixed = _extract_reply(body2)
             if fixed and not _reply_is_other_language(fixed):
                 reply = fixed
@@ -941,14 +958,15 @@ def chat_local_stream(text: str, conversation_prompt: str = "",
     if on_sentence is None:
         return chat_local(text, conversation_prompt, model=model, url=url,
                           timeout_s=timeout_s, max_tokens=max_tokens,
-                          context=context, reasoning=reasoning, cancel=cancel)
+                          context=context, num_ctx=num_ctx, reasoning=reasoning, cancel=cancel)
     if cancel is not None and _cancel_requested(cancel):
         raise LocalLlmCancelled("local model call cancelled")
     payload = _chat_payload(text, conversation_prompt, model, max_tokens,
                             context, stream=True, num_ctx=num_ctx)
+    endpoint, payload = _local_request(url, payload)
     body = json.dumps(payload).encode()
     req = urllib.request.Request(
-        f"{url}/api/chat",
+        endpoint,
         data=body,
         headers={"Content-Type": "application/json"},
     )
@@ -972,7 +990,7 @@ def chat_local_stream(text: str, conversation_prompt: str = "",
         # A hook is supplied: own the socket so the watcher can shut it down
         # mid-chunk. With no hook the exact urlopen path below is kept.
         owned = AbortableHTTPStream(
-            f"{url}/api/chat", body,
+            endpoint, body,
             headers={"Content-Type": "application/json"},
             timeout_s=timeout_s)
         holder[0] = owned
@@ -1000,7 +1018,15 @@ def chat_local_stream(text: str, conversation_prompt: str = "",
             if not line:
                 continue
             try:
-                chunk = (json.loads(line).get("message", {}) or {})
+                if line.startswith("data:"):
+                    line = line[5:].strip()
+                    if line == "[DONE]":
+                        break
+                event = json.loads(line)
+                if event.get("choices"):
+                    chunk = event["choices"][0].get("delta") or {}
+                else:
+                    chunk = event.get("message") or {}
             except Exception:
                 continue
             delta = chunk.get("content") or ""
