@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City ridge and header (2026-12-16).** Standalone Qubit-Office c6efeb8 on main includes shared climate settings, local clock, weather-aware scenery, startup without the Aura meter, full map, camera controls, orchard, wildlife, snow gusts, cable cars and revised vehicle art. Client build and typecheck passed. 33 focused tests and desktop/mobile Chromium startup checks passed during implementation. Weather used a simulated response. The city plan lists 199/200 with blind venue recognition L04 open. Older browser scripts targeting the previous toolbar need review before another broad run.
+
 **City interface (2026-12-16).** Standalone Qubit-Office 9367423 includes the Q emblem, animated panel skyline, charged Aura Clash loader, amusement park caption and office lighting changes. Client build, TypeScript checks and 178 focused tests passed. Chromium demo checks covered desktop and mobile startup and Map effects, plus desktop park caption and entry. Human venue recognition remains pending.
 
 **City weather and landmarks (2026-12-16).** Standalone Qubit-Office ef98531 restores rain streaks and adds themed menus, loading artwork and nine room types. The client build, typecheck, 156 targeted tests and desktop/mobile Map checks passed. The v4 recognition review supersedes v3 and still needs a human result.
