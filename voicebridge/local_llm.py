@@ -841,14 +841,32 @@ def _local_request(url: str, payload: Dict[str, Any]):
     """An explicit /v1 base selects the local OpenAI chat protocol."""
     base = url.rstrip("/")
     if not base.endswith("/v1"):
-        return base + "/api/chat", payload
+        return base + ("/api/generate" if "prompt" in payload else "/api/chat"), payload
     options = payload["options"]
-    return base + "/chat/completions", {
-        "model": payload["model"], "messages": payload["messages"],
+    messages = payload.get("messages", [])
+    if "prompt" in payload:
+        messages = [{"role": "user", "content": payload["prompt"]}]
+        if payload.get("system"):
+            messages.insert(0, {"role": "system", "content": payload["system"]})
+    if any(message.get("images") for message in messages):
+        raise ValueError("Use a vision profile for image inputs")
+    request = {
+        "model": payload["model"], "messages": messages,
         "stream": payload["stream"], "max_tokens": options["num_predict"],
-        "temperature": options["temperature"], "top_p": options["top_p"],
         "chat_template_kwargs": {"enable_thinking": payload["think"]},
     }
+    for key in ("temperature", "top_p", "stop", "seed"):
+        if key in options:
+            request[key] = options[key]
+    schema = payload.get("format")
+    if isinstance(schema, dict):
+        request["response_format"] = {
+            "type": "json_schema", "json_schema": {"name": "result", "schema": schema},
+        }
+    elif schema == "json":
+        request["response_format"] = {"type": "json_object"}
+    return base + "/chat/completions", request
+
 
 
 def chat_local(text: str, conversation_prompt: str = "",

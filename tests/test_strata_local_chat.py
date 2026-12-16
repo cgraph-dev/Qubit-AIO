@@ -44,3 +44,15 @@ def test_preserve_ollama():
     assert local._local_request("http://localhost:11434", body) == (
         "http://localhost:11434/api/chat", body)
     assert local._extract_reply({"message": {"content": "OK"}}) == "OK"
+
+
+def test_v1_structured_generation():
+    url, req = local._local_request("http://localhost:8090/v1", {
+        "prompt": "Hi", "system": "Classify", "stream": False, "model": "local",
+        "think": False, "format": {"type": "object"},
+        "options": {"num_predict": 128, "temperature": 0.1},
+    })
+    assert url.endswith("/v1/chat/completions")
+    assert [m["role"] for m in req["messages"]] == ["system", "user"]
+    assert req["response_format"]["json_schema"]["schema"] == {"type": "object"}
+    assert req["chat_template_kwargs"]["enable_thinking"] is False
