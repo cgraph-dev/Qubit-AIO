@@ -7,7 +7,7 @@
  * tab, with an honest "not running" state when the app is down.
  */
 import { ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   SettingsPage,
   SettingsPageHeader,
@@ -19,25 +19,57 @@ type LauncherStatus =
   | { state: "checking" | "invalid" | "unavailable"; url: null }
   | { state: "running" | "stopped"; url: string };
 
+function launcherStatus(data: unknown): LauncherStatus {
+  if (data && typeof data === "object" && "state" in data) {
+    const { state } = data;
+    if (state === "invalid") return { state, url: null };
+    if ((state === "running" || state === "stopped") && "url" in data && typeof data.url === "string") {
+      const url = new URL(data.url);
+      if (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+        && !url.username && !url.password && url.port !== "0" && url.href === url.origin + "/") {
+        return { state, url: url.href };
+      }
+    }
+  }
+  return { state: "unavailable", url: null };
+}
+
 export default function OfficeLauncherPage() {
   const [status, setStatus] = useState<LauncherStatus>({ state: "checking", url: null });
   const [attempt, setAttempt] = useState(0);
+  const retry = useRef<HTMLButtonElement>(null);
+  const open = useRef<HTMLAnchorElement>(null);
+  const restoreFocus = useRef(false);
+
+  useEffect(() => {
+    if (!restoreFocus.current || status.state === "checking") return;
+    restoreFocus.current = false;
+    if (document.activeElement === document.body) (open.current ?? retry.current)?.focus();
+  }, [status]);
 
   useEffect(() => {
     const controller = new AbortController();
-    setStatus({ state: "checking", url: null });
+
+    const timer = window.setTimeout(() => {
+      controller.abort();
+      setStatus({ state: "unavailable", url: null });
+    }, 5000);
 
     fetch("/api/office/launcher", { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("Office status unavailable");
-        const result: LauncherStatus = await response.json();
+        const result = launcherStatus(await response.json());
         if (!controller.signal.aborted) setStatus(result);
       })
       .catch(() => {
         if (!controller.signal.aborted) setStatus({ state: "unavailable", url: null });
-      });
+      })
+      .finally(() => window.clearTimeout(timer));
 
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [attempt]);
 
   const statusText = {
@@ -58,13 +90,18 @@ export default function OfficeLauncherPage() {
       <SettingsSection
         title="Standalone app"
         testId="qubit-office-launcher"
-        description={statusText}
+        description={<span role="status">{statusText}</span>}
         actions={
           status.state !== "running" && status.state !== "checking" ? (
             <button
               type="button"
               className="btn btn--ghost btn--sm"
-              onClick={() => setAttempt((value) => value + 1)}
+              ref={retry}
+              onClick={() => {
+                restoreFocus.current = true;
+                setStatus({ state: "checking", url: null });
+                setAttempt((value) => value + 1);
+              }}
             >
               Retry
             </button>
@@ -85,7 +122,7 @@ export default function OfficeLauncherPage() {
           }
           control={
             status.state === "running" ? (
-              <a className="btn btn--primary btn--sm" href={status.url} target="_blank" rel="noopener noreferrer">
+              <a ref={open} className="btn btn--primary btn--sm" href={status.url} target="_blank" rel="noopener noreferrer">
                 Open Qubit Office <ExternalLink size={16} aria-hidden="true" />
               </a>
             ) : (
