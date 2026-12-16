@@ -1,4 +1,202 @@
 {
+  "continuation_prompt_row_reconciliation_pass_2026_12_16": {
+    "source": "Numbered by top-level checkbox order in qubit-vscode-continuation-prompt.md. Completion uses the demonstrated scope of the continuation audit.",
+    "previous_reconciliation": "continuation_checklist_reconciliation_2026_12_09",
+    "completed_rows": 25,
+    "open_rows": 5,
+    "total_rows": 30,
+    "open_row_numbers": [
+      13,
+      18,
+      22,
+      25,
+      30
+    ],
+    "newly_completed": [
+      15
+    ],
+    "rows": [
+      {
+        "number": 1,
+        "title": "Linux packaged wheel",
+        "status": "complete"
+      },
+      {
+        "number": 2,
+        "title": "Installed chat and streaming",
+        "status": "complete"
+      },
+      {
+        "number": 3,
+        "title": "Restart, populated-state upgrade, rollback and backup",
+        "status": "complete"
+      },
+      {
+        "number": 4,
+        "title": "Authorization and data handling",
+        "status": "complete"
+      },
+      {
+        "number": 5,
+        "title": "Gateway readiness and process recovery",
+        "status": "complete"
+      },
+      {
+        "number": 6,
+        "title": "Structured artifact and CI evidence",
+        "status": "complete"
+      },
+      {
+        "number": 7,
+        "title": "Deployed Chat and Workbench lifecycle",
+        "status": "complete"
+      },
+      {
+        "number": 8,
+        "title": "Named gateway ownership and emergency stop",
+        "status": "complete"
+      },
+      {
+        "number": 9,
+        "title": "Named chat images, per-turn settings and retry",
+        "status": "complete"
+      },
+      {
+        "number": 10,
+        "title": "Session history and maintenance",
+        "status": "complete"
+      },
+      {
+        "number": 11,
+        "title": "Provider-aware model picker",
+        "status": "complete"
+      },
+      {
+        "number": 12,
+        "title": "Terminal model handoff and fallback",
+        "status": "complete"
+      },
+      {
+        "number": 13,
+        "title": "Dashboard route and action audit",
+        "status": "open"
+      },
+      {
+        "number": 14,
+        "title": "Seven dashboard defect rechecks",
+        "status": "complete"
+      },
+      {
+        "number": 15,
+        "title": "Config, Keys and Approvals",
+        "status": "complete"
+      },
+      {
+        "number": 16,
+        "title": "Logs, Files, Reports and Analytics",
+        "status": "complete"
+      },
+      {
+        "number": 17,
+        "title": "Cron and scheduler lifecycle",
+        "status": "complete"
+      },
+      {
+        "number": 18,
+        "title": "System, Gateway, Channels, Webhooks, Pairing and Devices",
+        "status": "open"
+      },
+      {
+        "number": 19,
+        "title": "Profiles, workspace, boards, agents, operations and achievements",
+        "status": "complete",
+        "evidence": "profile_workspace_board_operations_acceptance_2026_12_07"
+      },
+      {
+        "number": 20,
+        "title": "MCP and toolsets",
+        "status": "complete"
+      },
+      {
+        "number": 21,
+        "title": "Named-profile MCP policy and schema behavior",
+        "status": "complete"
+      },
+      {
+        "number": 22,
+        "title": "Plugins and Markdown skills",
+        "status": "open"
+      },
+      {
+        "number": 23,
+        "title": "OpenViking, Obsidian and Graft",
+        "status": "complete"
+      },
+      {
+        "number": 24,
+        "title": "Expanded CLI behavior",
+        "status": "complete"
+      },
+      {
+        "number": 25,
+        "title": "Hermes compatibility",
+        "status": "open"
+      },
+      {
+        "number": 26,
+        "title": "OpenClaw compatibility",
+        "status": "complete"
+      },
+      {
+        "number": 27,
+        "title": "OpenJarvis compatibility",
+        "status": "complete"
+      },
+      {
+        "number": 28,
+        "title": "PicoClaw compatibility",
+        "status": "complete"
+      },
+      {
+        "number": 29,
+        "title": "Portable Agent Plugins",
+        "status": "complete"
+      },
+      {
+        "number": 30,
+        "title": "Cross-platform and release engineering",
+        "status": "open"
+      }
+    ],
+    "date": "2026-12-16",
+    "remaining_acceptance": {
+      "13": "Finish the action-by-action browser audit against the route and control inventory. Live GET and HEAD already cover 75 destinations. Item 13 still requires the remaining keyboard, viewport, state and independent write read-backs.",
+      "18": "Use an explicit channel send and receive target and a physical paired device. Complete the real service lifecycle acceptance for shared and dedicated ownership.",
+      "22": "Run OAuth with an approved test provider or account and resolve the frozen Media Studio pin disposition. The other four curated pins and their plugin manifests resolve.",
+      "25": "Run approved real Hermes-compatible provider calls and authenticate to an approved remote MCP endpoint. Local checks already exercise provider calls, PKCE, revocation and replacement credentials.",
+      "30": "Historical Linux upgrade, rollback and sustained load have local evidence. Native macOS and Windows qualification and running-service upgrade handoff remain open. Hosted Qubit CI remains deferred."
+    },
+    "row_15_evidence": [
+      "current_settings_and_approvals",
+      "current_keys_rotation_and_restart",
+      "current_keys_profile_external_vault",
+      "config_protection_fields_and_persistence_2026_12_04",
+      "dashboard_keys_clear_readback_2026_12_10",
+      "pass_external_vault_2026_12_16"
+    ]
+  },
+  "pass_external_vault_2026_12_16": {
+    "date": "2026-12-16",
+    "checklist_row": 15,
+    "commit": "4bb84cc15",
+    "external_store": "Ubuntu pass 1.7.4-6 and GnuPG under a disposable private home, invoked through secrets.command. No account or real provider credential needed.",
+    "checks": [
+      "27 focused backend tests passed with no skips including tests/test_pass_secret_source.py, tests/test_credential_refs9u.py, tests/test_key_rotation_live9u.py and tests/test_web_key_resolution9u.py.",
+      "Real encrypted entry absent, created, rotated, deleted. Registry alias resolution followed the owning profile only despite stale inherited variables. A fresh process read each version. Removal left the sibling registry intact.",
+      "Six EnvPage Vitest checks passed."
+    ],
+    "scope": "External resolution was tested with real pass and generated secrets. Reload used an explicit per-profile cache reset and cold process. Earlier test-provider rotation, CLI, approval and restart checks are separate runs. This does not claim automatic hot rotation, production setup, Windows command support or live provider acceptance for item 25."
+  },
   "dashboard_office_launcher_retry_2026_12_16": {
     "date": "2026-12-16",
     "checklist_row": 13,
