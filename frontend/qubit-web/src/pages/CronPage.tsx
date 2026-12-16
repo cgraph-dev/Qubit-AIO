@@ -1034,13 +1034,13 @@ export default function CronPage() {
               variant="secondary"
               size="icon"
               onClick={closeCreateModal}
-              className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
+              className="absolute right-2 top-2 z-10 text-muted-foreground hover:text-foreground"
               aria-label="Close"
             >
               <X />
             </Button>
 
-            <header className="p-5 pb-3 border-b border-border">
+            <header className="p-5 pb-3 pr-14 border-b border-border">
               <h2
                 id="create-cron-title"
                 className="cron-editor-dialog__title font-mondwest text-display text-base tracking-wider"
@@ -1101,13 +1101,13 @@ export default function CronPage() {
               variant="secondary"
               size="icon"
               onClick={closeEditModal}
-              className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
+              className="absolute right-2 top-2 z-10 text-muted-foreground hover:text-foreground"
               aria-label="Close"
             >
               <X />
             </Button>
 
-            <header className="p-5 pb-3 border-b border-border">
+            <header className="p-5 pb-3 pr-14 border-b border-border">
               <h2
                 id="edit-cron-title"
                 className="cron-editor-dialog__title font-mondwest text-display text-base tracking-wider"
