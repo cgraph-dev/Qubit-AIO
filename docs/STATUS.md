@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City routines (2026-12-16).** Qubit-Office main b50cee2 adds local needs, recent outings, friendships and time-of-day preferences, gate layering, speech and winter effects. Client build and typecheck passed with 217 focused tests. Browser simulation showed a park companion continuing alone after a work interruption. No live provider qualification.
+
 **City room lifecycle (2026-12-16).** Qubit-Office main 8c7c5af preserves occupied rooms during partial updates and supports 50 new route routines. Client build, typecheck, 184 focused tests and Chromium demo checks for paired visits and return to work passed. Human venue recognition, device checks and signed-in World verification remain open. No release verdict.
 
 **City venue review (2026-12-16).** Qubit-Office main 769dcdc records 49 venue visits and 147 seasonal interior captures. Street review is 4/5. Physical device checks, human venue recognition and signed-in World verification remain open. Provider reconnection checks used simulated sessions.
