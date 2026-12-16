@@ -596,6 +596,8 @@ const STATUS_TONE: Record<string, "success" | "warning" | "destructive"> = {
   completed: "destructive",
 };
 
+const EMPTY_JOBS: CronJob[] = [];
+
 export default function CronPage() {
   const [jobSnapshot, setJobSnapshot] = useState<{ profile: string; jobs: CronJob[] }>();
   const [jobRequest, setJobRequest] = useState<{ profile: string; pending: boolean; failed: boolean }>();
@@ -624,7 +626,7 @@ export default function CronPage() {
   const [selectedProfile, setSelectedProfile] = useState("all");
   const [view, setView] = useState<"jobs" | "blueprints">("jobs");
   const currentSnapshot = jobSnapshot?.profile === selectedProfile ? jobSnapshot : undefined;
-  const jobs = currentSnapshot?.jobs ?? [];
+  const jobs = currentSnapshot?.jobs ?? EMPTY_JOBS;
   const currentRequest = jobRequest?.profile === selectedProfile ? jobRequest : undefined;
   const loading = currentRequest?.pending ?? true;
   const jobsFailed = currentRequest?.failed ?? false;
@@ -650,17 +652,27 @@ export default function CronPage() {
   // New job modal state
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [createProfile, setCreateProfile] = useState("default");
-  const [createForm, setCreateForm] = useState<CronJobEditorState>(
-    emptyCronJobForm,
-  );
-  const closeCreateModal = useCallback(() => setCreateModalOpen(false), []);
+  // Drafts can contain private prompts, delivery destinations and local paths.
+  // Keep the entire editor (including the schedule builder) with its owner.
+  const [drafts, setDrafts] = useState(() => new Map<string, CronJobEditorState>());
+  const createForm = drafts.get(createProfile) ?? emptyCronJobForm();
+  const createRevision = useRef(0);
+  const closeCreateModal = useCallback(() => {
+    createRevision.current++;
+    setCreateModalOpen(false);
+  }, []);
+  const changeCreateProfile = (profile: string) => {
+    createRevision.current++;
+    setCreateProfile(profile);
+  };
+  const setCreateForm = (form: CronJobEditorState) => {
+    createRevision.current++;
+    setDrafts((old) => new Map(old).set(createProfile, form));
+  };
   const createModalRef = useModalBehavior({
     open: createModalOpen,
     onClose: closeCreateModal,
   });
-  const [deliveryTargets, setDeliveryTargets] = useState<CronDeliveryTarget[]>(
-    LOCAL_DELIVERY_TARGETS,
-  );
   const [creating, setCreating] = useState(false);
 
   // Edit job modal state
@@ -669,21 +681,22 @@ export default function CronPage() {
     emptyCronJobForm,
   );
   const [saving, setSaving] = useState(false);
-  const closeEditModal = useCallback(() => setEditJob(null), []);
+  const editRevision = useRef(0);
+  const closeEditModal = useCallback(() => {
+    editRevision.current++;
+    setEditJob(null);
+  }, []);
   const editModalRef = useModalBehavior({
     open: editJob !== null,
     onClose: closeEditModal,
   });
 
-  // Skills installed in the profile a job will run under, for the
-  // attach-skill selector (parity with `qubit cron edit --add-skill`).
-  // Keyed on the create-modal profile; the edit modal reuses the list —
-  // a job's current skills are always shown even if not in it.
-  const [availableSkills, setAvailableSkills] = useState<SkillInfo[]>([]);
-  const [availableToolsets, setAvailableToolsets] = useState<ToolsetInfo[]>([]);
-  const [modelOptions, setModelOptions] = useState<ModelOptionsResponse | null>(null);
-
   const resourceProfile = editJob ? getJobProfile(editJob) : createProfile;
+  const [catalog, setCatalog] = useState<{ profile: string; resources: CronJobFormResources }>();
+  const resources = catalog?.profile === resourceProfile ? catalog.resources : {
+    availableSkills: [], availableToolsets: [], modelOptions: null,
+    deliveryTargets: LOCAL_DELIVERY_TARGETS,
+  };
 
   const openEditModal = useCallback((job: CronJob) => {
     setEditJob(job);
@@ -747,10 +760,15 @@ export default function CronPage() {
       if (cancelled) return;
       const skillList = Array.isArray(skills) ? skills : [];
       const toolsetList = Array.isArray(toolsets) ? toolsets : [];
-      setAvailableSkills([...skillList].sort((a, b) => a.name.localeCompare(b.name)));
-      setAvailableToolsets([...toolsetList].sort((a, b) => a.name.localeCompare(b.name)));
-      setModelOptions(options);
-      setDeliveryTargets(normalizeDeliveryTargets(targets));
+      setCatalog({
+        profile: resourceProfile,
+        resources: {
+          availableSkills: [...skillList].sort((a, b) => a.name.localeCompare(b.name)),
+          availableToolsets: [...toolsetList].sort((a, b) => a.name.localeCompare(b.name)),
+          modelOptions: options,
+          deliveryTargets: normalizeDeliveryTargets(targets),
+        },
+      });
     });
     return () => {
       cancelled = true;
@@ -770,17 +788,27 @@ export default function CronPage() {
       showToast("Choose a script to run this task without an AI assistant.", "error");
       return;
     }
+    const revision = createRevision.current;
     setCreating(true);
     try {
       // Schedule creation stages on the shared approval journal; the shared
       // helper re-issues with confirm once the human approves.
       await api.createCronJob(payload, createProfile);
+      // Approval may settle after closing, changing profile or typing a new draft.
+      const current = selectedProfileRef.current;
+      if (current === "all" || current === createProfile) void loadJobs(current);
+      setDrafts((old) => {
+        if (old.get(createProfile) !== createForm) return old;
+        const next = new Map(old);
+        next.delete(createProfile);
+        return next;
+      });
+      if (revision !== createRevision.current) return;
       showToast(t.common.create + " ✓", "success");
       emitFx("success");
-      setCreateForm(emptyCronJobForm());
-      setCreateModalOpen(false);
-      loadJobs(selectedProfile);
+      closeCreateModal();
     } catch (e) {
+      if (revision !== createRevision.current) return;
       showToast(`${t.config.failedToSave}: ${describeConfirmError(e)}`, "error");
       emitFx("error");
     } finally {
@@ -802,6 +830,7 @@ export default function CronPage() {
       showToast("Choose a script to run this task without an AI assistant.", "error");
       return;
     }
+    const revision = editRevision.current;
     setSaving(true);
     try {
       await api.updateCronJob(
@@ -809,11 +838,14 @@ export default function CronPage() {
         payload,
         getJobProfile(editJob),
       );
+      const current = selectedProfileRef.current;
+      if (current === "all" || current === getJobProfile(editJob)) void loadJobs(current);
+      if (revision !== editRevision.current) return;
       showToast("Saved changes ✓", "success");
       emitFx("success");
-      setEditJob(null);
-      loadJobs(selectedProfile);
+      closeEditModal();
     } catch (e) {
+      if (revision !== editRevision.current) return;
       showToast(`${t.config.failedToSave}: ${describeConfirmError(e)}`, "error");
       emitFx("error");
     } finally {
@@ -905,19 +937,24 @@ export default function CronPage() {
           // The delete stages a 409; the helper re-issues with confirm after
           // the human approves (body + query, since DELETE bodies are parsed).
           await api.deleteCronJob(id, profile);
+          const current = selectedProfileRef.current;
+          if (current !== "all" && current !== profile) return;
+          void loadJobs(current);
           showToast(
             `${t.common.delete}: "${job ? truncateText(getJobTitle(job), 30) : id}"`,
             "success",
           );
           emitFx("warning");
-          loadJobs(selectedProfile);
         } catch (e) {
-          showToast(`${t.status.error}: ${describeConfirmError(e)}`, "error");
-          emitFx("error");
+          const current = selectedProfileRef.current;
+          if (current === "all" || current === profile) {
+            showToast(`${t.status.error}: ${describeConfirmError(e)}`, "error");
+            emitFx("error");
+          }
           throw e;
         }
       },
-      [jobs, loadJobs, selectedProfile, showToast, t.common.delete, t.status.error],
+      [jobs, loadJobs, showToast, t.common.delete, t.status.error],
     ),
   });
 
@@ -987,7 +1024,7 @@ export default function CronPage() {
         <div
           ref={createModalRef}
           className="fixed inset-0 z-[100] flex items-center justify-center bg-background/85 p-4"
-          onClick={(e) => e.target === e.currentTarget && setCreateModalOpen(false)}
+          onClick={(e) => e.target === e.currentTarget && closeCreateModal()}
           role="dialog"
           aria-modal="true"
           aria-labelledby="create-cron-title"
@@ -996,7 +1033,7 @@ export default function CronPage() {
             <Button
               variant="secondary"
               size="icon"
-              onClick={() => setCreateModalOpen(false)}
+              onClick={closeCreateModal}
               className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
               aria-label="Close"
             >
@@ -1023,26 +1060,22 @@ export default function CronPage() {
                     value: profile.name,
                     label: profileLabel(profile.name),
                   }))}
-                  onChange={(v) => setCreateProfile(v)}
+                  onChange={changeCreateProfile}
                 />
               </div>
 
               <CronJobFormFields
+                key={createProfile}
                 idPrefix="cron"
                 autoFocus
                 form={createForm}
                 onChange={setCreateForm}
-                resources={{
-                  availableSkills,
-                  availableToolsets,
-                  modelOptions,
-                  deliveryTargets,
-                }}
+                resources={resources}
               />
 
             </div>
             <footer className="cron-editor-dialog__actions flex items-center justify-end">
-              <Button variant="secondary" size="sm" onClick={() => setCreateModalOpen(false)} disabled={creating}>
+              <Button variant="secondary" size="sm" onClick={closeCreateModal} disabled={creating}>
                 {t.common.cancel}
               </Button>
               <Button className="uppercase" size="sm" onClick={handleCreate} disabled={creating}>
@@ -1058,7 +1091,7 @@ export default function CronPage() {
         <div
           ref={editModalRef}
           className="fixed inset-0 z-[100] flex items-center justify-center bg-background/85 p-4"
-          onClick={(e) => e.target === e.currentTarget && setEditJob(null)}
+          onClick={(e) => e.target === e.currentTarget && closeEditModal()}
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-cron-title"
@@ -1067,7 +1100,7 @@ export default function CronPage() {
             <Button
               variant="secondary"
               size="icon"
-              onClick={() => setEditJob(null)}
+              onClick={closeEditModal}
               className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
               aria-label="Close"
             >
@@ -1088,13 +1121,11 @@ export default function CronPage() {
                 idPrefix="edit-cron"
                 autoFocus
                 form={editForm}
-                onChange={setEditForm}
-                resources={{
-                  availableSkills,
-                  availableToolsets,
-                  modelOptions,
-                  deliveryTargets,
+                onChange={(form) => {
+                  editRevision.current++;
+                  setEditForm(form);
                 }}
+                resources={resources}
               />
 
             </div>
@@ -1103,7 +1134,7 @@ export default function CronPage() {
                 Job: {editJob.id}
               </span>
               <div className="flex items-center gap-2">
-                <Button variant="secondary" size="sm" onClick={() => setEditJob(null)} disabled={saving}>
+                <Button variant="secondary" size="sm" onClick={closeEditModal} disabled={saving}>
                   {t.common.cancel}
                 </Button>
                 <Button className="uppercase" size="sm" onClick={handleEdit} disabled={saving}>
