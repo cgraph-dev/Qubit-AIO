@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City release (2026-12-16).** [Qubit City v1.1.0](https://github.com/cgraph-dev/Qubit-Office/releases/tag/v1.1.0) shipped from 8baf162. CI and desktop packaging passed on Windows x64, Linux x64 and macOS arm64. Unsigned builds, manual Mac updates. Optional account integrations and future update installation remain unverified.
+
 **City install (2026-12-16).** Qubit-Office main 15081fc expands garden paths and roads. CI run 49725003148 passed on Ubuntu, Windows and macOS with Node 22.12, including built server health and demo HTML and JS. Linux reported 3,806 tests passed and four skipped. A fresh clone advanced from 8b2a11a and started after reinstall and rebuild. Release check was dry-run only. No Qubit release gate change.
 
 **City transport (2026-12-16).** Qubit-Office main 8b2a11a adds scheduled station rides, updates campground and parade scenery and removes the sky bands. Typecheck, strict unused checks, client build, translations and 377 focused tests passed. Mock Chromium exercised boarding and alighting. City L04 was accepted by owner direction without a recorded blind score. No change to the separate Qubit release gates.
