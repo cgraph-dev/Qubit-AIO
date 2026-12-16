@@ -1,5 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 
+**City visitor rendering (2026-12-16).** Standalone main 8458172 limits map caption styling and visitor visibility changes to the map. In two seven-second Chromium samples per build with 60 mock sessions, style recalculation fell from 0.91/0.85 s to 0.35/0.43 s. Median animation callback time remained 49–51 ms. Typecheck and client build passed, port 4747 matched the bundle, 3,836 tests passed with four skipped, and the recruitment browser check passed. No change to release gates.
+
 **Overview fixtures (2026-12-16).** Standalone main 75c3c5a caches the park pavilion, benches and traffic signals at settled overview scales. Two paired Chromium samples with 60 mock sessions showed median callback times of 62.5 → 58.1 and 52.2 → 49.0 ms. Tail latency varied. Typecheck and client build passed, local port 4747 matched the bundle, and Office tests reported 3,836 passed and four skipped. This is local evidence only.
 
 **HQ street timing (2026-12-16).** Standalone main 60740d7 advances pedestrians and the van in collision-checked steps after a delayed frame. 86a992e reuses winter light patterns. Office typecheck and client build passed, 3,835 tests passed and four skipped. Local port 4747 served the built town bundle. Chromium overview at 60 mock sessions remains slow (50.3 ms baseline median callback time, then 48.2 and 50.9 ms). No sustained overview improvement established. New CI and desktop runs pending.
