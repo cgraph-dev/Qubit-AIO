@@ -8,7 +8,7 @@ Proves, through the production compat dispatcher and the catalog module:
   ``pinned``;
 * every pinned entry is a real remote source with a full 40-character commit
   SHA, a license field, and provenance — and every ``pinned_ref`` matches the
-  vendored source index ``qubit_runtime/qubit_cli/data/plugin_index.json``
+  original curated pins or the corresponding vendored catalog YAML
   (no fabricated entries);
 * ``GET /api/dashboard/plugins/hub`` surfaces the same ``catalog_index``;
 * the install path is pinned/verified and routed through the canonical
@@ -54,9 +54,16 @@ def _catalog(cfg, query=None):
                        dict(query or {}), {})
 
 
-def _source_index() -> dict:
-    path = REPO_ROOT / "qubit_runtime" / "qubit_cli" / "data" / "plugin_index.json"
-    return json.loads(path.read_text(encoding="utf-8"))
+# Original name/ref pairs from qubit_runtime/qubit_cli/data/plugin_index.json
+# at 42d64b846d3a5e0ca2f6cca2ccfd2328faf8c598, before the runtime reset.
+# Keep these independent of the product catalog, including in shallow clones.
+_ORIGINAL_PINS = {
+    "hermes-media-studio": "e8d59971d2b7901405b39dac7b03bdd616272d0d",
+    "hermes-telegram-business": "e905f3bc5eeaa5a9dab9bc5155601b3ebec75757",
+    "plugin-llm-example": "38fe0fb53eff98d477f807432e965429e665ca33",
+    "plugin-llm-async-example": "38fe0fb53eff98d477f807432e965429e665ca33",
+    "hermes-plugin-chrome-profiles": "5b9c3257b464c0f926d4355149a8aed9c8f307b4"
+}
 
 
 def test_pinned_index_route_is_registered():
@@ -105,18 +112,41 @@ def test_pinned_refs_match_the_vendored_source_index(tmp_path, monkeypatch):
     assert code == 200
     # B4-06: served ids are de-branded; the provenance source_name is the link
     # back to the vendored source index.
-    served = {e["provenance"]["source_name"]: e["pinned_ref"]
-              for e in out["pinned_index"]["entries"]}
-    assert served, "pinned index must not be empty"
-    source_path = (REPO_ROOT / "qubit_runtime" / "qubit_cli" / "data"
-                   / "plugin_index.json")
-    if not source_path.exists():
-        pytest.skip("vendored plugin_index.json absent (vendored .gitignore "
-                    "excludes data/; packaging owns restoring it)")
-    source = {p["name"]: p["ref"] for p in _source_index()["plugins"]}
-    for name, ref in served.items():
-        assert name in source, f"{name!r} is not in the vendored source index"
-        assert ref == source[name], f"{name}: served pin {ref} != source {source[name]}"
+    import yaml
+
+    catalog = REPO_ROOT / "qubit_runtime" / "plugin-catalog"
+    upstream = set()
+    for path in catalog.glob("*.yaml"):
+        row = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if isinstance(row, dict) and row.get("sha"):
+            upstream.add((row["name"], row["repo"], row["sha"].lower()))
+    assert upstream
+    curated = {}
+    unreviewed = set()
+    # Chrome Profiles was repinned to its catalog SHA in 9bedabba7.
+    # Check each row before aggregating so one cannot mask a bad pin.
+    for entry in out["pinned_index"]["entries"]:
+        name = entry["provenance"]["source_name"]
+        if entry["curated"]:
+            assert entry["provenance"]["source_ref"] == _ORIGINAL_PINS[name]
+            if name == "hermes-plugin-chrome-profiles":
+                repo = entry["provenance"]["upstream_repo"]
+                assert (name, repo, entry["pinned_ref"]) in upstream
+            else:
+                assert entry["pinned_ref"] == _ORIGINAL_PINS[name]
+            curated[name] = entry["provenance"]["source_ref"]
+        else:
+            repo = entry["provenance"]["upstream_repo"]
+            assert (name, repo, entry["pinned_ref"]) in upstream
+            unreviewed.add(name)
+    assert curated == _ORIGINAL_PINS
+    assert unreviewed
+    source_path = REPO_ROOT / "qubit_runtime" / "qubit_cli" / "data" / "plugin_index.json"
+    if source_path.exists():
+        source = json.loads(source_path.read_text(encoding="utf-8"))
+        pins = {p["name"]: p["ref"] for p in source["plugins"]}
+        for name, ref in curated.items():
+            assert pins[name] == ref
 
 
 def test_hub_surfaces_the_catalog_index(tmp_path, monkeypatch):
