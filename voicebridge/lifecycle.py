@@ -618,6 +618,49 @@ def service_inventory(paths: Any = None, *, unit_dir: Any = None,
             "units": redact_snapshot(per_unit), "files": file_info}
 
 
+def _runtime_model_record(cfg: Any, *, offline: bool) -> Dict[str, Any]:
+    """Probe local chat availability independently of installer provenance."""
+    from http.client import HTTPConnection, HTTPException
+    from urllib.parse import urlsplit
+    from . import distribution, runner_contract
+
+    rc = runner_contract.resolve(cfg)
+    if not rc.url.rstrip("/").endswith("/v1"):
+        return distribution.model_artifact_record(cfg)
+    url = urlsplit(rc.url)
+    record = {"alias": rc.alias, "state": "UNAVAILABLE", "checksum": None}
+    if offline:
+        return dict(record, detail="Offline inventory skipped model discovery")
+    if (url.scheme != "http" or url.hostname not in {"127.0.0.1", "localhost", "::1"}
+            or url.username is not None or url.query or url.fragment):
+        return dict(record, detail="Model discovery requires a local HTTP endpoint")
+    # No redirects or environment proxy. Never send credentials on a health poll.
+    conn = HTTPConnection(url.hostname, url.port, timeout=1)
+    try:
+        conn.request("GET", url.path.rstrip("/") + "/models")
+        response = conn.getresponse()
+        if response.status != 200:
+            return dict(record, detail=f"Local model list returned HTTP {response.status}")
+        models = json.loads(response.read(1048576)).get("data")
+        if not isinstance(models, list):
+            return dict(record, detail="Invalid local model list")
+        for model in models:
+            if not isinstance(model, dict) or model.get("id") != rc.alias:
+                continue
+            status = model.get("status")
+            if isinstance(status, dict):
+                status = status.get("value")
+            if status not in ("loaded", "ready", "running") and (
+                    status is not None or model.get("owned_by") == "strata"):
+                return dict(record, detail="Local model is listed but not ready")
+            return dict(record, state="OK", detail="Configured local model available via /v1/models")
+        return dict(record, state="MISSING", detail="Configured model absent from /v1/models")
+    except (OSError, ValueError, AttributeError, HTTPException):
+        return dict(record, detail="Local model discovery failed")
+    finally:
+        conn.close()
+
+
 def health_inventory(cfg: Any, paths: Any = None, *,
                      offline: bool = False) -> Dict[str, Any]:
     """Full installation-health inventory. Read-only and redacted: references
@@ -637,7 +680,7 @@ def health_inventory(cfg: Any, paths: Any = None, *,
     inv["platform"] = redact_snapshot(P.platform_supported(), secrets)
     inv["dependencies"] = redact_snapshot(_dep_inventory(), secrets)
     try:
-        model_rec = D.model_artifact_record(cfg)
+        model_rec = _runtime_model_record(cfg, offline=offline)
         if isinstance(model_rec.get("checksum"), str) and model_rec["checksum"]:
             model_rec = dict(model_rec)
             model_rec["checksum"] = model_rec["checksum"][:16] + "…"
