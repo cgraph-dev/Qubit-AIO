@@ -622,12 +622,19 @@ class WhatsAppAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
         bridge_env["WHATSAPP_MEDIA_ROOTS"] = os.pathsep.join(str(root) for root in bridge_media_roots())
         return bridge_env
 
+    def _record_bridge_failure(self, returncode: Optional[int], code: str, detail: str) -> None:
+        # Keep in sync with bridge.js. Restarting cannot restore a revoked pairing.
+        if returncode == 77:
+            self._set_fatal_error("whatsapp_logged_out", "WhatsApp logged out. Pair WhatsApp again before restarting.", retryable=False)
+        else:
+            self._set_fatal_error(code, detail, retryable=True)
+
     def _bridge_died(self, detail: str, code: str = "whatsapp_bridge_exited") -> bool:
         print(f"[{self.name}] {detail}")
         print(f"[{self.name}] Check log: {self._bridge_log}")
         self._close_bridge_log()
         # Named so the reconnect status and connect telemetry say why instead of an unclassified failure.
-        self._set_fatal_error(code, f"{detail} (see {self._bridge_log})", retryable=True)
+        self._record_bridge_failure(getattr(self._bridge_process, "returncode", None), code, f"{detail} (see {self._bridge_log})")
         return False
 
     async def _poll_bridge_health(self, died_msg: str) -> tuple[Optional[bool], bool, dict]:
@@ -858,7 +865,7 @@ class WhatsAppAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
         message = f"WhatsApp bridge process exited unexpectedly (code {returncode})."
         if not self.has_fatal_error:
             logger.error("[%s] %s", self.name, message)
-            self._set_fatal_error("whatsapp_bridge_exited", message, retryable=True)
+            self._record_bridge_failure(returncode, "whatsapp_bridge_exited", message)
             self._close_bridge_log()
             await self._notify_fatal_error()
         return self.fatal_error_message or message

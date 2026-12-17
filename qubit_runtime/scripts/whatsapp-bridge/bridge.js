@@ -458,9 +458,10 @@ async function startSocket() {
       if (reason === DisconnectReason.loggedOut) {
         emitPairEvent({ event: 'error', error: 'logged_out', reason });
         if (!PAIR_JSON) {
-          console.log('❌ Logged out. Delete session and restart to re-authenticate.');
+          console.log('❌ Logged out. Pair WhatsApp again before restarting.');
         }
-        process.exit(1);
+        // Managed bridge signals a permanent logout to the Python adapter.
+        process.exit(PAIR_JSON ? 1 : 77);
       } else {
         // 515 = restart requested (common after pairing). Always reconnect.
         emitPairEvent({ event: 'disconnected', reason });
