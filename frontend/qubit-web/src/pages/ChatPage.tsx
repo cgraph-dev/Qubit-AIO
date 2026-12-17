@@ -3526,9 +3526,9 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
             {localStrata && (
               <div className="flex items-center gap-2 text-xs">
                 <Select label="Chat mode" value={quick ? "quick" : "agent"}
-                  disabled={busy} onChange={(event) => {
-                    storageSet(modeKey, event.target.value);
-                    setModeChoice({ key: modeKey, agent: event.target.value === "agent" });
+                  disabled={busy} onChange={(value) => {
+                    storageSet(modeKey, value);
+                    setModeChoice({ key: modeKey, agent: value === "agent" });
                   }}
                   options={[
                     { value: "quick", label: "Quick · recent text" },
@@ -3730,7 +3730,8 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                   // THIS session's model instead of the global default — the
                   // "independent panels" requirement — and selects the
                   // per-session write when the operator picks a model.
-                  terminalModel={sessionModel}
+                  terminalModel={sessionModel?.model && !sessionModel.provider && resolvedProvider && !nextModel
+                    ? { ...sessionModel, provider: resolvedProvider } : sessionModel}
                   sessionId={session}
                   onSessionModelChange={setSessionModel}
                 />

@@ -105,7 +105,7 @@ import { SidebarTooltip } from "@/components/SidebarTooltip";
 import { navDescription, sectionizeNav, MANGA_SIDEBAR_SECTIONS } from "@/lib/sidebar-sections";
 import { isMangaThemeName } from "@/themes/presets";
 import { mangaRouteEligible } from "@/manga-skin/manga-store";
-import { MangaStudioBrandAtom, MangaStudioTitleOrnaments } from "@/manga-skin/MangaStudioArt";
+import { MangaStudioBrandAtom } from "@/manga-skin/MangaStudioArt";
 import "@/styles/qplate.css";
 import "@/styles/sidebar-studio.css";
 import "@/styles/qubit-mark.css";
@@ -1201,24 +1201,19 @@ export default function App() {
                   role="group"
                 >
                   <span
-                    className={cn(
-                      "qagent-sidebar__section-head",
-                      collapsed && "lg:justify-center",
-                    )}
+                    className={cn("qagent-sidebar__section-head",
+                      useMangaNavigation && !collapsed && "qm-section-titleplate",
+                      collapsed && "lg:justify-center")}
                     id="qubit-sidebar-plugin-nav-heading"
                   >
-                    <span className="qagent-sidebar__section-index">++</span>
-                    <span className={cn(collapsed && "lg:hidden")}>
-                      {t.app.pluginNavSection}
-                    </span>
-                    {!collapsed && (
+                    {useMangaNavigation && !collapsed ? (
+                      <QubitSidebarTitle index="08" label={t.app.pluginNavSection.toUpperCase()} />
+                    ) : (
                       <>
-                        <span aria-hidden className="qagent-sidebar__section-rule" />
-                        {useMangaNavigation ? (
-                            <MangaStudioTitleOrnaments />
-                          ) : (
-                            <span className="qm-manga-charge-cells" aria-hidden="true"><i /><i /><i /></span>
-                          )}
+                        <span className="qagent-sidebar__section-index">++</span>
+                        <span className={cn(collapsed && "lg:hidden")}>{t.app.pluginNavSection}</span>
+                        {!collapsed && <span aria-hidden className="qagent-sidebar__section-rule" />}
+                        {!collapsed && <span className="qm-manga-charge-cells" aria-hidden="true"><i /><i /><i /></span>}
                       </>
                     )}
                   </span>

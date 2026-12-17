@@ -127,7 +127,14 @@ export function ModelPickerDialog(props: Props) {
 
   const [providers, setProviders] = useState<ModelOptionProvider[]>([]);
   const [currentModel, setCurrentModel] = useState("");
-  const [currentProviderSlug, setCurrentProviderSlug] = useState("");
+  const [reportedProvider, setCurrentProviderSlug] = useState("");
+  // Older session receipts may contain only the model. Never guess when
+  // several providers serve the same ID.
+  const currentProviderSlug = useMemo(() => {
+    if (reportedProvider || !currentModel) return reportedProvider;
+    const matches = providers.filter(p => p.models?.includes(currentModel));
+    return matches.length === 1 ? matches[0].slug : "";
+  }, [providers, currentModel, reportedProvider]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedSlug, setSelectedSlug] = useState("");
@@ -152,7 +159,10 @@ export function ModelPickerDialog(props: Props) {
     );
     setSelectedSlug((prev) => {
       if (prev && next.some((p) => p.slug === prev)) return prev;
+      const matches = currentOverride?.model && !currentOverride.provider
+        ? next.filter(p => p.models?.includes(currentOverride.model)) : [];
       return (next.find((p) => p.slug === currentOverride?.provider) ??
+        (matches.length === 1 ? matches[0] : undefined) ??
         next.find((p) => p.is_current) ?? next[0])?.slug ?? "";
     });
     setSelectedModel("");

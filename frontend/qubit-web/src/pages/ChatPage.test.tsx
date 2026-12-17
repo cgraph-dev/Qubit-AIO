@@ -611,6 +611,20 @@ describe("Qubit ChatPage", () => {
     );
   });
 
+  it("switches the Strata session to full tools", async () => {
+    apiMocks.getModelInfo.mockResolvedValueOnce({ model: "qwen4", provider: "strata" } as never);
+    await renderChat();
+    const mode = container.querySelector<HTMLSelectElement>('[aria-label="Chat mode"]')!;
+    await act(async () => {
+      mode.value = "agent";
+      mode.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(mode.value).toBe("agent");
+    emitReply("result");
+    await typeAndSend("agent prompt");
+    expect(streamChatTurn.mock.calls.at(-1)?.[0]).not.toHaveProperty("quick");
+  });
+
   it("offers only the native Strata Qwen4 effort levels", async () => {
     apiMocks.getModelInfo.mockResolvedValueOnce({
       model: "qwen4-35b-a3b-gsq-rco-iq2_s", provider: "strata",

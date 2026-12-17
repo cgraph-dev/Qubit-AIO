@@ -434,6 +434,13 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
             <div className="flex items-center justify-between gap-3">
               <p className="text-[15px] font-semibold">Desktop assistants</p>
             </div>
+            <details className="text-sm leading-relaxed">
+              <summary className="cursor-pointer font-semibold">How to use Desktop assistants</summary>
+              <p>Launch and confirm on a trusted computer. The app opens on the machine running Qubit. Close private windows before testing.</p>
+              <p><strong>DeskDive</strong> opens a terminal. Ask “Describe the foreground window without clicking or typing.” Its local profile controls vision and speech.</p>
+              <p><strong>Opensky</strong> opens a floating command bar. Focus a long document and try “page down”. Configure shortcuts and microphone access in Opensky.</p>
+              <p>Each app runs separately. Quit it in its own window. If unavailable, run <code>python -m voicebridge.cli computer-use assistants</code> from your Qubit environment.</p>
+            </details>
             {(["deskdive", "opensky"] as const).map((id) => (
               <div key={id} className="flex flex-wrap items-center justify-between gap-2">
                 <div>
