@@ -197,7 +197,7 @@ function emitReply(reply: string) {
         event: "done",
         reply,
         elapsed_ms: 512,
-        receipt: { model: "qubit-brain4" },
+        receipt: { model: "qubit-brain4", usage: { completion_tokens: 32, decode_tps: 71.2 } },
       });
     },
   );
@@ -599,6 +599,8 @@ describe("Qubit ChatPage", () => {
     expect(container.textContent).toContain("You");
     expect(container.textContent).toContain("hello qubit");
     expect(container.textContent).toContain("model=qubit-brain4");
+    expect(container.textContent).toContain("71.2 tok/s generation");
+    expect(container.querySelectorAll(".qchat-more")).toHaveLength(2);
     expect(streamChatTurn).toHaveBeenCalledWith(
       { text: "hello qubit", session: "dashboard-chat" },
       expect.objectContaining({ onDelta: expect.any(Function) }),

@@ -141,7 +141,7 @@ _QCHAT_ENVELOPE_KEY = "qubit_chat"
 #: fidelity; the render layer reads ``route``/``task``/``phase``/``sources``.
 _QCHAT_ENVELOPE_FIELDS = (
     "route", "task", "phase", "entry", "model", "provider", "profile",
-    "elapsed_ms", "sources", "skillProposalRevision",
+    "elapsed_ms", "sources", "skillProposalRevision", "prompt_tokens", "completion_tokens", "decode_tps",
 )
 
 
@@ -697,6 +697,11 @@ class QubitSessionStore:
                 include_archived=include_archived, exclude_children=True))
         return {"state": "OK", "sessions": out, "total": total,
                 "limit": limit, "offset": offset}
+
+    def session_record(self, session_id: str) -> Dict[str, Any]:
+        """Resolve a model pick without reading the full transcript."""
+        row = self._session(_bounded(session_id, 80))
+        return self._rec(row) if row and not row.get("archived") else {}
 
     def show(self, session_id: str) -> Dict[str, Any]:
         sid = _bounded(session_id, 80)

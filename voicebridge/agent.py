@@ -317,13 +317,13 @@ def _canonical_session_store(cfg: Any) -> Any:
 
 
 def _persist_session_turn(store: Any, session: str, role: str, content: str,
-                          *, model: Optional[str] = None) -> None:
+                          *, model: Optional[str] = None, meta=None) -> None:
     """Append one turn to the canonical store (best-effort, never raises)."""
     if store is None or not str(content or "").strip():
         return
     try:
         store.ensure(session, model=model)
-        store.append(session, role, content, model=model)
+        store.append(session, role, content, model=model, **({"meta": meta} if meta else {}))
     except Exception as exc:  # noqa: BLE001 - persist failure is non-fatal
         _audit("session_persist_error", session=session, role=role,
                error=str(exc)[:160])
@@ -547,7 +547,7 @@ class _ToolExecutionEvidence:
         return {"attempted": self.attempted, "succeeded": self.succeeded}
 
 
-def _local_model_runtime(cfg: Any, model: str) -> "Optional[Dict[str, Any]]":
+def _local_model_runtime(cfg: Any, model: str, *, selected_provider: Optional[str] = None) -> "Optional[Dict[str, Any]]":
     """Bind the selected local model to its own compatible endpoint.
 
     Only legacy Ollama profiles without an endpoint use Ollama discovery.
@@ -559,7 +559,14 @@ def _local_model_runtime(cfg: Any, model: str) -> "Optional[Dict[str, Any]]":
     try:
         from .chat_transport import resolve_route
 
-        routed = resolve_route(cfg, name)
+        if selected_provider:
+            from .providers.resolver import load_profiles
+            profile_id = next((p.id for p in load_profiles(cfg)
+                               if p.model == name and p.provider == selected_provider
+                               and p.kind == "local" and "chat" in (p.roles or ["chat"])), None)
+            routed = resolve_route(cfg, profile_id or name)
+        else:
+            routed = resolve_route(cfg, name)
         if not routed.get("ok") or str(routed.get("kind") or "") != "local":
             return None
         provider = str(routed.get("provider") or "ollama").strip() or "ollama"
@@ -740,12 +747,14 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     requested = str(session_model or "").strip() or _explicit_model(cfg) or ""
     runtime: Optional[Dict[str, Any]] = None
     model = requested
-    if requested and session_provider in (None, "ollama"):
+    if requested and session_provider in (None, "ollama", "strata", "vllm"):
         # Local pins must use the selected profile endpoint. The vendored provider resolver only knows the
         # configured GLOBAL provider, so handing it a bare local name routed
         # the turn to the global API under the wrong model — the exact bug this
         # fixes. Resolve the pin through the one voicebridge resolver first.
-        runtime = _local_model_runtime(cfg, requested)
+        runtime = _local_model_runtime(cfg, requested, selected_provider=session_provider)
+        if runtime and session_provider and runtime.get("provider") != session_provider:
+            runtime = None
     if runtime is not None:
         model = str(runtime.get("model") or requested)
     else:
@@ -804,7 +813,7 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
         except Exception as exc:
             _audit("session_history_unavailable", session=sid, error=type(exc).__name__)
             return {"state": "FAILED", "code": "SESSION_HISTORY_UNAVAILABLE",
-                    "detail": "Could not load the saved Office conversation.",
+                    "detail": "Could not load the saved conversation.",
                     "session": sid, "session_id": sid}
     if persist_user:
         _persist_session_turn(store, sid, "user", text,
@@ -893,6 +902,8 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
             # end while claiming to stream. ``None`` keeps the old behavior.
             stream_delta_callback=stream_delta,
         )
+        from . import chat_speed
+        metrics = chat_speed.snapshot(runtime) if stream_delta is not None else None
         result = _run_vendored_turn(agent, text, deadline, history=history, cancel=cancel)
         if result is None:
             return _worker_timeout(sid)
@@ -967,8 +978,18 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     from .textutil import sanitize
 
     reply_out = _redact(sanitize(reply))
-    _persist_session_turn(store, sid, "assistant", reply_out,
-                          model=model_used or None)
+    usage = _vendor_usage(agent, provider_used, model_used)
+    if metrics:
+        try:
+            rate = chat_speed.decode_rate(metrics, chat_speed.snapshot(runtime), model_used, usage)
+            if rate:
+                usage["decode_tps"] = rate
+        except Exception:  # Telemetry cannot fail a completed turn.
+            pass
+    elapsed = int((time.monotonic() - started) * 1000)
+    _persist_session_turn(store, sid, "assistant", reply_out, model=model_used or None,
+                          meta={"elapsed_ms": elapsed, "provider": provider_used, "model": model_used,
+                                **{k: usage[k] for k in ("prompt_tokens", "completion_tokens", "decode_tps") if k in usage}})
     _audit("session_vendored", session=sid, tools=len(tool_names),
            elapsed_ms=int((time.monotonic() - started) * 1000))
     receipt = {
@@ -998,7 +1019,7 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     # sent no usage is preserved as 0 — the provider's own figure — rather than
     # defaulted; `cost_usd_est` stays absent, because a token count is not a
     # price and guessing one would be a fabricated dollar.
-    receipt["usage"] = _vendor_usage(agent, provider_used, model_used)
+    receipt["usage"] = usage
     return {"state": "OK", "reply": reply_out, "session": sid,
             "session_id": sid, "steps": len(tool_names) or 1,
             "tool_used": tool_names[0] if tool_names else "",
@@ -1409,10 +1430,11 @@ def run_agent_turn(cfg: Any, text: str, *, session: str,
     # conversation (the ``/qubit-chat`` panel write). Pass it through so the
     # worker actually runs the pinned model instead of the global default.
     session_model: Optional[str] = None
+    pinned_provider = None
     try:
-        from .chat_transport import _pinned_session_model
+        from .chat_transport import _session_pick
 
-        session_model = _pinned_session_model(cfg, sid)
+        session_model, pinned_provider = _session_pick(cfg, sid)
     except Exception:  # noqa: BLE001 - a preference, never fatal
         session_model = None
     # A caller-supplied model (an Office seat's own provider/model pick) is the
@@ -1422,14 +1444,18 @@ def run_agent_turn(cfg: Any, text: str, *, session: str,
     provider_arg = str(provider or "").strip().lower() if model_arg else ""
     if model_arg:
         session_model = model_arg
-    return _run_vendored_session(cfg, clean, sid, check=check, store=store,
+    result = _run_vendored_session(cfg, clean, sid, check=check, store=store,
                                  reasoning=reasoning, persist_user=True,
                                  event_sink=event_sink,
                                  progress_sink=progress_sink,
                                  stream_delta=stream_delta,
                                  session_model=session_model,
-                                 session_provider=provider_arg or None,
+                                 session_provider=(provider_arg or None) if model_arg else pinned_provider,
                                  resume_history=resume_history, cancel=cancel)
+    if result is None and pinned_provider and not model_arg:
+        return {"state": "FAILED", "code": "MODEL_UNAVAILABLE",
+                "detail": "Could not start the selected provider. Check its credentials or switch models."}
+    return result
 
 
 def refuse_estop() -> Dict[str, Any]:

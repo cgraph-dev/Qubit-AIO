@@ -721,28 +721,25 @@ def local_brain_model(cfg: Any) -> Optional[str]:
     return None
 
 
-def _pinned_session_model(cfg: Any, session: Optional[str]) -> Optional[str]:
-    """The model recorded on a chat session, if any (the ``/chat`` authority).
+def _session_pick(cfg: Any, session: Optional[str]) -> tuple[Optional[str], Optional[str]]:
+    """Read model and provider together so a concurrent pick cannot mix them."""
+    sid = str(session or "").strip()[:80]
+    if sid:
+        try:
+            st = store(cfg)
+            if callable(getattr(st, "session_record", None)):
+                rec = st.session_record(sid)
+            else:
+                rec = st.show(sid).get("session") or {}
+            return (str(rec.get("model") or "").strip() or None,
+                    str(rec.get("provider") or "").strip().lower() or None)
+        except Exception:
+            pass
+    return None, None
 
-    The vendored ``/chat`` terminal resumes one long-lived session and honours
-    that session's stored model, and the ``/qubit-chat`` header
-    (:class:`AgentPtySession.banner`) reads the same row. Returning it lets the
-    resolver, the dashboard picker and the stream receipt agree on the ONE
-    model the conversation actually uses instead of the configured default.
-    Read-only and fail-safe: any error (including a store without ``show``)
-    yields ``None`` so a broken store can never brick a turn.
-    """
-    try:
-        sid = str(session or "").strip()[:80]
-        if not sid:
-            return None
-        shown = store(cfg).show(sid)
-        if not isinstance(shown, dict) or shown.get("state") != "OK":
-            return None
-        model = str((shown.get("session") or {}).get("model") or "").strip()
-        return model or None
-    except Exception:  # noqa: BLE001 - a preference, never fatal
-        return None
+
+def _pinned_session_model(cfg: Any, session: Optional[str]) -> Optional[str]:
+    return _session_pick(cfg, session)[0]
 
 
 def resolve_route(cfg: Any, requested: Optional[str] = None, *,
@@ -777,7 +774,14 @@ def resolve_route(cfg: Any, requested: Optional[str] = None, *,
     # perfectly executable local model would still be refused. Resolve the pin
     # directly instead.
     if req is None and session:
-        _pin = _pinned_session_model(cfg, session)
+        _pin, provider = _session_pick(cfg, session)
+        if _pin and provider:
+            # Resolve the selected pair before a bare name can pick another
+            # provider's profile or inherit its egress decision.
+            for profile in _resolver.load_profiles(cfg):
+                if (profile.model == _pin and profile.provider.lower() == provider
+                        and role in (profile.roles or [role])):
+                    return _resolver.resolve_model(cfg, profile.id, role=role, session=session)
         if _pin and _pin != DEFAULT_MODEL:
             req = _pin
     routed = _resolver.resolve_model(cfg, req, role=role, session=session)
@@ -4600,6 +4604,7 @@ def _agent_chat(cfg: Any, st: Any, sid: str, clean: str, *,
     try:
         out = AG.run_agent_turn(
             cfg, clean, session=sid, reasoning=reasoning,
+            resume_history=callable(getattr(st, "conversation_history", None)),
             estop_engaged=lambda: _estop(cfg)
             or (cancel_event is not None and cancel_event.is_set())
             or (cancel is not None and bool(cancel())),
