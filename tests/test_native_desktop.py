@@ -7,6 +7,11 @@ from PIL import Image, ImageGrab
 
 from voicebridge import computer_use as cu, native_desktop as native
 
+@pytest.fixture(autouse=True)
+def interactive_session(monkeypatch):
+    monkeypatch.delenv("INVOCATION_ID", raising=False)
+
+
 
 def test_region(monkeypatch):
     monkeypatch.delenv("HYPRLAND_INSTANCE_SIGNATURE", raising=False)
@@ -38,7 +43,7 @@ def test_hyprland_multiple_outputs(monkeypatch):
 @pytest.mark.parametrize("app", native.APPS)
 def test_launch_gate(app, monkeypatch):
     monkeypatch.setattr(cu, "_estop", lambda _: False)
-    monkeypatch.setattr(native, "command", lambda _: ["fixed"])
+    monkeypatch.setattr(native, "command", lambda _, env: ["fixed"])
     monkeypatch.setenv("QUBIT_BAO_TEST", "secret")
     spawn = Mock()
     spawn.return_value.wait.return_value = 0
@@ -128,3 +133,29 @@ def test_hyprland_uses_interactive_window_without_overlay(monkeypatch, tmp_path)
     monkeypatch.delenv("HYPRLAND_INSTANCE_SIGNATURE")
     monkeypatch.setattr(native.shutil, "which", lambda name: name)
     assert "--headless" not in native.command("deskdive")
+
+
+def test_service_launch_uses_new_xorg_session(monkeypatch):
+    monkeypatch.setattr(native.sys, "platform", "linux")
+    monkeypatch.setenv("INVOCATION_ID", "service")
+    monkeypatch.setenv("HYPRLAND_INSTANCE_SIGNATURE", "old")
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-1")
+    monkeypatch.setenv("DISPLAY", ":1")
+    monkeypatch.setattr(native.subprocess, "check_output", Mock(return_value=(
+        b'{"DISPLAY":":7","XDG_SESSION_TYPE":"x11","XAUTHORITY":"/tmp/cookie",'
+        b'"WAYLAND_DISPLAY":"stale","HYPRLAND_INSTANCE_SIGNATURE":"old","PRIVATE":"hidden"}')))
+    env = native.desktop_environment()
+    assert env["DISPLAY"] == ":7"
+    assert env["XAUTHORITY"] == "/tmp/cookie"
+    assert not {"PRIVATE", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE"} & env.keys()
+    monkeypatch.setattr(native, "deskdive_binary", lambda: "deskdive")
+    monkeypatch.setattr(native.shutil, "which", lambda name: name)
+    assert "--headless" not in native.command("deskdive", env)
+
+
+def test_service_without_user_manager_keeps_display(monkeypatch):
+    monkeypatch.setattr(native.sys, "platform", "linux")
+    monkeypatch.setenv("INVOCATION_ID", "service")
+    monkeypatch.setenv("DISPLAY", ":8")
+    monkeypatch.setattr(native.subprocess, "check_output", Mock(side_effect=OSError))
+    assert native.desktop_environment()["DISPLAY"] == ":8"

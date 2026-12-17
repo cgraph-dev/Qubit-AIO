@@ -24,7 +24,8 @@ def deskdive_binary():
     return None
 
 
-def command(app):
+def command(app, env=None):
+    env = os.environ if env is None else env
     if app == "opensky":
         base = ROOT / "opensky"
         binary = {"darwin": "Electron.app/Contents/MacOS/Electron",
@@ -32,7 +33,7 @@ def command(app):
         exe = base / "node_modules/electron/dist" / binary
         if exe.is_file() and (base / "app/main.js").is_file():
             args = [str(exe)]
-            if os.getenv("WAYLAND_DISPLAY") and "gnome" in os.getenv("XDG_CURRENT_DESKTOP", "").lower():
+            if env.get("WAYLAND_DISPLAY") and "gnome" in env.get("XDG_CURRENT_DESKTOP", "").lower():
                 args.append("--ozone-platform=x11")
             return [*args, str(base)]
     if app == "deskdive":
@@ -49,9 +50,9 @@ def command(app):
             return args
         # Hyprland can blur DeskDive's screen-sized XWayland overlay and
         # pass input through its separate override-redirect control bar.
-        if sys.platform == "linux" and os.getenv("HYPRLAND_INSTANCE_SIGNATURE"):
+        if sys.platform == "linux" and env.get("HYPRLAND_INSTANCE_SIGNATURE"):
             args.append("--headless")
-            if os.getenv("DISPLAY"):
+            if env.get("DISPLAY"):
                 args.extend(["--session", "x11"])
                 try:
                     import tkinter  # noqa: F401
@@ -92,7 +93,7 @@ def setup_status():
               "available": INSTALLER.is_file(), "state": state}
     if sys.platform == "linux":
         result["voice"] = voice_ready()
-        if os.getenv("HYPRLAND_INSTANCE_SIGNATURE"):
+        if os.getenv("HYPRLAND_INSTANCE_SIGNATURE") and desktop_environment().get("HYPRLAND_INSTANCE_SIGNATURE"):
             try:
                 monitors = json.loads(subprocess.check_output(
                     ["hyprctl", "-j", "monitors"], env=desktop_environment(), timeout=1))
@@ -137,10 +138,10 @@ def start_voice():
 def launch(app, target):
     if app == SETUP and target == "desktop":
         return start_setup()
-    argv = command(app)
+    env = desktop_environment()
+    argv = command(app, env)
     if not argv or target != "desktop":
         return {"ok": False, "detail": "Check the desktop installation and local target."}
-    env = desktop_environment()
     options = ({"creationflags": subprocess.CREATE_NEW_CONSOLE} if sys.platform == "win32"
                else {"start_new_session": True, "stdin": subprocess.DEVNULL,
                      "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL})
@@ -192,6 +193,27 @@ def desktop_environment():
                   "SYSTEMROOT WINDIR USERPROFILE PROGRAMDATA APPDATA LOCALAPPDATA HOMEDRIVE HOMEPATH "
                   "COMSPEC PATHEXT PROGRAMFILES PROGRAMFILES(X86)".split())
     env = {k: v for k, v in os.environ.items() if k.upper() in allowed}
+    # A lingering user service may start before graphical login or survive
+    # switching compositors. Use only display keys from the user manager.
+    if sys.platform == "linux" and os.getenv("INVOCATION_ID"):
+        keys = {"DISPLAY", "XAUTHORITY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE",
+                "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE"}
+        try:
+            raw = subprocess.check_output(
+                ["systemctl", "--user", "show-environment", "--output=json"],
+                env=env, timeout=2, stderr=subprocess.DEVNULL)
+            session = json.loads(raw)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            session = {}
+        if isinstance(session, dict) and (session.get("DISPLAY") or session.get("WAYLAND_DISPLAY")):
+            for key in keys:
+                env.pop(key, None)
+                value = session.get(key)
+                if isinstance(value, str) and value:
+                    env[key] = value
+            if env.get("XDG_SESSION_TYPE") == "x11":
+                env.pop("WAYLAND_DISPLAY", None)
+                env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
     tools = ROOT / "tools/usr/bin"
     if tools.is_dir():
         env["PATH"] = os.pathsep.join([env.get("PATH") or os.defpath, str(tools)])
