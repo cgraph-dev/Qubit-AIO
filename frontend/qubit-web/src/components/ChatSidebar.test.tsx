@@ -527,6 +527,21 @@ describe("ChatSidebar SSE event feed", () => {
     expect(onSessionModelChange).toHaveBeenCalledWith({ model: "deepseek-v4.1-flash", provider: "opencode-go" });
   });
 
+  it("restores a resumed terminal's actual provider even without a switch request", async () => {
+    const onTerminalModelApplied = vi.fn();
+    const { ChatSidebar } = await import("./ChatSidebar");
+    apiMocks.getChatTerminalModel.mockResolvedValueOnce({
+      terminal_model_request: null,
+      session: { id: "terminal-id", model: "qwen", provider: "strata" },
+    });
+    await render(
+      <ChatSidebar channel="chat-1" sessionId="terminal-id" terminalSession
+        terminalModel={{ model: "deepseek", provider: "opencode-go" }}
+        onTerminalModelApplied={onTerminalModelApplied} />,
+    );
+    expect(onTerminalModelApplied).toHaveBeenCalledWith({ model: "qwen", provider: "strata" });
+  });
+
   it("keeps the attached terminal model active until its queued choice is applied", async () => {
     const onTerminalModelApplied = vi.fn();
     const { ChatSidebar } = await import("./ChatSidebar");
