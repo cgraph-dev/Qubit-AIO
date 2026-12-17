@@ -17,6 +17,57 @@ from voicebridge.voice_edit.routes import handle
 SETTINGS = "/api/voice-edit/settings"
 
 
+SWITCHES = {
+    "voice-edit-brain": "brain_router",
+    "voice-edit-confirm": "confirm_before_replace",
+    "voice-edit-auto-send": "auto_send",
+    "voice-edit-block-fullscreen": "block_fullscreen",
+    "voice-edit-beep": "beep",
+    "voice-edit-noise": "noise_suppression",
+    "continuous-mode": "continuous_mode",
+    "voice-edit-verbatim": "verbatim_transcript",
+    "voice-edit-agc": "agc",
+    "voice-edit-local-think": "local_think",
+    "voice-edit-speak-answers": "speak_answers",
+    "voice-edit-history-panel": "history_panel",
+    "voice-edit-waveform-ingame": "waveform_ingame",
+    "voice-edit-debug-log": "debug_log",
+    "voice-edit-disable_key_repeat": "disable_key_repeat",
+    "voice-edit-text_commands": "text_commands",
+    "voice-edit-allow-api": "allow_api",
+    "voice-edit-enabled": "enabled",
+}
+
+
+def check_switches(page, path):
+    expected = {}
+    for test_id, key in SWITCHES.items():
+        control = page.get_by_test_id(test_id)
+        control.wait_for(state="attached")
+        control.evaluate("""element => {
+            for (let node = element.parentElement; node; node = node.parentElement)
+                if (node.tagName === 'DETAILS' && !node.open)
+                    node.querySelector('summary').click()
+        }""")
+        expected[test_id] = control.get_attribute("aria-checked") == "false"
+        with page.expect_response(
+            lambda r: r.request.method == "PUT"
+            and urlsplit(r.url).path.removeprefix("/agent") == SETTINGS
+        ) as result:
+            control.click()
+        assert result.value.ok, key
+        raw = yaml.safe_load(path.read_text())
+        actual = (raw["intent"]["local_llm"]["think"] if key == "local_think"
+                  else raw["voice_edit"][key])
+        assert actual is expected[test_id], key
+        expect(control).to_have_attribute("aria-checked", str(actual).lower())
+    page.reload(wait_until="domcontentloaded")
+    for test_id, value in expected.items():
+        expect(page.get_by_test_id(test_id)).to_have_attribute(
+            "aria-checked", str(value).lower()
+        )
+
+
 def exercise(browser, path, width):
     def config():
         return Config(yaml.safe_load(path.read_text()), path=path)
@@ -98,6 +149,9 @@ def exercise(browser, path, width):
         len(actions),
         "and restore all passed",
     )
+    check_switches(page, path)
+    assert not errors
+    print(width, len(SWITCHES), "switches persisted after reload")
     page.close()
 
 

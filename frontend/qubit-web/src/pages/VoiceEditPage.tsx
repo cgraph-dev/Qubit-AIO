@@ -1347,7 +1347,8 @@ export default function VoiceEditPage() {
               </label>
               <label className="flex items-center gap-2">
                 <Checkbox
-  aria-label="Option"
+  aria-label="Auto-send after dictation"
+  data-testid="voice-edit-auto-send"
   checked={settings.auto_send}
   onChange={(checked) => void update({ auto_send: checked })}
 />

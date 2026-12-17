@@ -6,7 +6,7 @@ Regenerate with `node scripts/dashboard_control_inventory.cjs --summary`. Omit `
 
 Found 79 paths including conditional chat routes, 60 distinct navigation targets and 1314 JSX control sites. Unresolved navigation targets — none. Old paths absent today — /qubit-office2, /qubit-office3.
 
-Of 783 original rows, 593 have one candidate in the same file with matching tag and selected attributes, 51 have several and 22 lack identifying attributes. The remaining 117 have no match under these rules. None of these categories proves a control was removed or that an action succeeded.
+Of 783 original rows, 592 have one candidate in the same file with matching tag and selected attributes, 51 have several and 22 lack identifying attributes. The remaining 118 have no match under these rules. None of these categories proves a control was removed or that an action succeeded.
 
 | Path | Owner | Navigation | Overlay declarations | Historical clean widths | Historical sample size |
 | --- | --- | --- | --- | --- | --- |
