@@ -347,7 +347,7 @@ describe("ChatSidebar SSE event feed", () => {
     );
   });
 
-  it("shows live from the terminal grant while the events feed is still connecting", async () => {
+  it("shows selected from the terminal grant while the events feed is still connecting", async () => {
     // The MODEL pill reports the model, not the SSE reader: with a resolved
     // PTY grant the terminal session runs that model even when the events
     // stream never opens (fetch hangs -> state stays "connecting").
@@ -365,7 +365,7 @@ describe("ChatSidebar SSE event feed", () => {
     );
     await flushMicrotasks();
 
-    expect(container.textContent).toContain("live");
+    expect(container.textContent).toContain("selected");
     expect(container.textContent).not.toContain("connecting");
   });
 
