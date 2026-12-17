@@ -698,6 +698,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   const [routeInfo, setRouteInfo] = useState({ key: "", provider: "" });
   const [supportsReasoning, setSupportsReasoning] = useState(false);
   const [chatSettings, setChatSettings] = useState(false);
+  const settingsTrigger = useRef<HTMLButtonElement>(null);
   //   `contextWindow` — the model's effective window from
   //     `GET /api/model/info` (`effective_context_length`); 0 = unknown.
   //   `lastPromptTokens` — the size of the LAST prompt from the turn's
@@ -3461,15 +3462,22 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                 style={{ maxHeight: 260, overflowY: "auto" }}
               />
             </div>
-            <button type="button" className="qchat-meter qchat-preferences" aria-controls="qchat-settings"
+            <button ref={settingsTrigger} type="button" className="qchat-meter qchat-preferences" aria-controls="qchat-settings"
+              onKeyDown={event => {
+                if (chatSettings && event.key === "Escape") {
+                  event.stopPropagation();
+                  setChatSettings(false);
+                }
+              }}
               aria-expanded={chatSettings} aria-label="Chat settings" onClick={() => setChatSettings(open => !open)}>
               <SlidersHorizontal size={16} /><span>Chat settings</span>
               {(nextReasoning || reasoning) && <strong>{nextReasoning || reasoning}</strong>}
             </button>
             <div id="qchat-settings" hidden={!chatSettings} onKeyDown={event => {
-              if (event.key === "Escape") {
+              if (event.key === "Escape" && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
+                event.stopPropagation();
                 setChatSettings(false);
-                document.querySelector<HTMLButtonElement>(".qchat-preferences")?.focus();
+                settingsTrigger.current?.focus();
               }
             }}>
             <label
