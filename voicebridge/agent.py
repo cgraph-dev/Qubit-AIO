@@ -676,6 +676,8 @@ def _worker_timeout(sid: str) -> dict:
 
 def _run_vendored_session(cfg: Any, text: str, sid: str, *,
                           check: Callable[[], bool], store: Any,
+                          quick: bool = False,
+                          on_thought: Optional[Callable[[str], None]] = None,
                           reasoning: Optional[str],
                           persist_user: bool = False,
                           event_sink: Optional[Callable[[str, dict], None]] = None,
@@ -693,7 +695,8 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     This is the terminal /chat agent (``run_agent.AIAgent``): it resolves the
     same tool set (skills, plugins, MCP), sends the tool schema to the model,
     and executes tool calls. Owner directive docs/DECISIONS.md #26 requires the
-    /qubit-chat worker to be this agent, never a tool-less shim.
+    /qubit-chat Agent mode to retain full tools. Quick is a separate,
+    local text-only Strata option selected by the operator.
 
     ``event_sink`` is the typed-progress bridge: the vendored ``AIAgent``
     already emits ``(name, payload)`` pairs through its ``event_callback``
@@ -790,7 +793,7 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
                    error=str(exc)[:160])
             return None
     try:
-        toolsets = sorted(_get_platform_tools(vcfg, "cli"))
+        toolsets = [] if quick else sorted(_get_platform_tools(vcfg, "cli"))
         # Name-level platform filtering cannot subtract a denied toolset from
         # composite defaults. Pass the denylist into canonical schema selection
         # as well, including deferred MCP discovery and delegated children.
@@ -806,6 +809,8 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     # the user row now (the caller that asked for ``persist_user`` owns neither
     # side). This keeps the transcript ordered user-then-assistant and leaves a
     # retryable user row even when the agent later fails.
+    if quick and (runtime.get("provider") != "strata" or stream_delta is None):
+        return {"state": "FAILED", "code": "QUICK_UNAVAILABLE", "detail": "Select local Strata or switch to Agent."}
     history = None
     if resume_history:
         try:
@@ -826,16 +831,17 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     # /qubit-chat runs with zero ``mcp__*`` tools while /chat has them.
     # Idempotent (a no-op once this home's discovery thread has run) and
     # fail-open: a missing helper or a slow server never blocks past the bound.
-    try:
-        from qubit_cli.mcp_startup import (  # type: ignore
-            ensure_mcp_discovery_before_agent_build)
-        ensure_mcp_discovery_before_agent_build(
-            logger=logging.getLogger(__name__),
-            thread_name="qubit-chat-mcp-discovery")
-    except Exception:  # noqa: BLE001 - discovery is best-effort, never fatal
-        logging.getLogger(__name__).debug(
-            "MCP discovery readiness check failed before agent build",
-            exc_info=True)
+    if not quick:
+        try:
+            from qubit_cli.mcp_startup import (  # type: ignore
+                ensure_mcp_discovery_before_agent_build)
+            ensure_mcp_discovery_before_agent_build(
+                logger=logging.getLogger(__name__),
+                thread_name="qubit-chat-mcp-discovery")
+        except Exception:  # noqa: BLE001 - discovery is best-effort, never fatal
+            logging.getLogger(__name__).debug(
+                "MCP discovery readiness check failed before agent build",
+                exc_info=True)
     started = time.monotonic()
     # Pre-empt a certainly-rejected call: the serialized prompt alone already
     # exceeds the local ceiling, so the provider would only be asked to reject
@@ -874,35 +880,56 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     except Exception:  # noqa: BLE001 - chain is advisory, never fatal
         _fb_chain = None
     tool_evidence = _ToolExecutionEvidence(progress_sink) if capture_tool_evidence else None
+    # A missing session preference used to bypass agent.reasoning_effort
+    # and let the local template spend the entire window thinking.
+    if (stream_delta is not None and runtime.get("provider") == "strata"
+            and (model or "").lower().startswith("qwen4-") and reasoning is None):
+        configured = (vcfg.get("agent") or {}).get("reasoning_effort")
+        reasoning = str(configured or "none").strip().lower() or "none"
+
+    first_text_ms = None
+
+    def timed_delta(delta):
+        nonlocal first_text_ms
+        if first_text_ms is None and delta and delta.strip():
+            first_text_ms = int((time.monotonic() - started) * 1000)
+        return stream_delta(delta)
+
     try:
-        agent = AIAgent(
-            api_key=runtime.get("api_key"),
-            base_url=runtime.get("base_url"),
-            provider=runtime.get("provider"),
-            requested_provider=runtime.get("requested_provider"),
-            api_mode=runtime.get("api_mode"),
-            model=model or runtime.get("model"),
-            enabled_toolsets=toolsets,
-            disabled_toolsets=disabled_toolsets,
-            quiet_mode=True,
-            verbose_logging=False,
-            platform="cli",
-            session_id=sid,
-            credential_pool=runtime.get("credential_pool"),
-            fallback_model=_fb_chain,
-            reasoning_config=_vendor_reasoning_config(reasoning),
-            **_strata_thinking_options(runtime, model, reasoning),
-            clarify_callback=_vendor_clarify_callback,
-            event_callback=event_sink,
-            tool_progress_callback=tool_evidence or progress_sink,
-            # Real per-token streaming seam. The vendored agent fires this with
-            # each increment as the model produces it, and with ``None`` at a
-            # segment boundary (before tool lines). Without it a general turn
-            # is only ever available as one finished string — which is exactly
-            # why /qubit-chat and the workbench both showed one delta at the
-            # end while claiming to stream. ``None`` keeps the old behavior.
-            stream_delta_callback=stream_delta,
-        )
+        if quick:
+            from .quick_chat import QuickChat
+            options = _strata_thinking_options(runtime, model, reasoning).get("request_overrides", {})
+            agent = QuickChat(runtime, model, options, timed_delta, on_thought)
+        else:
+            agent = AIAgent(
+                api_key=runtime.get("api_key"),
+                base_url=runtime.get("base_url"),
+                provider=runtime.get("provider"),
+                requested_provider=runtime.get("requested_provider"),
+                api_mode=runtime.get("api_mode"),
+                model=model or runtime.get("model"),
+                enabled_toolsets=toolsets,
+                disabled_toolsets=disabled_toolsets,
+                quiet_mode=True,
+                verbose_logging=False,
+                platform="cli",
+                session_id=sid,
+                credential_pool=runtime.get("credential_pool"),
+                fallback_model=_fb_chain,
+                reasoning_config=_vendor_reasoning_config(reasoning),
+                **_strata_thinking_options(runtime, model, reasoning),
+                clarify_callback=_vendor_clarify_callback,
+                event_callback=event_sink,
+                tool_progress_callback=tool_evidence or progress_sink,
+                # Real per-token streaming seam. The vendored agent fires this with
+                # each increment as the model produces it, and with ``None`` at a
+                # segment boundary (before tool lines). Without it a general turn
+                # is only ever available as one finished string — which is exactly
+                # why /qubit-chat and the workbench both showed one delta at the
+                # end while claiming to stream. ``None`` keeps the old behavior.
+                **({"reasoning_callback": on_thought} if on_thought and runtime.get("provider") == "strata" else {}),
+                stream_delta_callback=timed_delta if stream_delta is not None else None,
+            )
         from . import chat_speed
         metrics = chat_speed.snapshot(runtime) if stream_delta is not None else None
         result = _run_vendored_turn(agent, text, deadline, history=history, cancel=cancel)
@@ -980,6 +1007,8 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
 
     reply_out = _redact(sanitize(reply))
     usage = _vendor_usage(agent, provider_used, model_used)
+    if first_text_ms is not None:
+        usage["first_text_ms"] = first_text_ms
     if metrics:
         try:
             rate = chat_speed.decode_rate(metrics, chat_speed.snapshot(runtime), model_used, usage)
@@ -990,7 +1019,7 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     elapsed = int((time.monotonic() - started) * 1000)
     _persist_session_turn(store, sid, "assistant", reply_out, model=model_used or None,
                           meta={"elapsed_ms": elapsed, "provider": provider_used, "model": model_used,
-                                **{k: usage[k] for k in ("prompt_tokens", "context_tokens", "completion_tokens", "reasoning_tokens", "decode_tps") if k in usage}})
+                                **{k: usage[k] for k in ("prompt_tokens", "context_tokens", "completion_tokens", "reasoning_tokens", "decode_tps", "first_text_ms") if k in usage}})
     _audit("session_vendored", session=sid, tools=len(tool_names),
            elapsed_ms=int((time.monotonic() - started) * 1000))
     receipt = {
@@ -1020,6 +1049,9 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     # sent no usage is preserved as 0 — the provider's own figure — rather than
     # defaulted; `cost_usd_est` stays absent, because a token count is not a
     # price and guessing one would be a fabricated dollar.
+    if quick:
+        receipt.update(runtime="qubit-quick", path="voicebridge.quick_chat", tools=[])
+        usage["identity"] = "qubit-quick"
     receipt["usage"] = usage
     return {"state": "OK", "reply": reply_out, "session": sid,
             "session_id": sid, "steps": len(tool_names) or 1,
@@ -1398,6 +1430,8 @@ def run_session(cfg: Any, task_text: str, *, session: str,
 
 
 def run_agent_turn(cfg: Any, text: str, *, session: str,
+                   quick: bool = False,
+                   on_thought: Optional[Callable[[str], None]] = None,
                    reasoning: Optional[str] = None,
                    estop_engaged: Optional[Callable[[], bool]] = None,
                    event_sink: Optional[Callable[[str, dict], None]] = None,
@@ -1467,7 +1501,7 @@ def run_agent_turn(cfg: Any, text: str, *, session: str,
     if model_arg:
         session_model = model_arg
     result = _run_vendored_session(cfg, clean, sid, check=check, store=store,
-                                 reasoning=reasoning, persist_user=True,
+                                 reasoning=reasoning, quick=quick, persist_user=True, on_thought=on_thought,
                                  event_sink=event_sink,
                                  progress_sink=progress_sink,
                                  stream_delta=stream_delta,

@@ -4570,6 +4570,8 @@ def _stream_remote_turn(cfg: Any, sid: str, clean: str, context: str,
 def _agent_chat(cfg: Any, st: Any, sid: str, clean: str, *,
                 timeout_s: Optional[float] = None,
                 cancel: Optional[Callable[[], bool]] = None,
+                quick: bool = False,
+                on_thought: Optional[Callable[[str], None]] = None,
                 reasoning: Optional[str] = None,
                 cancel_event: Optional[threading.Event] = None,
                 stream_delta: Optional[Callable[[Optional[str]], None]] = None
@@ -4610,6 +4612,8 @@ def _agent_chat(cfg: Any, st: Any, sid: str, clean: str, *,
             or (cancel is not None and bool(cancel())),
             progress_sink=progress_sink,
             stream_delta=stream_delta,
+            **({"on_thought": on_thought} if on_thought else {}),
+            **({"quick": True} if quick else {}),
             **({"cancel": cancel_event} if cancel_event is not None else {}))
     except AG.AgentDenied as exc:
         _audit("turn_agent_denied", session=sid, code=exc.code)
@@ -5115,6 +5119,8 @@ def stream_turn(cfg: Any, text: str, *, session: Optional[str] = None,
          cancel: Optional[Callable[[], bool]] = None,
          role: str = "chat",
          actor: str = "dashboard:user",
+         quick: bool = False,
+         show_thinking: bool = False,
          reasoning: Optional[str] = None,
          heartbeat_interval: Optional[float] = None) -> Iterator[Dict[str, Any]]:
     """Yield typed streaming events for one persisted agent turn.
@@ -5323,7 +5329,7 @@ def stream_turn(cfg: Any, text: str, *, session: Optional[str] = None,
     # Classification can itself invoke a model. Honour Stop before dispatch.
     routing_stop = _cancel_event(sid)
     try:
-        decided = _decide_branch(clean, cfg)
+        decided = {"action": "answer_local"} if quick else _decide_branch(clean, cfg)
     finally:
         _release_cancel(sid, routing_stop)
     if routing_stop.is_set():
@@ -5372,7 +5378,9 @@ def stream_turn(cfg: Any, text: str, *, session: Optional[str] = None,
                 _box.put(("out", _agent_chat(
                     cfg, st, sid, clean, timeout_s=timeout_s,
                     cancel=cancel, cancel_event=agent_stop, reasoning=reasoning_level,
-                    stream_delta=_on_stream_delta)))
+                    stream_delta=_on_stream_delta,
+                    **({"on_thought": lambda part: _box.put(("thinking", part))} if show_thinking else {}),
+                    **({"quick": True} if quick else {}))))
             except BaseException as exc:  # noqa: BLE001 - typed by the reader
                 _box.put(("exc", exc))
             finally:
@@ -5404,14 +5412,14 @@ def stream_turn(cfg: Any, text: str, *, session: Optional[str] = None,
             if _item is _FINISHED:
                 break
             _kind, _val = _item
-            if _kind == "delta":
+            if _kind in ("delta", "thinking"):
                 if not _started_frame:
                     _started_frame = True
                     yield {"event": "start", "session_id": sid,
                            "session": sid, "route": "agent",
                            "streaming": True,
                            **_pending_event_field(cfg, sid)}
-                yield {"event": "delta", "text": _val, "session_id": sid}
+                yield {"event": _kind, "text": _val, "session_id": sid}
             elif _kind == "out":
                 _agent_out = _val
             else:
@@ -5445,6 +5453,9 @@ def stream_turn(cfg: Any, text: str, *, session: Optional[str] = None,
                    "receipt": _receipt,
                    **_pending_event_field(cfg, sid)}
             return
+    if quick:
+        yield {"event": "error", "code": "QUICK_UNAVAILABLE", "detail": "Quick mode requires local Strata. Switch to Agent."}
+        return
     routed_probe = resolve_route(cfg, model, session=session, role=role)
     if routed_probe.get("kind") in ("api", "realtime", "plugin"):
         yield from _stream_remote(cfg, text, session=session,

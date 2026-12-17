@@ -9418,6 +9418,8 @@ def h_chat_stream(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
 
         return _refused()
     return CT.stream_sse(cfg, text, session=session, model=b.get("model"),
+                         **({"quick": True} if b.get("quick") is True else {}),
+                         **({"show_thinking": True} if b.get("show_thinking") is True else {}),
                          reasoning=reasoning)
 
 

@@ -4140,6 +4140,7 @@ export interface ChatStreamEvent {
       completion_tokens?: number;
       reasoning_tokens?: number;
       decode_tps?: number;
+      first_text_ms?: number;
       latency_ms?: number;
       cost_usd_est?: number;
       fallback?: boolean;
@@ -4150,6 +4151,7 @@ export interface ChatStreamEvent {
 
 export interface ChatStreamHandlers {
   onStart?: (event: ChatStreamEvent) => void;
+  onThinking?: (text: string) => void;
   onDelta?: (text: string, event: ChatStreamEvent) => void;
   /** Wave C build-task progress (`progress` frames share the SSE reader). */
   onProgress?: (event: ChatStreamEvent) => void;
@@ -4192,6 +4194,8 @@ export const CHAT_REASONING_LEVELS = [
 
 export async function streamChatTurn(
   body: {
+    quick?: boolean;
+    show_thinking?: boolean;
     text: string;
     session?: string;
     model?: string;
@@ -4241,6 +4245,9 @@ export async function streamChatTurn(
         switch (event.event) {
           case "start":
             handlers.onStart?.(event);
+            break;
+          case "thinking":
+            handlers.onThinking?.(event.text ?? "");
             break;
           case "delta":
             handlers.onDelta?.(event.text ?? "", event);
