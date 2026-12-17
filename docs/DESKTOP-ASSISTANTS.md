@@ -1,12 +1,24 @@
 # Desktop assistants
 
-Open **Computer → Terminal → Desktop assistants** on the dashboard. Choose DeskDive for a terminal session or Opensky for a floating command bar. You can also say “launch app deskdive” or “launch app opensky” to Voice Bridge. Confirm only on a trusted host. The window opens where Qubit runs, even if you are browsing remotely.
+Open **Computer → Terminal → Desktop assistants** on the dashboard. Choose DeskDive for an interactive session or Opensky for a floating command bar. You can also say “launch app deskdive” or “launch app opensky” to Voice Bridge. Confirm only on a trusted host. The window opens where Qubit runs, even if you are browsing remotely.
 
 ## Install from a checkout
 
-Run `python scripts/setup_desktop.py` as the user running Qubit. You need Git, a Rust toolchain with Cargo, Node.js and npm, plus the native build dependencies in the corresponding OS job in `.github/workflows/desktop-upstreams.yml`. Linux builds include Wayland and need a graphical terminal. Hyprland capture needs grim and hyprctl with one active output. Grant OS screen recording, accessibility and microphone permissions only as needed.
+Select **Set up for your OS** in Desktop assistants and confirm. This uses the operating system of the dashboard host. It checks pinned revisions, skips existing builds and installs local Whisper on Linux with systemd. Check `~/.local/share/qubit-desktop/setup.log` if setup fails. The application builds still require the tools below.
 
-The script installs pinned source trees in `~/.local/share/qubit-desktop` and preserves an existing `local.toml`. It stops on a different revision or tracked changes. The default DeskDive configuration disables speech and expects an existing local Ollama vision model named `qubit-brain:latest`. Edit the profile to change that model. Opensky's graphical settings are independent. The installer does not install model weights.
+For manual setup run `python scripts/setup_desktop.py --auto` as the user running Qubit. You need Git, a Rust toolchain with Cargo, Node.js and npm, plus the native build dependencies in the corresponding OS job in `.github/workflows/desktop-upstreams.yml`. Linux builds include Wayland and need a graphical terminal. Hyprland capture needs grim and hyprctl with one active output. Grant OS screen recording, accessibility and microphone permissions only as needed.
+
+The script installs pinned source trees in `~/.local/share/qubit-desktop` and preserves an existing `local.toml`. It stops on a different revision or tracked changes. The default DeskDive configuration disables speech and expects an existing local Ollama vision model named `qubit-brain:latest`. Edit the profile to change that model. Opensky's graphical settings are independent. The installer does not download the Ollama model.
+
+## DeskDive on Hyprland
+
+Launch DeskDive again after closing any old session with `quit` in its terminal. The original fullscreen XWayland overlay can blur the entire desktop and lose clicks. Qubit opens a small interactive window instead. Type in the top field, then press Enter or Send. Stop or Escape closes the session. With no Python Tk support the launcher uses a terminal. The pinned DeskDive binary still handles commands, using X11 through XWayland. Native Wayland windows may be inaccessible. Overlay annotations and on-screen confirmations are unavailable in this mode. Stop if a review cannot be completed. Avoid including secrets in the window or on screen.
+
+## Opensky voice on Linux
+
+The Linux onboarding screen can say “Voice needs one more step” even when Whisper is running. Choose **Type for now**, open **Settings → Connection**, select Ollama and your installed vision model, then refresh voice status. Allow microphone access when you want to speak. On Hyprland, Opensky requires one active output for desktop control.
+
+Automatic Linux setup downloads the Whisper base model (about 148 MB) and starts a user service on loopback port 8178. To install only voice, use `python scripts/setup_desktop.py --opensky-voice`. Use `systemctl --user status qubit-opensky-voice` to check it or `systemctl --user stop qubit-opensky-voice` to stop it. Launching Opensky through Qubit starts the installed service again. DeskDive has separate audio settings.
 
 ## Local terminal
 

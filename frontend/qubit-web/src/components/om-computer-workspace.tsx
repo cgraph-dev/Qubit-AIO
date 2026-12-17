@@ -232,7 +232,8 @@ export function BrowserThreadCard({
 
 /* ------------------------------------------------- LinuxWorkspace tabs */
 
-type DesktopAction = "present" | "pip" | "deskdive" | "opensky";
+const setupAction = "setup-desktop-assistants";
+type DesktopAction = typeof setupAction | "present" | "pip" | "deskdive" | "opensky";
 
 type WorkspaceTab = "Terminal" | "Files";
 
@@ -287,6 +288,14 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
     };
   }, [refresh]);
 
+  const setup = ops?.assistantSetup;
+  const installing = setup?.state === "running";
+  useEffect(() => {
+    if (!installing) return;
+    const timer = window.setInterval(() => void refresh(), 4000);
+    return () => window.clearInterval(timer);
+  }, [installing, refresh]);
+
   const actuatorUnavailable =
     status?.controlState === "UNAVAILABLE" || status?.actuator === "none";
 
@@ -299,7 +308,7 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
       setError(details.join(" · ") || "The desktop action did not report success.");
       return;
     }
-    setNotice(op === "present" ? "Presentation settings saved." : op === "pip" ? "Picture-in-picture opened." : desktop.detail === "Launch requested" ? "Launch requested on the host. Check the desktop window." : "Check the desktop window.");
+    setNotice(op === setupAction ? "" : op === "present" ? "Presentation settings saved." : op === "pip" ? "Picture-in-picture opened." : desktop.detail === "Launch requested" ? "Launch requested on the host. Check the desktop window." : "Check the desktop window.");
     await refresh();
   }
 
@@ -309,7 +318,7 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
     setError("");
     setNotice("");
     try {
-      const result = op === "deskdive" || op === "opensky"
+      const result = op === setupAction || op === "deskdive" || op === "opensky"
         ? await runDesktopOp("launch", { app: op })
         : await runDesktopOp(op, op === "present" ? { mode: "document" } : {});
       if (result.pending) {
@@ -433,12 +442,25 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
           <OmCard className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-3">
               <p className="text-[15px] font-semibold">Desktop assistants</p>
+              {setup?.available === true && (
+                <OmButton disabled={busy || pending !== null || installing}
+                  onClick={() => void requestDesktop(setupAction)}>
+                  {installing ? "Setting up…" : `Set up for ${String(setup.os)}`}
+                </OmButton>
+              )}
+            </div>
+            <div role="status" className="space-y-1 text-sm">
+              {installing && <p>Building desktop apps. This can take several minutes.</p>}
+              {setup?.state === "failed" && <p>Setup failed. Check the build tools and <code>~/.local/share/qubit-desktop/setup.log</code>.</p>}
+              {setup?.state === "finished" && <p>Setup finished. Launch an app to complete its connection and permission checks.</p>}
+              {setup?.os === "Linux" && <p>Opensky local voice · {setup.voice ? "Whisper online" : "Whisper offline"}</p>}
+              {Number(setup?.outputs) > 1 && <p>Hyprland has {String(setup?.outputs)} active displays. Opensky requires one for desktop control. DeskDive defaults to XWayland windows.</p>}
             </div>
             <details className="text-sm leading-relaxed">
               <summary className="cursor-pointer font-semibold">How to use Desktop assistants</summary>
               <p>Launch and confirm on a trusted computer. The app opens on the machine running Qubit. Close private windows before testing.</p>
-              <p><strong>DeskDive</strong> opens a terminal. Ask “Describe the foreground window without clicking or typing.” Its local profile controls vision and speech.</p>
-              <p><strong>Opensky</strong> opens a floating command bar. Focus a long document and try “page down”. Configure shortcuts and microphone access in Opensky.</p>
+              <p><strong>DeskDive</strong> opens a command window on Hyprland or the native interface elsewhere. Ready means it is waiting for text. Type a request and press Enter. Try “Describe the foreground window without clicking or typing.” Its local profile controls vision and speech.</p>
+              <p><strong>Opensky</strong> opens a floating command bar. On Linux, choose “Type for now” during setup. In Settings → Connection choose Ollama and a vision model, then check Whisper and microphone access. Focus a long document and try “page down”. Configure shortcuts and microphone access in Opensky.</p>
               <p>Each app runs separately. Quit it in its own window. If unavailable, run <code>python -m voicebridge.cli computer-use assistants</code> from your Qubit environment.</p>
             </details>
             {(["deskdive", "opensky"] as const).map((id) => (
@@ -446,10 +468,10 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
                 <div>
                   <strong>{id === "deskdive" ? "DeskDive" : "Opensky"}</strong>
                   <p className="text-sm text-muted-foreground">
-                    {id === "deskdive" ? "Text terminal with optional voice configuration" : "Floating voice bar and shortcuts"}
+                    {id === "deskdive" ? "Interactive commands with optional voice configuration" : "Floating voice bar and shortcuts"}
                   </p>
                 </div>
-                <OmButton disabled={!ops?.nativeApps?.[id] || busy || pending !== null}
+                <OmButton disabled={installing || !ops?.nativeApps?.[id] || busy || pending !== null}
                   onClick={() => void requestDesktop(id)} icon={Play}>
                   {ops?.nativeApps?.[id] ? "Launch" : refreshing ? "Checking…" : "Unavailable"}
                 </OmButton>
@@ -504,8 +526,10 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
       )}
       <ConfirmDialog
         open={pending !== null}
-        title={pending?.op === "pip" ? "Open picture-in-picture?" : pending?.op === "deskdive" || pending?.op === "opensky" ? `Launch ${pending.op} on this computer?` : "Present desktop?"}
-        description={pending?.detail}
+        title={pending?.op === setupAction ? "Install desktop assistants on this computer?" : pending?.op === "pip" ? "Open picture-in-picture?" : pending?.op === "deskdive" || pending?.op === "opensky" ? `Launch ${pending.op} on this computer?` : "Present desktop?"}
+        description={pending?.op === setupAction
+          ? "Download and build pinned DeskDive and Opensky sources as your user. Linux with systemd also installs and starts local Whisper (about 148 MB of model data). Requires Git, Cargo, Node.js, npm and native build tools. No permissions are granted automatically."
+          : pending?.detail}
         onCancel={() => void finishDesktop(false)}
         onConfirm={() => void finishDesktop(true)}
       />
