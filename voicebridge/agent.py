@@ -941,7 +941,9 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     tool_names = _vendor_tool_names(result)
     model_used = str(result.get("model") or model or "")
     provider_used = str(result.get("provider") or runtime.get("provider") or "")
-    if cancel is not None and cancel.is_set() and result.get("interrupted"):
+    # A provider may finish normally after the chat reader accepted Stop.
+    # Never append that late answer to the transcript on refresh.
+    if cancel is not None and cancel.is_set() and (stream_delta is not None or result.get("interrupted")):
         if result.get("_office_cancelled_before_call"):
             usage = {"cost_status": "actual", "cost_usd_est": 0.0,
                      "prompt_tokens": 0, "completion_tokens": 0}
