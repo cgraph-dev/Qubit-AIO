@@ -377,8 +377,8 @@ export const voiceEdit = {
   status: () => fetchJSON<VoiceEditStatus>("/api/voice-edit/status"),
   log: (limit = 200) =>
     fetchJSON<VoiceLogResponse>(`/api/voice-edit/log?limit=${limit}`),
-  settings: () =>
-    fetchJSON<{ settings: VoiceEditSettings }>("/api/voice-edit/settings"),
+  settings: (signal?: AbortSignal) =>
+    fetchJSON<{ settings: VoiceEditSettings }>("/api/voice-edit/settings", { signal }),
   /** Locally installed models on THIS machine (Ollama) for the model pickers. */
   models: () =>
     fetchJSON<{ models: LocalModel[] }>("/api/voice-edit/models"),

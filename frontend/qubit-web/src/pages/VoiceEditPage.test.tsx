@@ -346,3 +346,43 @@ describe("VoiceEditPage", () => {
     expect(mocks.transform).toHaveBeenCalled();
   });
 });
+
+describe("voice settings recovery", () => {
+  it("recovers from a stalled read and ignores its late result", async () => {
+    const { default: Page } = await import("./VoiceEditPage");
+    vi.useFakeTimers();
+    try {
+      let resolve!: (value: unknown) => void;
+      mocks.settings.mockReturnValueOnce(new Promise((done) => { resolve = done; }))
+        .mockResolvedValue({ settings: settings() });
+      await act(async () => root.render(<Page />));
+      await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
+      expect(mocks.settings.mock.calls[0][0].aborted).toBe(true);
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain("too long");
+      expect(container.textContent).not.toContain("Loading…");
+      const retry = container.querySelector<HTMLElement>('[data-testid="voice-edit-retry-settings"]')!;
+      await act(async () => retry.click());
+      expect(document.activeElement).toBe(container.querySelector("h2"));
+      await act(async () => resolve({settings:settings({prompts:[]})}));
+      expect(container.textContent).toContain("Clear for LLM");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ["clarify", true], ["clarify", false], ["all", true], ["all", false],
+  ] as const)("reads back restore %s, customized=%s", async (action, customized) => {
+    const { default: Page } = await import("./VoiceEditPage");
+    const prompt = settings().prompts[0];
+    mocks.settings.mockResolvedValueOnce({settings:settings({prompts:[{...prompt,customized:true}]})})
+      .mockResolvedValue({settings:settings({prompts:[{...prompt,customized}]})});
+    mocks.restore.mockResolvedValue({settings:settings()});
+    await act(async () => root.render(<Page />));
+    const button = container.querySelector<HTMLElement>(`[data-testid="voice-edit-restore-${action}"]`)!;
+    await act(async () => button.click());
+    expect(mocks.restore).toHaveBeenCalledWith(action === "all" ? undefined : action);
+    expect(mocks.settings).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain(customized ? "Could not verify" : action === "all" ? "defaults restored" : "default restored");
+  });
+});

@@ -457,15 +457,35 @@ export default function VoiceEditPage() {
   const [logErrors, setLogErrors] = useState(0);
   const [logError, setLogError] = useState("");
 
-  const load = useCallback(async () => {
-    try {
-      const out = await voiceEdit.settings();
-      setSettings(out.settings);
-      setError("");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+      setError("Voice settings took too long to load.");
+    }, 15000);
+    async function readSettings() {
+      try {
+        const out = await voiceEdit.settings(controller.signal);
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(out?.settings?.prompts)) {
+          throw new Error("Voice settings could not be read.");
+        }
+        setSettings(out.settings);
+        setError("");
+      } catch (e) {
+        if (!controller.signal.aborted) setError(e instanceof Error ? e.message : String(e));
+      } finally {
+        clearTimeout(timer);
+      }
     }
-  }, []);
+    void readSettings();
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [attempt]);
 
   // The installed-model list is per-machine and best-effort: a failure must
   // never block the settings form — the pickers just show "Auto / configured".
@@ -494,10 +514,9 @@ export default function VoiceEditPage() {
   }, []);
 
   useEffect(() => {
-    void load();
     void loadModels();
     void loadCommands();
-  }, [load, loadModels, loadCommands]);
+  }, [loadModels, loadCommands]);
 
   useEffect(() => {
     setDetailCues((settings?.detail_cues ?? []).join(", "));
@@ -572,21 +591,46 @@ export default function VoiceEditPage() {
   const update = useCallback(
     async (patch: Record<string, unknown>, note = "saved") => {
       setBusy(true);
+      setStatus("");
       try {
         const out = await voiceEdit.saveSettings(patch);
         setSettings(out.settings);
         setStatus(note);
         setError("");
         emitFx("success");
+        return true;
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
         emitFx("error");
+        return false;
       } finally {
         setBusy(false);
       }
     },
     [],
   );
+
+  const restorePrompts = async (action?: string) => {
+    setBusy(true);
+    setStatus("");
+    try {
+      await voiceEdit.restore(action);
+      const out = await voiceEdit.settings(AbortSignal.timeout(15000));
+      const rows = out.settings.prompts;
+      const expected = action ? [action] : settings?.prompts.map((row) => row.action);
+      if (!expected?.length || !expected.every((id) =>
+        rows.some((row) => row.action === id && row.customized === false)
+      )) throw new Error("Could not verify the restored prompt.");
+      setSettings(out.settings);
+      if (!action || editing === action) setEditing("");
+      setStatus(action ? "default restored" : "defaults restored");
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   // Aliases persist as a full-list replace through the existing settings
   // PUT (the backend validates each row and echoes the cleaned list).
@@ -604,7 +648,8 @@ export default function VoiceEditPage() {
         ),
         entry,
       ];
-      await update({ custom_commands: next }, `saved shortcut “${entry.phrase}”`);
+      const saved = await update({ custom_commands: next }, `saved shortcut “${entry.phrase}”`);
+      if (!saved) return;
       setAliasPhrase("");
       setAliasTarget("");
       await loadCommands();
@@ -864,7 +909,7 @@ export default function VoiceEditPage() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6 p-4" data-testid="voice-edit-page">
       <header>
-        <h2 className="text-lg font-semibold">Voice Typing &amp; Editing</h2>
+        <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold">Voice Typing &amp; Editing</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           System-wide: hold Right-Ctrl anywhere to dictate, or select text and speak an
           editing command. Disabled by default. No selected text is logged or persisted.
@@ -2088,12 +2133,9 @@ export default function VoiceEditPage() {
                         {editing === row.action ? "Close" : "Edit copy"}
                       </Button>
                       <Button variant="secondary"
-                        disabled={!row.customized}
-                        onClick={async () => {
-                          await voiceEdit.restore(row.action);
-                          await load();
-                          setStatus("default restored");
-                        }}
+                        data-testid={`voice-edit-restore-${row.action}`}
+                        disabled={busy || !row.customized}
+                        onClick={() => void restorePrompts(row.action)}
                       >
                         Restore default
                       </Button>
@@ -2123,19 +2165,8 @@ export default function VoiceEditPage() {
             <div className="mt-3">
               <Button variant="secondary"
                 disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    const out = await voiceEdit.restore();
-                    setSettings(out.settings);
-                    setStatus("defaults restored");
-                    setError("");
-                  } catch (e) {
-                    setError(e instanceof Error ? e.message : String(e));
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
+                data-testid="voice-edit-restore-all"
+                onClick={() => void restorePrompts()}
               >
                 Restore all defaults
               </Button>
@@ -2301,8 +2332,14 @@ export default function VoiceEditPage() {
             />
           </section>
         </>
+      ) : error ? (
+        <Button data-testid="voice-edit-retry-settings" variant="secondary" onClick={() => {
+          heading.current?.focus();
+          setError("");
+          setAttempt((n) => n + 1);
+        }}>Retry loading settings</Button>
       ) : (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading…</p>
       )}
       {status && !preview ? (
         <p className="text-xs text-muted-foreground" data-testid="voice-edit-page-status">
