@@ -989,7 +989,7 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     elapsed = int((time.monotonic() - started) * 1000)
     _persist_session_turn(store, sid, "assistant", reply_out, model=model_used or None,
                           meta={"elapsed_ms": elapsed, "provider": provider_used, "model": model_used,
-                                **{k: usage[k] for k in ("prompt_tokens", "completion_tokens", "decode_tps") if k in usage}})
+                                **{k: usage[k] for k in ("prompt_tokens", "completion_tokens", "reasoning_tokens", "decode_tps") if k in usage}})
     _audit("session_vendored", session=sid, tools=len(tool_names),
            elapsed_ms=int((time.monotonic() - started) * 1000))
     receipt = {

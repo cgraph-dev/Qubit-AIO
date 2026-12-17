@@ -38,6 +38,8 @@ def test_branch_copies_only_dialogue_through_boundary(monkeypatch, before, expec
     rows = [dict(role=role, content=text, meta={"id": i}) for i, (role, text) in enumerate([
         ("user", "hello"), ("tool", "private"), ("assistant", "answer"), ("user", "later")])]
     store = SimpleNamespace(
+        meta_get=lambda sid: {"meta": {"reasoning": "high"}},
+        meta_patch=lambda sid, patch: {"state": "OK" if patch == {"reasoning": "high"} else "FAILED"},
         show=lambda sid: {"session": {"id": sid, "model": "local"}, "messages": rows},
         create=lambda name, model: {"state": "OK", "session": {"id": "new"}},
         append=lambda sid, role, text: copied.append(text) or {"state": "OK"},
@@ -47,3 +49,9 @@ def test_branch_copies_only_dialogue_through_boundary(monkeypatch, before, expec
     assert qubit_compat._branch_chat({}, dict(branch_from="old", message_id=10))[0] == 409
     assert qubit_compat._branch_chat({}, dict(branch_from="old", message_id=2, before=before))[0] == 200
     assert copied == expected
+    copied.clear()
+    edit = dict(branch_from="old", message_id=2, edited_answer="corrected")
+    assert qubit_compat._branch_chat({}, edit)[0] == 200
+    assert copied == ["hello", "corrected"]
+    assert rows[2]["content"] == "answer"
+    assert qubit_compat._branch_chat({}, {**edit, "message_id": 0})[0] == 400

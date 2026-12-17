@@ -8251,6 +8251,11 @@ def _branch_chat(cfg, body):
                   and row["role"] in ("user", "assistant")), None)
     if index is None:
         return 409, {"ok": False, "detail": "Message unavailable. Refresh before branching."}
+    replacement = body.get("edited_answer")
+    if replacement is not None and (rows[index]["role"] != "assistant" or body.get("before")
+                                    or not isinstance(replacement, str) or not replacement.strip()
+                                    or len(replacement) > 100000):
+        return 400, {"ok": False, "detail": "Choose an assistant reply and enter a nonempty edit."}
     record = source["session"]
     model, provider = record.get("model"), record.get("provider")
     pair = {}
@@ -8268,7 +8273,12 @@ def _branch_chat(cfg, body):
                                     api_mode=pair.get("api_mode") or "")
             if saved.get("state") != "OK":
                 raise ValueError("model")
+        effort = store.meta_get(str(body["branch_from"])).get("meta", {}).get("reasoning")
+        if effort and store.meta_patch(sid, {"reasoning": effort}).get("state") != "OK":
+            raise ValueError("reasoning")
         for row in rows[:index + (0 if body.get("before") is True else 1)]:
+            if row is rows[index] and replacement is not None:
+                row = {**row, "content": replacement.strip()}
             if row["role"] in ("user", "assistant") and row["content"].strip():
                 if store.append(sid, row["role"], row["content"]).get("state") != "OK":
                     raise ValueError("message")
