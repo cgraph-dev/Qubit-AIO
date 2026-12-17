@@ -2030,6 +2030,7 @@ def build_parser() -> argparse.ArgumentParser:
     of_theme_export.add_argument("out")
     cu = add("computer-use", help="Desktop-control capability probes (control disabled)")
     cu_sub = cu.add_subparsers(dest="computer_use_command")
+    cu_sub.add_parser("assistants", parents=[common], help="probe DeskDive MCP and Opensky CLI without desktop actions")
     cu_sub.add_parser("status", parents=[common],
                       help="display/accessibility/driver state (read-only probes)")
     cu_sub.add_parser("doctor", parents=[common],
@@ -8468,6 +8469,12 @@ def _cmd_computer_use(cfg, args) -> int:
     confirm = bool(getattr(args, "confirm", False))
     if cmd == "status":
         out = CU.status()
+    elif cmd == "assistants":
+        from .native_desktop import probe_assistants
+        out = probe_assistants()
+        if out["state"] != "OK":
+            print(_json.dumps(out, indent=2, sort_keys=True))
+            return 2
     elif cmd == "doctor":
         out = CU.doctor()
     elif cmd == "permissions":

@@ -132,3 +132,43 @@ def run_task(cfg, app, prompt, confirmed):
     cu._audit("desktop.request", "cli:user", {"app": app})
     return subprocess.run(cmd, input=(prompt.strip() + "\n").encode(), cwd=ROOT,
                           env=desktop_environment(), check=False).returncode
+
+
+def probe_assistants():
+    """Check the installed interfaces without requesting input or observing a screen."""
+    report = {}
+    for app in APPS:
+        try:
+            if app == "deskdive":
+                binary = deskdive_binary()
+                if not binary or not (ROOT / "local.toml").is_file():
+                    raise FileNotFoundError
+                frames = [
+                    {"id": 1, "method": "initialize", "params": {
+                        "protocolVersion": "2025-03-26", "capabilities": {},
+                        "clientInfo": {"name": "Qubit", "version": "1"}}},
+                    {"method": "notifications/initialized"},
+                    {"id": 2, "method": "tools/list", "params": {}},
+                ]
+                payload = "".join(json.dumps({"jsonrpc": "2.0", **f}) + "\n" for f in frames)
+                args = [str(binary), "mcp", "--headless", "--config", str(ROOT / "local.toml")]
+            else:
+                args = ["node", str(ROOT / "opensky/bin/opensky-cli.js"), "--help"]
+                payload = ""
+            result = subprocess.run(args, input=payload.encode(), capture_output=True,
+                                    cwd=ROOT, env=desktop_environment(), timeout=12, check=True)
+            if app == "deskdive":
+                replies = [json.loads(row) for row in result.stdout.splitlines() if row.strip()]
+                tools = [t["name"] for r in replies if r.get("id") == 2 for t in r["result"]["tools"]]
+                if not {"desktop_observe", "desktop_act"}.issubset(tools):
+                    raise ValueError
+                report[app] = {"mcp_tools": tools}
+            else:
+                if b"opensky-cli" not in result.stdout + result.stderr:
+                    raise ValueError
+                report[app] = {"cli": True}
+            report[app]["launcher"] = bool(command(app))
+        except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            report[app] = {"error": type(exc).__name__}
+    ok = all(row.get("launcher") for row in report.values())
+    return {"state": "OK" if ok else "FAILED", "apps": report}

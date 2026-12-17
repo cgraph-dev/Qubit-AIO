@@ -23,3 +23,9 @@ python -m voicebridge.cli computer-use capture --region 0 0 0.5 0.5 --confirm
 A request grants the selected program desktop control for that request. The Opensky command uses local Ollama with `qubit-brain:latest` when inference is needed. A shortcut may execute without inference. DeskDive reads the local profile. Keep secrets out of command arguments and close private windows first. Capture uses normalized screen coordinates and the existing Qubit snapshot policy.
 
 Qubit checks its emergency stop before launch or request. After launch, stop the native application itself to end its access. Its configured providers may receive screen or audio data. The launcher filters inherited environment variables but does not sandbox access to files or saved credentials. Voice Bridge remains responsible for Qubit voice commands and approvals.
+
+## Check the connection
+
+Run `python -m voicebridge.cli computer-use assistants` from the checkout in the Qubit Python environment. It starts DeskDive in headless MCP mode, lists the advertised tools, checks the Opensky command line and locates both launchers. It never requests a screenshot or a desktop action. A missing component returns exit code 2. Passing this check does not test microphone access, inference or OS input permissions.
+
+For a hands-on test, open a blank document with several pages. Launch Opensky and request “page down”. Check that the document scrolls once. Open DeskDive and ask it to describe the foreground window without clicking or typing. Check its description against the visible window. Use a test desktop with no confidential material.
