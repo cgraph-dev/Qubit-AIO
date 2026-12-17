@@ -73,3 +73,14 @@ def test_task_is_one_request(monkeypatch, tmp_path):
     native.run_task(None, "opensky", "--help", True)
     assert run.call_args.kwargs["input"] == b"--help\n"
     assert "--help" not in run.call_args.args[0]
+
+
+def test_assistant_probe_isolated_failures(monkeypatch, tmp_path):
+    monkeypatch.setattr(native, "ROOT", tmp_path)
+    monkeypatch.setattr(native, "command", lambda app: ["mock"])
+    run = Mock(return_value=Mock(stdout=b"Usage: opensky-cli", stderr=b""))
+    monkeypatch.setattr(native.subprocess, "run", run)
+    result = native.probe_assistants()
+    assert result["state"] == "FAILED"
+    assert result["apps"]["opensky"]["cli"]
+    assert run.call_args.args[0][-1] == "--help"
