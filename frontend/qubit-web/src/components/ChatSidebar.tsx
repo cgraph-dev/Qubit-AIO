@@ -99,14 +99,7 @@ interface ChatSidebarProps {
   onSessionModelChange?: (selection: ChatModelSelection) => void;
   terminalSession?: boolean;
   onTerminalModelApplied?: (selection: ChatModelSelection) => void;
-  /**
-   * Notified with the model just applied on EITHER write path (per-session or
-   * the global ``model.default``). `/chat` needs this for the global branch:
-   * its MODEL card shows the PTY grant, which only refreshes on reconnect, so
-   * without this a fresh-chat pick applied but the badge stayed stale until a
-   * page reload.
-   */
-  onAppliedModel?: (selection: ChatModelSelection) => void;
+  onReloadTerminal?: () => void;
   className?: string;
   onDashboardNewSessionRequest?: () => void;
   onSessionTitleChange?: (title: string | null) => void;
@@ -133,7 +126,7 @@ export function ChatSidebar({
   terminalModel,
   sessionId,
   onSessionModelChange,
-  onAppliedModel,
+  onReloadTerminal,
   terminalSession = false,
   onTerminalModelApplied,
   className,
@@ -658,7 +651,7 @@ export function ChatSidebar({
             refreshKey={modelRefreshKey}
             onChanged={(effort) =>
               setModelNotice(
-                `Reasoning effort set to ${effort}. Run /new or refresh the page to apply it to this chat.`,
+                `Reasoning effort set to ${effort}. Choose New chat to use it.`,
               )
             }
           />
@@ -756,9 +749,6 @@ export function ChatSidebar({
             // and calls back; don't announce until the user confirms.
             if (!result.confirm_required) {
               refreshEffectiveModel();
-              // Report the applied model so a host whose card reads the PTY
-              // grant (i.e. /chat) can repaint immediately instead of waiting
-              // for a reconnect/reload.
               // The backend reports whether /chat follows the pick: when it
               // kept its pinned model (pick below the /chat context floor),
               // say so instead of claiming a switch the terminal did not take.
@@ -768,10 +758,6 @@ export function ChatSidebar({
                     "Main model set. /chat keeps its current model.",
                 );
               } else {
-                onAppliedModel?.({
-                  model: result.model || model,
-                  provider: result.provider || provider,
-                });
                 // A main-slot write persists to config.yaml, but the RUNNING
                 // chat keeps its model until its session is rebuilt. Confirm
                 // and reload — a fresh PTY session boots its agent from the
@@ -795,11 +781,15 @@ export function ChatSidebar({
 
       <ModelReloadConfirm
         model={pendingReloadModel}
+        onReload={onReloadTerminal ? () => {
+          setPendingReloadModel(null);
+          onReloadTerminal();
+        } : undefined}
         onCancel={() => {
           const m = pendingReloadModel;
           setPendingReloadModel(null);
           setModelNotice(
-            `Model set to ${m}. Run /new or refresh the page to apply it to this chat.`,
+            `Model set to ${m}. Choose New chat to use it.`,
           );
         }}
       />

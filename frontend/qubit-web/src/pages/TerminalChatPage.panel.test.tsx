@@ -484,28 +484,13 @@ describe("Qubit TerminalChatPage right-side panel", () => {
     c2.remove();
   });
 
-  it("repaints the MODEL card immediately after a pick (no refresh)", async () => {
-    // Regression: the card showed the PTY GRANT, which only refreshes on
-    // reconnect, so a model pick applied server-side but the badge stayed on
-    // the old model until a page reload. A fresh chat has no session yet and
-    // takes the global write path, so the sidebar must report the applied
-    // model on BOTH paths and the page must display it right away.
+  it("reconnects a fresh terminal when the new default is confirmed", async () => {
+    apiMocks.wsTicket.mockImplementation(async () => ({ ticket: "tkt", expires_in: 60, scope: "pty", profile_id: "qubit-go", provider: "opencode-go", model: "deepseek", context_tokens: 65536, context_verified: true }));
     await renderTerminal();
-    await vi.waitFor(() => expect(sidebarMount).toHaveBeenCalled());
-    const first = sidebarMount.mock.calls[0][0] as {
-      onAppliedModel?: (selection: { model: string; provider: string }) => void;
-    };
-    expect(typeof first.onAppliedModel).toBe("function");
-    await act(async () => {
-      first.onAppliedModel?.({ model: "claude-opus-5-5", provider: "anthropic" });
-    });
-    await vi.waitFor(() => {
-      const calls = sidebarMount.mock.calls;
-      const latest = calls[calls.length - 1][0] as {
-        terminalModel?: { model?: string; provider?: string } | null;
-      };
-      expect(latest.terminalModel).toMatchObject({ model: "claude-opus-5-5", provider: "anthropic" });
-    });
+    await vi.waitFor(() => expect(FakeWebSocket.instances.length).toBe(1));
+    const first = sidebarMount.mock.calls[0][0] as { onReloadTerminal: () => void };
+    await act(async () => { first.onReloadTerminal(); });
+    await vi.waitFor(() => expect(FakeWebSocket.instances.length).toBe(2));
   });
 
   it("restores the picked workspace after a refresh", async () => {    // Regression: the WORKSPACE picker reset to Default on every refresh

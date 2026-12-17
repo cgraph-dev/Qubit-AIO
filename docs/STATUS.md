@@ -1,4 +1,5 @@
 # Qubit Office — session status (2026-10-24)
+**Chat routing (2026-12-17)** — Restored local Strata detection for saved chats missing a provider and reconnect the terminal on confirmed default changes. Five focused Strata tests and 100 frontend tests passed. Warm Quick chat first text took 0.26–0.27 s in two runs. A cold direct request after memory pressure took 20.18 s. Paid OpenCode routing still needs a live check.
 **Desktop onboarding (2026-12-17)** — Staged the Qubit setup screen separately from the pinned source. An isolated Linux window showed Whisper and Strata vision ready. Live microphone, Windows and macOS remain untested.
 **Office launcher (2026-12-17)** — The local dashboard can start an existing checkout or fetch a pinned copy on request. An isolated Git download and npm build succeeded. The existing Office server returned healthy on 4747 after launch. Six focused backend and three UI tests passed.
 **Desktop voice (2026-12-17)** — The opt-in DeskDive Linux launcher passed doctor and its local transcription endpoint decoded a prerecorded sample. All 14 focused native desktop tests passed under Xvfb. No live speech session was tested.

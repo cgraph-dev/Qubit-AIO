@@ -695,7 +695,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   // ``GET /api/qubit/chat/sessions/:id`` on session load and after a pick.
   const [sessionModel, setSessionModel] = useState<ChatModelSelection | null>(null);
   // Some OpenAI-compatible servers omit capabilities. Only explicit false rules effort out.
-  const [resolvedProvider, setResolvedProvider] = useState("");
+  const [routeInfo, setRouteInfo] = useState({ key: "", provider: "" });
   const [supportsReasoning, setSupportsReasoning] = useState(false);
   const [chatSettings, setChatSettings] = useState(false);
   //   `contextWindow` — the model's effective window from
@@ -1079,23 +1079,24 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   const modeKey = "qchat.mode." + transcriptKey;
   const [modeChoice, setModeChoice] = useState({ key: "", agent: false });
   const agentMode = modeChoice.key === modeKey ? modeChoice.agent : storageGet(modeKey) === "agent";
+  const routeKey = JSON.stringify([scopedProfile, modelId, providerId]);
+  const resolvedProvider = routeInfo.key === routeKey ? routeInfo.provider : "";
   const localStrata = !routed && (providerId || resolvedProvider).toLowerCase() === "strata";
   const quick = localStrata && !agentMode;
   useEffect(() => {
     let current = true;
     setContextWindow(0);
-    setResolvedProvider("");
     setSupportsReasoning(false);
     api.getModelInfo(scopedProfile, modelId ? { model: modelId, provider: providerId } : undefined)
       .then(info => {
         if (!current) return;
         if (!modelId) setModel(info.model || "");
-        setResolvedProvider(info.provider || "");
+        setRouteInfo({ key: routeKey, provider: info.provider || "" });
         setSupportsReasoning(info.capabilities?.supports_reasoning !== false);
         setContextWindow(Number(info.effective_context_length) || Number(info.capabilities?.context_window) || 0);
       }).catch(() => { if (current && !modelId) setModel(""); });
     return () => { current = false; };
-  }, [scopedProfile, modelId, providerId, modelRevision]);
+  }, [scopedProfile, modelId, providerId, modelRevision, routeKey]);
 
   const contextRequest = useRef(0);
   useEffect(() => {

@@ -1707,11 +1707,8 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
                   onTerminalModelApplied={(selection) => {
                     if (resumeTarget) setSessionModelPick({ id: resumeTarget, ...selection });
                   }}
-                  // The global branch (fresh chat, no session yet) applies
-                  // model.default; report it too so the card repaints now.
-                  onAppliedModel={(selection) =>
-                    setSessionModelPick({ id: "", ...selection, pending: true })
-                  }
+                  // A page reload reattaches the old PTY. Rotate its token instead.
+                  onReloadTerminal={handleNewChat}
                 />
               </Suspense>
             </section>
