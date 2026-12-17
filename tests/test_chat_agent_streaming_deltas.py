@@ -57,7 +57,7 @@ def test_deltas_are_yielded_as_the_agent_produces_them(monkeypatch):
     pieces = ["The ", "lighthouse ", "stood ", "alone."]
 
     def fake_agent_chat(cfg, st, sid, clean, *, timeout_s=None, cancel=None,
-                        reasoning=None, stream_delta=None):
+                        reasoning=None, stream_delta=None, cancel_event=None):
         assert stream_delta is not None, (
             "stream_delta was not threaded into the agent turn")
         for piece in pieces:
@@ -86,7 +86,7 @@ def test_deltas_are_yielded_as_the_agent_produces_them(monkeypatch):
 def test_a_segment_boundary_is_never_rendered(monkeypatch):
     """``stream_delta(None)`` marks a boundary, not text."""
     def fake_agent_chat(cfg, st, sid, clean, *, timeout_s=None, cancel=None,
-                        reasoning=None, stream_delta=None):
+                        reasoning=None, stream_delta=None, cancel_event=None):
         stream_delta("before the tool")
         stream_delta(None)          # segment boundary before tool lines
         stream_delta("after the tool")
@@ -103,7 +103,7 @@ def test_a_segment_boundary_is_never_rendered(monkeypatch):
 def test_a_runtime_that_cannot_stream_sends_one_truthful_delta(monkeypatch):
     """No increments -> ONE delta, and the receipt says so honestly."""
     def fake_agent_chat(cfg, st, sid, clean, *, timeout_s=None, cancel=None,
-                        reasoning=None, stream_delta=None):
+                        reasoning=None, stream_delta=None, cancel_event=None):
         return {"ok": True, "reply": "one whole answer", "elapsed_ms": 10,
                 "receipt": {"path": "stub"}}
 
@@ -119,7 +119,7 @@ def test_a_runtime_that_cannot_stream_sends_one_truthful_delta(monkeypatch):
 
 def test_a_failed_turn_is_a_typed_error_not_a_done(monkeypatch):
     def fake_agent_chat(cfg, st, sid, clean, *, timeout_s=None, cancel=None,
-                        reasoning=None, stream_delta=None):
+                        reasoning=None, stream_delta=None, cancel_event=None):
         return {"ok": False, "code": "MODEL_ERROR", "detail": "provider down"}
 
     events = _run_turn(monkeypatch, fake_agent_chat)
@@ -138,7 +138,7 @@ def test_the_turn_does_not_block_the_reader_before_its_first_delta(monkeypatch):
     release = threading.Event()
 
     def fake_agent_chat(cfg, st, sid, clean, *, timeout_s=None, cancel=None,
-                        reasoning=None, stream_delta=None):
+                        reasoning=None, stream_delta=None, cancel_event=None):
         stream_delta("first")
         release.wait(5)
         return {"ok": True, "reply": "firstlast", "elapsed_ms": 5000,
@@ -164,3 +164,16 @@ def test_the_turn_does_not_block_the_reader_before_its_first_delta(monkeypatch):
     release.set()
     rest = list(gen)
     assert any(e.get("event") == "done" for e in rest)
+
+def test_stop_interrupts_agent_before_first_delta(monkeypatch):
+    from voicebridge import agent
+
+    def stop_inside_worker(*args, **kwargs):
+        assert CT.cancel("stream-test")["ok"]
+        assert kwargs["cancel"].is_set()
+        return {"state": "CANCELLED"}
+
+    monkeypatch.setattr(agent, "run_agent_turn", stop_inside_worker)
+    events = _run_turn(monkeypatch, CT._agent_chat)
+    assert [event["event"] for event in events] == ["cancelled"]
+    assert not CT.cancel("stream-test")["ok"]

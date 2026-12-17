@@ -4567,6 +4567,7 @@ def _agent_chat(cfg: Any, st: Any, sid: str, clean: str, *,
                 timeout_s: Optional[float] = None,
                 cancel: Optional[Callable[[], bool]] = None,
                 reasoning: Optional[str] = None,
+                cancel_event: Optional[threading.Event] = None,
                 stream_delta: Optional[Callable[[Optional[str]], None]] = None
                 ) -> "Optional[Dict[str, Any]]":
     """Run a general turn through the tool-capable agent, else None.
@@ -4600,9 +4601,11 @@ def _agent_chat(cfg: Any, st: Any, sid: str, clean: str, *,
         out = AG.run_agent_turn(
             cfg, clean, session=sid, reasoning=reasoning,
             estop_engaged=lambda: _estop(cfg)
+            or (cancel_event is not None and cancel_event.is_set())
             or (cancel is not None and bool(cancel())),
             progress_sink=progress_sink,
-            stream_delta=stream_delta)
+            stream_delta=stream_delta,
+            **({"cancel": cancel_event} if cancel_event is not None else {}))
     except AG.AgentDenied as exc:
         _audit("turn_agent_denied", session=sid, code=exc.code)
         code = "EMERGENCY_STOP" if exc.code == "EMERGENCY_STOP" \
@@ -5312,7 +5315,15 @@ def stream_turn(cfg: Any, text: str, *, session: Optional[str] = None,
                    "receipt": res.get("receipt"),
                    **_pending_event_field(cfg, sid)}
             return
-    decided = _decide_branch(clean, cfg)
+    # Classification can itself invoke a model. Honour Stop before dispatch.
+    routing_stop = _cancel_event(sid)
+    try:
+        decided = _decide_branch(clean, cfg)
+    finally:
+        _release_cancel(sid, routing_stop)
+    if routing_stop.is_set():
+        yield {"event": "cancelled", "session_id": sid}
+        return
     if decided.get("action") in BRANCH_ACTIONS:
         yield from _stream_branch(cfg, st, sid, clean, decided,
                                   timeout_s=timeout_s, cancel=cancel)
@@ -5349,26 +5360,42 @@ def stream_turn(cfg: Any, text: str, *, session: Optional[str] = None,
                 _streamed.append(chunk)
                 _box.put(("delta", str(chunk)))
 
+        agent_stop = _cancel_event(sid)
+
         def _run_agent() -> None:
             try:
                 _box.put(("out", _agent_chat(
                     cfg, st, sid, clean, timeout_s=timeout_s,
-                    cancel=cancel, reasoning=reasoning_level,
+                    cancel=cancel, cancel_event=agent_stop, reasoning=reasoning_level,
                     stream_delta=_on_stream_delta)))
             except BaseException as exc:  # noqa: BLE001 - typed by the reader
                 _box.put(("exc", exc))
             finally:
+                _release_cancel(sid, agent_stop)
                 _box.put(_FINISHED)
 
         _thread = threading.Thread(target=_run_agent,
                                    name=f"qb-agent-turn-{sid[:16]}",
                                    daemon=True)
-        _thread.start()
+        try:
+            _thread.start()
+        except BaseException:
+            _release_cancel(sid, agent_stop)
+            raise
         _agent_out: Any = None
         _exc: Optional[BaseException] = None
         _started_frame = False
         while True:
-            _item = _box.get()
+            if agent_stop.is_set():
+                yield {"event": "cancelled", "session_id": sid}
+                return
+            try:
+                _item = _box.get(timeout=0.15)
+            except _queue.Empty:
+                continue
+            if agent_stop.is_set():
+                yield {"event": "cancelled", "session_id": sid}
+                return
             if _item is _FINISHED:
                 break
             _kind, _val = _item
