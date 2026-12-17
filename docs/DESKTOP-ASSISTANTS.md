@@ -55,3 +55,19 @@ Qubit checks its emergency stop before launch or request. After launch, stop the
 Run `python -m voicebridge.cli computer-use assistants` from the checkout in the Qubit Python environment. It starts DeskDive in headless MCP mode, lists the advertised tools, checks the Opensky command line and locates both launchers. It never requests a screenshot or a desktop action. A missing component returns exit code 2. Passing this check does not test microphone access, inference or OS input permissions.
 
 For a hands-on test, open a blank document with several pages. Launch Opensky and request “page down”. Check that the document scrolls once. Open DeskDive and ask it to describe the foreground window without clicking or typing. Check its description against the visible window. Use a test desktop with no confidential material.
+
+## Fast local text from the terminal
+
+With the dashboard on 127.0.0.1 port 8890 and one Strata model on port 8090, run
+`python3 scripts/qubit_quick.py` from the checkout. Type a message and press
+Enter. Use `/exit` or an empty line to quit. For one question, run
+`python3 scripts/qubit_quick.py "Explain this error"`. Each invocation starts
+a new saved dashboard chat. Open Qubit Chat to resume it. Quick uses recent
+text only. Use Agent mode or the regular terminal for tools and files.
+
+On Linux, if the model keeps reloading, check `journalctl -u earlyoom`
+for Strata exits and the engine's `VmLck` in `/proc/PID/status`. For the
+Qwen build tested here, a separate launch profile with `--ple-io mmap`
+and `STRATA_PLE_AUTO_RAM=0` lets Linux reclaim model pages under pressure.
+Keep the original profile for rollback. Avoid starting a second server
+on the same port.
