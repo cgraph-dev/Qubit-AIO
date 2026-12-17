@@ -130,3 +130,23 @@ def test_quick_rejects_remote(url):
     from voicebridge.quick_chat import QuickChat
     with pytest.raises(ValueError):
         QuickChat({"provider": "strata", "base_url": url}, "model", {}, print)
+
+
+def test_quick_image_is_sent_on_current_turn_only(monkeypatch):
+    from voicebridge.quick_chat import messages
+    monkeypatch.setattr(qubit_compat, "_vendored_runtime", lambda cfg: None)
+    import base64, io
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new('RGB', (32, 32), 'blue').save(buf, format='PNG')
+    image = 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
+    check = qubit_compat._valid_stream_attachment
+    assert check(None, dict(quick=True, image_data_url=image))
+    assert not check(None, dict(quick=False, image_data_url=image))
+    assert not check(None, dict(quick=True, image_data_url="https://example.org/a.png"))
+    turn = messages([], "describe", image)
+    assert turn[-1]["content"] == [
+        {"type": "text", "text": "describe"},
+        {"type": "image_url", "image_url": {"url": image}},
+    ]
+    assert image not in str(messages(turn, "next"))

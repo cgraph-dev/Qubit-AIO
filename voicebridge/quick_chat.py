@@ -1,4 +1,4 @@
-"""Text-only Strata chat for the dashboard's explicit Quick mode."""
+"""Multimodal Strata chat for the dashboard's explicit Quick mode."""
 from threading import Event
 
 SYSTEM = (
@@ -9,7 +9,7 @@ SYSTEM = (
 )
 
 
-def messages(history, text):
+def messages(history, text, image=None):
     recent = []
     remaining = 12000
     for row in reversed(history or []):
@@ -20,12 +20,17 @@ def messages(history, text):
             break
         remaining -= len(content)
         recent.append({"role": row["role"], "content": content})
-    return [{"role": "system", "content": SYSTEM}, *reversed(recent), {"role": "user", "content": text}]
+    system = SYSTEM
+    if image:
+        system = SYSTEM.replace("You have recent conversation text only.", "Inspect the attached image.")
+        text = [{"type": "text", "text": text},
+                {"type": "image_url", "image_url": {"url": image}}]
+    return [{"role": "system", "content": system}, *reversed(recent), {"role": "user", "content": text}]
 
 
 class QuickChat:
     """Use the same interruption, usage and persistence hooks as the agent worker."""
-    def __init__(self, runtime, model, options, emit, on_thought=None):
+    def __init__(self, runtime, model, options, emit, on_thought=None, image=None):
         import httpx
         from openai import OpenAI
         from urllib.parse import urlsplit
@@ -35,6 +40,7 @@ class QuickChat:
             raise ValueError("Quick mode requires local Strata")
         self.client = OpenAI(base_url=runtime["base_url"], api_key="local", max_retries=0,
                              http_client=httpx.Client(trust_env=False, follow_redirects=False, timeout=90))
+        self.image = image
         self.model = model
         self.options = options
         self.emit = emit
@@ -54,7 +60,7 @@ class QuickChat:
         output = []
         self.session_api_calls = 1
         with self.client.chat.completions.create(
-            model=self.model, messages=messages(conversation_history, text), stream=True,
+            model=self.model, messages=messages(conversation_history, text, self.image), stream=True,
             stream_options={"include_usage": True}, **self.options
         ) as stream:
             self.stream = stream

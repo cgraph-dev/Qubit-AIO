@@ -4571,6 +4571,7 @@ def _agent_chat(cfg: Any, st: Any, sid: str, clean: str, *,
                 timeout_s: Optional[float] = None,
                 cancel: Optional[Callable[[], bool]] = None,
                 quick: bool = False,
+                quick_image: Optional[str] = None,
                 on_thought: Optional[Callable[[str], None]] = None,
                 reasoning: Optional[str] = None,
                 cancel_event: Optional[threading.Event] = None,
@@ -4613,7 +4614,7 @@ def _agent_chat(cfg: Any, st: Any, sid: str, clean: str, *,
             progress_sink=progress_sink,
             stream_delta=stream_delta,
             **({"on_thought": on_thought} if on_thought else {}),
-            **({"quick": True} if quick else {}),
+            **({"quick": True, **({"quick_image": quick_image} if quick_image else {})} if quick else {}),
             **({"cancel": cancel_event} if cancel_event is not None else {}))
     except AG.AgentDenied as exc:
         _audit("turn_agent_denied", session=sid, code=exc.code)
@@ -5120,6 +5121,7 @@ def stream_turn(cfg: Any, text: str, *, session: Optional[str] = None,
          role: str = "chat",
          actor: str = "dashboard:user",
          quick: bool = False,
+         quick_image: Optional[str] = None,
          show_thinking: bool = False,
          reasoning: Optional[str] = None,
          heartbeat_interval: Optional[float] = None) -> Iterator[Dict[str, Any]]:
@@ -5380,7 +5382,7 @@ def stream_turn(cfg: Any, text: str, *, session: Optional[str] = None,
                     cancel=cancel, cancel_event=agent_stop, reasoning=reasoning_level,
                     stream_delta=_on_stream_delta,
                     **({"on_thought": lambda part: _box.put(("thinking", part))} if show_thinking else {}),
-                    **({"quick": True} if quick else {}))))
+                    **({"quick": True, **({"quick_image": quick_image} if quick_image else {})} if quick else {}))))
             except BaseException as exc:  # noqa: BLE001 - typed by the reader
                 _box.put(("exc", exc))
             finally:
