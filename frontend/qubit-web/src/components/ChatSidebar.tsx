@@ -238,6 +238,8 @@ export function ChatSidebar({
       try {
         const result = await api.getChatTerminalModel(sessionId, profile, controller.signal);
         if (controller.signal.aborted) return;
+        const applied = chatModelSelection(result.session);
+        if (applied) terminalAppliedRef.current?.(applied);
         const request = result.terminal_model_request;
         if (!request) return;
         attempts = 0;
@@ -245,8 +247,6 @@ export function ChatSidebar({
         if (queued) {
           setModelNotice(`${request.model} is queued for the next terminal turn.`);
         } else if (request.state === "applied") {
-          const applied = chatModelSelection(result.session);
-          if (applied) terminalAppliedRef.current?.(applied);
           if (applied?.model === request.model && applied.provider === request.provider) {
             setModelNotice(`Terminal switched to ${request.model}.`);
           }
