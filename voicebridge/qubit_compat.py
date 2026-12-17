@@ -2149,6 +2149,16 @@ def h_model_info(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         _req_provider = str(q.get("provider", "") or "").strip()
         if _req_provider:
             provider = _req_provider
+        if _req_provider in ("", "strata"):
+            # Older dashboard sessions persisted just the model. Match the
+            # worker's local route before choosing the composer and context.
+            from .agent import _local_model_runtime
+            local = _local_model_runtime(cfg, model, selected_provider=_req_provider or None)
+            if local and local["model"] == model and local["provider"] == "strata":
+                provider = "strata"
+                if r["provider"] != provider or r["model"] != model:
+                    ctx = 0
+                r = {**r, "kind": "local", "base_url": local["base_url"], "model": model}
     # B4-01/B4-02: derive capabilities and the auto-detected window from the
     # vendored metadata resolver — the exact source the reference
     # ``web_routers/models.py`` uses — instead of baking in placeholder values

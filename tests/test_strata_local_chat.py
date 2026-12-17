@@ -56,3 +56,27 @@ def test_v1_structured_generation():
     assert [m["role"] for m in req["messages"]] == ["system", "user"]
     assert req["response_format"]["json_schema"]["schema"] == {"type": "object"}
     assert req["chat_template_kwargs"]["enable_thinking"] is False
+
+
+def test_saved_strata_session_ignores_changed_global_provider(monkeypatch):
+    from voicebridge import agent, qubit_compat as api
+
+    monkeypatch.setattr(api, "_chat_lifecycle_routed", lambda: False)
+    monkeypatch.setattr(api._rc, "get", lambda key: None)
+    monkeypatch.setattr(api._rc, "put", lambda *args: None)
+    monkeypatch.setattr(api, "_model_info_cache_key", lambda *args: "test")
+    monkeypatch.setattr(api, "_resolved_model", lambda cfg: dict(
+        model="deepseek", provider="opencode-go", ctx=131072))
+    monkeypatch.setattr(agent, "_local_model_runtime", lambda cfg, model, selected_provider=None: dict(
+        model=model, provider="strata", base_url="http://127.0.0.1:8090/v1"))
+    monkeypatch.setattr(api, "_vendored_runtime", lambda cfg: None)
+    monkeypatch.setattr(api, "_auto_context_length", lambda model, url, provider:
+                        65536 if url.endswith("8090/v1") else 0)
+    info = api.h_model_info.__wrapped__
+    _, local_info = info(None, {"model": "qwen"}, {}, {})
+    assert local_info["provider"] == "strata"
+    assert local_info["effective_context_length"] == 65536
+    _, pinned = info(None, {"model": "qwen", "provider": "strata"}, {}, {})
+    assert pinned["effective_context_length"] == 65536
+    _, explicit = info(None, {"model": "qwen", "provider": "opencode-go"}, {}, {})
+    assert explicit["provider"] == "opencode-go"

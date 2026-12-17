@@ -17,11 +17,13 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 export function ModelReloadConfirm({
   model,
   description,
+  onReload,
   onCancel,
 }: {
   model: string | null;
   /** Override the default body copy (e.g. the Models-page phrasing). */
   description?: string;
+  onReload?: () => void;
   onCancel: () => void;
 }) {
   return (
@@ -33,7 +35,7 @@ export function ModelReloadConfirm({
         `Switching to ${model ?? ""} starts a fresh chat. Your current chat stays in your Sessions list and the agent's memory is kept. Reload now to apply it?`
       }
       confirmLabel="Reload"
-      onConfirm={() => window.location.reload()}
+      onConfirm={onReload ?? (() => window.location.reload())}
       onCancel={onCancel}
     />
   );
