@@ -23,8 +23,9 @@ def messages(history, text, image=None):
     system = SYSTEM
     if image:
         system = SYSTEM.replace("You have recent conversation text only.", "Inspect the attached image.")
-        text = [{"type": "text", "text": text},
-                {"type": "image_url", "image_url": {"url": image}}]
+        images = image if isinstance(image, list) else [image]
+        text = [{"type": "text", "text": text}]
+        text.extend({"type": "image_url", "image_url": {"url": url}} for url in images)
     return [{"role": "system", "content": system}, *reversed(recent), {"role": "user", "content": text}]
 
 

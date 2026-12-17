@@ -250,11 +250,27 @@ afterEach(async () => {
 });
 
 describe("Qubit ChatPage image routing", () => {
+  it("keeps multiple pasted previews editable without submitting a turn", async () => {
+    await renderChat();
+    await pasteImage(imageFile());
+    await pasteImage(imageFile());
+    expect(container.querySelectorAll('img[alt^="Attachment "]')).toHaveLength(2);
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Remove image 1"]')!.click());
+    expect(container.querySelectorAll('img[alt^="Attachment "]')).toHaveLength(1);
+    expect(apiMocks.submitChatImage).not.toHaveBeenCalled();
+    expect(streamChatTurn).not.toHaveBeenCalled();
+  });
+
   it("submits a named-profile image as one recoverable gateway turn", async () => {
     profileScope.profile = "work";
     streamChatTurn.mockRejectedValueOnce(new Error("[CHAT_ADMISSION_UNCONFIRMED] lost reply"));
     await renderChat();
     await pasteImage(imageFile());
+    expect(streamChatTurn).not.toHaveBeenCalled();
+    expect(apiMocks.submitChatImage).not.toHaveBeenCalled();
+    expect(container.querySelector('img[alt="Attachment 1"]')).toBeTruthy();
+    await act(async () => { textarea().form!.requestSubmit(); });
+    await flush();
 
     expect(streamChatTurn).toHaveBeenCalledWith({
       profile: "work",
@@ -274,6 +290,11 @@ describe("Qubit ChatPage image routing", () => {
   it("routes a pasted image to the agent and renders its reply", async () => {
     await renderChat();
     await pasteImage(imageFile());
+    expect(streamChatTurn).not.toHaveBeenCalled();
+    expect(apiMocks.submitChatImage).not.toHaveBeenCalled();
+    expect(container.querySelector('img[alt="Attachment 1"]')).toBeTruthy();
+    await act(async () => { textarea().form!.requestSubmit(); });
+    await flush();
 
     expect(apiMocks.submitChatImage).toHaveBeenCalledTimes(1);
     const [dataUrl, session, prompt] = apiMocks.submitChatImage.mock.calls[0];
@@ -302,6 +323,11 @@ describe("Qubit ChatPage image routing", () => {
       el.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await pasteImage(imageFile());
+    expect(streamChatTurn).not.toHaveBeenCalled();
+    expect(apiMocks.submitChatImage).not.toHaveBeenCalled();
+    expect(container.querySelector('img[alt="Attachment 1"]')).toBeTruthy();
+    await act(async () => { textarea().form!.requestSubmit(); });
+    await flush();
 
     expect(apiMocks.submitChatImage).toHaveBeenCalledTimes(1);
     expect(apiMocks.submitChatImage.mock.calls[0][2]).toBe(
