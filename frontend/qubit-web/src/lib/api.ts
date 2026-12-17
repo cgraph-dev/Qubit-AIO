@@ -4136,6 +4136,7 @@ export interface ChatStreamEvent {
       model?: string;
       identity?: string;
       prompt_tokens?: number;
+      context_tokens?: number;
       completion_tokens?: number;
       reasoning_tokens?: number;
       decode_tps?: number;

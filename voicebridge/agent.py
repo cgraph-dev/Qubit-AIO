@@ -891,6 +891,7 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
             credential_pool=runtime.get("credential_pool"),
             fallback_model=_fb_chain,
             reasoning_config=_vendor_reasoning_config(reasoning),
+            **_strata_thinking_options(runtime, model, reasoning),
             clarify_callback=_vendor_clarify_callback,
             event_callback=event_sink,
             tool_progress_callback=tool_evidence or progress_sink,
@@ -989,7 +990,7 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     elapsed = int((time.monotonic() - started) * 1000)
     _persist_session_turn(store, sid, "assistant", reply_out, model=model_used or None,
                           meta={"elapsed_ms": elapsed, "provider": provider_used, "model": model_used,
-                                **{k: usage[k] for k in ("prompt_tokens", "completion_tokens", "reasoning_tokens", "decode_tps") if k in usage}})
+                                **{k: usage[k] for k in ("prompt_tokens", "context_tokens", "completion_tokens", "reasoning_tokens", "decode_tps") if k in usage}})
     _audit("session_vendored", session=sid, tools=len(tool_names),
            elapsed_ms=int((time.monotonic() - started) * 1000))
     receipt = {
@@ -1063,6 +1064,11 @@ def _vendor_usage(agent: Any, provider: str, model: str) -> Dict[str, Any]:
         "api_calls": _int_field(agent, "session_api_calls") or 0,
         "identity": "qubit-vendored-agent",
     }
+    # Tool loops add multiple prompts to the billing counters. Only the
+    # final parent request occupies the current conversation window.
+    last_prompt = _int_field(agent, "_last_prompt_size_tokens")
+    if last_prompt or usage["api_calls"] > 1:
+        usage["context_tokens"] = last_prompt or 0
     # THE COST, AND WHY IT IS NOT GUESSED
     # ---------------------------------
     # The agent's own session counters already carry a priced verdict from
@@ -1134,6 +1140,22 @@ def _vendor_usage(agent: Any, provider: str, model: str) -> Dict[str, Any]:
         usage["cost_status"] = "unknown"
     return usage
 
+
+
+def _strata_thinking_options(runtime: Dict[str, Any], model: str,
+                             reasoning: Optional[str]) -> Dict[str, Any]:
+    """Translate dashboard levels to Strata's Qwen4 chat template per turn."""
+    if runtime.get("provider") != "strata" or not (model or "").lower().startswith("qwen4-"):
+        return {}
+    levels = {"none": None, "minimal": "low", "low": "low", "medium": "high",
+              "high": "high", "max": "xhigh", "xhigh": "xhigh", "ultra": "xhigh"}
+    if reasoning not in levels:
+        return {}
+    effort = levels[reasoning]
+    template: Dict[str, Any] = {"enable_thinking": effort is not None}
+    if effort:
+        template["reasoning_effort"] = effort
+    return {"request_overrides": {"extra_body": {"chat_template_kwargs": template}}}
 
 
 def _vendor_reasoning_config(reasoning: Optional[str]) -> Any:

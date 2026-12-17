@@ -608,6 +608,19 @@ describe("Qubit ChatPage", () => {
     );
   });
 
+  it("offers only the native Strata Qwen4 effort levels", async () => {
+    apiMocks.getModelInfo.mockResolvedValueOnce({
+      model: "qwen4-35b-a3b-gsq-rco-iq2_s", provider: "strata",
+      capabilities: { supports_reasoning: true },
+    } as never);
+    await renderChat();
+    await vi.waitFor(() => {
+      const picker = container.querySelector<HTMLSelectElement>('[data-testid="chat-reasoning-picker"]');
+      expect(Array.from(picker?.options ?? [], option => option.value)).toEqual(["", "none", "low", "high", "max"]);
+      expect(picker?.textContent).toContain("X-High");
+    });
+  });
+
   it("sends the selected reasoning level and persists it per session", async () => {
     emitReply("reasoned");
     await renderChat();

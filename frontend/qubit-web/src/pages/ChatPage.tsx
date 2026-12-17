@@ -173,7 +173,7 @@ function ToolIcon({ name }: { name?: string }) {
 
 function lastUsage(rows: ChatStoreMessage[]) {
   const reply = [...rows].reverse().find(row => row.role === "assistant");
-  const used = Number(reply?.meta?.prompt_tokens);
+  const used = Number(reply?.meta?.context_tokens ?? reply?.meta?.prompt_tokens);
   return used > 0 && Number.isFinite(used) ? used : null;
 }
 
@@ -675,6 +675,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   // ``GET /api/qubit/chat/sessions/:id`` on session load and after a pick.
   const [sessionModel, setSessionModel] = useState<ChatModelSelection | null>(null);
   // Some OpenAI-compatible servers omit capabilities. Only explicit false rules effort out.
+  const [resolvedProvider, setResolvedProvider] = useState("");
   const [supportsReasoning, setSupportsReasoning] = useState(false);
   const [chatSettings, setChatSettings] = useState(false);
   //   `contextWindow` — the model's effective window from
@@ -1058,11 +1059,13 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   useEffect(() => {
     let current = true;
     setContextWindow(0);
+    setResolvedProvider("");
     setSupportsReasoning(false);
     api.getModelInfo(scopedProfile, modelId ? { model: modelId, provider: providerId } : undefined)
       .then(info => {
         if (!current) return;
         if (!modelId) setModel(info.model || "");
+        setResolvedProvider(info.provider || "");
         setSupportsReasoning(info.capabilities?.supports_reasoning !== false);
         setContextWindow(Number(info.effective_context_length) || Number(info.capabilities?.context_window) || 0);
       }).catch(() => { if (current && !modelId) setModel(""); });
@@ -1323,10 +1326,8 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
             // the done receipt. Absent when the turn ran without provider
             // usage — then the ring keeps its honest no-measurement state
             // instead of showing a stale figure.
-            const promptTokens = event.receipt?.usage?.prompt_tokens;
-            if (typeof promptTokens === "number" && promptTokens > 0) {
-              setLastPromptTokens(promptTokens);
-            }
+            const promptTokens = event.receipt?.usage?.context_tokens ?? event.receipt?.usage?.prompt_tokens;
+            setLastPromptTokens(typeof promptTokens === "number" && promptTokens > 0 ? promptTokens : null);
             const route = event.receipt?.route ?? event.route;
             const sources = event.receipt?.sources ?? event.sources;
             const taskKey = event.receipt?.task ?? event.task;
@@ -2417,6 +2418,15 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   ).length;
   const transcriptToolRuns = activeTranscript.filter((message) => message.kind === "tool").length;
   const displayModel = sessionModel?.model || model;
+  const strataQwen4 = (providerId || resolvedProvider).toLowerCase() === "strata"
+    && /^qwen4-/i.test(modelId || model || "");
+  const effortChoices = strataQwen4
+    ? CHAT_REASONING_LEVELS.filter(({ id }) => id !== "minimal" && id !== "medium")
+    : CHAT_REASONING_LEVELS;
+  const effortValue = (level: string) => strataQwen4
+    ? level === "minimal" ? "low" : level === "medium" ? "high" : level
+    : level;
+  const effortLabel = (id: string) => strataQwen4 && id === "max" ? "X-High" : id;
   const [actions, setActions] = useState<number | null>(null);
   const [answerEdit, setAnswerEdit] = useState<string | null>(null);
   const regenerate = useRef<{ session: string; prompt: string } | null>(null);
@@ -3460,13 +3470,13 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
               <select
                 aria-label="Reasoning for next turn"
                 className="min-h-[44px]! max-w-full rounded-md border border-border bg-background px-2 text-sm text-text-primary"
-                value={nextReasoning}
+                value={effortValue(nextReasoning)}
                 onChange={(event) => setNextReasoning(event.target.value)}
                 disabled={busy}
               >
                 <option value="">Next turn reasoning</option>
-                {CHAT_REASONING_LEVELS.map(({ id }) => (
-                  <option key={id} value={id}>{id === "none" ? "Thinking off" : id}</option>
+                {effortChoices.map(({ id }) => (
+                  <option key={id} value={id}>{id === "none" ? "Thinking off" : effortLabel(id)}</option>
                 ))}
               </select>
             ) : null}
@@ -3477,13 +3487,13 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                   label="Reasoning effort"
                   data-testid="chat-reasoning-picker"
                   className="text-xs text-text-secondary"
-                  value={reasoning ?? ""}
+                  value={effortValue(reasoning ?? "")}
                   onChange={handleReasoningChange}
                   options={[
                     { value: "", label: "Reasoning: default" },
-                    ...CHAT_REASONING_LEVELS.map((l) => ({
+                    ...effortChoices.map((l) => ({
                       value: l.id,
-                      label: l.id === "none" ? "Thinking off" : "Thinking · " + l.id,
+                      label: l.id === "none" ? "Thinking off" : "Thinking · " + effortLabel(l.id),
                     })),
                   ]}
                 />

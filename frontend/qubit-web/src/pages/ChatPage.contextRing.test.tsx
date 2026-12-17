@@ -203,7 +203,7 @@ describe("/qubit-chat context ring", () => {
     expect(el!.getAttribute("aria-label")).not.toMatch(/\d+%/);
   });
 
-  it("reports prompt_tokens over the model window after a turn", async () => {
+  it("reports the final prompt rather than cumulative tool-loop usage", async () => {
     streamChatTurn.mockImplementationOnce(
       async (
         _body: unknown,
@@ -212,7 +212,7 @@ describe("/qubit-chat context ring", () => {
         handlers.onDone?.({
           event: "done",
           reply: "ok",
-          receipt: { usage: { prompt_tokens: 50_000 } },
+          receipt: { usage: { prompt_tokens: 149_000, context_tokens: 50_000 } },
         });
       },
     );
