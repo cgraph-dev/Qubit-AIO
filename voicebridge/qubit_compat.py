@@ -7884,11 +7884,6 @@ _CHAT_PICKER_OVERFETCH = 4
 #: signals above stay count-independent and still catch named artifacts at any
 #: length.
 _CHAT_PICKER_NOISE_MAX_MSGS = 1
-#: Message count at which a title-less, caller-named row is a real chat: a
-#: completed exchange (the user turn + its reply) is the smallest evidence of a
-#: human conversation, and probe tooling mints neither a human-shaped id nor a
-#: reply.
-_CHAT_PICKER_REAL_MSGS = 2
 #: Session names probe and smoke tooling mints. Matched exactly (never a
 #: substring) so a real conversation titled similarly is never hidden.
 _CHAT_PICKER_NOISE_NAMES = frozenset({
@@ -7947,21 +7942,6 @@ def _is_chat_picker_noise(record: Any) -> bool:
         return True
     if title and _CHAT_PICKER_NOISE_NAME_RE.search(title):
         return True
-    # Signal 1b: an UNNAMED New-chat row. ``qubit_session_store.list`` falls
-    # back to the id as the title whenever a row has neither ``title`` nor
-    # ``display_name`` (``"title": title or s.get("id")``), so an untitled New
-    # chat shows its raw generated id in the picker. Count-INDEPENDENT on
-    # purpose: a New chat that ran a turn or two lands at 3-4 messages and would
-    # otherwise slip past the ``_CHAT_PICKER_NOISE_MAX_MSGS`` floor below.
-    #
-    # Scoped to the GENERATED ``dashboard-<hex>`` id shape so it never hides a
-    # long-lived, deliberately-id-named session (a chat ''voice-chat''/
-    # ''orig-live'' row also reports ``title == id`` because it is untitled, yet
-    # it is a real conversation and must stay visible). The record only reaches
-    # here with no human title (the title it carries IS the id) and an id that
-    # the store minted — both conditions a hand-made session cannot satisfy.
-    if (title == sid and _DASHBOARD_AUTO_ID_RE.match(sid)):
-        return True
     # Signal 2: tiny AND machine-sourced.
     try:
         msgs = int(record.get("message_count", 0) or 0)
@@ -7969,17 +7949,9 @@ def _is_chat_picker_noise(record: Any) -> bool:
         msgs = 0
     if msgs > _CHAT_PICKER_NOISE_MAX_MSGS:
         return False
-    # A NAMED session that holds a completed exchange is a real conversation.
-    # ``ensure()`` creates the row with NO title whenever a caller names the id
-    # itself (``/api/qubit/chat`` with ``session=new-chat``, the PTY surface,
-    # the voice command lane), so the store reports ``title == id`` for it —
-    # exactly the placeholder shape Signal 2 below treats as machine noise.
-    # Without this, a two-message chat the user just had vanished from the
-    # picker whenever its id did not carry the ``dashboard-`` prefix.
-    if (title == sid and not _DASHBOARD_AUTO_ID_RE.match(sid)
-            and msgs >= _CHAT_PICKER_REAL_MSGS
-            and not title.lower().startswith(("e2e", "probe", "smoke",
-                                              "verify", "hygiene"))):
+    # New chat creates a generated ID before the first turn. Keep it
+    # discoverable even while the first reply is streaming.
+    if msgs == 1 and _DASHBOARD_AUTO_ID_RE.fullmatch(sid):
         return False
     source = str(record.get("created_source") or record.get("source") or "")
     return source in ("dashboard", "oneshot")
@@ -8200,7 +8172,13 @@ def h_chat_sessions_list(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         seen += len(batch)
         kept.extend(r for r in (_rebrand_chat_record(b) for b in batch)
                     if not _is_chat_picker_noise(r))
-    return _ok(sessions=kept[offset:offset + limit],
+    page = kept[offset:offset + limit]
+    for row in page:
+        sid = str(row.get("id") or "")
+        if row.get("title") == sid and _DASHBOARD_AUTO_ID_RE.fullmatch(sid):
+            preview = " ".join(str(row.get("preview") or "").split())
+            row["title"] = preview[:80] or f"Chat · {sid[-6:]}"
+    return _ok(sessions=page,
                total=len(kept),
                limit=limit, offset=offset,
                state="OK", code=None, source="qubit-chat-store")
