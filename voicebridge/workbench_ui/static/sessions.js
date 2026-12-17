@@ -3058,7 +3058,16 @@ async function loadSession(sid){
         }catch(_){ }
         try{
           if(typeof _sessionIdFromLocation==='function'&&_sessionIdFromLocation()===requestedSid){
-            history.replaceState(null,'',_appRootPath());
+            // Keep unrelated filters and anchors while dropping one-shot intents.
+            const root = new URL(_appRootPath(), window.location.origin);
+            const current = new URL(window.location.href);
+            for(const [key,value] of current.searchParams){
+              if(['session','session_id','exact','profile','q','prompt','send'].includes(key)) continue;
+              if(key==='action' && value==='new-chat') continue;
+              root.searchParams.append(key,value);
+            }
+            root.hash=current.hash;
+            history.replaceState(null,'',root.pathname+root.search+root.hash);
           }
         }catch(_){ }
         if (_isCurrentLoad()) _loadingSessionId = null;

@@ -254,7 +254,7 @@ _STATUS: Dict[str, int] = {
     "WB_SESSION_READ_FAILED": 502,
     "WB_ADAPTER_FAULT": 502,
     "WB_SESSION_ID_REQUIRED": 400,
-    "WB_SESSION_NOT_FOUND": 409,
+    "WB_SESSION_NOT_FOUND": 404,  # loadSession clears only a confirmed missing link
     "WB_BAD_INPUT": 400,
     "WB_READ_ONLY_SURFACE": 403,
     "WB_PTY_FORBIDDEN": 403,
@@ -894,12 +894,31 @@ def h_wb_session(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                         endpoint="session")
     session = out.get("session") or {}
     msgs = out.get("messages") or []
+    total = len(msgs)
+    offset = 0
+    # The client requests header first, then a tail, then earlier pages.
+    # A header carrying messages defeats lazy loading and duplicates the log.
+    limit = str(q.get("msg_limit", "")).strip().lower()
+    if str(q.get("messages", "1")) == "0":
+        msgs = []
+    elif limit not in ("", "all"):
+        try:
+            count = max(1, min(500, int(limit)))
+        except ValueError:
+            count = 30
+        before = str(q.get("msg_before", "")).strip()
+        end = min(total, int(before)) if before.isdecimal() and len(before) <= 18 else total
+        offset = max(0, end - count)
+        msgs = msgs[offset:end]
     payload = {
         "ok": True,
         "session": {
             "session_id": sid,
             "title": str(session.get("title") or session.get("name") or sid),
-            "message_count": int(out.get("message_count") or len(msgs)),
+            "message_count": int(out.get("message_count") or total),
+            "_messages_truncated": offset > 0,
+            "_messages_offset": offset,
+            "_msg_limit_max": 500,
             "workspace": session.get("workspace") or None,
             "model": str(session.get("model") or ""),
             "source": str(session.get("source") or "qubit"),
