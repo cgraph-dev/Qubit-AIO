@@ -5,6 +5,7 @@ import {
   canSeedLoadedFromCache,
   isLegacyBrandedManifest,
   sanitizeManifests,
+  discoverPlugins,
   MANIFEST_CACHE_KEY,
   LEGACY_MANIFEST_CACHE_KEYS,
 } from "./usePlugins";
@@ -211,5 +212,37 @@ describe("canSeedLoadedFromCache (loading seed gate)", () => {
       { ...exampleManifest, tab: undefined },
     ] as unknown as PluginManifest[];
     expect(canSeedLoadedFromCache(malformed)).toBe(true);
+  });
+});
+
+describe("plugin route discovery", () => {
+  beforeEach(() => { vi.stubGlobal("sessionStorage", makeStorage()); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  it("isolates malformed routes and retired Office bundles before caching", () => {
+    const bad = [null, {}, { path: 3 }, { path: "//host" },
+      { path: "/good", override: 123 }, { path: "/good", position: {} }];
+    cacheManifests([
+      ...bad.map(tab => ({ ...exampleManifest, tab }) as PluginManifest),
+      { ...exampleManifest, name: "qubit-office", tab: { path: "/qubit-office", override: "/chat" } },
+      exampleManifest,
+    ]);
+    expect(getCachedManifests()).toEqual([exampleManifest]);
+    expect(sanitizeManifests({} as PluginManifest[])).toEqual([]);
+  });
+
+  it("keeps the working source when the other stalls or rejects", async () => {
+    vi.useFakeTimers();
+    try {
+      const results = Promise.all([
+        discoverPlugins(() => new Promise(() => {}), 50),
+        discoverPlugins(async () => [exampleManifest]),
+        discoverPlugins(async () => { throw new Error("offline"); }),
+      ]);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await results).toEqual([[], [exampleManifest], []]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

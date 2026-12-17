@@ -81,7 +81,39 @@ export function isLegacyBrandedManifest(manifest: PluginManifest): boolean {
 export function sanitizeManifests(
   manifests: PluginManifest[],
 ): PluginManifest[] {
-  return manifests.filter((m) => !isLegacyBrandedManifest(m));
+  if (!Array.isArray(manifests)) return [];
+  const validPath = (value: unknown) =>
+    typeof value === "string" && /^\/(?!\/)[^\s?#]*$/.test(value);
+  return manifests.filter((m) =>
+    !isLegacyBrandedManifest(m) &&
+    m.name.trim() !== "" && m.name !== "qubit-office" &&
+    typeof m.label === "string" &&
+    typeof m.entry === "string" && !!m.entry.trim() &&
+    validPath(m.tab?.path) &&
+    (m.tab.override == null || m.tab.override === "" || validPath(m.tab.override)) &&
+    (m.tab.position == null || typeof m.tab.position === "string") &&
+    [m.css, m.assetBase].every((v) => v == null || typeof v === "string"),
+  );
+}
+
+// Discovery precedes script registration, so the script timer cannot bound it.
+export async function discoverPlugins(
+  source: () => Promise<PluginManifest[]>,
+  timeoutMs = 8000,
+): Promise<PluginManifest[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      source(),
+      new Promise<PluginManifest[]>((resolve) => {
+        timer = setTimeout(() => resolve([]), timeoutMs);
+      }),
+    ]);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function purgeLegacyManifestCaches(): void {
@@ -188,8 +220,8 @@ export function usePlugins() {
       if (list.length === 0) setLoading(false);
     };
     Promise.all([
-      api.getPlugins().catch(() => [] as PluginManifest[]),
-      loadFleetManifests(),
+      discoverPlugins(() => api.getPlugins()),
+      discoverPlugins(loadFleetManifests),
     ])
       .then(([apiList, fleet]) => {
         if (alive) apply(apiList, fleet);
@@ -218,7 +250,7 @@ export function usePlugins() {
       // Inject CSS if specified.
       if (manifest.css) {
         const cssUrl = `${assetRoot}/${manifest.css}`;
-        if (!document.querySelector(`link[href="${cssUrl}"]`)) {
+        if (!Array.from(document.querySelectorAll("link[href]")).some((link) => link.getAttribute("href") === cssUrl)) {
           const link = document.createElement("link");
           link.rel = "stylesheet";
           link.href = cssUrl;
