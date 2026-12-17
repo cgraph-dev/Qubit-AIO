@@ -56,9 +56,9 @@ motor = "direct"
 verify = "os"
 
 [profiles.vision]
-adapter = "ollama"
-model = "qubit-brain:latest"
-endpoint = "http://127.0.0.1:11434"
+adapter = "openai-compat"
+model = "qwen4-35b-a3b-gsq-rco-iq2_s"
+endpoint = "http://127.0.0.1:8090/v1"
 """)
     for repo, sha in (VOICE_SOURCE if voice_only else REVISIONS).items():
         path = ROOT / repo.split("/")[1]
@@ -86,6 +86,8 @@ endpoint = "http://127.0.0.1:11434"
                 entry.write_text("#!/bin/sh\nexec " + shlex.join([str(path / "target/release/deskdive"), "run", "--config", str(config)]) + "\n")
                 entry.chmod(0o700)
         else:
+            if sys.platform == "linux":
+                subprocess.run([sys.executable, str(Path(__file__).with_name("opensky_setup.py").resolve()), str(path)], check=True)
             if auto and (path / "node_modules/electron/path.txt").is_file():
                 exe = (path / "node_modules/electron/path.txt").read_text().strip()
                 if exe and (path / "node_modules/electron/dist" / exe).is_file():

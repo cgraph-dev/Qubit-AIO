@@ -1,4 +1,5 @@
 # Qubit Office — session status (2026-10-24)
+**Desktop onboarding (2026-12-17)** — Staged the Qubit setup screen separately from the pinned source. An isolated Linux window showed Whisper and Strata vision ready. Live microphone, Windows and macOS remain untested.
 **Office launcher (2026-12-17)** — The local dashboard can start an existing checkout or fetch a pinned copy on request. An isolated Git download and npm build succeeded. The existing Office server returned healthy on 4747 after launch. Six focused backend and three UI tests passed.
 **Desktop voice (2026-12-17)** — The opt-in DeskDive Linux launcher passed doctor and its local transcription endpoint decoded a prerecorded sample. All 14 focused native desktop tests passed under Xvfb. No live speech session was tested.
 **Xorg login (2026-12-17)** — The bridge refreshes graphical launch variables after login. The service environment reached the active X11 monitor. Isolated X11 checks exercised DeskDive HUD input, a local response and Stop, plus Opensky pointer and typing. Local Whisper transcribed a sample. Live microphone control remains untested.
