@@ -35,6 +35,8 @@ def command(app, env=None):
             args = [str(exe)]
             if env.get("WAYLAND_DISPLAY") and "gnome" in env.get("XDG_CURRENT_DESKTOP", "").lower():
                 args.append("--ozone-platform=x11")
+            if sys.platform == "linux" and (ROOT / "qubit-opensky/app/main.js").is_file():
+                base = ROOT / "qubit-opensky"
             return [*args, str(base)]
     if app == "deskdive":
         if sys.platform == "darwin":
@@ -235,13 +237,16 @@ def run_task(cfg, app, prompt, confirmed):
             raise FileNotFoundError("DeskDive requires a build and local.toml")
         cmd = [str(exe), "--config", str(config), "run", "--text-only"]
     elif app == "opensky":
-        cmd = ["node", str(ROOT / "opensky/bin/opensky-cli.js"), "--provider", "ollama",
-               "--model", "qubit-brain:latest"]
+        cmd = ["node", str(ROOT / "opensky/bin/opensky-cli.js"), "--provider", "custom",
+               "--model", "qwen4-35b-a3b-gsq-rco-iq2_s"]
     else:
         raise ValueError("Unknown desktop assistant")
     cu._audit("desktop.request", "cli:user", {"app": app})
+    env = desktop_environment()
+    if app == "opensky":
+        env.update(OPENSKY_CUSTOM_BASE_URL="http://127.0.0.1:8090/v1", OPENSKY_CUSTOM_API_KEY="local")
     return subprocess.run(cmd, input=(prompt.strip() + "\n").encode(), cwd=ROOT,
-                          env=desktop_environment(), check=False).returncode
+                          env=env, check=False).returncode
 
 
 def probe_assistants():

@@ -1177,4 +1177,5 @@ motion preferences and events while the application owns native input.
 
 - https://github.com/lymvista/DeskDive at 34faa2074a81c32d6c8fcd74bb1b57bcab453415, MIT option. See vendor/desktop/DeskDive-MIT and DeskDive-NOTICE. Port the inclusive pixel mapping in src/desktop/geometry.rs to Python for local capture regions.
 - https://github.com/saadkamal/opensky at 8ffbe2c883efc585fba64ecfbaec617b4bfb1991, MIT. See vendor/desktop/Opensky-MIT. Adapt app/linux.js single-output Hyprland capture and app/commands.js browser launch mapping to Python using fixed local Qubit destinations.
+  Linux setup overlay uses app/main.js, app/setup.js, app/setup.html and app/setup.css at that revision. Qubit adds local service checks and setup styling in a separate runtime copy with upstream LICENSE retained.
 - Both .github/workflows/ci.yml files supply the jobs in desktop-upstreams.yml. Use pinned source checkouts and Qubit triggers, with no release or deployment credentials. The upstream test trees execute in CI and are not distributed in the runtime.

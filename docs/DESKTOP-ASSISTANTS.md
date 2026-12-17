@@ -8,7 +8,11 @@ Select **Set up for your OS** in Desktop assistants and confirm. This uses the o
 
 For manual setup run `python scripts/setup_desktop.py --auto` as the user running Qubit. You need Git, a Rust toolchain with Cargo, Node.js and npm, plus the native build dependencies in the corresponding OS job in `.github/workflows/desktop-upstreams.yml`. Linux builds include Wayland and need a graphical terminal. Hyprland capture needs grim and hyprctl with one active output. Grant OS screen recording, accessibility and microphone permissions only as needed.
 
-The script installs pinned source trees in `~/.local/share/qubit-desktop` and preserves an existing `local.toml`. It stops on a different revision or tracked changes. The default DeskDive configuration disables speech and expects an existing local Ollama vision model named `qubit-brain:latest`. Edit the profile to change that model. Opensky's graphical settings are independent. The installer does not download the Ollama model.
+The script installs pinned source trees in `~/.local/share/qubit-desktop` and preserves an existing `local.toml`. It stops on a different revision or tracked changes. New DeskDive profiles use Strata at `http://127.0.0.1:8090/v1`. Start Strata with the Qwen vision projector enabled first. Setup does not download the 35B weights. Existing profiles keep their provider.
+
+## Open Qubit Office
+
+Open **Qubit Office → Open Qubit Office** on the local dashboard. If Office is stopped, Qubit starts the sibling Qubit-Office checkout or installs a pinned copy for your user. Install Git, Node.js 22.12+ and npm first. Allow the new tab or click Open again after the status changes to Running.
 
 ## Xorg login
 
@@ -20,13 +24,13 @@ Launch DeskDive again after closing any old session with `quit` in its terminal.
 
 ## Opensky voice on Linux
 
-The Linux onboarding screen can say “Voice needs one more step” even when Whisper is running. Choose **Type for now**, open **Settings → Connection**, select Ollama and your installed vision model, then refresh voice status. Allow microphone access when you want to speak. On Hyprland, Opensky requires one active output for desktop control.
+On Linux, close any old Opensky window, run **Set up for your OS**, then choose **Launch** next to Opensky. Look for **Voice ready** and **Strata vision ready**. Choose **Turn on microphone** to speak or **Continue without voice** to type. In **Settings → Connection**, select the custom OpenAI-compatible provider with URL `http://127.0.0.1:8090/v1`, key `local` and model `qwen4-35b-a3b-gsq-rco-iq2_s`. The local Whisper service must answer on port 8178. On Hyprland use one active output for desktop control.
 
 Automatic Linux setup downloads the Whisper base model (about 148 MB) and starts a user service on loopback port 8178. To install only voice, use `python scripts/setup_desktop.py --opensky-voice`. Use `systemctl --user status qubit-opensky-voice` to check it or `systemctl --user stop qubit-opensky-voice` to stop it. Launching Opensky through Qubit starts the installed service again. DeskDive has separate audio settings.
 
 ## DeskDive voice on Linux
 
-With the standard setup and Ollama running, close any text-only DeskDive session. From the Qubit checkout with the Python environment active, run `python -m voicebridge.deskdive_voice --check` for diagnostics. Run `python -m voicebridge.deskdive_voice` to start the microphone and screen session. Close sensitive windows first. Click Stop or press Escape twice to finish.
+With the standard setup and Strata running, close any text-only DeskDive session. From the Qubit checkout with the Python environment active, run `python -m voicebridge.deskdive_voice --check` for diagnostics. Run `python -m voicebridge.deskdive_voice` to start the microphone and screen session. Close sensitive windows first. Click Stop or press Escape twice to finish.
 
 This reuses the installed Whisper model on a temporary loopback port with the endpoint DeskDive expects. It keeps the configured vision provider and leaves Opensky on port 8178. The temporary server closes when DeskDive exits. The dashboard launch still uses your existing local.toml, which defaults to text only.
 
@@ -42,7 +46,7 @@ python -m voicebridge.cli computer-use request deskdive "Describe the foreground
 python -m voicebridge.cli computer-use capture --region 0 0 0.5 0.5 --confirm
 ```
 
-A request grants the selected program desktop control for that request. The Opensky command uses local Ollama with `qubit-brain:latest` when inference is needed. A shortcut may execute without inference. DeskDive reads the local profile. Keep secrets out of command arguments and close private windows first. Capture uses normalized screen coordinates and the existing Qubit snapshot policy.
+A request grants the selected program desktop control for that request. The Opensky command uses local Strata with Qwen vision when inference is needed. A shortcut may execute without inference. DeskDive reads the local profile. Keep secrets out of command arguments and close private windows first. Capture uses normalized screen coordinates and the existing Qubit snapshot policy.
 
 Qubit checks its emergency stop before launch or request. After launch, stop the native application itself to end its access. Its configured providers may receive screen or audio data. The launcher filters inherited environment variables but does not sandbox access to files or saved credentials. Voice Bridge remains responsible for Qubit voice commands and approvals.
 
