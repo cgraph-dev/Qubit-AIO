@@ -41,6 +41,8 @@ sys.path.insert(0, str(REPO_ROOT))
 
 # --------------------------------------------------------------- fixtures
 def _cfg(tmp_path, monkeypatch, token="test-token"):
+    # Transport fixtures must never wait for an installed inference server.
+    monkeypatch.setattr("voicebridge.intent.classifier.classify_local_llm", lambda *args, **kwargs: None)
     from voicebridge import config as C
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "c"))

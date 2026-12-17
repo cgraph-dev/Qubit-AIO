@@ -175,6 +175,12 @@ def test_stream_route_typed_events_and_done_receipt(tmp_path, monkeypatch):
                                 {"text": "hi", "session": "s9u"})
     assert code == 400 and refused["code"] == "STREAM_REQUIRES_SSE", refused
 
+    # The worker may still be unwinding after putting its completion marker.
+    # This must not turn a successful reply into a cancellation.
+    import threading
+    original = threading.Thread.is_alive
+    monkeypatch.setattr(threading.Thread, "is_alive", lambda t: (
+        True if t.name == "qubit-chat-stream-s9u" else original(t)))
     frames = list(HC.h_chat_stream(cfg, {}, {"text": "greet me",
                                              "session": "s9u"}, {}))
     events = _parse_sse(frames)
