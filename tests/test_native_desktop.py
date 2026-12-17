@@ -159,3 +159,35 @@ def test_service_without_user_manager_keeps_display(monkeypatch):
     monkeypatch.setenv("DISPLAY", ":8")
     monkeypatch.setattr(native.subprocess, "check_output", Mock(side_effect=OSError))
     assert native.desktop_environment()["DISPLAY"] == ":8"
+
+
+def test_local_voice_is_scoped_to_session(tmp_path, monkeypatch):
+    from voicebridge import deskdive_voice as voice
+
+    monkeypatch.setattr(voice.sys, "platform", "linux")
+    monkeypatch.setattr(voice.sys, "argv", ["deskdive_voice", "--check"])
+    monkeypatch.setattr(voice.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(voice, "ROOT", tmp_path)
+    monkeypatch.setattr(voice, "deskdive_binary", lambda: "deskdive")
+    base = tmp_path / ".monstarx-studio/opensky/whisper-v1"
+    (base / "models").mkdir(parents=True)
+    (base / "models/ggml-base.bin").touch()
+    (base / "whisper-server").touch()
+    original = tmp_path / "local.toml"
+    original.write_text('speech = "disabled"')
+    server = Mock()
+    monkeypatch.setattr(voice.subprocess, "Popen", Mock(return_value=server))
+    monkeypatch.setattr(voice, "wait_ready", Mock())
+    configs = []
+
+    def doctor(cmd, env):
+        assert cmd[1] == "doctor"
+        configs.append(cmd[-1])
+        assert 'speech = "local_voice"' in cmd[-1].read_text()
+        return 0
+
+    monkeypatch.setattr(voice.subprocess, "call", doctor)
+    assert voice.main() == 0
+    assert not configs[0].exists()
+    assert original.read_text() == 'speech = "disabled"'
+    server.terminate.assert_called_once()
