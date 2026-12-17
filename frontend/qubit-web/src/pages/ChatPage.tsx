@@ -1298,7 +1298,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
       // The reasoning selector rides along (null = session preference, which
       // the server resolves from the persisted session metadata).
       streamChatTurn(
-        { text, session, ...options, ...(localStrata && showThinking ? { show_thinking: true } : {}), ...(quick && !imageDataUrl ? { quick: true } : {}), ...(scopedProfile ? { profile: scopedProfile } : {}),
+        { text, session, ...options, ...(localStrata && showThinking ? { show_thinking: true } : {}), ...(quick && !routed ? { quick: true } : {}), ...(scopedProfile ? { profile: scopedProfile } : {}),
           ...(submissionId ? { submission_id: submissionId } : {}),
           ...(retryOf ? { retry_of: retryOf } : {}),
           ...(imageDataUrl ? { image_data_url: imageDataUrl } : {}) },
@@ -1453,7 +1453,10 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
               setInput(text);
               setMessages((rows) => rows.slice(0, -1));
             } else if (!routed) {
-              setRetryText(text);
+              if (imageDataUrl) {
+                setInput(text === DEFAULT_IMAGE_ASK ? "" : text);
+                setAttachError("Attach the image again to retry.");
+              } else setRetryText(text);
             }
             setStreamingText("");
             // A failed turn may still have touched the session row (it was
@@ -1495,7 +1498,10 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
             }
           } else {
             setError(failure);
-            setRetryText(text);
+            if (imageDataUrl) {
+              setInput(text === DEFAULT_IMAGE_ASK ? "" : text);
+              setAttachError("Attach the image again to retry.");
+            } else setRetryText(text);
           }
           setStreamingText("");
         })
@@ -1970,7 +1976,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
       const retry = routed && currentRecovery?.image && retryPermission.current === currentRecovery.id
         ? currentRecovery : null;
       if (routed && currentRecovery && !retry) return;
-      if (routed && (file.size > 10 * 1024 * 1024
+      if ((routed || quick) && (file.size > 10 * 1024 * 1024
           || !["image/png", "image/jpeg", "image/gif", "image/webp"].includes(file.type))) {
         setAttachError("Choose a PNG, JPEG, GIF, or WebP image of up to 10 MiB.");
         setAttachState("error");
@@ -1998,7 +2004,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
         // is routed to the agent, never described into the text-only brain.
         const prompt = input.trim();
         const userText = prompt || DEFAULT_IMAGE_ASK;
-        if (routed) {
+        if (routed || quick) {
           setAttachState("idle");
           send(retry?.text ?? userText, "thinking", retry?.id, dataUrl);
           return;
@@ -2025,7 +2031,8 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
               setError(
                 "[VISION_NO_REPLY] the agent returned no reply for the image",
               );
-              setRetryText(userText);
+              setInput(prompt);
+              setAttachError("Attach the image again to retry.");
               return;
             }
             localAppendRef.current += 1;
@@ -2045,7 +2052,8 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
           .catch((err: unknown) => {
             if (loadReqRef.current !== request) return;
             setError(parseTurnError(err));
-            setRetryText(userText);
+            setInput(prompt);
+            setAttachError("Attach the image again to retry.");
           })
           .finally(() => {
             if (loadReqRef.current !== request) return;
@@ -2056,7 +2064,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
       };
       reader.readAsDataURL(file);
     },
-    [attachState, busy, currentRecovery, input, session, followLiveVoice, routed, scopedProfile, send],
+    [attachState, busy, currentRecovery, input, quick, session, followLiveVoice, routed, scopedProfile, send],
   );
 
   // A36: documents keep the review-before-send contract — extract and hand the

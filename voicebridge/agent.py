@@ -677,6 +677,7 @@ def _worker_timeout(sid: str) -> dict:
 def _run_vendored_session(cfg: Any, text: str, sid: str, *,
                           check: Callable[[], bool], store: Any,
                           quick: bool = False,
+                          quick_image: Optional[str] = None,
                           on_thought: Optional[Callable[[str], None]] = None,
                           reasoning: Optional[str],
                           persist_user: bool = False,
@@ -899,7 +900,7 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
         if quick:
             from .quick_chat import QuickChat
             options = _strata_thinking_options(runtime, model, reasoning).get("request_overrides", {})
-            agent = QuickChat(runtime, model, options, timed_delta, on_thought)
+            agent = QuickChat(runtime, model, options, timed_delta, on_thought, quick_image)
         else:
             agent = AIAgent(
                 api_key=runtime.get("api_key"),
@@ -1431,6 +1432,7 @@ def run_session(cfg: Any, task_text: str, *, session: str,
 
 def run_agent_turn(cfg: Any, text: str, *, session: str,
                    quick: bool = False,
+                   quick_image: Optional[str] = None,
                    on_thought: Optional[Callable[[str], None]] = None,
                    reasoning: Optional[str] = None,
                    estop_engaged: Optional[Callable[[], bool]] = None,
@@ -1501,7 +1503,7 @@ def run_agent_turn(cfg: Any, text: str, *, session: str,
     if model_arg:
         session_model = model_arg
     result = _run_vendored_session(cfg, clean, sid, check=check, store=store,
-                                 reasoning=reasoning, quick=quick, persist_user=True, on_thought=on_thought,
+                                 reasoning=reasoning, quick=quick, quick_image=quick_image, persist_user=True, on_thought=on_thought,
                                  event_sink=event_sink,
                                  progress_sink=progress_sink,
                                  stream_delta=stream_delta,

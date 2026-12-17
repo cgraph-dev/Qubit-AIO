@@ -9344,6 +9344,15 @@ def _profile_chat_sse(events):
                 yield sse_encode(event)
 
 
+def _valid_stream_attachment(cfg, body):
+    if body.get("image_data_url") is None:
+        return True
+    if body.get("quick") is not True:
+        return False
+    _vendored_runtime(cfg)
+    return _valid_named_chat_image(body["image_data_url"])
+
+
 def prepare_chat_stream(cfg, q, b):
     """Select the owning worker and complete validation before opening SSE."""
     from . import chat_transport as CT
@@ -9354,9 +9363,9 @@ def prepare_chat_stream(cfg, q, b):
     if home is not None:
         status, result = _named_chat_events(cfg, home, b)
         return (200, _profile_chat_sse(result)) if status == 200 else (status, result)
-    if b.get("image_data_url") is not None:
+    if not _valid_stream_attachment(cfg, b):
         return 400, {"ok": False, "code": "BAD_IMAGE",
-                     "detail": "Use the image attachment action for the current profile."}
+                     "detail": "Use a valid PNG, JPEG, GIF or WebP up to 10 MiB in Quick mode."}
     status, error, _ = CT.stream_preflight(cfg, str(b.get("text") or ""), b.get("model"),
                                            session=b.get("session"))
     if error is not None:
@@ -9405,7 +9414,10 @@ def h_chat_stream(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                               "detail": detail, "session_id": session})
 
         return _refused()
+    if not _valid_stream_attachment(cfg, b):
+        return iter((CT.sse_encode({"event": "error", "code": "BAD_IMAGE"}),))
     return CT.stream_sse(cfg, text, session=session, model=b.get("model"),
+                         **({"quick_image": b["image_data_url"]} if b.get("image_data_url") else {}),
                          **({"quick": True} if b.get("quick") is True else {}),
                          **({"show_thinking": True} if b.get("show_thinking") is True else {}),
                          reasoning=reasoning)
