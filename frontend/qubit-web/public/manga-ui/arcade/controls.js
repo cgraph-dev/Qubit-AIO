@@ -100,13 +100,35 @@ function mount(tag, target, w, h, scale = 1, dy = 0, life = 720, box = target.ge
 // VfxCanvas stays registered with the vendor's frame loop. Keep only one
 // small surface per channel, so a tooltip can coexist with a click and alert.
 const edges = new Map();
+// Track only active bursts. Layout can change in the click handler itself.
+function followBurst(host, frame, initial, stop) {
+  cancelAnimationFrame(host._follow);
+  function align() {
+    if (!host.isConnected || !frame.isConnected) return stop();
+    const box = frame.getBoundingClientRect();
+    if (!box.width || !box.height || box.bottom <= 0 || box.top >= innerHeight ||
+        box.right <= 0 || box.left >= innerWidth) return stop();
+    const dx = box.left - initial.left, dy = box.top - initial.top;
+    const transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' +
+      box.width / initial.width + ',' + box.height / initial.height + ')';
+    if (host.style.transform !== transform) host.style.transform = transform;
+    host._follow = requestAnimationFrame(align);
+  }
+  const style = getComputedStyle(frame);
+  host.style.transformOrigin = '0 0';
+  host.style.borderRadius = style.borderRadius;
+  host.style.clipPath = style.clipPath;
+  host._follow = requestAnimationFrame(align);
+}
 function clearEdge(edge) {
+  cancelAnimationFrame(edge.fx.host._follow);
+  edge.fx.host.style.transform = '';
   clearTimeout(edge.timer);
   edge.fx.clear();
   edge.fx.host.remove();
   edge.target = null;
 }
-function strikeEdge(el, channel, bounds) {
+function strikeEdge(el, channel, bounds, frame = el) {
   const root = document.documentElement.dataset;
   if (root.qubitManga !== 'on' || root.qmMotion === 'paused' || !canPlay(el)) return;
   const box = bounds ?? el.getBoundingClientRect();
@@ -119,7 +141,7 @@ function strikeEdge(el, channel, bounds) {
     host.inert = true;
     host.setAttribute('aria-hidden', 'true');
     host.style.cssText = 'position:fixed;display:block;pointer-events:none;z-index:2147483646;' +
-      'box-sizing:border-box;overflow:clip;overflow-clip-margin:2px;padding:5px;' +
+      'box-sizing:border-box;overflow:clip;overflow-clip-margin:0;padding:5px;' +
       'mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);mask-composite:exclude';
     edge = { fx: new AuraClash.VfxCanvas(host, { bleed: 20 }) };
     edges.set(channel, edge);
@@ -138,8 +160,8 @@ function strikeEdge(el, channel, bounds) {
   const height = Math.max(1, box.height - y - (rail ? 13 : plate ? box.height * .19 : 0));
   const top = box.top + y;
   const left = box.left + x;
-  const panel = channel === 'panel' || (channel !== 'control' && height > 240);
-  host.style.padding = panel ? '3px' : '5px';
+  const panel = width * height > 350000;
+  host.style.padding = height < 32 ? '2px' : '3px';
   host.style.width = width + 'px';
   host.style.height = (panel ? 6 : height) + 'px';
   host.style.left = left + 'px';
@@ -169,6 +191,7 @@ function strikeEdge(el, channel, bounds) {
     arc(right, bottom, inset, bottom, 55);
     arc(inset, bottom, inset, inset, 80);
   }
+  if (channel !== 'field') followBurst(host, frame, box, () => clearEdge(edge));
   edge.timer = setTimeout(() => clearEdge(edge), 400);
 }
 
@@ -293,7 +316,9 @@ function control(e) {
   const frame = tab || el.shadowRoot?.querySelector('[part=switch],[part=button]') || el;
   const bounds = frame.getBoundingClientRect();
   const { width: w, height: h } = bounds;
-  strikeEdge(el, 'control', bounds);
+  endHover();
+  strikeEdge(el, 'control', bounds, frame);
+  if (el.closest('.qchat') && !el.matches(primary)) return;
   if (el.matches('sakuga-toggle,[role=switch],.ui-switch')) return;
   // Navigation, inline links and web components already own their press
   // animation. Button-shaped links such as Open Qubit Office get the full hit.
@@ -698,13 +723,19 @@ let hoverTimer;
 let hoverFx;
 function endHover() {
   clearTimeout(hoverTimer);
+  if (hoverFx) {
+    cancelAnimationFrame(hoverFx.host._follow);
+    hoverFx.host.style.transform = '';
+  }
   hoverFx?.clear();
   hoverFx?.host.remove();
 }
 function lightControl(el) {
   if (!canPlay(el) || document.documentElement.dataset.qmMotion === 'paused' ||
       el.closest(':disabled,[aria-disabled=true],[inert]') || !el.matches(':hover,:focus-visible')) return;
-  const { left, top, width, height } = el.getBoundingClientRect();
+  const frame = el.shadowRoot?.querySelector('[part=switch],[part=button]') || el;
+  const bounds = frame.getBoundingClientRect();
+  const { left, top, width, height } = bounds;
   if (width < 16 || height < 14 || height > 100) return;
   const layer = el.closest(topLayer) || document.body;
   if (!hoverFx) {
@@ -723,6 +754,7 @@ function lightControl(el) {
     host.style.left = 2*left-b.left+'px';
     host.style.top = 2*top-b.top+'px';
   }
+  followBurst(host, frame, bounds, endHover);
   const palette = AuraClash.ELEMENTS[el.matches(primary) ? 'solar' : 'arcane'].hex;
   const bolt = { dur: 230, width: 1.3, jag: Math.min(.13, 4 / width), anchorFlare:false,
     midColor:palette.boltMid, outerColor:palette.boltOut, outerColorDark:palette.boltDark };

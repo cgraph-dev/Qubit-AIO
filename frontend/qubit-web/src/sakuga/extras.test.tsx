@@ -302,6 +302,19 @@ describe("SakugaPagination", () => {
 
 
 describe("SakugaHoverTooltip", () => {
+  it("floats outside a clipped toolbar and dismisses on Escape", () => {
+    const tree = mount(
+      <div style={{ overflow: "hidden" }}>
+        <SakugaHoverTooltip floating content="Attach"><button>Choose</button></SakugaHoverTooltip>
+      </div>,
+    );
+    act(() => { tree.querySelector("button")!.dispatchEvent(new Event("focusin", { bubbles: true })); });
+    expect(tree.querySelector('[role="tooltip"]')).toBeNull();
+    expect(document.body.querySelector('[role="tooltip"]')?.textContent).toBe("Attach");
+    act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    expect(document.body.querySelector('[role="tooltip"]')).toBeNull();
+  });
+
   it("opens on hover, closes on Escape and bumps on click", () => {
     const tree = mount(
       <SakugaHoverTooltip label="Help" content="Short hint">
