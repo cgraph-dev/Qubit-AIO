@@ -69,6 +69,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { MangaChatLoader } from "@/components/MangaChatLoader";
 import { Button, SakugaLoading, SakugaToastHost, emitFxAt } from "@/sakuga/ui";
 import { SelectionSwitcher } from "@nous-research/ui/ui/components/selection-switcher";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
@@ -1325,7 +1326,7 @@ export default function App() {
                   !nativeChatOverridden &&
                   (pluginsLoading ? (
                     isNativeChatRoute ? (
-                      <RouteFallback label="Loading chat…" />
+                      <MangaChatLoader label="Loading chat…" />
                     ) : null
                   ) : chatHostMounted ? (
                     <div
@@ -1340,7 +1341,7 @@ export default function App() {
                         <Suspense
                           fallback={
                             isNativeChatRoute ? (
-                              <RouteFallback label="Loading chat…" />
+                              <MangaChatLoader label="Loading chat…" />
                             ) : null
                           }
                         >
@@ -1349,7 +1350,7 @@ export default function App() {
                       </PageErrorBoundary>
                     </div>
                   ) : isNativeChatRoute ? (
-                    <RouteFallback label="Loading chat…" />
+                    <MangaChatLoader label="Loading chat…" />
                   ) : null)}
               </div>
               <PluginSlot name="post-main" />

@@ -12,7 +12,7 @@
  * and the sessions switcher.
  */
 
-import { Button, Checkbox, FileField, HoverTooltip, ListItem, Select, SakugaLoading, Textarea, emitFx, emitFxAt } from "@/sakuga/ui";
+import { Button, FileField, HoverTooltip, ListItem, Select, Textarea, emitFx } from "@/sakuga/ui";
 import { ProfileChatApprovalBanner } from "./ProfileChatApprovalBanner";
 import { Button as NativeButton } from "@nous-research/ui/ui/components/button";
 import { Spinner } from "@nous-research/ui/ui/components/spinner";
@@ -115,6 +115,7 @@ import { voiceEdit, type VoiceSessionMode } from "@/lib/voiceEdit";
 import { PluginSlot } from "@/plugins";
 import "./ChatPage.css";
 import "./ChatPage.studio.css";
+import "./ChatPage.conversation.css";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -256,7 +257,6 @@ function extractPendingConfirm(source: {
 }
 
 const STORAGE_PREFIX = "qubit.chat.transcript.";
-const SESSION_PROGRESS_PREFIX = "qubit.chat.progress.";
 const SESSION_KEY = "qubit.chat.session";
 const DEFAULT_SESSION = "dashboard-chat";
 /** How often a followed voice session re-reads its persisted transcript. */
@@ -386,30 +386,6 @@ function saveTranscript(session: string, messages: ChatMessage[]): void {
   storageSet(STORAGE_PREFIX + session, JSON.stringify(messages.slice(-200)));
 }
 
-interface SessionProgress {
-  userTurns: number;
-  toolRuns: number;
-}
-
-function loadSessionProgress(session: string): SessionProgress {
-  try {
-    const parsed: unknown = JSON.parse(
-      storageGet(SESSION_PROGRESS_PREFIX + session) ?? "null",
-    );
-    if (!parsed || typeof parsed !== "object") return { userTurns: 0, toolRuns: 0 };
-    const progress = parsed as Partial<SessionProgress>;
-    return {
-      userTurns: Number.isFinite(progress.userTurns) ? Math.max(0, Number(progress.userTurns)) : 0,
-      toolRuns: Number.isFinite(progress.toolRuns) ? Math.max(0, Number(progress.toolRuns)) : 0,
-    };
-  } catch {
-    return { userTurns: 0, toolRuns: 0 };
-  }
-}
-
-function saveSessionProgress(session: string, progress: SessionProgress): void {
-  storageSet(SESSION_PROGRESS_PREFIX + session, JSON.stringify(progress));
-}
 
 /** Extract a typed code/detail from a fetch Error("<status>: <body>"). */
 function parseTurnError(err: unknown): string {
@@ -634,7 +610,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   const [slashIndex, setSlashIndex] = useState(0);
   const [slashDismissedFor, setSlashDismissedFor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [assistantActivity, setAssistantActivity] = useState<"thinking" | "summarizing">("thinking");
+  const [assistantActivity, setAssistantActivity] = useState<"thinking" | "summarizing" | "image">("thinking");
   // D1 Task 5: the live /chat-worker build card. Set from `progress` frames,
   // marked done from the task `done` receipt; cleared on the next send.
   const [taskProgress, setTaskProgress] = useState<TaskProgress | null>(null);
@@ -665,7 +641,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   // separate from the transcription error so a cancellation is not styled as
   // a failure.
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
-  const [model, setModel] = useState<string>("");
+  const [model, setModel] = useState<string | null>(null);
   // The ACTIVE SESSION's own stored model (``sessions.model``), distinct from
   // the global default ``model`` state above. ``/qubit-chat`` owns its model
   // per session — like ``/chat`` (which passes its PTY grant) — so the side
@@ -704,9 +680,10 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
     setNextModel(null);
     setNextReasoning("");
     setNextPickerOpen(false);
+    setLastPromptTokens(null);
   }, [session]);
 
-  const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
+  const [copyState, setCopyState] = useState<"idle" | "last" | "selection" | number | "failed">("idle");
   // A26: the Qubit chat control family includes a side-panel toggle and a
   // terminal-input control. The side panel is collapsible; the terminal input
   // is a typed refusal because Qubit policy (PTY_NO_SHELL) refuses raw shells.
@@ -837,6 +814,11 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   // the operator's message did not happen.
   useEffect(() => {
     const myReq = ++loadReqRef.current;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setAttachState("idle");
+    setAttachError(null);
+    setTaskProgress(null);
     // Rows appended locally from here on belong to the operator's own actions
     // and outrank this (older) read.
     const appendsAtStart = localAppendRef.current;
@@ -853,6 +835,9 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
     // would otherwise leave `busy` true and strand the fresh transcript pane
     // blank until a refresh.
     setBusy(false);
+    setCopyState("idle");
+    setSessionModel(null);
+    setSelectedMessages(new Set());
     setTranscriptState("loading");
     // Re-baseline the live-voice merge counter for this session; it is set to
     // the settled server row count once the transcript load completes.
@@ -1034,21 +1019,6 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
     if (transcriptSession === session) saveTranscript(transcriptKey, messages);
   }, [messages, session, transcriptKey, transcriptSession]);
 
-  // Progress is stored by canonical session id, independently of the visible
-  // transcript window, so returning to this session restores its highest run.
-  useEffect(() => {
-    if (transcriptSession !== session) return;
-    const saved = loadSessionProgress(transcriptKey);
-    const userTurns = messages.filter(
-      (message) => message.role === "user" && message.kind !== "tool",
-    ).length;
-    const toolRuns = messages.filter((message) => message.kind === "tool").length;
-    saveSessionProgress(transcriptKey, {
-      userTurns: Math.max(saved.userTurns, userTurns),
-      toolRuns: Math.max(saved.toolRuns, toolRuns),
-    });
-  }, [messages, session, transcriptKey, transcriptSession]);
-
   useEffect(() => {
     if (!isActive) return;
     setTitle(t.app.nav.chat);
@@ -1090,6 +1060,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
       .getModelInfo(scopedProfile)
       .then((info) => {
         setModel(info.model || "");
+        setContextWindow(Number(info.effective_context_length) || Number(info.capabilities?.context_window) || 0);
         setSupportsReasoning(info.capabilities?.supports_reasoning === true);
       })
       .catch(() => {
@@ -1215,7 +1186,12 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
         setRetrySubmission("");
         setRecoveryNotice("");
       }
-      void emitFxAt("impact", composerRef.current, { scale: 0.7 });
+      if (!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+        composerRef.current?.animate?.(
+          [{ boxShadow: "inset 0 -3px #ffd45a" }, { boxShadow: "inset 0 0 transparent" }],
+          { duration: 420, easing: "ease-out" },
+        );
+      }
       if (!retryOf) setInput("");
       setError(null);
       setRetryText(null);
@@ -1365,7 +1341,6 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
               ]),
             );
             setStreamingText("");
-            void emitFx("success", { target: composerRef.current });
             // The turn persisted on the canonical session store (the reply and
             // session metadata), so remount/refetch the session list: a brand
             // new default row or an updated ordering surfaces without a manual
@@ -1406,7 +1381,6 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
               setRetryText(text);
             }
             setStreamingText("");
-            void emitFx("error", { target: composerRef.current });
             // A failed turn may still have touched the session row (it was
             // created/persisted before the error), so re-sync the list.
             setSessionListNonce((n) => n + 1);
@@ -1422,7 +1396,6 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
             );
             setStreamingText("");
             setVoiceNotice("turn cancelled — the shared backend aborted it");
-            void emitFx("warning", { target: composerRef.current });
             setSessionListNonce((n) => n + 1);
             if (retryOf) refreshRetryTranscript();
           },
@@ -1509,7 +1482,9 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   }
 
   const stopProfileTurn = useCallback(() => {
+    const controller = abortRef.current;
     void api.cancelProfileChatTurn(session, scopedProfile).catch((failure: unknown) => {
+      if (controller !== abortRef.current || controller?.signal.aborted) return;
       setError(parseTurnError(failure));
     });
   }, [scopedProfile, session]);
@@ -1632,6 +1607,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
 
   const handleKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+      if (event.nativeEvent.isComposing) return;
       if (slashVisible) {
         if (event.key === "ArrowDown") {
           event.preventDefault();
@@ -1820,20 +1796,21 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
     [pointerKey, setSearchParams],
   );
 
+  const copyMessageText = useCallback(async (text: string, source: "last" | "selection" | number) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyState(source);
+    } catch {
+      setCopyState("failed");
+    }
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopyState("idle"), 2000);
+  }, []);
+
   const copyLast = useCallback(() => {
-    const last = [...messages].reverse().find((m) => m.role === "assistant");
-    if (!last) return;
-    navigator.clipboard
-      ?.writeText(last.text)
-      .then(() => {
-        setCopyState("copied");
-        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-        copyTimerRef.current = setTimeout(() => setCopyState("idle"), 1500);
-      })
-      .catch(() => {
-        /* clipboard unavailable — ignore */
-      });
-  }, [messages]);
+    const last = [...messages].reverse().find(m => m.role === "assistant" && m.kind !== "tool");
+    if (last) void copyMessageText(last.text, "last");
+  }, [messages, copyMessageText]);
 
   // Route-to-/chat + read-and-report: the local brain reads this session's
   // canonical transcript (which includes /chat terminal turns — one shared
@@ -1934,10 +1911,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
         setAttachState("error");
       };
       reader.onload = () => {
-        if (loadReqRef.current !== request) {
-          setAttachState("idle");
-          return;
-        }
+        if (loadReqRef.current !== request) return;
         const dataUrl = typeof reader.result === "string" ? reader.result : "";
         if (!dataUrl) {
           setAttachError("file read failed");
@@ -1960,6 +1934,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
         setStreamingText("");
         setTaskProgress(null);
         setPendingConfirm(null);
+        setAssistantActivity("image");
         setBusy(true);
         setMessages((prev) => prev.concat([{ role: "user", text: userText }]));
         // The server persists these rows too; advance the merge counter so a
@@ -1969,6 +1944,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
           ? api.submitChatImage(dataUrl, session, prompt, scopedProfile)
           : api.submitChatImage(dataUrl, session, prompt))
           .then((res) => {
+            if (loadReqRef.current !== request) return;
             const reply = (res.reply ?? "").trim();
             if (!reply) {
               setError(
@@ -1992,10 +1968,12 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
             if (followLiveVoice) voiceSyncedRef.current += 1;
           })
           .catch((err: unknown) => {
+            if (loadReqRef.current !== request) return;
             setError(parseTurnError(err));
             setRetryText(userText);
           })
           .finally(() => {
+            if (loadReqRef.current !== request) return;
             setAttachState("idle");
             setBusy(false);
             setSessionListNonce((n) => n + 1);
@@ -2118,18 +2096,8 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
       .filter((_, index) => selectedMessages.has(index))
       .map((m) => `${m.role === "user" ? "You" : "Qubit"}: ${m.text}`)
       .join("\n\n");
-    if (!text) return;
-    navigator.clipboard
-      ?.writeText(text)
-      .then(() => {
-        setCopyState("copied");
-        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-        copyTimerRef.current = setTimeout(() => setCopyState("idle"), 1500);
-      })
-      .catch(() => {
-        /* clipboard unavailable — ignore */
-      });
-  }, [messages, selectedMessages]);
+    if (text) void copyMessageText(text, "selection");
+  }, [messages, selectedMessages, copyMessageText]);
 
   // ── Ctrl-K command palette: a keyboard twin of the page's own affordances.
   // It runs nothing itself — every row routes back into a handler the page
@@ -2415,11 +2383,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
     (message) => message.role === "user" && message.kind !== "tool",
   ).length;
   const transcriptToolRuns = activeTranscript.filter((message) => message.kind === "tool").length;
-  const savedSessionProgress = loadSessionProgress(transcriptKey);
-  const sessionUserTurns = Math.max(savedSessionProgress.userTurns, transcriptUserTurns);
-  const sessionToolRuns = Math.max(savedSessionProgress.toolRuns, transcriptToolRuns);
-  const sessionLevel = Math.floor(sessionUserTurns / 5) + 1;
-  const levelProgress = sessionUserTurns % 5;
+  const displayModel = sessionModel?.model || model;
   const loadMission = useCallback((prompt: string) => {
     setInput((current) => current.trim() ? `${current}\n\n${prompt}` : prompt);
   }, []);
@@ -2449,19 +2413,17 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
               </Typography>
               <span
                 className="text-xs text-text-tertiary"
-                data-testid="chat-model"
+                data-testid="chat-model" title={displayModel || undefined}
               >
-                {model ? `model ${model}` : "model —"}
+                {displayModel ? `model ${displayModel}` : model === null ? "Loading model…" : "Model unavailable"}
               </span>
               {isVoiceSession ? (
-                <Checkbox
-                  data-testid="voice-follow-toggle"
-                  checked={followVoice}
-                  onChange={setFollowVoice}
-                  className="text-xs text-text-tertiary"
-                >
-                  follow
-                </Checkbox>
+                <label className="inline-flex items-center gap-1">
+                  <input type="checkbox" className="qchat-select-message"
+                    data-testid="voice-follow-toggle" checked={followVoice}
+                    onChange={event => setFollowVoice(event.currentTarget.checked)} />
+                  Follow
+                </label>
               ) : null}
               {followLiveVoice ? (
                 <span
@@ -2533,7 +2495,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
 
             <div className="flex items-center gap-1">
               <HoverTooltip content="Terminal input (Qubit policy)">
-                <Button
+                <Button fx={false}
                   variant="secondary"
                   onClick={() => setTerminalNoticeOpen((open) => !open)}
                   {...{ "aria-expanded": String(terminalNoticeOpen) }}
@@ -2544,7 +2506,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                 </Button>
               </HoverTooltip>
               <HoverTooltip content="Debug overlay (runtime + logs)">
-                <Button
+                <Button fx={false}
                   variant="secondary"
                   onClick={() => setDebugOpen((open) => !open)}
                   {...{ "aria-expanded": String(debugOpen) }}
@@ -2557,7 +2519,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
               <HoverTooltip
                 content={sidePanelOpen ? "Collapse chat side panel" : "Show chat side panel"}
               >
-                <Button
+                <Button fx={false}
                   variant="secondary"
                   onClick={() => setSidePanelOpen((open) => !open)}
                   {...{ "aria-expanded": String(sidePanelOpen), "aria-controls": "chat-side-panel" }}
@@ -2608,45 +2570,11 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
             </div>
           ) : null}
 
-          <div
-            className="qchat__run-hud"
-            role="group"
-            aria-label={`Current session level ${sessionLevel}; ${sessionUserTurns} user turns; ${sessionToolRuns} tool runs`}
-            title="Local session rank: every five user turns advances one level."
-          >
-            <div className="qchat__rank-mark" data-level={sessionLevel} key={sessionLevel} aria-hidden="true">
-              <span>LVL</span>
-              <strong>{String(sessionLevel).padStart(2, "0")}</strong>
-            </div>
-            <div className="qchat__rank-track">
-              <div className="qchat__rank-copy">
-                <span>SESSION RUN</span>
-                <strong><span className="qchat__rank-charge">{levelProgress}/5</span> {5 - levelProgress} turns to next level</strong>
-              </div>
-              <div
-                className="qchat__rank-meter"
-                role="progressbar"
-                aria-label="Progress to next local session level"
-                aria-valuemin={0}
-                aria-valuemax={5}
-                aria-valuenow={levelProgress}
-                aria-valuetext={`${levelProgress} of 5 user turns`}
-              >
-                <span style={{ transform: `scaleX(${levelProgress / 5})` }} />
-              </div>
-            </div>
-            <div className="qchat__run-stat">
-              <span>TOOL RUNS</span>
-              <strong>{String(sessionToolRuns).padStart(2, "0")}</strong>
-            </div>
-            <div className="qchat__run-stat qchat__run-stat--voice">
-              <span>VOICE LINK</span>
-              <strong data-state={voice.connected ? "online" : "offline"}>
-                {voice.connected ? "ONLINE" : "IDLE"}
-              </strong>
-            </div>
-          </div>
-
+          <div className="qchat-session">
+            <span aria-label="Conversation counts">
+              {transcriptUserTurns} {transcriptUserTurns === 1 ? "prompt" : "prompts"}
+              {transcriptToolRuns > 0 && ` · ${transcriptToolRuns} tool messages`}
+            </span>
           <details className="qchat__voice-details">
             <summary>Voice details <span className="sr-only">(engine, microphone and connection diagnostics)</span></summary>
             <div
@@ -2739,6 +2667,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
             ) : null}
             </div>
           </details>
+          </div>
 
           {terminalNoticeOpen && (
             <div
@@ -2775,7 +2704,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
               </div>
               {debugState === "loading" ? (
                 <div role="status" aria-busy="true" className="flex flex-col items-start gap-1 text-text-tertiary">
-                  <SakugaLoading label="Loading runtime + logs…" />
+                  <MangaChatLoader label="Loading runtime + logs…" />
                 </div>
               ) : debugState === "error" ? (
                 <p role="alert" className="text-destructive">
@@ -2912,7 +2841,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                       aria-label="Copy selected messages"
                     >
                       <Copy className="h-3.5 w-3.5" />
-                      {copyState === "copied" ? "copied" : "copy selected"}
+                      {copyState === "selection" ? "copied" : "copy selected"}
                     </Button>
                     <Button
                       variant="secondary"
@@ -2956,11 +2885,15 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                         <span className="text-xs font-semibold tracking-wide text-text-secondary">
                           {message.role === "user" ? "You" : "Qubit"}
                         </span>
-                        <Checkbox
+                        <button className="qchat-copy" type="button" aria-label={`Copy message ${index + 1}`}
+                          onClick={() => void copyMessageText(message.text, index)}>
+                          {copyState === index ? "Copied" : <Copy size={14} />}
+                        </button>
+                        <input type="checkbox"
                           checked={selectedMessages.has(index)}
                           onChange={() => toggleSelected(index)}
                           aria-label={`Select message ${index + 1} from ${message.role === "user" ? "You" : "Qubit"}`}
-                          className="text-xs text-text-tertiary"
+                          className="qchat-select-message"
                         />
                       </div>
                     )}
@@ -3269,9 +3202,71 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
             onSubmit={onSubmit}
             className="qchat__composer mt-2 flex shrink-0 flex-wrap items-end gap-2 border-t border-current/10 pt-2"
           >
-            <label className="sr-only" htmlFor="qubit-chat-input">
-              Message Qubit
-            </label>
+            <div className="qchat-write relative min-w-full flex-1 sm:min-w-0">
+              {slashVisible ? (
+                <div
+                  role="listbox"
+                  aria-label="Slash commands"
+                  className="absolute bottom-full left-0 right-0 z-10 mb-2 max-h-64 overflow-y-auto rounded-md border border-border bg-popover text-sm shadow-xl"
+                >
+                  {slashMatches.map((match, i) => (
+                    <ListItem
+                      key={match.name}
+                      role="option"
+                      active={i === slashActive}
+                      aria-selected={i === slashActive}
+                      onMouseEnter={() => setSlashIndex(i)}
+                      {...({
+                        onMouseDown: (e: React.MouseEvent<HTMLElement>) => {
+                          // Apply before the textarea loses focus (click would
+                          // blur first); the composer is refocused in applySlash.
+                          e.preventDefault();
+                          applySlash(match);
+                        },
+                      } as Record<string, unknown>)}
+                      className={cn(
+                        "flex w-full items-center gap-2 px-3 py-1.5 text-left",
+                        i === slashActive && "bg-accent/10",
+                      )}
+                    >
+                      <span className="shrink-0 truncate font-mono text-xs">
+                        {match.name}
+                      </span>
+                      <span className="ml-auto truncate text-xs text-text-tertiary">
+                        {match.description}
+                      </span>
+                    </ListItem>
+                  ))}
+                </div>
+              ) : null}
+              {!slashVisible && atHint ? (
+                <div className="absolute bottom-full left-0 right-0 z-10 mb-2 rounded-md border border-border bg-popover px-3 py-1.5 text-xs text-text-tertiary shadow-xl">
+                  Mention a skill or MCP server by name — @skills and @mcp
+                  resolve through the agent turn.
+                </div>
+              ) : null}
+              <Textarea
+                id="qubit-chat-input"
+                ref={composerRef}
+                label="Message Qubit"
+                value={input}
+                disabled={busy}
+                rows={2}
+                autoResize
+                onChange={(value) => setInput(value)}
+                onKeyDown={handleKeyDown}
+                onPaste={onPasteImage}
+                onDrop={onDropPath}
+                onDragOver={(event) => event.preventDefault()}
+                placeholder="Message Qubit… (Enter to send, Shift+Enter for newline)"
+                aria-label="Message Qubit"
+                className={cn(
+                  "w-full rounded-md",
+                  "disabled:opacity-60",
+                )}
+                style={{ maxHeight: 260, overflowY: "auto" }}
+              />
+            </div>
             <label
               className="flex shrink-0 items-center gap-1 text-xs text-text-tertiary"
               title={voiceEngineTitle}
@@ -3362,11 +3357,11 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                 {voice.interimText}
               </div>
             ) : null}
-            <ChatWorkPanel
+            {Boolean(activity.subagents?.length || activity.todos?.length) && <ChatWorkPanel
               activity={activity}
               busy={busy}
-            />
-            <ReportList
+            />}
+            {messages.some(message => message.report) && <ReportList
               messages={messages}
               onOpen={(index) => {
                 setPaletteOpen(false);
@@ -3374,72 +3369,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                   .querySelector(`[data-message-index="${index}"]`)
                   ?.scrollIntoView({ behavior: "smooth", block: "center" });
               }}
-            />
-            <div className="relative min-w-full flex-1 sm:min-w-0">
-              {slashVisible ? (
-                <div
-                  role="listbox"
-                  aria-label="Slash commands"
-                  className="absolute bottom-full left-0 right-0 z-10 mb-2 max-h-64 overflow-y-auto rounded-md border border-border bg-popover text-sm shadow-xl"
-                >
-                  {slashMatches.map((match, i) => (
-                    <ListItem
-                      key={match.name}
-                      role="option"
-                      active={i === slashActive}
-                      aria-selected={i === slashActive}
-                      onMouseEnter={() => setSlashIndex(i)}
-                      {...({
-                        onMouseDown: (e: React.MouseEvent<HTMLElement>) => {
-                          // Apply before the textarea loses focus (click would
-                          // blur first); the composer is refocused in applySlash.
-                          e.preventDefault();
-                          applySlash(match);
-                        },
-                      } as Record<string, unknown>)}
-                      className={cn(
-                        "flex w-full items-center gap-2 px-3 py-1.5 text-left",
-                        i === slashActive && "bg-accent/10",
-                      )}
-                    >
-                      <span className="shrink-0 truncate font-mono text-xs">
-                        {match.name}
-                      </span>
-                      <span className="ml-auto truncate text-xs text-text-tertiary">
-                        {match.description}
-                      </span>
-                    </ListItem>
-                  ))}
-                </div>
-              ) : null}
-              {!slashVisible && atHint ? (
-                <div className="absolute bottom-full left-0 right-0 z-10 mb-2 rounded-md border border-border bg-popover px-3 py-1.5 text-xs text-text-tertiary shadow-xl">
-                  Mention a skill or MCP server by name — @skills and @mcp
-                  resolve through the agent turn.
-                </div>
-              ) : null}
-              <Textarea
-                id="qubit-chat-input"
-                ref={composerRef}
-                label="Message Qubit"
-                value={input}
-                disabled={busy}
-                rows={2}
-                autoResize
-                onChange={(value) => setInput(value)}
-                onKeyDown={handleKeyDown}
-                onPaste={onPasteImage}
-                onDrop={onDropPath}
-                onDragOver={(event) => event.preventDefault()}
-                placeholder="Message Qubit… (Enter to send, Shift+Enter for newline)"
-                aria-label="Message Qubit"
-                className={cn(
-                  "w-full rounded-md",
-                  "disabled:opacity-60",
-                )}
-                style={{ maxHeight: 260, overflowY: "auto" }}
-              />
-            </div>
+            />}
             <HoverTooltip content="Attach or paste an image (routed to the agent), or a PDF/text file (extracted into the composer to review before sending)">
               <FileField
                 ref={attachInputRef}
@@ -3459,32 +3389,33 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
               </FileField>
             </HoverTooltip>
             <HoverTooltip content="Speak instead of typing (same backend turn)">
-              <Button
+              <Button fx={false}
                 type="button"
                 variant="secondary"
                 onClick={toggleVoice}
-                disabled={busy}
+                {...{ "aria-pressed": voiceActive }}
+                disabled={voice.state === "stopping" || (busy && !voiceActive)}
                 aria-label={
-                  voiceState === "listening" ? "Stop voice input" : "Voice input"
+                  voiceActive ? "Stop voice input" : "Voice input"
                 }
                 title="Speak instead of typing (same backend turn)"
               >
-                {voiceState === "listening" ? (
+                {voiceActive ? (
                   <Square className="h-4 w-4" />
                 ) : (
                   <Mic className="h-4 w-4" />
                 )}
-                {voiceState === "listening" ? "Stop" : "Voice"}
+                {voiceActive ? "Stop" : "Voice"}
               </Button>
             </HoverTooltip>
-            {routed && busy ? (
-              <Button type="button" onClick={stopProfileTurn} aria-label="Stop turn">
+            {busy && assistantActivity === "thinking" ? (
+              <Button fx={false} type="button" onClick={stopProfileTurn} aria-label="Stop turn">
                 Stop
               </Button>
             ) : (
-            <Button
+            <Button fx={false}
               type="button"
-              disabled={busy || Boolean(currentRecovery) || !input.trim()}
+              disabled={busy || chatPaneLoading || Boolean(currentRecovery) || !input.trim()}
               aria-label="Send"
               onClick={() => send(input)}
             >
@@ -3494,6 +3425,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
             )}
           </form>}
 
+          {copyState === "failed" && <span role="alert">Clipboard unavailable. Select the text to copy it manually.</span>}
           <div className="qchat__session-actions mt-2 flex items-center justify-between gap-2">
             <Button
               variant="secondary"
@@ -3506,11 +3438,11 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
             <Button
               variant="secondary"
               onClick={copyLast}
-              disabled={!messages.some((m) => m.role === "assistant")}
+              disabled={!messages.some((m) => m.role === "assistant" && m.kind !== "tool")}
               aria-label="Copy last assistant response"
             >
               <Copy className="h-3.5 w-3.5" />
-              {copyState === "copied" ? "copied" : "copy last response"}
+              {copyState === "last" ? "copied" : "copy last response"}
             </Button>
             <Button
               variant="secondary"
@@ -3554,12 +3486,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
               <Suspense fallback={
                 chatPaneLoading ? null : (
                   <div className="qchat__model-skeleton">
-                    <SakugaLoading
-                      label="Loading model controls…"
-                      showLabel={false}
-                      className="qchat__model-loader"
-                      style={{ "--sk-progress-width": "100%" } as React.CSSProperties}
-                    />
+                    <MangaChatLoader label="Loading model controls…" />
                   </div>
                 )
               }>

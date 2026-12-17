@@ -58,7 +58,7 @@ interface RpcEnvelope {
 const STATE_LABEL: Record<ConnectionState, string> = {
   idle: "idle",
   connecting: "connecting",
-  open: "live",
+  open: "live updates",
   closed: "closed",
   error: "error",
 };
@@ -605,8 +605,8 @@ export function ChatSidebar({
   // a resolved PTY grant means the terminal session runs that model, even
   // while the SSE reader is still (re)connecting. Without a grant (qubit-chat)
   // the reader state is all we have.
-  const badgeLabel = terminalModel?.pending ? "saved" : terminalModelName ? "live" : STATE_LABEL[state];
-  const badgeTone = terminalModel?.pending ? "secondary" : terminalModelName ? "success" : STATE_TONE[state];
+  const badgeLabel = terminalModel?.pending ? "saved" : terminalModelName ? "selected" : STATE_LABEL[state];
+  const badgeTone = terminalModel?.pending ? "secondary" : terminalModelName ? "secondary" : STATE_TONE[state];
   const modelLabel = modelName.split("/").slice(-1)[0] ?? "—";
   const banner = error;
 

@@ -1,0 +1,27 @@
+#root .qchat .qchat__activity,.qchat-loading {
+  display:flex;
+  width:fit-content;
+  max-width:100%;
+  gap:.7rem;
+  align-items:center;
+  padding:.65rem .85rem;
+  border-radius:.5rem;
+}
+.qchat-loading { margin:auto; font-size:.875rem }
+.qchat-pulse { display:inline-flex; align-items:center; gap:4px; padding:3px; height:24px; flex:none }
+.qchat-pulse i {
+  width:5px;
+  height:14px;
+  transform:skew(-20deg);
+  background:#ff3993;
+  box-shadow:0 0 6px #ff399359;
+}
+.qchat-pulse i:nth-child(2) { background:#ff9151; animation-delay:120ms }
+.qchat-pulse i:last-child { background:#ffdc61; animation-delay:240ms }
+@media (prefers-reduced-motion:no-preference) {
+  .qchat-pulse i { animation:qchat-beat 1.1s ease-in-out infinite }
+}
+@keyframes qchat-beat {
+  0%,60%,100% { transform:skew(-20deg) scaleY(.48); opacity:.58 }
+  30% { transform:skew(-20deg) scaleY(1.15); opacity:1 }
+}

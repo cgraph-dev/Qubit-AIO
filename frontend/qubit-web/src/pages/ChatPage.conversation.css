@@ -1,0 +1,106 @@
+/* The manga skin and the standard dashboard share the same reading column. */
+.qchat-session {
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:.35rem;
+  font-size:.8rem;
+  color:var(--qchat-muted, currentColor);
+}
+.qchat-session:has(details[open]) details { flex-basis:100% }
+#root .qchat [data-testid="chat-model"] {
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#root .qchat__header > :first-child { max-width:100%; flex:1 1 15rem }
+#root .qchat__header .qchat__title { flex:none }
+#root .qchat__header :is(button,sakuga-button)[aria-expanded="true"] {
+  box-shadow:inset 0 -3px var(--qchat-signal,#ffc54e) !important;
+}
+#root .qchat__messages {
+  gap:1rem !important;
+  padding:.6rem .45rem 1rem !important;
+}
+#root .qchat__messages .qchat__message {
+  margin:0 !important;
+  width:fit-content !important;
+  max-width:98% !important;
+  min-width:min(10rem,100%) !important;
+  padding:.75rem 1rem !important;
+  border-radius:4px 14px 14px 14px !important;
+  line-height:1.65 !important;
+}
+#root .qchat__messages .qchat__message--user {
+  align-self:flex-end;
+  max-width:85% !important;
+  border-radius:14px 4px 14px 14px !important;
+}
+#root .qchat__message > div:first-child > span:first-child {
+  letter-spacing:.04em;
+  font-size:.78rem;
+}
+html[data-qubit-manga="on"] #root .qchat__messages .qchat__message--assistant {
+  background:linear-gradient(115deg,#231938,#161228) !important;
+  border:1px solid #513963 !important;
+  border-left:3px solid #b889ff !important;
+}
+html[data-qubit-manga="on"] #root .qchat__messages .qchat__message--user {
+  background:linear-gradient(115deg,#4b173c,#301327) !important;
+  border:1px solid #983668 !important;
+  border-right:3px solid #ffbd52 !important;
+}
+#root .qchat__message:has(input:checked) { outline:2px solid var(--qchat-cyan,#58e1ec) }
+#root .qchat input.qchat-select-message {
+  appearance:auto !important;
+  width:16px !important;
+  min-width:16px !important;
+  height:16px !important;
+  min-height:16px !important;
+  cursor:pointer;
+  accent-color:#cc1976;
+  opacity:.6;
+  margin:3px;
+  padding:0 !important;
+}
+#root .qchat input.qchat-select-message:is(:focus-visible,:checked,:hover) { opacity:1 }
+#root .qchat .qchat__composer {
+  align-items:center;
+  padding:12px 16px !important;
+  gap:.5rem !important;
+}
+#root .qchat .qchat__composer .qchat-write { flex:1 0 100%; width:100%; z-index:3 }
+#root .qchat-write:focus-within { border-radius:4px; box-shadow:0 0 0 2px var(--qchat-signal,#ffb543) }
+#root .qchat .qchat-write textarea { font-size:1rem !important; min-height:3.5rem; max-height:min(28vh,260px) !important }
+#root .qchat .qchat__composer > :last-child { margin-left:auto }
+#root .qchat .qchat__session-actions { flex-wrap:wrap }
+#root .qchat .qchat__session-actions > * { min-width:0; flex-wrap:wrap }
+@media(max-height:650px) {
+  #root .qchat .qchat__composer { padding:8px 12px !important }
+  #root .qchat .qchat-write textarea { min-height:2.5rem }
+}
+#root .qchat .qchat__composer > .qchat-write { order:-1 }
+#root .qchat .qchat__composer > :last-child { order:5 }
+#root .qchat__side .qchat__tools { max-height:none !important; height:auto !important }
+#root .qchat .qchat-copy {
+  display:inline-grid;
+  place-items:center;
+  margin-left:auto;
+  padding:4px;
+  min-height:24px;
+  min-width:24px;
+  font-size:.75rem;
+  cursor:pointer;
+  background:transparent;
+  color:inherit;
+  opacity:.75;
+  border:none;
+}
+#root .qchat .qchat-copy:is(:hover,:focus-visible) { opacity:1; color:var(--qchat-signal,#ffc54e) }
+@media (max-width:640px) {
+  #root .qchat .qchat__composer { max-height:45dvh !important; padding:8px 10px !important }
+  #root .qchat__header > :first-child { flex-basis:100%; flex-wrap:wrap }
+  #root .qchat [data-testid="chat-model"] { max-width:100% !important; white-space:normal; overflow-wrap:anywhere }
+}
