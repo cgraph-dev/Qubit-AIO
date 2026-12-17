@@ -1172,3 +1172,9 @@ motion preferences and events while the application owns native input.
 
 - https://github.com/finktheartist/aura-clash-ui at `5097316240b75a64fe9958ef4700c2f141d59bc3`, `aura-clash.js` renamed to `aura.js`.
 - https://github.com/finktheartist/sakuga-vfx at `7528b254aad27dbb60273ad37961457139da6680`, `button/button.js` and `select/select.js`.
+
+## Desktop integration and upstream CI
+
+- https://github.com/lymvista/DeskDive at 34faa2074a81c32d6c8fcd74bb1b57bcab453415, MIT option. See vendor/desktop/DeskDive-MIT and DeskDive-NOTICE. Port the inclusive pixel mapping in src/desktop/geometry.rs to Python for local capture regions.
+- https://github.com/saadkamal/opensky at 8ffbe2c883efc585fba64ecfbaec617b4bfb1991, MIT. See vendor/desktop/Opensky-MIT. Adapt app/linux.js single-output Hyprland capture and app/commands.js browser launch mapping to Python using fixed local Qubit destinations.
+- Both .github/workflows/ci.yml files supply the jobs in desktop-upstreams.yml. Use pinned source checkouts and Qubit triggers, with no release or deployment credentials. The upstream test trees execute in CI and are not distributed in the runtime.
