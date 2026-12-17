@@ -104,3 +104,35 @@ html[data-qubit-manga="on"] #root .qchat__messages .qchat__message--user {
   #root .qchat__header > :first-child { flex-basis:100%; flex-wrap:wrap }
   #root .qchat [data-testid="chat-model"] { max-width:100% !important; white-space:normal; overflow-wrap:anywhere }
 }
+
+/* The header and voice details are sibling stacking contexts. */
+#root .qchat .qchat__conversation > .qchat__header {
+  position:relative;
+  z-index:20 !important;
+  overflow:visible !important;
+}
+#root .qchat .qchat-more {
+  min-width:30px;
+  min-height:28px;
+  color:inherit;
+  letter-spacing:1px;
+  border-radius:5px;
+}
+#root .qchat .qchat-more:is(:hover,:focus-visible,[aria-expanded=true]) {
+  color:var(--qchat-signal,#ffc54e);
+  background:#ad438d38;
+}
+#root .qchat .qchat-tools {
+  display:flex;
+  align-items:center;
+  gap:.5rem;
+  flex-wrap:wrap;
+  padding:.55rem 0;
+  font-size:.8rem;
+  max-width:min(32rem,100%);
+}
+#root .qchat .qchat-tools small {flex-basis:100%;font-size:.75rem}
+@media (prefers-reduced-motion:no-preference) {
+  .qchat-tools { animation:qchat-reveal .16s ease-out }
+  @keyframes qchat-reveal { from {opacity:0;transform:translateY(-3px)} }
+}

@@ -8238,6 +8238,47 @@ def publish_chat_session_event(cfg: Any, name: str,
         pass
 
 
+def _branch_chat(cfg, body):
+    """Fork visible dialogue only. Never replay actions, approvals or private reasoning."""
+    if _chat_lifecycle_routed():
+        return 409, {"ok": False, "detail": "Branching is unavailable for this profile."}
+    store = _chat_session_store(cfg)
+    source = store.show(str(body["branch_from"]))
+    rows = source.get("messages", [])
+    boundary = body.get("message_id")
+    index = next((i for i, row in enumerate(rows)
+                  if type(boundary) is int and (row.get("meta") or {}).get("id") == boundary
+                  and row["role"] in ("user", "assistant")), None)
+    if index is None:
+        return 409, {"ok": False, "detail": "Message unavailable. Refresh before branching."}
+    record = source["session"]
+    model, provider = record.get("model"), record.get("provider")
+    pair = {}
+    if model and provider:
+        pair = _chat_session_provider_pair(cfg, provider, model)
+        if not pair.get("ok"):
+            return 400, pair
+    created = store.create("Branch · " + str(record.get("name") or "Chat"), model=model)
+    if created.get("state") != "OK":
+        return 409, {"ok": False, "detail": "Could not create a branch."}
+    sid = created["session"]["id"]
+    try:
+        if pair:
+            saved = store.set_model(sid, model, provider=provider, base_url=pair.get("base_url") or "",
+                                    api_mode=pair.get("api_mode") or "")
+            if saved.get("state") != "OK":
+                raise ValueError("model")
+        for row in rows[:index + (0 if body.get("before") is True else 1)]:
+            if row["role"] in ("user", "assistant") and row["content"].strip():
+                if store.append(sid, row["role"], row["content"]).get("state") != "OK":
+                    raise ValueError("message")
+        result = store.show(sid)
+        return _ok(session=_rebrand_chat_record(result["session"]), messages=[])
+    except Exception:
+        store.delete(sid, confirm=True)
+        return 409, {"ok": False, "detail": "Could not copy this conversation."}
+
+
 @_session_history_profiled
 def h_chat_session_create(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                           p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
@@ -8246,6 +8287,8 @@ def h_chat_session_create(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         return 403, {"ok": False, "state": "UNAVAILABLE",
                      "code": "EMERGENCY_STOP",
                      "detail": "emergency stop latched; session create refused"}
+    if "branch_from" in b:
+        return _branch_chat(cfg, b)
     requested = str(b.get("model") or "").strip()
     if _chat_lifecycle_routed():
         from qubit_cli.config import load_config_readonly
@@ -8782,6 +8825,8 @@ def _patch_chat_session(cfg: Any, b: Dict[str, Any], p: Dict[str, str],
                              "detail": pair.get("detail", "")}
             if terminal_next_turn:
                 return _queue_terminal_model(cfg, st, p.get("id", ""), pair, b)
+            if store is None and p.get("id") == "dashboard-chat":
+                st.ensure("dashboard-chat")
             res = st.set_model(p.get("id", ""), str(pair.get("model") or requested),
                                provider=str(pair.get("provider") or ""),
                                base_url=str(pair.get("base_url") or ""),

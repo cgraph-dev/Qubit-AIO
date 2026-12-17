@@ -1,5 +1,6 @@
 # Qubit Office — session status (2026-10-24)
 
+**Chat session controls (2026-12-17)** — Port 8890 retained separate Strata and OpenCode Go selections. A Strata branch recalled a test word from the original chat. Replies distinguish measured local decode speed from average turn throughput. Hosted inference was not exercised. Focused frontend run passed 98 tests.
 **Qubit Chat (2026-12-17)** — The dashboard on port 8890 now uses a shared compact chat loader, session-specific model display, message selection and copy controls, and a responsive composer. Local model routing honors the configured loopback server. This machine uses the Strata 35B profile on port 8090 for the chat and terminal defaults. These local settings are outside Git.
 
 Chromium returned 27 for 15 + 12 in Qubit Chat. Stop returned HTTP 200, the composer re-enabled and the assistant count stayed at four after reload. Checked layouts at 390, 1024 and 1510 pixels. The focused frontend run passed 103 tests. TypeScript and the production build passed. Focused Python runs passed 40, 10 and 13 tests with overlapping coverage. Hosted provider availability and full dashboard parity remain open.

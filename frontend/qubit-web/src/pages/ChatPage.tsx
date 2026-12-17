@@ -118,6 +118,7 @@ import "./ChatPage.studio.css";
 import "./ChatPage.conversation.css";
 
 interface ChatMessage {
+  rowId?: number;
   role: "user" | "assistant";
   text: string;
   /** Small render-time metadata line (model / elapsed). */
@@ -168,11 +169,23 @@ function ToolIcon({ name }: { name?: string }) {
   return <Wrench className="h-3.5 w-3.5" />;
 }
 
+function speedLabel(usage?: { completion_tokens?: number; decode_tps?: number }, elapsed?: number) {
+  const count = usage?.completion_tokens;
+  if (!count || count < 0 || !Number.isFinite(count)) return "";
+  const decode = usage?.decode_tps;
+  const speed = decode && decode > 0 && Number.isFinite(decode)
+    ? decode.toFixed(1) + " tok/s generation"
+    : elapsed && elapsed > 0 ? (count * 1000 / elapsed).toFixed(1) + " tok/s turn avg" : "";
+  return [count + " output tokens", speed].filter(Boolean).join(" · ");
+}
+
 /** Map a persisted chat-store message to a render message. */
 function toChatMessage(message: ChatStoreMessage): ChatMessage {
   const meta = (message.meta ?? {}) as {
     model?: string;
     elapsed_ms?: number;
+    completion_tokens?: number;
+    decode_tps?: number;
     tool_name?: string;
     tool_calls?: unknown;
     route?: string;
@@ -181,6 +194,7 @@ function toChatMessage(message: ChatStoreMessage): ChatMessage {
     sources?: unknown;
   };
   const parts = [
+    speedLabel(meta, meta.elapsed_ms),
     meta.model ? `model=${meta.model}` : "",
     meta.elapsed_ms != null ? `elapsed=${meta.elapsed_ms}ms` : "",
   ].filter(Boolean);
@@ -202,6 +216,7 @@ function toChatMessage(message: ChatStoreMessage): ChatMessage {
     ? meta.sources.filter((s): s is string => typeof s === "string")
     : undefined;
   return {
+    rowId: typeof message.meta?.id === "number" ? message.meta.id : undefined,
     role: message.role === "user" ? "user" : "assistant",
     text: message.content ?? "",
     meta: parts.join(" ") || undefined,
@@ -217,6 +232,7 @@ function toChatMessage(message: ChatStoreMessage): ChatMessage {
 function streamMeta(event: ChatStreamEvent): string | undefined {
   const applied = event.receipt?.reasoning_applied;
   const parts = [
+    speedLabel(event.receipt?.usage, event.elapsed_ms),
     event.receipt?.model ? `model=${event.receipt.model}` : "",
     event.elapsed_ms != null ? `elapsed=${event.elapsed_ms}ms` : "",
     applied?.level
@@ -2384,6 +2400,55 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   ).length;
   const transcriptToolRuns = activeTranscript.filter((message) => message.kind === "tool").length;
   const displayModel = sessionModel?.model || model;
+  const [actions, setActions] = useState<number | null>(null);
+  const [branching, setBranching] = useState(false);
+  const actionGroup = useRef<HTMLDivElement>(null);
+  useEffect(() => { setActions(null); }, [session]);
+  useEffect(() => {
+    if (actions !== null) actionGroup.current?.scrollIntoView?.({ block: "nearest" });
+  }, [actions]);
+  function draftMessage(text: string) {
+    setInput(previous => previous ? previous + "\n\n" + text : text);
+    setActions(null);
+    requestAnimationFrame(() => document.getElementById("qubit-chat-input")?.focus());
+  }
+  async function branchAt(index: number, edit: boolean) {
+    if (busy || branching || !canCompose || routed || input) return;
+    setBranching(true);
+    try {
+      const target = messages[index];
+      let id = target.rowId;
+      if (id == null) {
+        // Fresh SSE rows do not have a database id yet. Do not guess the
+        // boundary when another tab has appended or the page is truncated.
+        const { messages: rows, total } = await readMessages(session);
+        const row = rows[index];
+        if (total !== messages.length || typeof row?.meta?.id !== "number" ||
+            row.role !== target.role || row.content !== target.text)
+          throw new Error("The transcript changed. Reload before branching.");
+        id = row.meta.id;
+      }
+      if (sessionRef.current !== session) return;
+      const result = await api.createChatSession("", undefined, {
+        branch_from: session, message_id: id, before: edit,
+      });
+      const next = result.session?.id;
+      if (!next || sessionRef.current !== session) return;
+      storageSet(pointerKey, next);
+      setSearchParams(previous => {
+        const params = new URLSearchParams(previous);
+        params.set("resume", next);
+        return params;
+      });
+      setSessionListNonce(n => n + 1);
+      if (edit) draftMessage(target.text);
+      if (!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) void emitFx("pop");
+    } catch (error) {
+      if (sessionRef.current === session) setError(error instanceof Error ? error.message : "Branch unavailable");
+    } finally {
+      setBranching(false);
+    }
+  }
   const loadMission = useCallback((prompt: string) => {
     setInput((current) => current.trim() ? `${current}\n\n${prompt}` : prompt);
   }, []);
@@ -2413,7 +2478,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
               </Typography>
               <span
                 className="text-xs text-text-tertiary"
-                data-testid="chat-model" title={displayModel || undefined}
+                data-testid="chat-model" title={[sessionModel?.provider, displayModel].filter(Boolean).join(" / ") || undefined}
               >
                 {displayModel ? `model ${displayModel}` : model === null ? "Loading model…" : "Model unavailable"}
               </span>
@@ -2500,7 +2565,6 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                   onClick={() => setTerminalNoticeOpen((open) => !open)}
                   {...{ "aria-expanded": String(terminalNoticeOpen) }}
                   aria-label="Terminal input"
-                  title="Terminal input (Qubit policy)"
                 >
                   <Terminal className="h-4 w-4" />
                 </Button>
@@ -2511,7 +2575,6 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                   onClick={() => setDebugOpen((open) => !open)}
                   {...{ "aria-expanded": String(debugOpen) }}
                   aria-label={debugOpen ? "Hide debug overlay" : "Show debug overlay"}
-                  title="Debug overlay (runtime + logs)"
                 >
                   <Bug className="h-4 w-4" />
                 </Button>
@@ -2889,12 +2952,41 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                           onClick={() => void copyMessageText(message.text, index)}>
                           {copyState === index ? "Copied" : <Copy size={14} />}
                         </button>
+                        <button type="button" className="qchat-more"
+                          aria-label={`Message actions ${index + 1}`} aria-expanded={actions === index}
+                          onClick={() => setActions(actions === index ? null : index)}>•••</button>
                         <input type="checkbox"
                           checked={selectedMessages.has(index)}
                           onChange={() => toggleSelected(index)}
                           aria-label={`Select message ${index + 1} from ${message.role === "user" ? "You" : "Qubit"}`}
                           className="qchat-select-message"
                         />
+                      </div>
+                    )}
+                    {actions === index && message.kind !== "tool" && (
+                      <div ref={actionGroup} className="qchat-tools" role="group" aria-label="Message actions"
+                        onKeyDown={e => { if (e.key === "Escape") setActions(null); }}>
+                        {canCompose && <Button variant="secondary" disabled={busy}
+                          onClick={() => draftMessage(message.text.replace(/^/gm, "> ") + "\n")}>Quote</Button>}
+                        {canCompose && message.role === "user" && <Button variant="secondary" disabled={busy}
+                          onClick={() => draftMessage(message.text)}>Reuse prompt</Button>}
+                        <Button variant="secondary" onClick={() => {
+                          const link = document.createElement("a");
+                          link.href = URL.createObjectURL(new Blob([message.text], {type:"text/markdown"}));
+                          link.download = `qubit-message-${index + 1}.md`;
+                          link.click();
+                          setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+                        }}>Save .md</Button>
+                        {!routed && canCompose && !isVoiceSession && <>
+                          <Button variant="primary" disabled={busy || branching || Boolean(input)}
+                            onClick={() => void branchAt(index, message.role === "user")}>
+                            {branching ? "Branching…" : message.role === "user" ? "Edit in new chat" : "Branch here"}
+                          </Button>
+                          {message.role === "assistant" && messages[index - 1]?.role === "user" &&
+                            <Button variant="secondary" disabled={busy || branching || Boolean(input)}
+                              onClick={() => void branchAt(index - 1, true)}>Retry in new chat</Button>}
+                          <small>{input ? "Clear the composer to branch." : "Branches copy text only. Review edited prompts before sending."}</small>
+                        </>}
                       </div>
                     )}
                     <div className="whitespace-pre-wrap break-words">

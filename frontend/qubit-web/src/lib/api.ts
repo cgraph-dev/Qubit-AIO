@@ -1229,11 +1229,11 @@ export const api = {
       appendProfileParam(`/api/qubit/chat/sessions/${encodeURIComponent(id)}/terminal-model`, profile),
       { signal },
     ),
-  createChatSession: (name = "", profile?: string) =>
+  createChatSession: (name = "", profile?: string, branch?: {branch_from: string; message_id: number; before: boolean}) =>
     fetchJSON<ChatStoreCreateResponse>(appendProfileParam("/api/qubit/chat/sessions", profile), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ name, ...branch }),
     }),
   continueChatHistory: (session: string, profile: string, requestId: string) =>
     fetchJSON<{ session: ChatStoreSession }>(
@@ -4137,6 +4137,7 @@ export interface ChatStreamEvent {
       identity?: string;
       prompt_tokens?: number;
       completion_tokens?: number;
+      decode_tps?: number;
       latency_ms?: number;
       cost_usd_est?: number;
       fallback?: boolean;
