@@ -33,12 +33,18 @@ def decode_rate(before, after, model, usage):
         return None
     previous = {row["id"] for row in before[1]}
     fresh = [row for row in after[1] if row["id"] not in previous]
-    if len(fresh) != 1:
+    # A turn can span several tool calls. Weight by total decode time and
+    # reject concurrent traffic, missing rows and partial timing samples.
+    if not fresh or len(fresh) != (usage.get("api_calls") or 1):
         return None
-    row = fresh[0]
-    count = row.get("output_tokens")
-    if not count or count != usage.get("completion_tokens") or row.get("prompt_tokens") != usage.get("prompt_tokens"):
+    if len({row["id"] for row in fresh}) != len(fresh):
         return None
-    if row.get("decode_ms", 0) > 0:
-        return round(count * 1000 / row["decode_ms"], 1)
-    return None
+    if any(not row.get("output_tokens") or not row.get("decode_ms") for row in fresh):
+        return None
+    count = sum(row["output_tokens"] for row in fresh)
+    if count != usage.get("completion_tokens"):
+        return None
+    if sum(row.get("prompt_tokens", 0) for row in fresh) != usage.get("prompt_tokens"):
+        return None
+    duration = sum(row["decode_ms"] for row in fresh)
+    return round(count * 1000 / duration, 1) if duration > 0 else None

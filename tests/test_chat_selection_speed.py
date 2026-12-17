@@ -55,3 +55,41 @@ def test_branch_copies_only_dialogue_through_boundary(monkeypatch, before, expec
     assert copied == ["hello", "corrected"]
     assert rows[2]["content"] == "answer"
     assert qubit_compat._branch_chat({}, {**edit, "message_id": 0})[0] == 400
+
+
+@pytest.mark.parametrize("level,wire", [
+    ("none", None), ("minimal", "low"), ("low", "low"), ("medium", "high"),
+    ("high", "high"), ("max", "xhigh"),
+])
+def test_strata_qwen4_effort_is_per_request(level, wire):
+    from voicebridge.agent import _strata_thinking_options as options
+
+    local = {"provider": "strata"}
+    model = "qwen4-35b-a3b-gsq-rco-iq2_s"
+    template = options(local, model, level)["request_overrides"]["extra_body"]["chat_template_kwargs"]
+    assert template == ({"enable_thinking": True, "reasoning_effort": wire}
+                        if wire else {"enable_thinking": False})
+    assert options(local, model, None) == {}
+    assert options(local, "other", level) == {}
+    assert options({"provider": "custom"}, model, level) == {}
+
+
+def test_multi_call_context_does_not_sum_tool_prompts():
+    from voicebridge.agent import _vendor_usage
+
+    agent = SimpleNamespace(session_total_tokens=73788, session_prompt_tokens=73750,
+                            session_api_calls=2, _last_prompt_size_tokens=36908)
+    usage = _vendor_usage(agent, "strata", "qwen4")
+    assert usage["context_tokens"] == 36908
+    assert usage["prompt_tokens"] == 73750
+    del agent._last_prompt_size_tokens
+    assert _vendor_usage(agent, "strata", "qwen4")["context_tokens"] == 0
+
+
+def test_tool_loop_rate_uses_all_matching_decode_intervals():
+    rows = [dict(id="a", prompt_tokens=300, output_tokens=25, decode_ms=500),
+            dict(id="b", prompt_tokens=400, output_tokens=5, decode_ms=250)]
+    usage = dict(prompt_tokens=700, completion_tokens=30, api_calls=2)
+    assert chat_speed.decode_rate(("m", []), ("m", rows), "m", usage) == 40
+    rows.append(dict(rows[0], id="other"))
+    assert chat_speed.decode_rate(("m", []), ("m", rows), "m", usage) is None
