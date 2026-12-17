@@ -2104,7 +2104,7 @@ class VoiceOrchestrator:
         max_words = int(tmpl.summary_words or sum_cfg.get("max_words", 40))
         summary = summarize(raw, cfg={**sum_cfg, "max_words": max_words},
                             ollama_url=sum_cfg.get("ollama_url"),
-                            ollama_model=sum_cfg.get("ollama_model"))
+                            ollama_model=sum_cfg.get("ollama_model"), provider_config=self.cfg)
         if not summary:
             summary = clamp_words(raw, max_words)
         # Update both the legacy global and the per-request ctx (if any) so concurrent
@@ -2930,7 +2930,7 @@ class VoiceOrchestrator:
         # Summarize for voice — bulletproof: never let summarizer failure hide the full report.
         summary = ""
         try:
-            summary = summarize(reply, self.cfg.section("summarizer"))
+            summary = summarize(reply, self.cfg.section("summarizer"), provider_config=self.cfg)
         except Exception as exc:
             try:
                 log_event("worker.summarize.failed", error=str(exc)[:160])
@@ -4000,7 +4000,7 @@ class VoiceOrchestrator:
             # Bulletproof summarize: always <=40w even if ollama down
             summary = ""
             try:
-                summary = summarize(reply, self.cfg.section("summarizer"))
+                summary = summarize(reply, self.cfg.section("summarizer"), provider_config=self.cfg)
             except Exception:
                 from .summarizer import clamp_words as _cw, _strip_markdown as _sm
                 try:

@@ -96,7 +96,8 @@ def clamp_words(text: str, max_words: int = 40) -> str:
 
 def summarize(text: str, cfg: Optional[dict] = None,
               ollama_url: Optional[str] = None,
-              ollama_model: Optional[str] = None) -> str:
+              ollama_model: Optional[str] = None, *,
+              provider_config: Any = None) -> str:
     """Never crash, always return <=max_words. Raw full report is kept separately."""
     try:
         cfg = cfg or {}
@@ -110,7 +111,9 @@ def summarize(text: str, cfg: Optional[dict] = None,
         # truncate for LLM but keep deterministic fallback on full stripped text
         if provider == "ollama":
             try:
-                s = _summarize_via_gateway(text, cfg, url, model,
+                # The summary section alone lacks the active local runner profile.
+                routing = provider_config if provider_config is not None else cfg
+                s = _summarize_via_gateway(text, routing, url, model,
                                            max_chars=max_chars)
                 if s and s.strip():
                     return clamp_words(s, max_words)

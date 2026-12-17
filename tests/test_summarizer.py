@@ -26,3 +26,19 @@ def test_summarize_clamps_to_max_words():
     long = "Sentence one here. " + " ".join(f"word{i}" for i in range(50)) + "."
     out = summarize(long, {"provider": "extractive", "max_chars": 900, "max_words": 40})
     assert len(out.split()) <= 40
+
+
+def test_summary_uses_full_provider_config_and_section_limits(monkeypatch):
+    from voicebridge import summarizer
+
+    routing = object()
+    seen = []
+
+    def summarize_local(text, cfg, url, model, max_chars):
+        seen.append((cfg, max_chars))
+        return "One two three"
+
+    monkeypatch.setattr(summarizer, "_summarize_via_gateway", summarize_local)
+    section = {"provider": "ollama", "max_chars": 50, "max_words": 2}
+    assert summarizer.summarize("test", section, provider_config=routing) == "One two."
+    assert seen == [(routing, 50)]
