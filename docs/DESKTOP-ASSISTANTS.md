@@ -10,6 +10,10 @@ For manual setup run `python scripts/setup_desktop.py --auto` as the user runnin
 
 The script installs pinned source trees in `~/.local/share/qubit-desktop` and preserves an existing `local.toml`. It stops on a different revision or tracked changes. The default DeskDive configuration disables speech and expects an existing local Ollama vision model named `qubit-brain:latest`. Edit the profile to change that model. Opensky's graphical settings are independent. The installer does not download the Ollama model.
 
+## Xorg login
+
+On Xorg the dashboard launches the original DeskDive terminal and floating control bar. Click the field, type a request and press Enter. Click Stop or press Escape twice to end capture. A Linux user service started before login now checks the user manager for the current display at launch. Close an old app before launching it again after changing desktops.
+
 ## DeskDive on Hyprland
 
 Launch DeskDive again after closing any old session with `quit` in its terminal. The original fullscreen XWayland overlay can blur the entire desktop and lose clicks. Qubit opens a small interactive window instead. Type in the top field, then press Enter or Send. Stop or Escape closes the session. With no Python Tk support the launcher uses a terminal. The pinned DeskDive binary still handles commands, using X11 through XWayland. Native Wayland windows may be inaccessible. Overlay annotations and on-screen confirmations are unavailable in this mode. Stop if a review cannot be completed. Avoid including secrets in the window or on screen.
