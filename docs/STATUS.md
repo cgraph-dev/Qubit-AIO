@@ -1,7 +1,7 @@
 # Qubit Office — session status (2026-10-24)
 **Continuation audit (2026-12-17)**
 
-- 26 of 30 rows closed. Row 25 now includes two correct live Strata calls and authenticated discovery of 65 Airtable tools under the compatibility adapter in the checkout. The separate managed installation lacks the optional MCP dependency. OpenBao was sealed and was unsealed locally.
+- 26 of 30 rows closed. Row 25 now includes two correct live Strata calls and authenticated discovery of 65 Airtable tools under the compatibility adapter in the checkout. Installed the missing MCP extra through the package manager. Managed generation bd3cd5b1aba143b38c9d5817970378e9 also passed both Strata calls and registered 65 live Airtable tools with zero deferred registrations. OpenBao was sealed and was unsealed locally.
 - Remaining work covers individual dashboard actions (13), physical pairing and service ownership (18), real plugin OAuth (22) and native platform and upgrade handoff checks (30). Media Studio retirement is recorded in the owner decisions.
 - In 50 requests per path, median time to first text was 368 ms direct and 391 ms through dashboard Quick mode. Median estimated output rates were 95.22 and 99.49 tokens/s respectively, using completion tokens over the interval from first to last text. This comparison excludes Telegram and full Agent mode.
 

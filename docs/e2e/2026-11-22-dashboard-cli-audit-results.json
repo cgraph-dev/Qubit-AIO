@@ -182,7 +182,7 @@
     ]
   },
   "live_compatibility_2026_12_17": {
-    "environment": "Checkout .venv, isolated QUBIT_HOME referencing local config, mcp 2.3.0. Separate managed generation lacks the optional MCP package.",
+    "environment": "Checkout .venv, isolated QUBIT_HOME referencing local config, mcp 2.3.0. Installed the missing MCP extra through the package manager. Managed generation bd3cd5b1aba143b38c9d5817970378e9 also passed both Strata calls and registered 65 live Airtable tools with zero deferred registrations.",
     "adapter": "install_for with Hermes adapter. runtime_provider and mcp_config aliases matched canonical module identity.",
     "provider": "Resolved strata through compatibility alias. Two live loopback HTTP 200 chat completions with qwen4-35b-a3b-gsq-rco-iq2_s returned 31 and 35 for 13+18 and 17+18.",
     "remote": "After local OpenBao unseal, resolved bearer via MCP configuration alias and registered Airtable over HTTPS. 65 tools, one live server, zero lazy. No record operations."
