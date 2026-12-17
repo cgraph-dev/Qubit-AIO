@@ -32,6 +32,7 @@ import {
   RotateCcw,
   Search,
   Send,
+  SlidersHorizontal,
   Square,
   Terminal,
   Wrench,
@@ -119,6 +120,7 @@ import "./ChatPage.conversation.css";
 
 interface ChatMessage {
   rowId?: number;
+  reasoningTokens?: number;
   role: "user" | "assistant";
   text: string;
   /** Small render-time metadata line (model / elapsed). */
@@ -169,6 +171,12 @@ function ToolIcon({ name }: { name?: string }) {
   return <Wrench className="h-3.5 w-3.5" />;
 }
 
+function lastUsage(rows: ChatStoreMessage[]) {
+  const reply = [...rows].reverse().find(row => row.role === "assistant");
+  const used = Number(reply?.meta?.prompt_tokens);
+  return used > 0 && Number.isFinite(used) ? used : null;
+}
+
 function speedLabel(usage?: { completion_tokens?: number; decode_tps?: number }, elapsed?: number) {
   const count = usage?.completion_tokens;
   if (!count || count < 0 || !Number.isFinite(count)) return "";
@@ -185,6 +193,7 @@ function toChatMessage(message: ChatStoreMessage): ChatMessage {
     model?: string;
     elapsed_ms?: number;
     completion_tokens?: number;
+    reasoning_tokens?: number;
     decode_tps?: number;
     tool_name?: string;
     tool_calls?: unknown;
@@ -216,6 +225,7 @@ function toChatMessage(message: ChatStoreMessage): ChatMessage {
     ? meta.sources.filter((s): s is string => typeof s === "string")
     : undefined;
   return {
+    reasoningTokens: meta.reasoning_tokens,
     rowId: typeof message.meta?.id === "number" ? message.meta.id : undefined,
     role: message.role === "user" ? "user" : "assistant",
     text: message.content ?? "",
@@ -664,14 +674,9 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   // panel must show THIS session's model, not the config default. Read from
   // ``GET /api/qubit/chat/sessions/:id`` on session load and after a pick.
   const [sessionModel, setSessionModel] = useState<ChatModelSelection | null>(null);
-  // Whether the active model actually supports a reasoning budget, served by
-  // `GET /api/model/info` (`capabilities.supports_reasoning`). The selector is
-  // gated on this real capability — offering it for a non-reasoning model would
-  // be a dead control.
+  // Some OpenAI-compatible servers omit capabilities. Only explicit false rules effort out.
   const [supportsReasoning, setSupportsReasoning] = useState(false);
-  // Context-ring inputs. Both are display-only readings of data the page
-  // already fetches; neither is persisted, neither is a second source of
-  // truth for the session.
+  const [chatSettings, setChatSettings] = useState(false);
   //   `contextWindow` — the model's effective window from
   //     `GET /api/model/info` (`effective_context_length`); 0 = unknown.
   //   `lastPromptTokens` — the size of the LAST prompt from the turn's
@@ -881,6 +886,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
         }).then((res) => {
           if (loadReqRef.current !== myReq) return;
           const loaded = (res.messages ?? []).map(toChatMessage);
+          setLastPromptTokens(lastUsage(res.messages ?? []));
           setMessages(loaded);
           setTranscriptSession(session);
           saveTranscript(transcriptKey, loaded);
@@ -1041,48 +1047,58 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
     return () => setTitle(null);
   }, [isActive, setTitle, t.app.nav.chat]);
 
+  const [contextNote, setContextNote] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [showThinking, setShowThinking] = useState(() => storageGet("qchat.showThinking") !== "off");
+  const [modelRevision, setModelRevision] = useState(0);
+  const refreshModelLive = useCallback(() => setModelRevision(n => n + 1), []);
+  const selected = nextModel ?? sessionModel;
+  const providerId = selected?.provider;
+  const modelId = selected?.model;
   useEffect(() => {
-    api
-      .getModelInfo(scopedProfile)
-      .then((info) => {
-        setModel(info.model || "");
-        setSupportsReasoning(
-          info.capabilities?.supports_reasoning === true,
-        );
-        // Context ring denominator: the model's effective window, exactly as
-        // the backend resolved it. 0 means "unknown", which the ring renders
-        // as its no-measurement state rather than as an empty context.
-        setContextWindow(
-          Number(info.effective_context_length) ||
-            Number(info.capabilities?.context_window) ||
-            0,
-        );
-      })
-      .catch(() => {
-        setModel("");
-        setSupportsReasoning(false);
-        setContextWindow(0);
-      });
-  }, [scopedProfile]);
-
-  // Live chat-session updates: the server announces every session create /
-  // model pick / rename / delete on the single SSE feed (a CUSTOM frame). This
-  // is the client half of the live-update contract — without it the open page
-  // kept stale state until a manual reload (the reported defect). One reader
-  // here fans out to the session list (bump its nonce) and to the MODEL card
-  // (re-read the effective model for the active session).
-  const refreshModelLive = useCallback(() => {
-    api
-      .getModelInfo(scopedProfile)
-      .then((info) => {
-        setModel(info.model || "");
+    let current = true;
+    setContextWindow(0);
+    setSupportsReasoning(false);
+    api.getModelInfo(scopedProfile, modelId ? { model: modelId, provider: providerId } : undefined)
+      .then(info => {
+        if (!current) return;
+        if (!modelId) setModel(info.model || "");
+        setSupportsReasoning(info.capabilities?.supports_reasoning !== false);
         setContextWindow(Number(info.effective_context_length) || Number(info.capabilities?.context_window) || 0);
-        setSupportsReasoning(info.capabilities?.supports_reasoning === true);
-      })
-      .catch(() => {
-        /* keep last-known */
-      });
-  }, [scopedProfile]);
+      }).catch(() => { if (current && !modelId) setModel(""); });
+    return () => { current = false; };
+  }, [scopedProfile, modelId, providerId, modelRevision]);
+
+  const contextRequest = useRef(0);
+  useEffect(() => {
+    contextRequest.current++;
+    setContextNote("");
+    setRefreshing(false);
+  }, [session, modelId, providerId, busy]);
+
+  async function refreshContext() {
+    const request = ++contextRequest.current;
+    setRefreshing(true);
+    setContextNote("Checking usage…");
+    try {
+      const [info, page] = await Promise.all([
+        api.getModelInfo(scopedProfile, selected ?? undefined), readMessages(session),
+      ]);
+      const tail = page.total > page.messages.length
+        ? await api.getChatSessionMessages(session, 50, scopedProfile, Math.max(0, page.total - 50))
+        : page;
+      if (request !== contextRequest.current) return;
+      const used = lastUsage(tail.messages);
+      const capacity = Number(info.effective_context_length) || Number(info.capabilities?.context_window) || 0;
+      setContextWindow(capacity);
+      setLastPromptTokens(used);
+      setContextNote(used ? "Last prompt · " + used.toLocaleString() + (capacity ? " / " + capacity.toLocaleString() : "") + " tokens" : "No prompt usage reported yet");
+    } catch {
+      if (request === contextRequest.current) setContextNote("Usage unavailable. Try again after a reply.");
+    } finally {
+      if (request === contextRequest.current) setRefreshing(false);
+    }
+  }
 
   useChatLiveEvents(
     useCallback(
@@ -1340,6 +1356,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                         ? event.reply
                         : "",
                   meta: streamMeta(event),
+                  reasoningTokens: event.receipt?.usage?.reasoning_tokens,
                   report: route === "task" && Boolean(taskKey),
                   reportText:
                     route === "task" && event.summary &&
@@ -2401,6 +2418,16 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   const transcriptToolRuns = activeTranscript.filter((message) => message.kind === "tool").length;
   const displayModel = sessionModel?.model || model;
   const [actions, setActions] = useState<number | null>(null);
+  const [answerEdit, setAnswerEdit] = useState<string | null>(null);
+  const regenerate = useRef<{ session: string; prompt: string } | null>(null);
+  useEffect(() => {
+    const intent = regenerate.current;
+    if (!intent || intent.session !== session || transcriptSession !== session || transcriptState !== "ready") return;
+    regenerate.current = null;
+    if (!busy && canCompose && !input) send(intent.prompt);
+    else draftMessage(intent.prompt);
+  }, [session, transcriptSession, transcriptState, send, busy, canCompose, input]);
+  useEffect(() => { setAnswerEdit(null); }, [actions]);
   const [branching, setBranching] = useState(false);
   const actionGroup = useRef<HTMLDivElement>(null);
   useEffect(() => { setActions(null); }, [session]);
@@ -2412,7 +2439,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
     setActions(null);
     requestAnimationFrame(() => document.getElementById("qubit-chat-input")?.focus());
   }
-  async function branchAt(index: number, edit: boolean) {
+  async function branchAt(index: number, edit: boolean, mode?: "editAnswer" | "regenerate") {
     if (busy || branching || !canCompose || routed || input) return;
     setBranching(true);
     try {
@@ -2431,6 +2458,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
       if (sessionRef.current !== session) return;
       const result = await api.createChatSession("", undefined, {
         branch_from: session, message_id: id, before: edit,
+        ...(mode === "editAnswer" && answerEdit != null ? { edited_answer: answerEdit } : {}),
       });
       const next = result.session?.id;
       if (!next || sessionRef.current !== session) return;
@@ -2441,7 +2469,8 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
         return params;
       });
       setSessionListNonce(n => n + 1);
-      if (edit) draftMessage(target.text);
+      if (mode === "regenerate") regenerate.current = { session: next, prompt: target.text };
+      else if (edit) draftMessage(target.text);
       if (!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) void emitFx("pop");
     } catch (error) {
       if (sessionRef.current === session) setError(error instanceof Error ? error.message : "Branch unavailable");
@@ -2559,7 +2588,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
             </div>
 
             <div className="flex items-center gap-1">
-              <HoverTooltip content="Terminal input (Qubit policy)">
+              <HoverTooltip floating content="Terminal input (Qubit policy)">
                 <Button fx={false}
                   variant="secondary"
                   onClick={() => setTerminalNoticeOpen((open) => !open)}
@@ -2569,7 +2598,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                   <Terminal className="h-4 w-4" />
                 </Button>
               </HoverTooltip>
-              <HoverTooltip content="Debug overlay (runtime + logs)">
+              <HoverTooltip floating content="Debug overlay (runtime + logs)">
                 <Button fx={false}
                   variant="secondary"
                   onClick={() => setDebugOpen((open) => !open)}
@@ -2579,7 +2608,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                   <Bug className="h-4 w-4" />
                 </Button>
               </HoverTooltip>
-              <HoverTooltip
+              <HoverTooltip floating
                 content={sidePanelOpen ? "Collapse chat side panel" : "Show chat side panel"}
               >
                 <Button fx={false}
@@ -2985,7 +3014,21 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                           {message.role === "assistant" && messages[index - 1]?.role === "user" &&
                             <Button variant="secondary" disabled={busy || branching || Boolean(input)}
                               onClick={() => void branchAt(index - 1, true)}>Retry in new chat</Button>}
-                          <small>{input ? "Clear the composer to branch." : "Branches copy text only. Review edited prompts before sending."}</small>
+                          {message.role === "assistant" && messages[index - 1]?.role === "user" &&
+                            <Button variant="primary" disabled={busy || branching || Boolean(input)}
+                              onClick={() => void branchAt(index - 1, true, "regenerate")}>Regenerate</Button>}
+                          <Button variant="secondary" disabled={busy || branching || Boolean(input)}
+                            onClick={() => void branchAt(index, false)}>Rewind to here</Button>
+                          {message.role === "assistant" && <Button variant="secondary" disabled={busy || branching || Boolean(input)}
+                            onClick={() => setAnswerEdit(answerEdit === null ? message.text : null)}>
+                            {answerEdit === null ? "Edit answer" : "Cancel edit"}</Button>}
+                          {answerEdit !== null && <div className="qchat-edit-answer">
+                            <textarea aria-label="Edited answer" autoFocus maxLength={100000} rows={5}
+                              value={answerEdit} onChange={event => setAnswerEdit(event.target.value)} />
+                            <Button variant="primary" disabled={!answerEdit.trim() || busy || branching || Boolean(input)}
+                              onClick={() => void branchAt(index, false, "editAnswer")}>Save in new chat</Button>
+                          </div>}
+                          <small>{input ? "Clear the composer to branch." : "Edits and rewinds preserve the original chat. Regenerate sends the prompt again in a new chat."}</small>
                         </>}
                       </div>
                     )}
@@ -3064,6 +3107,11 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                     {message.kind !== "tool" && message.role === "assistant" ? (
                       <SandboxedHtmlPreview html={message.text} />
                     ) : null}
+                    {showThinking && !!message.reasoningTokens && (
+                      <details className="qchat-thought"><summary>Thinking · {message.reasoningTokens} tokens</summary>
+                        Model-reported reasoning tokens included in output usage.
+                      </details>
+                    )}
                     {message.meta ? (
                       <div className="mt-1 text-xs text-text-tertiary">
                         {message.meta}
@@ -3135,7 +3183,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                     <span>
                       {assistantActivity === "summarizing"
                         ? "Summarizing this session…"
-                        : "Qubit is thinking…"}
+                        : showThinking ? "Qubit is thinking…" : "Generating…"}
                     </span>
                   </li>
                 ) : null}
@@ -3359,6 +3407,17 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                 style={{ maxHeight: 260, overflowY: "auto" }}
               />
             </div>
+            <button type="button" className="qchat-meter qchat-preferences" aria-controls="qchat-settings"
+              aria-expanded={chatSettings} aria-label="Chat settings" onClick={() => setChatSettings(open => !open)}>
+              <SlidersHorizontal size={16} /><span>Chat settings</span>
+              {(nextReasoning || reasoning) && <strong>{nextReasoning || reasoning}</strong>}
+            </button>
+            <div id="qchat-settings" hidden={!chatSettings} onKeyDown={event => {
+              if (event.key === "Escape") {
+                setChatSettings(false);
+                document.querySelector<HTMLButtonElement>(".qchat-preferences")?.focus();
+              }
+            }}>
             <label
               className="flex shrink-0 items-center gap-1 text-xs text-text-tertiary"
               title={voiceEngineTitle}
@@ -3406,8 +3465,8 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                 disabled={busy}
               >
                 <option value="">Next turn reasoning</option>
-                {CHAT_REASONING_LEVELS.map(({ id, budget }) => (
-                  <option key={id} value={id}>{id} · {budget}</option>
+                {CHAT_REASONING_LEVELS.map(({ id }) => (
+                  <option key={id} value={id}>{id === "none" ? "Thinking off" : id}</option>
                 ))}
               </select>
             ) : null}
@@ -3424,21 +3483,32 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                     { value: "", label: "Reasoning: default" },
                     ...CHAT_REASONING_LEVELS.map((l) => ({
                       value: l.id,
-                      label: `${l.id} · ${l.budget}`,
+                      label: l.id === "none" ? "Thinking off" : "Thinking · " + l.id,
                     })),
                   ]}
                 />
               </label>
             ) : null}
-            {/* Context ring: display-only. Fed from data this page already
-                holds (model window + last turn's prompt size) — it reads no
-                store, starts no request, and owns no timer. */}
-            <ContextRing
-              percent={contextPercent(lastPromptTokens, contextWindow || null)}
-              usedTokens={lastPromptTokens}
-              windowTokens={contextWindow || null}
-              className="shrink-0"
-            />
+            <HoverTooltip floating content="Show thinking status and reported token counts. Effort support varies by model.">
+              <button type="button" className="qchat-meter" aria-pressed={showThinking} aria-label="Show thinking details"
+                onClick={() => {
+                  storageSet("qchat.showThinking", showThinking ? "off" : "on");
+                  setShowThinking(!showThinking);
+                }}>{showThinking ? "Hide thinking" : "Show thinking"}</button>
+            </HoverTooltip>
+              <small>Effort is a request to the model. Hide thinking changes only what you see.</small>
+            </div>
+            <HoverTooltip floating content="Refresh the last reported prompt size and model context limit">
+              <button type="button" className="qchat-meter" disabled={refreshing || busy} aria-label="Refresh context usage"
+                onClick={() => void refreshContext()}>
+                <ContextRing percent={contextPercent(lastPromptTokens, contextWindow || null)}
+                  usedTokens={lastPromptTokens} windowTokens={contextWindow || null} />
+                <RotateCcw size={14} className={refreshing ? "motion-safe:animate-spin" : ""} />
+              </button>
+            </HoverTooltip>
+            {contextNote && <button className="qchat-note" type="button" onClick={() => setContextNote("")}>
+              <span role="status">{contextNote}</span> ×
+            </button>}
             {voice.interimText ? (
               <div
                 data-testid="voice-interim"
@@ -3462,7 +3532,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                   ?.scrollIntoView({ behavior: "smooth", block: "center" });
               }}
             />}
-            <HoverTooltip content="Attach or paste an image (routed to the agent), or a PDF/text file (extracted into the composer to review before sending)">
+            <HoverTooltip floating content="Attach an image or import text from a PDF or file">
               <FileField
                 ref={attachInputRef}
                 label=""
@@ -3480,7 +3550,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                 {attachState === "describing" ? "Reading…" : "Attach"}
               </FileField>
             </HoverTooltip>
-            <HoverTooltip content="Speak instead of typing (same backend turn)">
+            <HoverTooltip floating content="Speak instead of typing (same backend turn)">
               <Button fx={false}
                 type="button"
                 variant="secondary"
@@ -3500,8 +3570,10 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                 {voiceActive ? "Stop" : "Voice"}
               </Button>
             </HoverTooltip>
-            {busy && assistantActivity === "thinking" ? (
+            <div className="qchat-submit" data-running={busy}>
+            {busy && assistantActivity !== "image" ? (
               <Button fx={false} type="button" onClick={stopProfileTurn} aria-label="Stop turn">
+                <Square size={14} fill="currentColor" />
                 Stop
               </Button>
             ) : (
@@ -3515,6 +3587,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
               Send
             </Button>
             )}
+            </div>
           </form>}
 
           {copyState === "failed" && <span role="alert">Clipboard unavailable. Select the text to copy it manually.</span>}

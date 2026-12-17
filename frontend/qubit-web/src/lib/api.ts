@@ -1196,9 +1196,9 @@ export const api = {
     fetchJSON<ChatStoreSessionResponse>(
       appendProfileParam(`/api/qubit/chat/sessions/${encodeURIComponent(id)}`, profile),
     ),
-  getChatSessionMessages: (id: string, limit = 500, profile?: string) =>
+  getChatSessionMessages: (id: string, limit = 500, profile?: string, offset = 0) =>
     fetchJSON<ChatStoreMessagesResponse>(
-      appendProfileParam(`/api/qubit/chat/sessions/${encodeURIComponent(id)}/messages?limit=${limit}&offset=0`, profile),
+      appendProfileParam(`/api/qubit/chat/sessions/${encodeURIComponent(id)}/messages?limit=${limit}&offset=${offset}`, profile),
     ),
   /**
    * Unified slash catalog for the `/qubit-chat` composer
@@ -1229,7 +1229,7 @@ export const api = {
       appendProfileParam(`/api/qubit/chat/sessions/${encodeURIComponent(id)}/terminal-model`, profile),
       { signal },
     ),
-  createChatSession: (name = "", profile?: string, branch?: {branch_from: string; message_id: number; before: boolean}) =>
+  createChatSession: (name = "", profile?: string, branch?: {branch_from: string; message_id: number; before: boolean; edited_answer?: string}) =>
     fetchJSON<ChatStoreCreateResponse>(appendProfileParam("/api/qubit/chat/sessions", profile), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -4137,6 +4137,7 @@ export interface ChatStreamEvent {
       identity?: string;
       prompt_tokens?: number;
       completion_tokens?: number;
+      reasoning_tokens?: number;
       decode_tps?: number;
       latency_ms?: number;
       cost_usd_est?: number;

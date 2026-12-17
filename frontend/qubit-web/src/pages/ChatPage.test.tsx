@@ -650,6 +650,21 @@ describe("Qubit ChatPage", () => {
     expect(globalThis.WebSocket).not.toHaveBeenCalled();
   });
 
+  it("keeps effort available for servers that omit capability metadata", async () => {
+    apiMocks.getModelInfo.mockResolvedValueOnce({ model: "local", capabilities: {} } as never);
+    await renderChat();
+    const settings = container.querySelector<HTMLButtonElement>(".qchat-preferences")!;
+    expect(settings.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => settings.click());
+    expect(settings.getAttribute("aria-expanded")).toBe("true");
+    await vi.waitFor(() => expect(container.querySelector('[data-testid="chat-reasoning-picker"]')).not.toBeNull());
+    const toggle = container.querySelector<HTMLButtonElement>('[aria-label="Show thinking details"]')!;
+    const original = toggle.getAttribute("aria-pressed");
+    await act(async () => toggle.click());
+    expect(toggle.getAttribute("aria-pressed")).not.toBe(original);
+    await act(async () => toggle.click());
+  });
+
   it("hides the reasoning selector when the model does not support reasoning", async () => {
     apiMocks.getModelInfo.mockResolvedValueOnce({
       model: "qubit-brain4",

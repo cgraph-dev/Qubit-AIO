@@ -136,3 +136,52 @@ html[data-qubit-manga="on"] #root .qchat__messages .qchat__message--user {
   .qchat-tools { animation:qchat-reveal .16s ease-out }
   @keyframes qchat-reveal { from {opacity:0;transform:translateY(-3px)} }
 }
+
+#root .qchat .qchat-meter, #root .qchat .qchat-note {
+  display:inline-flex; align-items:center; gap:6px; min-height:34px;
+  padding:4px 9px; font-size:.8rem; color:inherit;
+  border:1px solid color-mix(in srgb,currentColor 36%,transparent);
+  border-radius:8px;
+}
+#root .qchat .qchat-meter:is(:hover,[aria-pressed=true]) {
+  border-color:var(--qchat-signal,#f871bc);
+  background:linear-gradient(115deg,#cc368e35,#7535af1a);
+}
+#root .qchat .qchat-meter:focus-visible { outline:2px solid currentColor; outline-offset:3px }
+#root .qchat .qchat-note { order:4; flex-basis:100%; justify-content:space-between }
+.qchat-edit-answer { flex-basis:100%; min-width:0 }
+.qchat-edit-answer textarea { width:100%; padding:10px; background:transparent; color:inherit; border:1px solid currentColor }
+.qchat-thought { font-size:.8rem; margin-top:.5rem }
+.qchat-thought summary { cursor:pointer; font-weight:600 }
+.qchat-submit { display:inline-flex; align-items:center; justify-content:end; min-width:82px }
+.qchat-submit[data-running=true] { filter:hue-rotate(-48deg) }
+@media(prefers-reduced-motion:no-preference) {
+  .qchat-submit { animation:qchat-launch .32s cubic-bezier(.2,.8,.25,1.3) }
+  .qchat-submit svg { animation:qchat-lock .32s ease-out }
+  @keyframes qchat-launch {
+    from { transform:translateX(-6px) skewX(-12deg) scale(.91) }
+    55% { transform:translateX(1px) scale(1.05); filter:drop-shadow(-5px 0 5px #ff408a99) }
+  }
+  @keyframes qchat-lock { from { transform:rotate(-60deg) scale(.55) } }
+}
+#root .qchat #qchat-settings:not([hidden]) {
+  order:-2; flex:1 0 100%; display:flex; flex-wrap:wrap; align-items:center;
+  gap:10px; padding:6px 0 10px; border-bottom:1px solid #b56dc955;
+}
+#root .qchat #qchat-settings small { flex:1 0 100%; line-height:1.4 }
+#root .qchat .qchat-meter[aria-expanded=true] { border-color:#ffa23e; background:#b0439933 }
+#root .qchat .qchat-meter strong { font-size:.75rem; color:var(--qchat-signal, currentColor) }
+#root .qchat .qchat__composer { container-type:inline-size }
+#root .qchat .qchat-note { order:6 }
+@container (max-width:520px) {
+  #root .qchat .qchat-preferences span, #root .qchat .qchat-preferences strong { display:none }
+  #root .qchat .qchat-submit { min-width:0 }
+  #root .qchat .qchat-meter { padding-inline:5px }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .qchat-submit[data-running=true] { animation-name:qchat-stop }
+  @keyframes qchat-stop {
+    from { transform:scale(.88) rotate(-4deg) }
+    55% { transform:scale(1.07); filter:drop-shadow(0 0 6px #ff4587) }
+  }
+}

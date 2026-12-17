@@ -15,6 +15,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { emitFxAt } from '../fx';
 
 export interface SakugaHoverTooltipProps {
@@ -28,6 +29,7 @@ export interface SakugaHoverTooltipProps {
   disabled?: boolean;
   /** Delay before hiding after the pointer leaves, ms. */
   closeDelay?: number;
+  floating?: boolean;
 }
 
 export function SakugaHoverTooltip({
@@ -38,6 +40,7 @@ export function SakugaHoverTooltip({
   className,
   disabled = false,
   closeDelay = 90,
+  floating = false,
 }: SakugaHoverTooltipProps) {
   const [open, setOpen] = useState(false);
   const [bump, setBump] = useState(0);
@@ -94,6 +97,13 @@ export function SakugaHoverTooltip({
         : placement === "bottom" && below < need && above > below ? "top" : placement;
       const centred = (left + right - tip.offsetWidth) / 2;
       const shift = Math.max(minX, Math.min(centred, maxX - tip.offsetWidth)) - centred;
+      if (floating) {
+        const y = side === 'top' ? top - need : bottom + 12;
+        Object.assign(tip.style, {
+          position: 'fixed', bottom: 'auto', left: (left + right) / 2 + shift + 'px',
+          top: Math.max(minY, Math.min(y, maxY - tip.offsetHeight)) + 'px',
+        });
+      }
       tip.dataset.placement = side;
       tip.style.setProperty("--qsk-tip-shift", `${shift}px`);
     };
@@ -104,7 +114,7 @@ export function SakugaHoverTooltip({
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [open, bump, placement]);
+  }, [open, bump, placement, floating]);
 
   const onClick = () => {
     if (disabled) return;
@@ -113,6 +123,21 @@ export function SakugaHoverTooltip({
     setOpen(true);
     if (wrap.current) void emitFxAt('pop', wrap.current, { scale: 0.5 });
   };
+
+  const hint = open
+      ? createElement(
+        'span',
+        {
+          key: bump,
+          ref: bubble,
+          role: 'tooltip',
+          className: 'qsk-hover-tip__bubble',
+          'data-placement': placement,
+        },
+        label
+          ? createElement('span', { className: 'qsk-hover-tip__label' }, label) : null,
+        createElement('span', { className: 'qsk-hover-tip__text' }, content),
+      ) : null;
 
   return createElement(
     'span',
@@ -127,21 +152,6 @@ export function SakugaHoverTooltip({
       onClick,
     },
     children,
-    open
-      ? createElement(
-        'span',
-        {
-          key: bump,
-          ref: bubble,
-          role: 'tooltip',
-          className: 'qsk-hover-tip__bubble',
-          'data-placement': placement,
-        },
-        label
-          ? createElement('span', { className: 'qsk-hover-tip__label' }, label)
-          : null,
-        createElement('span', { className: 'qsk-hover-tip__text' }, content),
-      )
-      : null,
+    floating && hint ? createPortal(hint, wrap.current?.closest("dialog[open]") ?? document.body) : hint,
   );
 }
