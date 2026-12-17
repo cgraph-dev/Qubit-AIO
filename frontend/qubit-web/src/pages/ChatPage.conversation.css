@@ -185,3 +185,18 @@ html[data-qubit-manga="on"] #root .qchat__messages .qchat__message--user {
     55% { transform:scale(1.07); filter:drop-shadow(0 0 6px #ff4587) }
   }
 }
+.qchat-thought {
+  padding: .65rem .9rem;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: .65rem;
+}
+.qchat-thought > div {
+  margin-top: .55rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: min(32vh, 23rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  line-height: 1.65;
+}

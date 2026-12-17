@@ -121,6 +121,7 @@ import "./ChatPage.conversation.css";
 interface ChatMessage {
   rowId?: number;
   reasoningTokens?: number;
+  thought?: string;
   role: "user" | "assistant";
   text: string;
   /** Small render-time metadata line (model / elapsed). */
@@ -177,14 +178,15 @@ function lastUsage(rows: ChatStoreMessage[]) {
   return used > 0 && Number.isFinite(used) ? used : null;
 }
 
-function speedLabel(usage?: { completion_tokens?: number; decode_tps?: number }, elapsed?: number) {
+function speedLabel(usage?: { completion_tokens?: number; decode_tps?: number; first_text_ms?: number }) {
   const count = usage?.completion_tokens;
-  if (!count || count < 0 || !Number.isFinite(count)) return "";
   const decode = usage?.decode_tps;
-  const speed = decode && decode > 0 && Number.isFinite(decode)
-    ? decode.toFixed(1) + " tok/s generation"
-    : elapsed && elapsed > 0 ? (count * 1000 / elapsed).toFixed(1) + " tok/s turn avg" : "";
-  return [count + " output tokens", speed].filter(Boolean).join(" · ");
+  const first = usage?.first_text_ms;
+  return [
+    count && count > 0 && Number.isFinite(count) ? count + " output tokens" : "",
+    decode && decode > 0 && Number.isFinite(decode) ? decode.toFixed(1) + " tok/s generation" : "",
+    first != null && first >= 0 && Number.isFinite(first) ? (first / 1000).toFixed(2) + "s to first text" : "",
+  ].filter(Boolean).join(" · ");
 }
 
 /** Map a persisted chat-store message to a render message. */
@@ -195,6 +197,7 @@ function toChatMessage(message: ChatStoreMessage): ChatMessage {
     completion_tokens?: number;
     reasoning_tokens?: number;
     decode_tps?: number;
+    first_text_ms?: number;
     tool_name?: string;
     tool_calls?: unknown;
     route?: string;
@@ -203,7 +206,7 @@ function toChatMessage(message: ChatStoreMessage): ChatMessage {
     sources?: unknown;
   };
   const parts = [
-    speedLabel(meta, meta.elapsed_ms),
+    speedLabel(meta),
     meta.model ? `model=${meta.model}` : "",
     meta.elapsed_ms != null ? `elapsed=${meta.elapsed_ms}ms` : "",
   ].filter(Boolean);
@@ -242,7 +245,7 @@ function toChatMessage(message: ChatStoreMessage): ChatMessage {
 function streamMeta(event: ChatStreamEvent): string | undefined {
   const applied = event.receipt?.reasoning_applied;
   const parts = [
-    speedLabel(event.receipt?.usage, event.elapsed_ms),
+    speedLabel(event.receipt?.usage),
     event.receipt?.model ? `model=${event.receipt.model}` : "",
     event.elapsed_ms != null ? `elapsed=${event.elapsed_ms}ms` : "",
     applied?.level
@@ -409,7 +412,7 @@ function loadTranscript(session: string): ChatMessage[] {
 }
 
 function saveTranscript(session: string, messages: ChatMessage[]): void {
-  storageSet(STORAGE_PREFIX + session, JSON.stringify(messages.slice(-200)));
+  storageSet(STORAGE_PREFIX + session, JSON.stringify(messages.slice(-200), (key, value) => key === "thought" ? undefined : value));
 }
 
 
@@ -493,6 +496,22 @@ function SandboxedHtmlPreview({ html }: { html: string }) {
 
 /** Upper bound on assistant-report rows in the Ctrl-K catalog. */
 const MAX_PALETTE_REPORTS = 50;
+
+function ThoughtPanel({ text, live = false }: { text: string; live?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  useEffect(() => {
+    const node = box.current;
+    if (node && live && follow.current) node.scrollTop = node.scrollHeight;
+  }, [text, live]);
+  return <details className="qchat-thought" open={live}>
+    <summary>{live ? "Thinking…" : "Thinking"}</summary>
+    <div ref={box} tabIndex={0} onScroll={e => {
+      const el = e.currentTarget;
+      follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
+    }}>{text}</div>
+  </details>;
+}
 
 export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
   const { profile, currentProfile } = useProfileScope();
@@ -605,6 +624,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   // worker id): don't hijack this page's conversation — offer to open it in
   // the /chat terminal instead. Null when the current session is ours.
   const [foreignSession, setForeignSession] = useState<string | null>(null);
+  const [thoughtText, setThoughtText] = useState("");
   const [streamingText, setStreamingText] = useState("");
   const [input, setInput] = useState("");
   // Slash catalog: the static registry table merged over ONCE with the live
@@ -1056,6 +1076,11 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   const selected = nextModel ?? sessionModel;
   const providerId = selected?.provider;
   const modelId = selected?.model;
+  const modeKey = "qchat.mode." + transcriptKey;
+  const [modeChoice, setModeChoice] = useState({ key: "", agent: false });
+  const agentMode = modeChoice.key === modeKey ? modeChoice.agent : storageGet(modeKey) === "agent";
+  const localStrata = !routed && (providerId || resolvedProvider).toLowerCase() === "strata";
+  const quick = localStrata && !agentMode;
   useEffect(() => {
     let current = true;
     setContextWindow(0);
@@ -1233,6 +1258,9 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
       setVoiceNotice(null);
       setBusy(true);
       setAssistantActivity(activity);
+      let thought = "";
+      let lastPaint = -Infinity;
+      setThoughtText("");
       setStreamingText("");
       setTaskProgress(null);
       taskTurnRef.current = false;
@@ -1268,13 +1296,23 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
       // The reasoning selector rides along (null = session preference, which
       // the server resolves from the persisted session metadata).
       streamChatTurn(
-        { text, session, ...options, ...(scopedProfile ? { profile: scopedProfile } : {}),
+        { text, session, ...options, ...(localStrata && showThinking ? { show_thinking: true } : {}), ...(quick && !imageDataUrl ? { quick: true } : {}), ...(scopedProfile ? { profile: scopedProfile } : {}),
           ...(submissionId ? { submission_id: submissionId } : {}),
           ...(retryOf ? { retry_of: retryOf } : {}),
           ...(imageDataUrl ? { image_data_url: imageDataUrl } : {}) },
         {
+          onThinking: (part) => {
+            if (controller.signal.aborted) return;
+            thought = (thought + part).slice(-64000);
+            const now = performance.now();
+            if (now - lastPaint >= 80) {
+              setThoughtText(thought);
+              lastPaint = now;
+            }
+          },
           onDelta: (delta, event) => {
             if (controller.signal.aborted) return;
+            if (thought) setThoughtText(thought);
             // A build/task turn streams progress frames and THEN the whole
             // worker report as one delta; that same report is written back on
             // `done` as `reportText` (rendered in the "Full /chat report"
@@ -1357,6 +1395,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                         ? event.reply
                         : "",
                   meta: streamMeta(event),
+                  thought: thought || undefined,
                   reasoningTokens: event.receipt?.usage?.reasoning_tokens,
                   report: route === "task" && Boolean(taskKey),
                   reportText:
@@ -1462,7 +1501,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
           if (!controller.signal.aborted) setBusy(false);
         });
     },
-    [busy, session, reasoning, nextModel, nextReasoning, followLiveVoice, routed, scopedProfile, recoveryKey,
+    [busy, session, reasoning, quick, localStrata, showThinking, nextModel, nextReasoning, followLiveVoice, routed, scopedProfile, recoveryKey,
       rememberTurn, readMessages, transcriptKey, readOnlyHistory, resumeParam],
   );
 
@@ -3042,6 +3081,12 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                         </>}
                       </div>
                     )}
+                    {showThinking && message.thought && <ThoughtPanel text={message.thought} />}
+                    {showThinking && !message.thought && !!message.reasoningTokens && (
+                      <details className="qchat-thought"><summary>Thinking · {message.reasoningTokens} tokens</summary>
+                        Model-reported reasoning tokens included in output usage.
+                      </details>
+                    )}
                     <div className="whitespace-pre-wrap break-words">
                       {message.report ? (
                         <Markdown content={message.text} />
@@ -3117,11 +3162,6 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                     {message.kind !== "tool" && message.role === "assistant" ? (
                       <SandboxedHtmlPreview html={message.text} />
                     ) : null}
-                    {showThinking && !!message.reasoningTokens && (
-                      <details className="qchat-thought"><summary>Thinking · {message.reasoningTokens} tokens</summary>
-                        Model-reported reasoning tokens included in output usage.
-                      </details>
-                    )}
                     {message.meta ? (
                       <div className="mt-1 text-xs text-text-tertiary">
                         {message.meta}
@@ -3169,6 +3209,9 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                     </a>
                   </li>
                 ) : null}
+                {busy && showThinking && thoughtText && (
+                  <li><ThoughtPanel text={thoughtText} live={!streamingText} /></li>
+                )}
                 {busy && streamingText ? (
                   <li
                     data-state="streaming"
@@ -3193,7 +3236,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                     <span>
                       {assistantActivity === "summarizing"
                         ? "Summarizing this session…"
-                        : showThinking ? "Qubit is thinking…" : "Generating…"}
+                        : showThinking && thoughtText ? "Writing…" : showThinking ? "Qubit is thinking…" : "Generating…"}
                     </span>
                   </li>
                 ) : null}
@@ -3480,6 +3523,19 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                 ))}
               </select>
             ) : null}
+            {localStrata && (
+              <div className="flex items-center gap-2 text-xs">
+                <Select label="Chat mode" value={quick ? "quick" : "agent"}
+                  disabled={busy} onChange={(event) => {
+                    storageSet(modeKey, event.target.value);
+                    setModeChoice({ key: modeKey, agent: event.target.value === "agent" });
+                  }}
+                  options={[
+                    { value: "quick", label: "Quick · recent text" },
+                    { value: "agent", label: "Agent · full tools" },
+                  ]} />
+              </div>
+            )}
             {!routed && supportsReasoning ? (
               <label className="flex shrink-0 items-center gap-1 text-xs text-text-tertiary">
                 <span className="sr-only">Reasoning effort</span>
@@ -3490,7 +3546,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                   value={effortValue(reasoning ?? "")}
                   onChange={handleReasoningChange}
                   options={[
-                    { value: "", label: "Reasoning: default" },
+                    { value: "", label: strataQwen4 ? "Thinking · profile default" : "Reasoning: default" },
                     ...effortChoices.map((l) => ({
                       value: l.id,
                       label: l.id === "none" ? "Thinking off" : "Thinking · " + effortLabel(l.id),
@@ -3499,7 +3555,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                 />
               </label>
             ) : null}
-            <HoverTooltip floating content="Show thinking status and reported token counts. Effort support varies by model.">
+            <HoverTooltip floating content="Show thinking returned by Strata or reported token counts. Effort support varies by model.">
               <button type="button" className="qchat-meter" aria-pressed={showThinking} aria-label="Show thinking details"
                 onClick={() => {
                   storageSet("qchat.showThinking", showThinking ? "off" : "on");

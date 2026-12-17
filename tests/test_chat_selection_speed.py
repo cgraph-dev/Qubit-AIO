@@ -93,3 +93,40 @@ def test_tool_loop_rate_uses_all_matching_decode_intervals():
     assert chat_speed.decode_rate(("m", []), ("m", rows), "m", usage) == 40
     rows.append(dict(rows[0], id="other"))
     assert chat_speed.decode_rate(("m", []), ("m", rows), "m", usage) is None
+
+
+def test_quick_history_is_bounded_and_text_only():
+    from voicebridge.quick_chat import messages
+    history = [{"role": "user", "content": str(i)} for i in range(20)]
+    history.extend([{"role": "tool", "content": "private"}, {"role": "system", "content": "private"}])
+    rows = messages(history, "now")
+    assert len(rows[0]["content"]) < 400
+    assert [r["content"] for r in rows[1:]] == [str(i) for i in range(8, 20)] + ["now"]
+    assert len(messages([{"role": "user", "content": "a" * 12001}], "now")) == 2
+
+
+def test_quick_stream_separates_strata_thought_and_answer(monkeypatch):
+    from voicebridge.quick_chat import QuickChat
+    from contextlib import nullcontext
+    answer, thoughts = [], []
+    client = QuickChat({"provider": "strata", "base_url": "http://127.0.0.1:8090/v1"},
+                       "qwen4-test", {}, answer.append, thoughts.append)
+    def create(**kwargs):
+        assert "tools" not in kwargs
+        def chunk(thought, text):
+            delta = SimpleNamespace(content=text, reasoning_content=thought)
+            return SimpleNamespace(choices=[SimpleNamespace(delta=delta)], usage=None)
+        return nullcontext([chunk("sample", None), chunk(None, "hello")])
+    monkeypatch.setattr(client.client.chat.completions, "create", create)
+    try:
+        assert client.run_conversation("hi") == {"final_response": "hello"}
+        assert answer == ["hello"] and thoughts == ["sample"]
+    finally:
+        client.close()
+
+
+@pytest.mark.parametrize("url", ["http://localhost@external.test", "http://127.0.0.1.example.org"])
+def test_quick_rejects_remote(url):
+    from voicebridge.quick_chat import QuickChat
+    with pytest.raises(ValueError):
+        QuickChat({"provider": "strata", "base_url": url}, "model", {}, print)

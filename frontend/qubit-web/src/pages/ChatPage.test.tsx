@@ -179,17 +179,19 @@ vi.mock("@/i18n", () => ({
 }));
 
 /** Drive the mocked SSE transport: deltas then a done event. */
-function emitReply(reply: string) {
+function emitReply(reply: string, thinking = "") {
   streamChatTurn.mockImplementationOnce(
     async (
       _body: unknown,
       handlers: {
+        onThinking?: (text: string) => void;
         onStart?: (e: unknown) => void;
         onDelta?: (t: string, e: unknown) => void;
         onDone?: (e: unknown) => void;
       },
     ) => {
       handlers.onStart?.({ event: "start", session: "dashboard-chat" });
+      if (thinking) handlers.onThinking?.(thinking);
       const half = Math.max(1, Math.floor(reply.length / 2));
       handlers.onDelta?.(reply.slice(0, half), { event: "delta" });
       handlers.onDelta?.(reply.slice(half), { event: "delta" });
@@ -197,7 +199,7 @@ function emitReply(reply: string) {
         event: "done",
         reply,
         elapsed_ms: 512,
-        receipt: { model: "qubit-brain4", usage: { completion_tokens: 32, decode_tps: 71.2 } },
+        receipt: { model: "qubit-brain4", usage: { completion_tokens: 32, decode_tps: 71.2, first_text_ms: 123 } },
       });
     },
   );
@@ -600,6 +602,7 @@ describe("Qubit ChatPage", () => {
     expect(container.textContent).toContain("hello qubit");
     expect(container.textContent).toContain("model=qubit-brain4");
     expect(container.textContent).toContain("71.2 tok/s generation");
+    expect(container.textContent).toContain("0.12s to first text");
     expect(container.querySelectorAll(".qchat-more")).toHaveLength(2);
     expect(streamChatTurn).toHaveBeenCalledWith(
       { text: "hello qubit", session: "dashboard-chat" },
@@ -619,6 +622,13 @@ describe("Qubit ChatPage", () => {
       expect(Array.from(picker?.options ?? [], option => option.value)).toEqual(["", "none", "low", "high", "max"]);
       expect(picker?.textContent).toContain("X-High");
     });
+    emitReply("result", "synthetic trace");
+    await typeAndSend("small prompt");
+    await vi.waitFor(() => expect(container.querySelector(".qchat-thought")?.textContent).toContain("synthetic trace"));
+    expect(streamChatTurn).toHaveBeenCalledWith(
+      expect.objectContaining({ quick: true, show_thinking: true }), expect.anything(), expect.anything()
+    );
+    expect(JSON.stringify(localStorage)).not.toContain("synthetic trace");
   });
 
   it("sends the selected reasoning level and persists it per session", async () => {
