@@ -770,7 +770,8 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
     unknown
   > | null>(null);
   const [debugLogs, setDebugLogs] = useState<string[]>([]);
-  // A35: paste/attach an image and describe it via the canonical vision backend.
+  const [images, setImages] = useState<{url: string; size: number}[]>([]);
+  const readingImages = useRef(false);
   const [attachState, setAttachState] = useState<
     "idle" | "describing" | "error"
   >("idle");
@@ -859,6 +860,8 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
     const myReq = ++loadReqRef.current;
     abortRef.current?.abort();
     abortRef.current = null;
+    setImages([]);
+    readingImages.current = false;
     setAttachState("idle");
     setAttachError(null);
     setTaskProgress(null);
@@ -1217,7 +1220,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
 
   const send = useCallback(
     (raw: string, activity: "thinking" | "summarizing" = "thinking", retryId?: string,
-      imageDataUrl?: string, failedId?: string) => {
+      imageDataUrl?: string | string[], failedId?: string) => {
       if (readOnlyHistory || (routed && resumeParam && !transcriptReadyRef.current)) return;
       const text = (raw || "").trim();
       const previous = pendingTurnRef.current;
@@ -1678,12 +1681,104 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
     requestAnimationFrame(() => composerRef.current?.focus());
   }, []);
 
+  const recoveryBlocked = currentRecovery && !(currentRecovery.image &&
+    retrySubmission === currentRecovery.id && images.length > 0);
+  const submitComposer = useCallback(async () => {
+    if (busy || readingImages.current || attachState === "describing" || recoveryBlocked ||
+        readOnlyHistory || (routed && resumeParam && !transcriptReadyRef.current)) return;
+    if (!images.length) return send(input);
+    const request = loadReqRef.current;
+    const retry = routed ? currentRecovery : null;
+    const urls = images.map(image => image.url);
+    let dataUrl = urls[0];
+    setAttachError(null);
+    if (!quick && urls.length > 1) {
+      // The agent vision and named gateway endpoints accept one image per turn.
+      readingImages.current = true;
+      setAttachState("describing");
+      try {
+        dataUrl = await joinChatImages(urls);
+      } catch {
+        if (request === loadReqRef.current) {
+          setAttachState("error");
+          setAttachError("Could not combine these images. Try fewer or smaller pictures.");
+        }
+        return;
+      } finally {
+        if (request === loadReqRef.current) readingImages.current = false;
+      }
+      if (request !== loadReqRef.current) return;
+    }
+    setImages([]);
+    setAttachState("describing");
+    const prompt = input.trim();
+    const userText = prompt || DEFAULT_IMAGE_ASK;
+    if (routed || quick) {
+      setAttachState("idle");
+      send(retry?.text ?? userText, "thinking", retry?.id, quick && urls.length > 1 ? urls : dataUrl);
+      return;
+    }
+    setInput("");
+    setError(null);
+    setRetryText(null);
+    setStreamingText("");
+    setTaskProgress(null);
+    setPendingConfirm(null);
+    setAssistantActivity("image");
+    setBusy(true);
+    setMessages((prev) => prev.concat([{ role: "user", text: userText }]));
+    // The server persists these rows too; advance the merge counter so a
+    // live-voice poll does not re-append them as "new".
+    if (followLiveVoice) voiceSyncedRef.current += 1;
+    (scopedProfile
+      ? api.submitChatImage(dataUrl, session, prompt, scopedProfile)
+      : api.submitChatImage(dataUrl, session, prompt))
+      .then((res) => {
+        if (loadReqRef.current !== request) return;
+        const reply = (res.reply ?? "").trim();
+        if (!reply) {
+          setError(
+            "[VISION_NO_REPLY] the agent returned no reply for the image",
+          );
+          setInput(prompt);
+          setAttachError("Attach the image again to retry.");
+          return;
+        }
+        localAppendRef.current += 1;
+        setMessages((prev) =>
+          prev.concat([
+            {
+              role: "assistant",
+              text: reply,
+              meta: res.receipt?.model
+                ? `model=${res.receipt.model}`
+                : undefined,
+            },
+          ]),
+        );
+        if (followLiveVoice) voiceSyncedRef.current += 1;
+      })
+      .catch((err: unknown) => {
+        if (loadReqRef.current !== request) return;
+        setError(parseTurnError(err));
+        setInput(prompt);
+        setAttachError("Attach the image again to retry.");
+      })
+      .finally(() => {
+        if (loadReqRef.current !== request) return;
+        setAttachState("idle");
+        setBusy(false);
+        setSessionListNonce((n) => n + 1);
+      });
+  }, [busy, attachState, recoveryBlocked, readOnlyHistory, routed, resumeParam, images, send,
+      input, currentRecovery, quick, followLiveVoice, scopedProfile, session]);
+
   const onSubmit = useCallback(
     (event: FormEvent) => {
       event.preventDefault();
-      send(input);
+      void submitComposer();
     },
-    [input, send],
+    [submitComposer],
   );
 
   const handleKeyDown = useCallback(
@@ -1726,10 +1821,10 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
       }
       if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
-        send(input);
+        void submitComposer();
       }
     },
-    [input, send, slashVisible, slashMatches, slashActive, slashToken, applySlash],
+    [submitComposer, slashVisible, slashMatches, slashActive, slashToken, applySlash],
   );
 
   // "New chat" mints a genuinely NEW session on the canonical store (the same
@@ -1960,113 +2055,6 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
     if (debugOpen && debugState === "idle") loadDebug();
   }, [debugOpen, debugState, loadDebug]);
 
-  // A35/A36 + owner fix: read a browser file to a data URL and route it by kind.
-  //   image -> AGENT turn: `/api/qubit/chat/image` describes it with the
-  //            canonical vision model AND submits one agent turn on this
-  //            session, so the agent (with its vision tool) does the work and
-  //            its reply lands in the transcript. The old path only described
-  //            the image and injected the text into the composer, so the
-  //            text-only local brain answered without ever seeing it.
-  //   doc   -> extract through the document backend into the COMPOSER, where
-  //            the operator reviews before sending (review-before-send stays).
-  const submitImageToAgent = useCallback(
-    (file: File) => {
-      // A turn is already in flight: never start a concurrent image turn.
-      if (busy || attachState === "describing") return;
-      const retry = routed && currentRecovery?.image && retryPermission.current === currentRecovery.id
-        ? currentRecovery : null;
-      if (routed && currentRecovery && !retry) return;
-      if ((routed || quick) && (file.size > 10 * 1024 * 1024
-          || !["image/png", "image/jpeg", "image/gif", "image/webp"].includes(file.type))) {
-        setAttachError("Choose a PNG, JPEG, GIF, or WebP image of up to 10 MiB.");
-        setAttachState("error");
-        return;
-      }
-      const request = loadReqRef.current;
-      setAttachState("describing");
-      setAttachError(null);
-      const reader = new FileReader();
-      reader.onerror = () => {
-        if (loadReqRef.current !== request) return;
-        setAttachError("file read failed");
-        setAttachState("error");
-      };
-      reader.onload = () => {
-        if (loadReqRef.current !== request) return;
-        const dataUrl = typeof reader.result === "string" ? reader.result : "";
-        if (!dataUrl) {
-          setAttachError("file read failed");
-          setAttachState("error");
-          return;
-        }
-        // The composer text (if any) is the user's question about the image;
-        // with no prompt a sensible default ask is used. Either way the image
-        // is routed to the agent, never described into the text-only brain.
-        const prompt = input.trim();
-        const userText = prompt || DEFAULT_IMAGE_ASK;
-        if (routed || quick) {
-          setAttachState("idle");
-          send(retry?.text ?? userText, "thinking", retry?.id, dataUrl);
-          return;
-        }
-        setInput("");
-        setError(null);
-        setRetryText(null);
-        setStreamingText("");
-        setTaskProgress(null);
-        setPendingConfirm(null);
-        setAssistantActivity("image");
-        setBusy(true);
-        setMessages((prev) => prev.concat([{ role: "user", text: userText }]));
-        // The server persists these rows too; advance the merge counter so a
-        // live-voice poll does not re-append them as "new".
-        if (followLiveVoice) voiceSyncedRef.current += 1;
-        (scopedProfile
-          ? api.submitChatImage(dataUrl, session, prompt, scopedProfile)
-          : api.submitChatImage(dataUrl, session, prompt))
-          .then((res) => {
-            if (loadReqRef.current !== request) return;
-            const reply = (res.reply ?? "").trim();
-            if (!reply) {
-              setError(
-                "[VISION_NO_REPLY] the agent returned no reply for the image",
-              );
-              setInput(prompt);
-              setAttachError("Attach the image again to retry.");
-              return;
-            }
-            localAppendRef.current += 1;
-            setMessages((prev) =>
-              prev.concat([
-                {
-                  role: "assistant",
-                  text: reply,
-                  meta: res.receipt?.model
-                    ? `model=${res.receipt.model}`
-                    : undefined,
-                },
-              ]),
-            );
-            if (followLiveVoice) voiceSyncedRef.current += 1;
-          })
-          .catch((err: unknown) => {
-            if (loadReqRef.current !== request) return;
-            setError(parseTurnError(err));
-            setInput(prompt);
-            setAttachError("Attach the image again to retry.");
-          })
-          .finally(() => {
-            if (loadReqRef.current !== request) return;
-            setAttachState("idle");
-            setBusy(false);
-            setSessionListNonce((n) => n + 1);
-          });
-      };
-      reader.readAsDataURL(file);
-    },
-    [attachState, busy, currentRecovery, input, quick, session, followLiveVoice, routed, scopedProfile, send],
-  );
-
   // A36: documents keep the review-before-send contract — extract and hand the
   // text to the COMPOSER; nothing is auto-sent.
   const extractDocumentToComposer = useCallback((file: File) => {
@@ -2099,27 +2087,56 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
     reader.readAsDataURL(file);
   }, []);
 
-  const describeImage = useCallback(
-    (file: File | null) => {
-      if (!file) return;
-      if ((file.type || "").startsWith("image/")) {
-        submitImageToAgent(file);
-      } else {
-        extractDocumentToComposer(file);
-      }
-    },
-    [submitImageToAgent, extractDocumentToComposer],
-  );
+  const attachFiles = useCallback(async (files: File[]) => {
+    if (!files.length || busy || readingImages.current || attachState === "describing") return;
+    if (files.length === 1 && !files[0].type.startsWith("image/")) {
+      extractDocumentToComposer(files[0]);
+      return;
+    }
+    if (images.length + files.length > 6 ||
+        [...images, ...files].reduce((sum, file) => sum + file.size, 0) > 10 * 1024 * 1024 ||
+        files.some(file => !["image/png", "image/jpeg", "image/gif", "image/webp"].includes(file.type))) {
+      setAttachError("Choose up to 6 PNG, JPEG, GIF or WebP images totaling 10 MiB, or one document.");
+      return;
+    }
+    const request = loadReqRef.current;
+    readingImages.current = true;
+    setAttachError(null);
+    setAttachState("describing");
+    try {
+      const batch = await Promise.all(files.map(file => new Promise<{url: string; size: number}>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reader.onabort = () => reject();
+        reader.onload = () => typeof reader.result === "string" && reader.result
+          ? resolve({url: reader.result, size: file.size}) : reject();
+        reader.readAsDataURL(file);
+      })));
+      if (request !== loadReqRef.current) return;
+      setImages(prev => prev.concat(batch));
+      setAttachState("idle");
+      composerRef.current?.focus();
+    } catch {
+      if (request !== loadReqRef.current) return;
+      setAttachError("Could not read the image.");
+      setAttachState("error");
+    } finally {
+      if (request === loadReqRef.current) readingImages.current = false;
+    }
+  }, [busy, attachState, images, extractDocumentToComposer]);
 
   const onPasteImage = useCallback(
     (event: ReactClipboardEvent<HTMLTextAreaElement>) => {
-      const file = firstImageFromClipboard(event.clipboardData);
-      if (file) {
+      const files = Array.from(event.clipboardData.files ?? []).filter(file => file.type.startsWith("image/"));
+      if (!files.length) {
+        const file = firstImageFromClipboard(event.clipboardData);
+        if (file) files.push(file);
+      }
+      if (files.length) {
         event.preventDefault();
-        describeImage(file);
+        void attachFiles(files);
       }
     },
-    [describeImage],
+    [attachFiles],
   );
 
   // A36b: a drag-drop from the file manager hands over a PATH (not bytes), and
@@ -2131,13 +2148,13 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
     const dt = event.dataTransfer;
     if (!dt) return;
     // A dropped FILE (a real browser drop) wins: use its bytes directly. This
-    // accepts ANY file kind, not just images — `describeImage` routes an image
+    // accepts ANY file kind, not just images — `attachFiles` routes an image
     // to the vision backend and a doc (PDF/text) to the extraction backend, so
     // a dropped PDF behaves like a picked one instead of being silently ignored.
     const dropped = firstFileFromTransfer(dt);
     if (dropped) {
       event.preventDefault();
-      describeImage(dropped);
+      void attachFiles(dt.files?.length ? Array.from(dt.files) : [dropped]);
       return;
     }
     const text = dt.getData("text/uri-list") || dt.getData("text/plain") || "";
@@ -2163,7 +2180,7 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
         setAttachError(err instanceof Error ? err.message : String(err));
         setAttachState("error");
       });
-  }, [describeImage]);
+  }, [attachFiles]);
 
   const toggleSelected = useCallback((index: number) => {
     setSelectedMessages((prev) => {
@@ -3448,6 +3465,24 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                   resolve through the agent turn.
                 </div>
               ) : null}
+              {images.length > 0 && (
+                <div className="flex flex-wrap gap-2 py-2" aria-label="Attached images">
+                  {images.map((image, index) => (
+                    <div className="relative" key={index}>
+                      <img src={image.url} alt={`Attachment ${index + 1}`}
+                        className="size-16 rounded-lg border border-accent bg-black/30 object-contain" />
+                      <button type="button" aria-label={`Remove image ${index + 1}`}
+                        disabled={attachState === "describing"}
+                        className="absolute right-0 top-0 size-6 rounded-full bg-black text-white"
+                        onClick={() => {
+                          setImages(prev => prev.filter((_, n) => n !== index));
+                          setAttachError(null);
+                        }}>×</button>
+                    </div>
+                  ))}
+                  {!quick && images.length > 1 && <small>Agent mode sends these as one image grid.</small>}
+                </div>
+              )}
               <Textarea
                 id="qubit-chat-input"
                 ref={composerRef}
@@ -3620,12 +3655,13 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
                 ref={attachInputRef}
                 label=""
                 buttonLabel="Attach image, PDF or file"
-                accept="image/png,image/jpeg,image/gif,image/webp,image/bmp,.pdf,.txt,.text,.md,.markdown,.mdown,.log,.transcript,.trans,.vtt,.srt"
+                multiple
+                accept="image/png,image/jpeg,image/gif,image/webp,.pdf,.txt,.text,.md,.markdown,.mdown,.log,.transcript,.trans,.vtt,.srt"
                 showList={false}
                 disabled={busy || attachState === "describing"}
                 inputProps={{ "data-testid": "chat-attach-input" } as Record<string, unknown>}
                 onFiles={(files) => {
-                  describeImage(files[0] ?? null);
+                  void attachFiles(Array.from(files));
                   if (attachInputRef.current) attachInputRef.current.value = "";
                 }}
               >
@@ -3662,9 +3698,9 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
             ) : (
             <Button fx={false}
               type="button"
-              disabled={busy || chatPaneLoading || Boolean(currentRecovery) || !input.trim()}
+              disabled={busy || chatPaneLoading || Boolean(recoveryBlocked) || attachState === "describing" || (!input.trim() && !images.length)}
               aria-label="Send"
-              onClick={() => send(input)}
+              onClick={() => void submitComposer()}
             >
               <Send className="h-4 w-4" />
               Send
@@ -3820,4 +3856,28 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
       />
     </div>
   );
+}
+
+// Bound the composite to six 1024px tiles and decode one file at a time.
+async function joinChatImages(urls: string[]): Promise<string> {
+  const tile = 1024;
+  const canvas = document.createElement("canvas");
+  canvas.width = tile * 2;
+  canvas.height = tile * Math.ceil(urls.length / 2);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas unavailable");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  for (const [i, url] of urls.entries()) {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const scale = (tile - 8) / Math.max(img.naturalWidth, img.naturalHeight);
+    const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+    ctx.drawImage(img, (i % 2) * tile + (tile - w) / 2,
+      Math.floor(i / 2) * tile + (tile - h) / 2, w, h);
+  }
+  const result = canvas.toDataURL("image/jpeg", 0.92);
+  if (!result.startsWith("data:image/jpeg;") || result.length > 13981039) throw new Error("Invalid grid");
+  return result;
 }

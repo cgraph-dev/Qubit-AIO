@@ -4203,7 +4203,7 @@ export async function streamChatTurn(
     profile?: string;
     submission_id?: string;
     retry_of?: string;
-    image_data_url?: string;
+    image_data_url?: string | string[];
     provider?: string;
   },
   handlers: ChatStreamHandlers,

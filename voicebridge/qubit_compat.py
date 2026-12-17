@@ -9350,7 +9350,20 @@ def _valid_stream_attachment(cfg, body):
     if body.get("quick") is not True:
         return False
     _vendored_runtime(cfg)
-    return _valid_named_chat_image(body["image_data_url"])
+    images = body["image_data_url"]
+    if not isinstance(images, list):
+        return _valid_named_chat_image(images)
+    if not 1 <= len(images) <= 6:
+        return False
+    remaining = _CHAT_IMAGE_MAX_BYTES
+    for image in images:
+        if not _valid_named_chat_image(image):
+            return False
+        encoded = image.split(",", 1)[1]
+        remaining -= len(encoded) // 4 * 3 - encoded[-2:].count("=")
+        if remaining < 0:
+            return False
+    return True
 
 
 def prepare_chat_stream(cfg, q, b):

@@ -144,6 +144,11 @@ def test_quick_image_is_sent_on_current_turn_only(monkeypatch):
     assert check(None, dict(quick=True, image_data_url=image))
     assert not check(None, dict(quick=False, image_data_url=image))
     assert not check(None, dict(quick=True, image_data_url="https://example.org/a.png"))
+    assert check(None, dict(quick=True, image_data_url=[image, image]))
+    for invalid in ([], [image] * 7, [image, "bad"], [image, None]):
+        assert not check(None, dict(quick=True, image_data_url=invalid))
+    parts = messages([], "compare", [image, image])[-1]["content"]
+    assert [part["image_url"]["url"] for part in parts[1:]] == [image, image]
     turn = messages([], "describe", image)
     assert turn[-1]["content"] == [
         {"type": "text", "text": "describe"},
