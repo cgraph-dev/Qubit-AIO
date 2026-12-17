@@ -697,8 +697,9 @@ def approved_apps() -> Tuple[str, ...]:
 
 def desktop_ops() -> Dict[str, Any]:
     """Bounded desktop-op catalog for CLI/dashboard/voice discovery (A39)."""
-    from .native_desktop import APPS, command
+    from .native_desktop import APPS, command, setup_status
     return {"state": "OK", "schema": DESKTOP_OP_SCHEMA,
+            "assistant_setup": setup_status(),
             "native_apps": {app: bool(command(app)) for app in APPS},
             "ops": list(DESKTOP_LAUNCH_OPS),
             "apps": list(approved_apps()),
@@ -712,8 +713,8 @@ def _check_app(app: Any) -> str:
     clean = str(app or "").strip().lower()
     if not clean or len(clean) > 60:
         raise ValueError("an approved application id is required")
-    from .native_desktop import APPS
-    if clean not in approved_apps() and clean not in APPS:
+    from .native_desktop import APPS, SETUP
+    if clean not in approved_apps() and clean not in (*APPS, SETUP):
         raise ValueError(
             f"application {clean!r} is not in the approved allowlist; "
             f"allowed: {', '.join(approved_apps())}")

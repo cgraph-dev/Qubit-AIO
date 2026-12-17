@@ -84,3 +84,47 @@ def test_assistant_probe_isolated_failures(monkeypatch, tmp_path):
     assert result["state"] == "FAILED"
     assert result["apps"]["opensky"]["cli"]
     assert run.call_args.args[0][-1] == "--help"
+
+
+def test_setup_requires_confirmation_and_deduplicates(tmp_path, monkeypatch):
+    monkeypatch.setattr(cu, "_estop", lambda _: False)
+    monkeypatch.setattr(native, "ROOT", tmp_path)
+    monkeypatch.setattr(native, "_setup_process", None)
+    monkeypatch.setenv("QUBIT_BAO_TEST", "secret")
+    spawn = Mock()
+    spawn.return_value.poll.return_value = None
+    monkeypatch.setattr(native.subprocess, "Popen", spawn)
+    launcher = native.launcher_for(native.SETUP)
+    assert cu.launch_app(None, native.SETUP, launcher=launcher)["state"] == "denied"
+    assert not launcher(native.SETUP, "remote")["ok"]
+    spawn.assert_not_called()
+    for _ in range(2):
+        assert cu.launch_app(None, native.SETUP, confirmed=True, launcher=launcher)["state"] == "OK"
+    spawn.assert_called_once()
+    assert spawn.call_args.args[0] == [native.sys.executable, str(native.INSTALLER), "--auto"]
+    assert "QUBIT_BAO_TEST" not in spawn.call_args.kwargs["env"]
+
+
+def test_setup_distinguishes_voice_and_hyprland(monkeypatch):
+    monkeypatch.setattr(native.sys, "platform", "linux")
+    monkeypatch.setenv("HYPRLAND_INSTANCE_SIGNATURE", "demo")
+    monkeypatch.setattr(native.subprocess, "check_output", Mock(return_value=b"[{},{}]"))
+    monkeypatch.setattr(native, "voice_ready", lambda: True)
+    info = cu.desktop_ops()["assistant_setup"]
+    assert info["voice"] and info["outputs"] == 2 and info["os"] == "Linux"
+
+
+def test_hyprland_uses_interactive_window_without_overlay(monkeypatch, tmp_path):
+    import sys
+    monkeypatch.setattr(native.sys, "platform", "linux")
+    monkeypatch.setattr(native, "ROOT", tmp_path)
+    monkeypatch.setattr(native, "deskdive_binary", lambda: tmp_path / "deskdive")
+    monkeypatch.setitem(sys.modules, "tkinter", Mock())
+    monkeypatch.setenv("HYPRLAND_INSTANCE_SIGNATURE", "test")
+    monkeypatch.setenv("DISPLAY", ":9")
+    argv = native.command("deskdive")
+    assert argv[1].endswith("deskdive_window.py")
+    assert argv[2:] == [str(tmp_path / "deskdive"), "run", "--headless", "--session", "x11"]
+    monkeypatch.delenv("HYPRLAND_INSTANCE_SIGNATURE")
+    monkeypatch.setattr(native.shutil, "which", lambda name: name)
+    assert "--headless" not in native.command("deskdive")
