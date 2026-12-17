@@ -1,4 +1,6 @@
 # Qubit docs — the index
+[Desktop assistants](DESKTOP-ASSISTANTS.md) covers installation, voice launch and local commands.
+
 
 **Status:** index only. This file makes no status or completion claim; the evidence lives in the
 documents it points at.
