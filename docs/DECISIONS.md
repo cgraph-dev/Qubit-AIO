@@ -207,3 +207,7 @@ done
     classic default.
     → Provenance: owner session 2026-11-09 ("you can touch habblaud, i meant not
     break whats currently working cos we need add more things").
+
+## Media Studio revision retirement (2026-12-17)
+
+The owner approved retiring the unavailable Media Studio revision in the item 22 conversation. Preserve the frozen record for e8d59971d2b7901405b39dac7b03bdd616272d0d. Exclude that revision from live installation acceptance. This decision provides no evidence for provider OAuth or a replacement revision.
