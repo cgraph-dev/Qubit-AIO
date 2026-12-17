@@ -4501,6 +4501,7 @@ def _stream_remote_turn(cfg: Any, sid: str, clean: str, context: str,
     err: Optional[BaseException] = None
     deadline = (started + float(timeout_s)) if timeout_s else None
     last_frame_at = started
+    worker_finished = False
     try:
         while True:
             # A provider may send an endless stream of chunks; enforce the
@@ -4524,6 +4525,7 @@ def _stream_remote_turn(cfg: Any, sid: str, clean: str, context: str,
                     yield ("heartbeat", None)
                 continue
             if item is finished:
+                worker_finished = True
                 break
             kind, value = item
             if kind == "delta":
@@ -4536,7 +4538,7 @@ def _stream_remote_turn(cfg: Any, sid: str, clean: str, context: str,
                 err = value
     finally:
         # If the client disconnects, stop the provider; worker owns cleanup.
-        if thread.is_alive():
+        if not worker_finished and thread.is_alive():
             ev.set()
     elapsed_ms = int((time.monotonic() - started) * 1000)
     if err is not None or res is None:
@@ -5564,6 +5566,7 @@ def stream_turn(cfg: Any, text: str, *, session: Optional[str] = None,
     streamed = ""
     final_reply = ""
     identity_res = None
+    worker_finished = False
     try:
         deadline = (time.monotonic() + float(timeout_s)) if timeout_s else None
         while True:
@@ -5597,6 +5600,7 @@ def stream_turn(cfg: Any, text: str, *, session: Optional[str] = None,
                     return
                 continue
             if item is done:
+                worker_finished = True
                 break
             kind, value = item
             if kind == "delta":
@@ -5624,7 +5628,7 @@ def stream_turn(cfg: Any, text: str, *, session: Optional[str] = None,
     finally:
         # A disconnected client must not orphan a still-running provider.
         # The worker releases the cancellation handle on completion.
-        if thread.is_alive():
+        if not worker_finished and thread.is_alive():
             ev.set()
     elapsed_ms = int((time.monotonic() - started) * 1000)
     if _stopped():

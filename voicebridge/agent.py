@@ -548,17 +548,10 @@ class _ToolExecutionEvidence:
 
 
 def _local_model_runtime(cfg: Any, model: str) -> "Optional[Dict[str, Any]]":
-    """Runtime kwargs for a LOCAL pinned model, or ``None`` when it is not local.
+    """Bind the selected local model to its own compatible endpoint.
 
-    A ``/qubit-chat`` session can pin a local model (``qubit-spark17``,
-    ``qubit-brain``, ...). The vendored provider resolver only knows the
-    configured GLOBAL provider, so handing it a bare local model name lands the
-    turn on the global API route under the wrong model. The voicebridge
-    resolver is the one authority that maps a model id onto a local Ollama
-    profile (``kind == "local"``), so it answers "is this local?" and the
-    Ollama OpenAI-compatible endpoint supplies provider/base_url — the SAME
-    runtime the reference local pick uses. Fail-safe: any error yields ``None``
-    so the caller keeps the untouched vendored path.
+    Only legacy Ollama profiles without an endpoint use Ollama discovery.
+    Hosted models stay with the runtime's credential-aware provider resolver.
     """
     name = str(model or "").strip()
     if not name:
@@ -570,6 +563,35 @@ def _local_model_runtime(cfg: Any, model: str) -> "Optional[Dict[str, Any]]":
         if not routed.get("ok") or str(routed.get("kind") or "") != "local":
             return None
         provider = str(routed.get("provider") or "ollama").strip() or "ollama"
+        from .providers.resolver import get_profile
+
+        profile = get_profile(cfg, routed["profile_id"])
+        if not profile or not profile.enabled or profile.kind != "local":
+            return None
+        endpoint = profile.base_url.strip().rstrip("/")
+        if endpoint:
+            from urllib.parse import urlsplit
+            from .local_models import _loopback_base
+
+            address = urlsplit(endpoint)
+            if (not _loopback_base(endpoint) or address.username is not None
+                    or address.query or address.fragment or profile.key_ref):
+                return None
+            for suffix in ("/chat/completions", "/models", "/api/tags", "/api"):
+                if endpoint.endswith(suffix):
+                    endpoint = endpoint[:-len(suffix)]
+                    break
+            if not urlsplit(endpoint).path:
+                endpoint += "/v1"
+            return {
+                "provider": provider,
+                "base_url": endpoint,
+                "api_key": "no-key-required",
+                "api_mode": "chat_completions",
+                "model": str(routed.get("model") or name),
+            }
+        if provider != "ollama":
+            return None
         from . import qubit_runtime as _qr  # type: ignore
 
         _qr.use_qubit_home(cfg)
@@ -719,8 +741,7 @@ def _run_vendored_session(cfg: Any, text: str, sid: str, *,
     runtime: Optional[Dict[str, Any]] = None
     model = requested
     if requested and session_provider in (None, "ollama"):
-        # A LOCAL pin (qubit-spark17, qubit-brain, ...) must run on the local
-        # Ollama endpoint. The vendored provider resolver only knows the
+        # Local pins must use the selected profile endpoint. The vendored provider resolver only knows the
         # configured GLOBAL provider, so handing it a bare local name routed
         # the turn to the global API under the wrong model — the exact bug this
         # fixes. Resolve the pin through the one voicebridge resolver first.
