@@ -4451,9 +4451,9 @@ class WebUIHandler(BaseHTTPRequestHandler):
             self._serve_office_bridge("GET", path, query)
             return
         if path.rstrip("/") == "/api/office/launcher":
-            from .office_launcher import status
+            from .office_launcher import launcher
 
-            self._json(status(self.app.orch.cfg))
+            self._json(launcher(self.app.orch.cfg))
             return
         # The ported workbench (upstream's own HTML/CSS/JS) is what
         # /qubit-workbench now serves, and /wb stays as its short alias. The
@@ -5321,6 +5321,18 @@ class WebUIHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         path = self.path.split("?")[0]
+        if path == "/api/office/launcher":
+            import re as host_pattern
+            from .office_launcher import launcher
+            if (self.client_address[0] not in ("127.0.0.1", "::1")
+                    or not host_pattern.fullmatch(r"(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?", self.headers.get("Host", ""))
+                    or self.headers.get("X-Qubit-Office") != "start"
+                    or self.headers.get("Origin") != "http://" + self.headers.get("Host", "")
+                    or not self._api_token_ok()):
+                self._send(403, b"forbidden")
+                return
+            self._json(launcher(self.app.orch.cfg, start=True))
+            return
         if path.startswith("/api/office/v1/"):
             self._serve_office_bridge("POST", path, self.path.partition("?")[2])
             return

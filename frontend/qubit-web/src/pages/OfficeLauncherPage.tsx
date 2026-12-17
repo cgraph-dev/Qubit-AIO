@@ -37,6 +37,10 @@ function launcherStatus(data: unknown): LauncherStatus {
 export default function OfficeLauncherPage() {
   const [status, setStatus] = useState<LauncherStatus>({ state: "checking", url: null });
   const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const opening = useRef<Window | null>(null);
+  const requested = useRef(false);
   const retry = useRef<HTMLButtonElement>(null);
   const open = useRef<HTMLAnchorElement>(null);
   const restoreFocus = useRef(false);
@@ -50,27 +54,73 @@ export default function OfficeLauncherPage() {
   useEffect(() => {
     const controller = new AbortController();
 
+    let poll: number;
+    const start = requested.current;
+    requested.current = false;
+    const token = window.__QUBIT_SESSION_TOKEN__ ?? "";
+    function failed() {
+      opening.current?.close();
+      opening.current = null;
+      setBusy(false);
+      setStatus({ state: "unavailable", url: null });
+    }
     const timer = window.setTimeout(() => {
       controller.abort();
-      setStatus({ state: "unavailable", url: null });
+      failed();
     }, 5000);
 
-    fetch("/api/office/launcher", { signal: controller.signal, cache: "no-store" })
+    fetch("/api/office/launcher", { signal: controller.signal, cache: "no-store",
+      ...(start ? { method: "POST", headers: {
+        "X-Qubit-Office": "start", "X-Api-Token": token, "X-Qubit-Session-Token": token,
+      } } : {}),
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error("Office status unavailable");
-        const result = launcherStatus(await response.json());
-        if (!controller.signal.aborted) setStatus(result);
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        const result = launcherStatus(data);
+        setStatus(result);
+        if (result.state === "stopped" && data.busy) {
+          setBusy(true);
+          poll = window.setTimeout(() => setAttempt(n => n + 1), 1200);
+          return;
+        }
+        setBusy(false);
+        setError(data.error || "");
+        const tab = opening.current;
+        opening.current = null;
+        if (tab && !tab.closed) {
+          if (result.state === "running") tab.location.replace(result.url);
+          else tab.close();
+        }
       })
       .catch(() => {
-        if (!controller.signal.aborted) setStatus({ state: "unavailable", url: null });
+        if (!controller.signal.aborted) failed();
       })
       .finally(() => window.clearTimeout(timer));
 
     return () => {
+      window.clearTimeout(poll);
       window.clearTimeout(timer);
       controller.abort();
     };
   }, [attempt]);
+
+  useEffect(() => () => opening.current?.close(), []);
+
+  function startOffice() {
+    const tab = window.open("about:blank", "_blank");
+    if (tab) {
+      tab.opener = null;
+      tab.document.title = "Starting Qubit Office";
+      tab.document.body.textContent = "Preparing Qubit Office… First-time installation may take a few minutes.";
+    }
+    opening.current = tab;
+    requested.current = true;
+    setError("");
+    setBusy(true);
+    setAttempt(n => n + 1);
+  }
 
   const statusText = {
     checking: "Checking Office status…",
@@ -90,14 +140,15 @@ export default function OfficeLauncherPage() {
       <SettingsSection
         title="Standalone app"
         testId="qubit-office-launcher"
-        description={<span role="status">{statusText}</span>}
+        description={<span role="status">{busy ? "Preparing Qubit Office…" : error || statusText}</span>}
         actions={
-          status.state !== "running" && status.state !== "checking" ? (
+          !busy && status.state !== "running" && status.state !== "checking" ? (
             <button
               type="button"
               className="btn btn--ghost btn--sm"
               ref={retry}
               onClick={() => {
+                setError("");
                 restoreFocus.current = true;
                 setStatus({ state: "checking", url: null });
                 setAttempt((value) => value + 1);
@@ -113,8 +164,7 @@ export default function OfficeLauncherPage() {
           description={
             status.state === "stopped" ? (
               <span>
-                Start it from the Qubit-Office repo with{" "}
-                <code>npm start</code>, or run it with Docker. Then Retry.
+                Starts Office locally. If missing, downloads and builds it from GitHub using Git, Node.js 22.12+ and npm.
               </span>
             ) : (
               <span>The app opens in a new tab at its own address.</span>
@@ -126,7 +176,7 @@ export default function OfficeLauncherPage() {
                 Open Qubit Office <ExternalLink size={16} aria-hidden="true" />
               </a>
             ) : (
-              <button type="button" className="btn btn--primary btn--sm" disabled>
+              <button type="button" className="btn btn--primary btn--sm" onClick={startOffice} disabled={busy || status.state !== "stopped"}>
                 Open Qubit Office
               </button>
             )
@@ -137,7 +187,7 @@ export default function OfficeLauncherPage() {
 
       <SettingsSection
         title="How it works"
-        description="Qubit Office reads the Claude Code and Codex sources itself, the same as Habblaud. Qubit is added as an additional source in the standalone app; this dashboard only provides the link."
+        description="Qubit Office reads the Claude Code and Codex sources itself, the same as Habblaud. Qubit is added as an additional source in the standalone app; this dashboard can install and start the local server."
       >
         <SettingsRow
           title="Default address"
