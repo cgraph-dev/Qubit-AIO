@@ -180,6 +180,25 @@ describe("ModelPickerDialog current-model header", () => {
     ).toBe("THIS CHAT");
   });
 
+  it("recovers a unique provider from a model-only session", async () => {
+    await renderPicker(
+      <ModelPickerDialog
+        loader={async () => {
+          const catalog = await loader();
+          return { ...catalog, providers: [...catalog.providers,
+            { name: "Strata", slug: "strata", models: ["local-qwen4"] }] };
+        }}
+        currentOverride={{ model: "local-qwen4" }}
+        onApply={() => undefined}
+        onClose={onClose}
+      />,
+    );
+    await vi.waitFor(() => {
+      expect(document.body.querySelector(".qmodel-picker__provider-slug")?.textContent).toBe("strata");
+      expect(document.body.querySelector(".qmodel-picker__model-column")?.textContent).toContain("local-qwen4");
+    });
+  });
+
   it("marks the active chat provider when the catalog marks another provider current", async () => {
     await renderPicker(
       <ModelPickerDialog

@@ -71,14 +71,20 @@ export function PickerPanel({
       const layout = panelPlacement(
         anchorBounds,
         viewport,
-        dock ? { width: 390, height: 590, dock: true } : { width: 360, height: 420 },
+        dock ? { width: 390, height: 590, dock: true } : {
+          width: 360, height: 420, avoidAnchor: true,
+        },
       );
       setPlacement({
         position: "fixed",
         width: layout.width,
         maxHeight: layout.maxHeight,
         left: layout.left,
-        top: layout.top,
+        // Keep the maximum for scrollable lists. Anchor short lists by their
+        // rendered lower edge so filtering never opens a gap above a trigger.
+        top: !dock && layout.top < box.top && panel.current
+          ? layout.top + Math.max(0, layout.maxHeight - panel.current.offsetHeight)
+          : layout.top,
         visibility: "visible",
       });
     };
@@ -89,6 +95,11 @@ export function PickerPanel({
     const focusFrame = window.setTimeout(() => filterRef.current?.focus(), 0);
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
     if (panel.current) observer?.observe(panel.current);
+    observer?.observe(trigger);
+    const onScroll = (event: Event) => {
+      if (!(event.target instanceof Node && panel.current?.contains(event.target))) place();
+    };
+    window.addEventListener("scroll", onScroll, true);
     const viewport = window.visualViewport;
     window.addEventListener("resize", place);
     viewport?.addEventListener("resize", place);
@@ -96,6 +107,7 @@ export function PickerPanel({
     return () => {
       window.clearTimeout(focusFrame);
       observer?.disconnect();
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", place);
       viewport?.removeEventListener("resize", place);
       viewport?.removeEventListener("scroll", place);
