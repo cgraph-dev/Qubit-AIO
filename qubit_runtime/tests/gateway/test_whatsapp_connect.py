@@ -188,6 +188,22 @@ class TestBridgeRuntimeFailure:
     """Verify runtime bridge death is surfaced as a fatal adapter error."""
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("startup", [True, False])
+    async def test_logout_requires_new_pairing(self, startup):
+        adapter = _make_adapter()
+        proc = MagicMock(returncode=77)
+        proc.poll.return_value = 77
+        adapter._bridge_process = proc
+        adapter._bridge_log_fh = MagicMock()
+        if startup:
+            assert adapter._bridge_died("exit 77") is False
+        else:
+            await adapter._check_managed_bridge_exit()
+        assert adapter.fatal_error_code == "whatsapp_logged_out"
+        assert adapter.fatal_error_retryable is False
+        assert adapter._bridge_log_fh is None
+
+    @pytest.mark.asyncio
     async def test_send_marks_retryable_fatal_when_managed_bridge_exits(self):
         adapter = _make_adapter()
         fatal_handler = AsyncMock()
