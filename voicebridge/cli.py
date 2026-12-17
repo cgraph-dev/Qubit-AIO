@@ -2047,6 +2047,14 @@ def build_parser() -> argparse.ArgumentParser:
                                        "launcher (needs --confirm; typed refusal "
                                        "with no launcher)")
     cu_launch.add_argument("app", help="approved app id (see `qubit computer-use ops`)")
+    cu_task = cu_sub.add_parser("request", parents=[common], help="Run one native desktop request locally")
+    cu_task.add_argument("app", choices=("deskdive", "opensky"))
+    cu_task.add_argument("prompt")
+    cu_task.add_argument("--confirm", action="store_true", help="Allow screen access and desktop input")
+    cu_capture = cu_sub.add_parser("capture", parents=[common], help="Save a local desktop snapshot")
+    cu_capture.add_argument("--region", type=float, nargs=4, default=(0, 0, 1, 1),
+                            metavar=("LEFT", "TOP", "RIGHT", "BOTTOM"), help="Normalized bounds (0 to 1)")
+    cu_capture.add_argument("--confirm", action="store_true")
     cu_launch.add_argument("--target", default="desktop")
     cu_launch.add_argument("--confirm", action="store_true")
     cu_pip = cu_sub.add_parser("pip", parents=[common],
@@ -8468,8 +8476,21 @@ def _cmd_computer_use(cfg, args) -> int:
         out = CU.desktop_session()
     elif cmd == "ops":
         out = CU.desktop_ops()
+    elif cmd == "request":
+        from .native_desktop import run_task
+        try:
+            return run_task(cfg, args.app, args.prompt, confirm)
+        except (OSError, ValueError) as exc:
+            print(str(exc))
+            return 2
+    elif cmd == "capture":
+        from .native_desktop import capture
+        out = CU.snapshot(cfg, grabber=lambda: capture(args.region), confirmed=confirm)
+        print(_json.dumps(out, indent=2, sort_keys=True))
+        return 0 if out.get("state") == "OK" else 2
     elif cmd == "launch":
-        out = CU.launch_app(cfg, args.app, target=args.target,
+        from .native_desktop import launcher_for
+        out = CU.launch_app(cfg, args.app, target=args.target, launcher=launcher_for(args.app),
                             requested_by="cli:user", confirmed=confirm)
     elif cmd == "pip":
         out = CU.picture_in_picture(cfg, target=args.target,

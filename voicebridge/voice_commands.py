@@ -2856,10 +2856,10 @@ def _b_computer(ctx, args):
     if action == "desktop_ops":
         return {"desktop": CU.desktop_ops()}
     if action == "launch":
-        # Bounded, allowlisted, confirmation- and e-stop-gated; with no injected
-        # launcher boundary this is an honest typed refusal, never a fake launch.
+        from .native_desktop import launcher_for
         return {"desktop": CU.launch_app(
             ctx.cfg, str(args.get("app", "") or ""),
+            launcher=launcher_for(args.get("app")),
             target=str(args.get("target", "") or "desktop"),
             requested_by="voice:user", confirmed=True)}
     if action == "pip":

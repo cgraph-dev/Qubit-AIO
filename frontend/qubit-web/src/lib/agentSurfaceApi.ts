@@ -359,6 +359,7 @@ export interface DesktopOps {
   state: string;
   ops: string[];
   apps: string[];
+  nativeApps?: Record<string, unknown>;
   presentationModes: string[];
 }
 
@@ -370,6 +371,7 @@ export function normalizeDesktopOps(payload: unknown): DesktopOps {
     state: String(desktop.state ?? "unknown"),
     ops: listOf(desktop.ops),
     apps: listOf(desktop.apps),
+    ...(desktop.native_apps ? { nativeApps: asRecord(desktop.native_apps) } : {}),
     presentationModes: listOf(desktop.presentation_modes),
   };
 }
