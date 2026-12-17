@@ -232,6 +232,8 @@ export function BrowserThreadCard({
 
 /* ------------------------------------------------- LinuxWorkspace tabs */
 
+type DesktopAction = "present" | "pip" | "deskdive" | "opensky";
+
 type WorkspaceTab = "Terminal" | "Files";
 
 /**
@@ -249,7 +251,7 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
   const [statusError, setStatusError] = useState("");
   const [refreshing, setRefreshing] = useState(true);
   const [pending, setPending] = useState<{
-    op: "present" | "pip";
+    op: DesktopAction;
     id: string;
     detail: string;
   } | null>(null);
@@ -288,7 +290,7 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
   const actuatorUnavailable =
     status?.controlState === "UNAVAILABLE" || status?.actuator === "none";
 
-  async function showDesktopOutcome(op: "present" | "pip", value: unknown) {
+  async function showDesktopOutcome(op: DesktopAction, value: unknown) {
     const desktop = asRecord(value);
     if (desktop.state !== "OK") {
       const details = [desktop.code, desktop.detail].filter(
@@ -297,17 +299,19 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
       setError(details.join(" · ") || "The desktop action did not report success.");
       return;
     }
-    setNotice(op === "present" ? "Presentation settings saved." : "Picture-in-picture opened.");
+    setNotice(op === "present" ? "Presentation settings saved." : op === "pip" ? "Picture-in-picture opened." : desktop.detail === "Launch requested" ? "Launch requested on the host. Check the desktop window." : "Check the desktop window.");
     await refresh();
   }
 
-  async function requestDesktop(op: "present" | "pip") {
+  async function requestDesktop(op: DesktopAction) {
     if (busy || pending) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const result = await runDesktopOp(op, op === "present" ? { mode: "document" } : {});
+      const result = op === "deskdive" || op === "opensky"
+        ? await runDesktopOp("launch", { app: op })
+        : await runDesktopOp(op, op === "present" ? { mode: "document" } : {});
       if (result.pending) {
         if (!result.confirmationId) throw new Error("Desktop approval did not return an ID.");
         setPending({ op, id: result.confirmationId, detail: result.detail });
@@ -428,6 +432,27 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
 
           <OmCard className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-3">
+              <p className="text-[15px] font-semibold">Desktop assistants</p>
+            </div>
+            {(["deskdive", "opensky"] as const).map((id) => (
+              <div key={id} className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <strong>{id === "deskdive" ? "DeskDive" : "Opensky"}</strong>
+                  <p className="text-sm text-muted-foreground">
+                    {id === "deskdive" ? "Text terminal with optional voice configuration" : "Floating voice bar and shortcuts"}
+                  </p>
+                </div>
+                <OmButton disabled={!ops?.nativeApps?.[id] || busy || pending !== null}
+                  onClick={() => void requestDesktop(id)} icon={Play}>
+                  {ops?.nativeApps?.[id] ? "Launch" : refreshing ? "Checking…" : "Unavailable"}
+                </OmButton>
+              </div>
+            ))}
+            <p className="text-sm text-muted-foreground">
+              Opens on the host. These apps can control your desktop and share screen or audio with their configured provider.
+              Stop sharing in the app. For setup run <code>python scripts/setup_desktop.py</code> from the Qubit checkout.
+            </p>
+            <div className="flex items-center justify-between gap-3">
               <p className="text-[15px] font-semibold">Desktop apps</p>
               <OmChip tone="sky">{ops ? `${ops.apps.length} declared` : "Unavailable"}</OmChip>
             </div>
@@ -472,7 +497,7 @@ export function LinuxWorkspace({ tab }: { tab: WorkspaceTab }) {
       )}
       <ConfirmDialog
         open={pending !== null}
-        title={pending?.op === "pip" ? "Open picture-in-picture?" : "Present desktop?"}
+        title={pending?.op === "pip" ? "Open picture-in-picture?" : pending?.op === "deskdive" || pending?.op === "opensky" ? `Launch ${pending.op} on this computer?` : "Present desktop?"}
         description={pending?.detail}
         onCancel={() => void finishDesktop(false)}
         onConfirm={() => void finishDesktop(true)}
