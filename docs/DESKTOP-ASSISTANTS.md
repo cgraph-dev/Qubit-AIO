@@ -24,6 +24,12 @@ The Linux onboarding screen can say “Voice needs one more step” even when Wh
 
 Automatic Linux setup downloads the Whisper base model (about 148 MB) and starts a user service on loopback port 8178. To install only voice, use `python scripts/setup_desktop.py --opensky-voice`. Use `systemctl --user status qubit-opensky-voice` to check it or `systemctl --user stop qubit-opensky-voice` to stop it. Launching Opensky through Qubit starts the installed service again. DeskDive has separate audio settings.
 
+## DeskDive voice on Linux
+
+With the standard setup and Ollama running, close any text-only DeskDive session. From the Qubit checkout with the Python environment active, run `python -m voicebridge.deskdive_voice --check` for diagnostics. Run `python -m voicebridge.deskdive_voice` to start the microphone and screen session. Close sensitive windows first. Click Stop or press Escape twice to finish.
+
+This reuses the installed Whisper model on a temporary loopback port with the endpoint DeskDive expects. It keeps the configured vision provider and leaves Opensky on port 8178. The temporary server closes when DeskDive exits. The dashboard launch still uses your existing local.toml, which defaults to text only.
+
 ## Local terminal
 
 Run these commands from the Qubit checkout with the project environment active.
