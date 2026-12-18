@@ -1,5 +1,11 @@
 # Qubit Office — session status (2026-10-24)
 
+**City room upgrades · local development evidence (2026-12-18)**
+
+- Office d80732f adds eight finish and sound families across room layouts, animated scenery, door lights and an active-room indicator. The type check, build and 96 focused tests passed. Layout checks covered 49 destinations. Browser checks exercised 46 interiors, including a walk into the island scene. The three age-gated venues were excluded from the interactive sweep.
+- Chromium offline audio rendered eight cues and checked gain, stereo, cooldown and mute behavior. This does not verify physical speaker output. The primary local service returned healthy with three island seats.
+- Pruned rebuildable uv, pip and npm caches. Approximately 14.9 GB free on the root filesystem after cleanup. The W12 service remains separate.
+
 **City interiors and workstream review · local development evidence (2026-12-18)**
 
 - Office commits 899addb and 5ac8fd4 added separate owner review for connected operations, integrated scene rooms, roster routing and map walking directions. Office audit 8734dd2 records W1–W12 scope. The browser exercised 46 interiors and three test seats. The primary local service also showed all three assigned island workers.
