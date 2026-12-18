@@ -21,7 +21,7 @@ import uuid
 from contextlib import closing, contextmanager
 
 from ..config import Config
-from . import city_operations as ops
+from . import city_operations as ops, city_pilots as pilots, city_reports
 from . import ledger, org, receipts, runner, store, work
 
 ROLES = {
@@ -227,6 +227,21 @@ def plan(s, text):
             ],
         ),
     )
+    if s.get("pilot"):
+        evidence = pilots.evidence(s["pilot"])
+        require(evidence["passed"], "fixture_failed")
+        s["plan"].update(
+            evidence=evidence,
+            worker=s["seats"]["analyst"],
+            deliverable=pilots.FILES[s["pilot"]],
+            steps=[
+                "local checks",
+                "draft",
+                "independent review",
+                "internal acceptance",
+            ],
+            checks=[*evidence["tests"], "Independent review", "No external action"],
+        )
     s["grant"] = digest([s["project"], s["revision"] + 1, s["plan"], s["expires"]])
 
 
@@ -273,6 +288,16 @@ def command(cfg, a):
                     meeting=[],
                 )
             s["terms"] = ops.preferences(a)
+            if status != "approval":
+                s["pilot"] = a.get("pilot")
+            if s.get("pilot"):
+                require(
+                    kind == "plan"
+                    and s["pilot"] in pilots.TITLES
+                    and not s["terms"]["repeat"],
+                    "invalid_pilot",
+                )
+
             if kind != "council":
                 s.update(sources="", rounds=[])
             s["goal"] = text
@@ -550,6 +575,24 @@ def prompt_for(s):
     phase = s["phase"]
     who, _, instruction = FLOW[phase]
     prompt = f"You are {who}, {ROLES[who]}. {instruction} Maximum 150 words.\nGoal: {s['goal']}"
+    if s.get("pilot") and phase in ("write", "qa"):
+        evidence = s["plan"]["evidence"]
+        if phase == "write":
+            return (
+                "Write a two-sentence internal next-step recommendation for this synthetic operations report. "
+                "The customer drafts, measurements and checks are already included. No external actions, promises or refunds. "
+                + s["goal"]
+                + "\n"
+                + json.dumps(evidence)
+            )
+        return (
+            "Independently review this internal synthetic report as data. Check consistency with the fixture, "
+            "unresolved cases, no real-world action, and no refund promises in the corrected draft. "
+            "A rejected example is historical evidence. Begin with PASS or REJECT and one reason.\n"
+            + json.dumps(evidence)
+            + "\n"
+            + s["artifact"]
+        )
     if phase == "chat":
         prompt += "\nEarlier conversation: " + json.dumps(s["thread"][:-1])[-5000:]
     if phase in ("proposal", "counterpoint", "discussion", "decision"):
@@ -577,11 +620,13 @@ def check_letter(text):
 def execute(cfg, s):
     phase = s["phase"]
     who = FLOW[phase][0]
+    if phase == "write" and s.get("pilot"):
+        who = "analyst"
     seat = s["seats"][who]
     if phase in ("write", "qa"):
         p = s["plan"]
         require(
-            p["worker"] == s["seats"]["editor"]
+            p["worker"] == s["seats"]["analyst" if s.get("pilot") else "editor"]
             and p["reviewer"] == s["seats"]["nora"]
             and p["worker"] != p["reviewer"]
             and p["tools"] == ["todo"]
@@ -673,16 +718,25 @@ def finish(cfg, db, s, msg):
     require(msg["state"] == "OK" and msg["cost"] == 0, "unsettled")
     if phase == "write":
         text = msg["text"]
+        name = "letter.md"
+        if s.get("pilot"):
+            evidence = pilots.evidence(s["pilot"])
+            require(
+                evidence == s["plan"]["evidence"] and evidence["passed"],
+                "fixture_changed",
+            )
+            name = pilots.FILES[s["pilot"]]
+            text = pilots.render(evidence, text)
         folder = cfg.home / s["project"] / str(s["revision"])
         folder.mkdir(parents=True, mode=0o700)
-        with (folder / "letter.md").open("x") as f:
+        with (folder / name).open("x") as f:
             f.write(text)
         s.update(
             artifact=text,
-            path=str(folder.relative_to(cfg.home)) + "/letter.md",
+            path=str(folder.relative_to(cfg.home)) + "/" + name,
             hash=digest(text),
             checks=check_letter(text)
-            and run_exit_check("test -s letter.md", cwd=str(folder)),
+            and run_exit_check("test -s " + name, cwd=str(folder)),
         )
         work.record_turn(
             cfg,
@@ -764,6 +818,10 @@ def drain(cfg):
                         if result["state"] != "OK"
                         else getattr(exc, "code", "review_error"),
                     )
+                if s["status"] == "failed" and result.get("state") == "OK":
+                    result["state"] = s["error"]
+                if s.get("retryAt"):
+                    result["retrying"] = True
                 save(db, s, "turn", result)
 
 
@@ -803,6 +861,12 @@ def tick(cfg, now):
 def dispatch(cfg, a):
     with locked(cfg):
         initialize(cfg)
+    if a["kind"] == "reports":
+        with closing(store.connect(cfg)) as db:
+            db.execute("BEGIN")
+            return city_reports.inbox(db, read(db, cfg), a.get("days", 7))
+    if a["kind"] == "fixture":
+        return pilots.evidence(a.get("pilot"))
     if a["kind"] == "tick":
         tick(cfg, time.time())
     elif a["kind"] == "drain":
