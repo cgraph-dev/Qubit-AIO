@@ -318,6 +318,10 @@ def test_reviewed_pilots(profile, monkeypatch, pilot):
     if pilot == "paper":
         rows = fixture["rows"]
         assert rows[3]["fill"] == "1.0922" and rows[3]["exposure"] == 10921
+        assert (
+            rows[10]["decision"].startswith("Stop triggered")
+            and rows[10]["fill"] == "—"
+        )
         assert rows[11]["fill"] == "1.0876" and rows[11]["stop"] == "latched"
         assert all(r["exposure"] == 0 for r in rows[11:])
         assert fixture["metrics"]["paper P&L cents"] == -48

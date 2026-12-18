@@ -188,12 +188,18 @@ def paper_review():
         elif entry:
             if prev <= entry - 40 or i == len(tape) - 1:
                 halted = prev <= entry - 40
-                signal = "Sell · " + ("stop triggered" if halted else "end of replay")
+                signal = "Sell · " + (
+                    "prior stop filled" if halted else "end of replay"
+                )
                 cash += price - 2
                 entry = 0
                 fills += 1
             else:
-                signal = "Hold · above stop"
+                signal = (
+                    "Stop triggered · exit queued for next mark"
+                    if price <= entry - 40
+                    else "Hold · above stop"
+                )
         elif 2 <= i < len(tape) - 1:
             if prev > tape[i - 2][1]:
                 signal = "Buy · prior mark rose"
@@ -228,14 +234,14 @@ def paper_review():
                 else "latched"
                 if halted
                 else "flat",
-                draft=f"USD cents · exposure {exposure} · equity {equity} · drawdown {peak - equity}",
+                draft=f"USD cents · cash {cash} · exposure at mark {exposure} · equity {equity} · drawdown {peak - equity}",
             )
         )
     return dict(
         sources=[
             "ECB daily EUR/USD reference rates · recorded marks, not executable quotes",
             source,
-            "Replay v1 · start USD 200 · buy EUR 100 after a rise, cap one lot. Exit after a 40-tick drop from fill or at end. Signals execute at next mark with one tick adverse slippage and one US cent fee.",
+            "Replay v2 · start USD 200 · buy EUR 100 after a rise, cap one lot. Exit after a 40-tick drop from fill or at end. Signals execute at next mark with one tick adverse slippage and one US cent fee.",
         ],
         rows=rows,
         metrics={
@@ -247,6 +253,9 @@ def paper_review():
             "max drawdown cents": worst,
         },
         tests=[
+            "Signal on Jan 16 at 1.0882 (inclusive stop). Execution on Jan 17 at 1.0877 less one tick.",
+            "Exposure is marked to market, not cost basis. Equity equals cash plus marked exposure.",
+            "Entry debit 10922 + 1 cents. Exit credit 10876 - 1 cents. Net -48 cents. Peak equity 20064 to final 19952 cents.",
             "Prior marks only · next observation fills",
             "One lot maximum · final exposure zero",
             "Stop latches for remaining observations",
