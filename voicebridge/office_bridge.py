@@ -118,6 +118,9 @@ def dispatch_profile(cfg: Any, profile: str, *, path: str, query: str, method: s
         return failure(405, "OFFICE_BRIDGE_METHOD_NOT_ALLOWED")
     if method != "GET":
         return failure(405, "OFFICE_BRIDGE_METHOD_NOT_ALLOWED")
+    if route == "city-runtime":
+        from .office.city_runtime import snapshot
+        return 200, snapshot(cfg, profile)
     if route in ("health", "status"):
         return 200, {"ok": True, "schema": "qubit-office/1", "profile": profile}
 
