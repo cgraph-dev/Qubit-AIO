@@ -58,6 +58,9 @@ def run(root, overnight):
     morning = dt.datetime.combine(
         started.date() + dt.timedelta(days=1), dt.time(7), zone
     )
+    # Late starts must still span eight real hours, including a DST transition.
+    minimum = started.timestamp() + 8 * 3600 + 300
+    morning = dt.datetime.fromtimestamp(max(minimum, morning.timestamp()), zone)
     start = time.monotonic()
 
     def event(stage, **fields):

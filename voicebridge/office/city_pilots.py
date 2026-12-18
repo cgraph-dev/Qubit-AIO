@@ -201,13 +201,15 @@ def paper_review():
                     else "Hold · above stop"
                 )
         elif 2 <= i < len(tape) - 1:
-            if prev > tape[i - 2][1]:
-                signal = "Buy · prior mark rose"
+            prior_day, prior_price = tape[i - 2]
+            comparison = f"{prior_day} {prior_price / 10000:.4f} to {tape[i - 1][0]} {prev / 10000:.4f}"
+            if prev > prior_price:
+                signal = "Buy · prior rise " + comparison
                 entry = price + 1
                 cash -= entry + 1
                 fills += 1
             else:
-                signal = "Wait · no rise"
+                signal = "Wait · no prior rise " + comparison
         exposure = price if entry else 0
         equity = cash + exposure
         peak = max(peak, equity)
@@ -241,7 +243,7 @@ def paper_review():
         sources=[
             "ECB daily EUR/USD reference rates · recorded marks, not executable quotes",
             source,
-            "Replay v2 · start USD 200 · buy EUR 100 after a rise, cap one lot. Exit after a 40-tick drop from fill or at end. Signals execute at next mark with one tick adverse slippage and one US cent fee.",
+            "Replay v3 · start USD 200 · buy EUR 100 after a rise, cap one lot. Exit after a 40-tick drop from fill or at end. Signals execute at next mark with one tick adverse slippage and one US cent fee.",
         ],
         rows=rows,
         metrics={

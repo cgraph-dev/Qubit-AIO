@@ -317,6 +317,7 @@ def test_reviewed_pilots(profile, monkeypatch, pilot):
     assert fixture["passed"] and fixture["unresolved"]
     if pilot == "paper":
         rows = fixture["rows"]
+        assert "2024-01-03 1.0919 to 2024-01-04 1.0953" in rows[3]["decision"]
         assert rows[3]["fill"] == "1.0922" and rows[3]["exposure"] == 10921
         assert (
             rows[10]["decision"].startswith("Stop triggered")
