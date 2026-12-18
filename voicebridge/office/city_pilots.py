@@ -22,8 +22,12 @@ SUPPLY = {"BK-10": 24, "PN-20": 0, "TB-30": 15}
 POLICY = (
     "Tracking and support only. No refund promise, payment, purchase or publication."
 )
-TITLES = {"saas": "SaaS support triage", "store": "Store inventory review"}
-FILES = {"saas": "support.md", "store": "catalog.md"}
+TITLES = {
+    "paper": "Paper research",
+    "saas": "SaaS support triage",
+    "store": "Store inventory review",
+}
+FILES = {"paper": "paper.md", "saas": "support.md", "store": "catalog.md"}
 
 
 def support():
@@ -152,10 +156,205 @@ def store_review():
     )
 
 
+def paper_review():
+    # Recorded observations, scaled by 10,000. For EUR 100, a tick is one US cent.
+    tape = [
+        ("2024-01-02", 10956),
+        ("2024-01-03", 10919),
+        ("2024-01-04", 10953),
+        ("2024-01-05", 10921),
+        ("2024-01-08", 10946),
+        ("2024-01-09", 10940),
+        ("2024-01-10", 10946),
+        ("2024-01-11", 10987),
+        ("2024-01-12", 10942),
+        ("2024-01-15", 10945),
+        ("2024-01-16", 10882),
+        ("2024-01-17", 10877),
+        ("2024-01-18", 10875),
+        ("2024-01-19", 10887),
+    ]
+    source = "https://data-api.ecb.europa.eu/service/data/EXR/D.USD.EUR.SP00.A?startPeriod=2024-01-02&endPeriod=2024-01-19&format=csvdata"
+    cash = peak = 20000
+    entry = worst = fills = 0
+    halted = False
+    rows = []
+    for i, (day, price) in enumerate(tape):
+        # Decide before seeing today's mark. A signal fills at the next observation.
+        prev = tape[i - 1][1] if i else None
+        signal = "Observe · need two prior marks"
+        if halted:
+            signal = "Blocked · stop latched"
+        elif entry:
+            if prev <= entry - 40 or i == len(tape) - 1:
+                halted = prev <= entry - 40
+                signal = "Sell · " + ("stop triggered" if halted else "end of replay")
+                cash += price - 2
+                entry = 0
+                fills += 1
+            else:
+                signal = "Hold · above stop"
+        elif 2 <= i < len(tape) - 1:
+            if prev > tape[i - 2][1]:
+                signal = "Buy · prior mark rose"
+                entry = price + 1
+                cash -= entry + 1
+                fills += 1
+            else:
+                signal = "Wait · no rise"
+        exposure = price if entry else 0
+        equity = cash + exposure
+        peak = max(peak, equity)
+        worst = max(worst, peak - equity)
+        fill = (
+            price + 1
+            if signal.startswith("Buy")
+            else price - 1
+            if signal.startswith("Sell")
+            else 0
+        )
+        rows.append(
+            dict(
+                day=day,
+                decision=signal,
+                mark=f"{price / 10000:.4f}",
+                fill=f"{fill / 10000:.4f}" if fill else "—",
+                fee=int(bool(fill)),
+                exposure=exposure,
+                equity=equity,
+                drawdown=peak - equity,
+                stop=f"{(entry - 40) / 10000:.4f}"
+                if entry
+                else "latched"
+                if halted
+                else "flat",
+                draft=f"USD cents · exposure {exposure} · equity {equity} · drawdown {peak - equity}",
+            )
+        )
+    return dict(
+        sources=[
+            "ECB daily EUR/USD reference rates · recorded marks, not executable quotes",
+            source,
+            "Replay v1 · start USD 200 · buy EUR 100 after a rise, cap one lot. Exit after a 40-tick drop from fill or at end. Signals execute at next mark with one tick adverse slippage and one US cent fee.",
+        ],
+        rows=rows,
+        metrics={
+            "marks": len(rows),
+            "fills": fills,
+            "fee cents": fills,
+            "slippage cents": fills,
+            "paper P&L cents": cash - 20000,
+            "max drawdown cents": worst,
+        },
+        tests=[
+            "Prior marks only · next observation fills",
+            "One lot maximum · final exposure zero",
+            "Stop latches for remaining observations",
+        ],
+        unresolved=[
+            "Review gap risk between the stop signal and the next recorded mark."
+        ],
+        boundary="Paper research only. No broker connection, live orders or commercial ledger entries. All amounts are simulated.",
+        passed=halted
+        and not entry
+        and fills == 2
+        and all(r["exposure"] == 0 for r in rows if r["stop"] == "latched"),
+    )
+
+
+def imported(kind, records):
+    if (
+        kind not in ("saas", "store")
+        or not isinstance(records, list)
+        or not 1 <= len(records) <= 10
+        or len(json.dumps(records)) > 6000
+    ):
+        raise ValueError("invalid_records")
+    rows = []
+    seen = set()
+    issues = []
+    for r in records:
+        if not isinstance(r, dict):
+            raise ValueError("invalid_record")
+
+        def field(name):
+            value = r.get(name)
+            if not isinstance(value, str) or not 1 <= len(value.strip()) <= 500:
+                raise ValueError("invalid_field")
+            return value.strip()
+
+        key = field("id" if kind == "saas" else "sku")
+        if key in seen:
+            raise ValueError("duplicate_record")
+        seen.add(key)
+        if kind == "saas":
+            priority = field("priority")
+            issue = field("issue")
+            rows.append(
+                dict(
+                    ids=[key],
+                    priority=priority,
+                    endpoint=field("endpoint"),
+                    issue=issue,
+                    status="Open · reproduction unverified",
+                    draft="Thanks for reporting "
+                    + key
+                    + ". Could you confirm the steps and environment so we can reproduce the issue?",
+                )
+            )
+            issues.append(key + " · verify before replying")
+        else:
+            stock, reserved, supplier = (
+                r.get("stock"),
+                r.get("reserved"),
+                r.get("supplier"),
+            )
+            if any(
+                type(n) is not int or not 0 <= n <= 100000000
+                for n in [stock, reserved] + ([] if supplier is None else [supplier])
+            ):
+                raise ValueError("invalid_count")
+            available = max(0, stock - reserved)
+            draft = (
+                f"In stock · {available} available"
+                if available
+                else "Pause orders · no units available"
+            )
+            if reserved > stock or supplier is None or not available:
+                issues.append(key + " · check reservations and supplier availability")
+            rows.append(
+                dict(
+                    sku=key,
+                    item=field("item"),
+                    listing=field("listing"),
+                    stock=stock,
+                    reserved=reserved,
+                    supplier=supplier,
+                    available=available,
+                    draft=draft,
+                )
+            )
+    result = dict(
+        kind=kind,
+        imported=True,
+        rows=rows,
+        sources=["Owner import · unverified snapshot"],
+        metrics={"records": len(rows), "open checks": len(issues)},
+        tests=["Validated fields and unique identifiers"],
+        unresolved=issues,
+        boundary="Workspace data · internal draft only. External actions require separate authorization.",
+        passed=True,
+    )
+    result["fingerprint"] = hashlib.sha256(
+        json.dumps(result, sort_keys=True).encode()
+    ).hexdigest()
+    return result
+
+
 def evidence(kind):
     if kind not in TITLES:
         raise ValueError("invalid_pilot")
-    result = support() if kind == "saas" else store_review()
+    result = {"saas": support, "store": store_review, "paper": paper_review}[kind]()
     result["kind"] = kind
     result["fingerprint"] = hashlib.sha256(
         json.dumps(result, sort_keys=True).encode()
@@ -166,14 +365,25 @@ def evidence(kind):
 def render(result, memo):
     lines = [
         "# " + TITLES[result["kind"]],
-        "Synthetic records · internal review only",
+        "Owner import · internal review only"
+        if result.get("imported")
+        else "Recorded marks · simulated fills"
+        if result["kind"] == "paper"
+        else "Synthetic records · internal review only",
         result["boundary"],
         "## Sources",
         *result["sources"],
         "## Drafts",
     ]
     for row in result["rows"]:
-        if "ids" in row:
+        if "day" in row:
+            lines.extend(
+                [
+                    f"### {row['day']} · {row['decision']}",
+                    f"Mark {row['mark']} · fill {row['fill']} · fee {row['fee']}¢ · stop {row['stop']}",
+                ]
+            )
+        elif "ids" in row:
             lines.extend(
                 [
                     "### " + row["priority"] + " · " + ", ".join(row["ids"]),
