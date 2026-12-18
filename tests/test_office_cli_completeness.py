@@ -62,7 +62,7 @@ from voicebridge import config as C
 # (the orphan reaper's write half, both added with the D15 reconciliation that
 # un-jams an org blocked by a crashed turn), plus `theme` (the recipe-only
 # office theme CLI added by the office UI theme upgrade).
-EXPECTED_VERB_COUNT = 84
+EXPECTED_VERB_COUNT = 85
 
 # The dialect of typed refusal that means "no dispatch branch reached this
 # verb" — i.e. the FOUR-SITE BUG (site 3 missing). It must NEVER appear for a
@@ -138,7 +138,7 @@ _SYNTHETIC = {
 # failure cannot hide behind the allowance.
 _READ_ONLY = {
     "admit", "at-risk", "attribution-check", "autowork", "business-pnl",
-    "businesses", "caps", "chain",
+    "businesses", "caps", "chain", "city-runtime",
     "consent", "envelopes", "escalation-sync", "escalations", "findings",
     "floorplan", "floors", "hardline", "headroom", "health", "init", "ledger",
     "org-facts", "orphans", "penalty", "pnl", "programme", "proposals",

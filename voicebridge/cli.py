@@ -1671,6 +1671,8 @@ def build_parser() -> argparse.ArgumentParser:
              "reflection (no model call, spends nothing)")
     of_tk.add_argument("--date", default="", dest="date_key")
     # --- M7/L1: the autonomous driver (OFF by default; O3) ----------------
+    of_sub.add_parser("city-runtime", parents=[common],
+                      help="read City staffing, backlog and capability inventory")
     of_aw = of_sub.add_parser(
         "autowork", parents=[common],
         help="the autonomous driver: one cron-shaped tick that lets the org "
@@ -7568,6 +7570,10 @@ def _cmd_office(cfg, args) -> int:
             out = ESC.sync(cfg)
         elif cmd == "tick":
             out = SURV.daily_tick(cfg, date_key=(args.date_key or None))
+        elif cmd == "city-runtime":
+            from .office.city_runtime import snapshot
+            from .office_bridge import listener_profile
+            out = snapshot(cfg, listener_profile(cfg) or "")
         elif cmd == "autowork":
             # M7/L1: the autonomous driver. OFF by default (O3) — this verb
             # shows status, persists the flag, or runs ONE cron-shaped tick.

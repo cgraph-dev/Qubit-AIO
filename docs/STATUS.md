@@ -1,4 +1,11 @@
 # Qubit Office — session status (2026-10-24)
+
+**City integration (2026-12-18)**
+
+- Added the original [City handbook](QUBIT_CITY_ULTIMATE_IMPLEMENTATION_PLAN.md) and a profile-scoped, read-only inventory through `qubit office city-runtime` and `GET /api/office/v1/city-runtime`. The City client can use the installed CLI while the existing private socket listener is running its previous version.
+- Default profile sample showed 10 seats, 264 enabled skills, 7 of 17 MCP servers marked invocable and two registered plugin tools. The external plugin runtime reported unavailable. Autowork was enabled with dispatch disabled. The unsettled receipt and unassigned backlog were left untouched. Profile inventory does not imply per-seat authorization or execution.
+- Focused inventory, standalone bridge, Office CLI and CLI completeness checks passed (207 tests). No release verdict or native production run is implied.
+
 **Continuation audit (2026-12-17)**
 
 - 26 of 30 rows closed. Row 25 now includes two correct live Strata calls and authenticated discovery of 65 Airtable tools under the compatibility adapter in the checkout. Installed the missing MCP extra through the package manager. Managed generation bd3cd5b1aba143b38c9d5817970378e9 also passed both Strata calls and registered 65 live Airtable tools with zero deferred registrations. OpenBao was sealed and was unsealed locally.
