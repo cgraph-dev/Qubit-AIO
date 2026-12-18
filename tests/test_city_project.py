@@ -157,3 +157,153 @@ def test_rejection_pauses_and_replay(profile, monkeypatch):
     assert [r["seq"] for r in city.view(profile, 3)["events"]] == list(
         range(4, updated["revision"] + 1)
     )
+
+
+def _agent(model, prompt):
+    return dict(
+        state="OK",
+        reply="PASS A sufficiently detailed invitation to Alex for the meeting.\nDissent: none\nQuestions: Which day?",
+        session=str(uuid.uuid4()),
+        receipt={
+            "usage": dict(
+                provider="custom", model=model, cost_usd_est=0, cost_status="measured"
+            )
+        },
+    )
+
+
+def test_invites_sources_archive_and_no_task(profile, monkeypatch):
+    prompts = []
+    monkeypatch.setattr(city, "local_model", lambda: "test")
+    monkeypatch.setattr(
+        city, "local_agent", lambda m, p: prompts.append(p) or _agent(m, p)
+    )
+    with pytest.raises(ValueError):
+        action(profile, "council", guests=["unknown"], text="A")
+    action(
+        profile,
+        "council",
+        guests=["analyst"],
+        sources="Library register",
+        text="Invite Alex",
+    )
+    city.drain(profile)
+    s = city.view(profile)
+    assert s["status"] == "approval" and not s["work"]
+    assert len(prompts) == 2 and all("Library register" in p for p in prompts)
+    saved = s["minutes"][0]
+    assert [t["author"] for t in saved["thread"]] == ["analyst", "nora"]
+    assert saved["questions"][0]["text"] == "Which day?"
+    assert saved["dissent"][0]["author"] == "analyst"
+    action(profile, "cancel")
+    action(profile, "plan", text="Other")
+    assert city.view(profile)["minutes"] == [saved]
+
+
+def test_daily_dispatch_reopen_and_missed_policy(profile, monkeypatch):
+    monkeypatch.setattr(city, "local_model", lambda: "test")
+    monkeypatch.setattr(city, "local_agent", _agent)
+    rule = dict(zone="Europe/Bucharest", time="09:30", missed="once", count=2)
+    s = action(profile, "plan", text="Write invitation", hours=3, repeat=rule)
+    first = action(profile, "approve", grant=s["grant"])
+    due = first["schedule"]["next"]
+    assert first["board"][0]["scope"]["hours"] == 3
+    assert first["board"][0]["owner"] != first["board"][0]["reviewer"]
+    city.drain(profile)
+    s = city.view(profile)
+    assert s["board"][0]["receipt"] == s["board"][0]["review_receipt"] == "settled"
+    assert s["board"][0]["review_run"] != s["board"][0]["run_id"]
+    city.tick(profile, due + 600)
+    assert len(city.view(profile)["board"]) == 1
+    action(profile, "accept", hash=s["hash"])
+    action(profile, "stop")
+    city.tick(profile, due + 600)
+    assert len(city.view(profile)["board"]) == 1
+    action(profile, "reset")
+    reopened = city.Profile(profile.home)
+    city.tick(reopened, due + 600)
+    city.tick(reopened, due + 601)
+    later = city.view(reopened)
+    assert later["schedule"]["left"] == 1 and len(later["board"]) == 2
+    assert later["board"][0]["due"] == due + 600 + 10800
+    assert later["board"][1]["released"]
+    assert later["heartbeat"] == due + 601
+    action(reopened, "unschedule")
+    assert not city.view(reopened)["schedule"]
+
+
+def test_skip_and_dst(profile, monkeypatch):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("America/New_York")
+    rule = dict(time="02:30", zone=tz.key, missed="skip", count=2)
+    slot = city.ops.next_slot(rule, datetime(2026, 3, 7, 23, tzinfo=tz).timestamp())
+    assert datetime.fromtimestamp(slot, tz) == datetime(2026, 3, 9, 2, 30, tzinfo=tz)
+    s = action(profile, "plan", text="Invite", repeat=rule)
+    s = action(profile, "approve", grant=s["grant"])
+    s["status"] = "idle"
+    now = s["schedule"]["next"] + 301
+    assert city.ops.due(profile, None, s, now) == "missed"
+    assert s["schedule"]["next"] > now
+    assert s["schedule"]["left"] == 2
+
+
+def test_offline_retry_and_restart_during_turn(profile, monkeypatch):
+    monkeypatch.setattr(
+        city, "local_model", lambda: (_ for _ in ()).throw(ConnectionRefusedError())
+    )
+    monkeypatch.setattr(city, "local_agent", _agent)
+    s = action(profile, "plan", text="Draft letter")
+    action(profile, "approve", grant=s["grant"])
+    city.drain(profile)
+    s = city.view(profile)
+    assert s["retries"] == 1 and s["retryAt"] > 0 and not s["unsettled"]
+    city.drain(profile)
+    assert city.view(profile)["revision"] == s["revision"]
+    monkeypatch.setattr(city, "local_model", lambda: "test")
+    now = s["retryAt"] + 1
+    monkeypatch.setattr(city.time, "time", lambda: now)
+    city.drain(city.Profile(profile.home))
+    assert city.view(profile)["status"] == "review"
+    with city.closing(city.store.connect(profile)) as db, db:
+        s = city.read(db, profile)
+        s.update(lease="orphan", status="running")
+        city.save(db, s, "started", {})
+    city.tick(city.Profile(profile.home), now)
+    assert city.view(profile)["status"] == "interrupted"
+    city.drain(profile)
+    assert len(city.view(profile)["work"]) == 1
+
+
+def test_killed_worker_reconnects_without_replaying_unknown_turn(profile, monkeypatch):
+    import multiprocessing
+    import time
+
+    context = multiprocessing.get_context("fork")
+    started = context.Event()
+
+    def blocked(model, prompt):
+        started.set()
+        time.sleep(60)
+
+    monkeypatch.setattr(city, "local_model", lambda: "test")
+    monkeypatch.setattr(city, "local_agent", blocked)
+    plan = action(profile, "plan", text="Write invitation")
+    action(profile, "approve", grant=plan["grant"])
+    process = context.Process(target=city.drain, args=(profile,))
+    process.start()
+    try:
+        assert started.wait(10)
+        city.tick(profile, time.time())
+        assert city.view(profile)["status"] == "running"
+    finally:
+        process.terminate()
+        process.join(timeout=10)
+    reopened = city.Profile(profile.home)
+    city.tick(reopened, time.time())
+    lost = city.view(reopened)
+    assert lost["status"] == "interrupted" and lost["unsettled"] == 1
+    assert lost["board"][0]["run_id"] and lost["board"][0]["receipt"] == "open"
+    city.drain(reopened)
+    assert city.view(reopened)["board"] == lost["board"]

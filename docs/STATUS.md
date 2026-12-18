@@ -1,5 +1,14 @@
 # Qubit Office — session status (2026-10-24)
 
+**City W4–W7 · local development evidence (2026-12-18)**
+
+- The private Office inventory now projects stable seat, room, provider, model, supervisor, autonomy, turn usage and cent caps. City keeps explicit seat reservations across changes of chat session. The default profile inventory is read-only here.
+- Mansion meetings retain selected participants, source text, attributed opinions, questions, dissent and the chair's summary. Project c38103d74fcd4a54be12c9fd6e5017d6 stopped at approval with four distinct native sessions and no task.
+- Approved scopes create board records in the same transaction as the Office task and event. Tasks show both receipts, review and owner release separately. Writing uses the existing atomic receipt-to-task link. Existing queued tasks were not imported, rewritten or drained.
+- Local daily scheduling uses the Office host clock, explicit finite repeat counts, IANA time zones, one catch-up or skip, per-workspace pause and two pre-dispatch retries. On scheduler restart, a lost execution lease is interrupted and never replayed merely because its receipt is open. An isolated worker termination test retained one open receipt. The first live recurrence returned for revision. A separate local test released both deliveries with the browser closed during scheduled dispatch (run_523734fc6b964e3c, run_881f72c7140d4175, run_5d22853942b14e2b, run_99aca6eac9444813). All four receipts recorded zero cost.
+- 54 focused Python and 56 Office tests passed. This covers the supervised local correspondence workflow. It does not certify production dispatch, general project scheduling or a release milestone.
+
+
 **Mansion pilot (2026-12-18)**
 
 - The private v1 Office bridge accepts City project commands only in an explicitly bound, isolated City profile. The local Office host supplies the workspace and checks the owner capability. Production profiles reject this route. The pilot has separate native Nora, editor and analyst seats. The one-cent sandbox balance adjustment is an admission allowance in each isolated seat's ledger. The model endpoint is pinned to loopback Strata. The disposable CLI exposes only the todo toolset.
