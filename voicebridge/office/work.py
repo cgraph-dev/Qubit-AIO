@@ -72,7 +72,7 @@ def create(cfg: Any, title: str, *, brief: str = "", exit_check: str = "",
            department_id: Optional[int] = None, created_by: Optional[int] = None,
            turn_budget: int = 1, max_attempts: int = 3,
            confirmed: bool = False, requested_by: str = "cli:owner",
-           message_id: Optional[int] = None,
+           message_id: Optional[int] = None, transaction=None,
            ) -> Dict[str, Any]:
     """Open a task. Refuses without an exit condition the machine can check."""
     if not confirmed:
@@ -99,9 +99,10 @@ def create(cfg: Any, title: str, *, brief: str = "", exit_check: str = "",
     if int(turn_budget) < 1:
         raise OfficeError(BAD_INPUT_CODE, "turn_budget must be >= 1")
 
-    conn = store.connect(cfg)
+    conn = transaction if transaction is not None else store.connect(cfg)
     try:
-        store.migrate(conn)
+        if transaction is None:
+            store.migrate(conn)
         cur = conn.execute(
             "INSERT INTO office_task(ts, title, brief, exit_check,"
             " department_id, created_by, status, turn_budget, max_attempts,"
@@ -117,12 +118,17 @@ def create(cfg: Any, title: str, *, brief: str = "", exit_check: str = "",
             )
             if linked.rowcount != 1:
                 raise OfficeError(BAD_STATE_CODE, "The Office message is no longer available for assignment")
-        conn.commit()
+        conn.execute(
+            "INSERT INTO office_task_event(ts,task_id,actor,kind,body,payload) VALUES(?,?,?,?,?,?)",
+            (store.now(), tid, f"seat:{created_by or 'owner'}", "created", clean,
+             json.dumps({"exit_check": check, "brief": brief})))
+        if transaction is None:
+            conn.commit()
     finally:
-        conn.close()
-    _trail(cfg, tid, actor=f"seat:{created_by or 'owner'}", kind="created",
-           body=clean, payload={"exit_check": check, "brief": brief})
-    store.audit("task.create", requested_by, {"id": tid, "title": clean[:80]})
+        if transaction is None:
+            conn.close()
+    if transaction is None:
+        store.audit("task.create", requested_by, {"id": tid, "title": clean[:80]})
     return {"state": "OK", "id": tid, "title": clean, "status": "open",
             "exit_check": check}
 
