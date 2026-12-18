@@ -1,5 +1,11 @@
 # Qubit Office — session status (2026-10-24)
 
+**City W8–W10 · local development evidence (2026-12-18)**
+
+- The owner report inbox reads scoped tasks, events, decisions and provider receipts over 1, 7 or 30 days. Open receipts stay distinct from settled charges.
+- Two fresh development workspaces ran the synthetic SaaS and Store pilots through local Strata. The browser test accepted both reviewed drafts internally and found both receipts per task after reload. All four settled at zero. No customer contact, deployment, publication, refund or purchase occurred.
+- Focused project, runtime, work loop and standalone bridge tests passed (57). This exercises the local pilots only.
+
 **City W4–W7 · local development evidence (2026-12-18)**
 
 - The private Office inventory now projects stable seat, room, provider, model, supervisor, autonomy, turn usage and cent caps. City keeps explicit seat reservations across changes of chat session. The default profile inventory is read-only here.
