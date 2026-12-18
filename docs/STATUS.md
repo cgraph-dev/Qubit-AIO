@@ -1,5 +1,9 @@
 # Qubit Office — session status (2026-10-24)
 
+**City operations · 19 December 2026**
+
+Qubit-Office build 315e2339 passed type checks, build and 247 focused tests. Browser checks reached 46 public floors and reopened desks and CEO dispatch on port 4747. Three restricted interiors remain outside the browser sweep. A private team on 4748 produced a hotel checklist awaiting review via five separate Qubit sessions on one local Strata model. Local Paperclip retry/conflict handling and accepted-source access checks have receipts in ~/Projects/Qubit-City-Review. Independent provider parity, new visual approval and overnight results remain open. The original pilot failed review and the revised pilot passed its initial check.
+
 **City production exercises and W12 · 18 December 2026**
 
 - Office build `12ebe91a` audited 17 Git trees in 13 repositories and matched all 122 installed skills to pinned blobs. Two local Qubit CLI sessions supplied constrained changes for separate test worktrees. A separate local Codex session computed the expected combined result. A policy exercise checked review persistence, stale decisions, duplicate requests and workspace isolation. All used the local Strata model with zero reported cost. These are isolated synthetic jobs on the production server.
