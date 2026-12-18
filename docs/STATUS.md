@@ -1,5 +1,11 @@
 # Qubit Office — session status (2026-10-24)
 
+**City production exercises and W12 · 18 December 2026**
+
+- Office build `12ebe91a` audited 17 Git trees in 13 repositories and matched all 122 installed skills to pinned blobs. Two local Qubit CLI sessions supplied constrained changes for separate test worktrees. A separate local Codex session computed the expected combined result. A policy exercise checked review persistence, stale decisions, duplicate requests and workspace isolation. All used the local Strata model with zero reported cost. These are isolated synthetic jobs on the production server.
+- The owner approved six captured views only. Office type checks, build, 14 focused tests and browser checks for vault downloads, note conflicts, local QA video seeking and demo comparison passed. Three focused Python pilot tests passed. External integration parity and release remain open.
+- The original paper review rejected the stop and entry labels. Replay v3 now dates both entry inputs and distinguishes trigger and fill. Its first QA review passed. The second overnight run ends at 07:10 EET on December 19. The original and corrected report checks are scheduled for 07:05 and 07:20. Inspect `~/Projects/Qubit-City-Review/morning.json` and `morning-v3.json` separately. No final overnight result yet.
+
 **City speech, rooms, training and scheduling · 18 December 2026**
 
 - Local Office build 47d48014 shares the Office bubble painter across the map and embedded scenes. Shared tasks allocate workrooms. Selected furniture opens existing panels. Routine admission enforces daily run limits and quiet hours. Shared rejections can start a separate local exercise.
