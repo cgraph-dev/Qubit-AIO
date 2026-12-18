@@ -98,6 +98,15 @@ def dispatch_profile(cfg: Any, profile: str, *, path: str, query: str, method: s
         return failure(403, "OFFICE_BRIDGE_WRONG_PROFILE")
 
     route = path.removeprefix(PREFIX).rstrip("/")
+    if route == "city-project":
+        # Only the dedicated, owner-authenticated local transport can bind a
+        # City profile. A workspace in a request can never select a database.
+        from .office.city_project import Profile, dispatch as city_command
+        if not isinstance(cfg, Profile) or profile != cfg.key:
+            return failure(403, "OFFICE_BRIDGE_WRONG_PROFILE")
+        if method != "POST" or not isinstance(body, dict) or body.get("version") != 1:
+            return failure(400, "OFFICE_BRIDGE_INVALID_COMMAND")
+        return 200, city_command(cfg, body)
     agent = _AGENT_ROUTE.fullmatch(route)
     chat = _CHAT_ROUTE.fullmatch(unquote(route))
     if agent and agent["action"] == "hire":
