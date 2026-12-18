@@ -1,5 +1,11 @@
 # Qubit Office — session status (2026-10-24)
 
+**City venue staff, training exercises and storage · 18 December 2026**
+
+- Office 0477630, 068c8fd and 9d62676 add physical roster locations, staff uniforms and duties, opt-in case exercises, private debrief drafts, accepted-file checks and task revisions in the source conversation. The local review of R01–R13 at 9b57fb2 lists outstanding acceptance work. No upstream parity or production worker verdict is implied.
+- The Office build and type checks passed. There were 219 passing focused tests. Chromium covered 46 public floors, integrated stages, synthetic island seats, role assignment, the case and library workflow, review evidence, private channels and a separate local Strata response. Both local health endpoints responded.
+- Root availability rose from about 21.8 GB to 223 GB. Old OpenCode sessions were removed by last update with recent sessions and their ancestors retained. SQLite integrity passed. The same 26 existing project-directory foreign-key errors remained. 175 idle worktrees were made sparse. The local Qubit-cold-storage-20261218 directory under Projects contains 48 compressed archives, original paths and restoration instructions. No active branch was deleted.
+
 **City panels and visitor terminals · local development evidence (2026-12-18)**
 
 - Office 6fde509 and 7912245 add district scenery, persistent building navigation, expandable panels and visitor job transcripts. Visitor terminals dispatch worker requests. They do not provide shell access.
