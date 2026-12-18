@@ -111,11 +111,14 @@ def next_slot(rule, now):
 
 def activate(cfg, db, s, now, occurrence):
     p = s["plan"]
+    from .city_pilots import TITLES, FILES
+
+    kind = s.get("pilot")
     tid = work.create(
         cfg,
-        "Draft correspondence",
+        TITLES.get(kind, "Draft correspondence"),
         brief=p["goal"],
-        exit_check="test -s letter.md",
+        exit_check="test -s " + FILES.get(kind, "letter.md"),
         department_id=s["department"],
         created_by=p["reviewer"],
         turn_budget=3,
@@ -185,6 +188,7 @@ def due(cfg, db, s, now):
     occurrence = rule["grant"] + ":" + str(int(slot))
     s.update(
         project=occurrence,
+        pilot=None,
         goal=rule["plan"]["goal"],
         plan=rule["plan"],
         grant=rule["grant"],

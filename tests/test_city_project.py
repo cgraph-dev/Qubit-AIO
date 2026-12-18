@@ -307,3 +307,60 @@ def test_killed_worker_reconnects_without_replaying_unknown_turn(profile, monkey
     assert lost["board"][0]["run_id"] and lost["board"][0]["receipt"] == "open"
     city.drain(reopened)
     assert city.view(reopened)["board"] == lost["board"]
+
+
+@pytest.mark.parametrize("pilot", ["saas", "store"])
+def test_reviewed_pilots(profile, monkeypatch, pilot):
+    monkeypatch.setattr(city, "local_model", lambda: "test")
+    monkeypatch.setattr(city, "local_agent", _agent)
+    fixture = city.dispatch(profile, dict(kind="fixture", pilot=pilot))
+    assert fixture["passed"] and fixture["unresolved"]
+    if pilot == "saas":
+        assert fixture["rows"][0]["ids"] == ["A-17", "C-41"]
+        assert fixture["metrics"]["regressions passed"] == 2
+        assert "404 → 200" in fixture["tests"][0]
+    else:
+        assert fixture["rows"][0]["available"] == 8
+        assert fixture["rows"][-1]["supplier"] is None
+        assert fixture["rows"][1]["supplier"] == 0
+        assert (
+            "Refund guaranteed" in fixture["tests"][0]
+            and "Refund" not in fixture["tests"][1]
+        )
+    plan = action(profile, "plan", pilot=pilot, text="Prepare drafts")
+    assert not plan["work"] and plan["plan"]["evidence"] == fixture
+    assert city.dispatch(profile, dict(kind="reports"))["decisions"] == ["Review plan"]
+    action(profile, "approve", grant=plan["grant"])
+    city.drain(profile)
+    s = city.view(profile)
+    assert s["passed"] and s["status"] == "review"
+    assert s["board"][0]["owner"] == s["seats"]["analyst"]
+    assert s["board"][0]["reviewer"] != s["board"][0]["owner"]
+    assert (profile.home / s["path"]).read_text() == s["artifact"]
+    assert "Unresolved" in s["artifact"]
+    for forbidden in ("publish", "refund", "purchase", "deploy", "contact"):
+        with pytest.raises(ValueError):
+            action(profile, forbidden)
+    action(profile, "accept", hash=s["hash"])
+    report = city.dispatch(profile, dict(kind="reports", days=1))
+    assert report["accepted"] == 1 and not report["decisions"]
+    assert report["jobs"][0]["evidence"] == fixture and len(report["runs"]) == 2
+    assert report["unknown"] == report["settled"] == 0
+    with pytest.raises(ValueError):
+        city.dispatch(profile, dict(kind="reports", days=-1))
+
+
+def test_reports_do_not_count_unknown_receipt_as_free(profile, monkeypatch):
+    monkeypatch.setattr(city, "local_model", lambda: "test")
+    monkeypatch.setattr(
+        city, "local_agent", lambda *args: (_ for _ in ()).throw(TimeoutError())
+    )
+    action(profile, "chat", text="Hello")
+    city.drain(profile)
+    report = city.dispatch(profile, dict(kind="reports"))
+    assert report["unknown"] == 1 and report["runs"][0]["settled_cents"] is None
+    assert report["failures"] and report["decisions"]
+    start = report["asOf"]
+    monkeypatch.setattr(city.time, "time", lambda: start + 86401)
+    later = city.dispatch(profile, dict(kind="reports", days=1))
+    assert later["runs"] == later["failures"] == [] and later["decisions"]
