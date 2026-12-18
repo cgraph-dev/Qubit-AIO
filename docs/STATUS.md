@@ -1,5 +1,11 @@
 # Qubit Office — session status (2026-10-24)
 
+**City interiors and workstream review · local development evidence (2026-12-18)**
+
+- Office commits 899addb and 5ac8fd4 added separate owner review for connected operations, integrated scene rooms, roster routing and map walking directions. Office audit 8734dd2 records W1–W12 scope. The browser exercised 46 interiors and three test seats. The primary local service also showed all three assigned island workers.
+- 194 focused Office tests and 60 Qubit tests passed. The Python rerun used the shared-memory scratch filesystem because the disk scratch area was below the test reserve. Action tests used test adapters only. No live credentials, transactions or outbound provider deliveries were tested.
+- W12 remains in its bounded overnight window. No ongoing operation was enabled.
+
 **City W11 and W12 · local development evidence (2026-12-18)**
 
 - Demo paper research replays 14 recorded ECB EUR/USD marks. After review flagged ambiguous stop timing, the corrected artifact separates the signal, next fill and exposure at mark. Strata restarted before QA. The retry reached internal acceptance in the isolated browser test with one task and two settled receipts (`run_fc7f11920022429c`, `run_beedc568f8d4426c`).
