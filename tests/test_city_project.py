@@ -309,13 +309,20 @@ def test_killed_worker_reconnects_without_replaying_unknown_turn(profile, monkey
     assert city.view(reopened)["board"] == lost["board"]
 
 
-@pytest.mark.parametrize("pilot", ["saas", "store"])
+@pytest.mark.parametrize("pilot", ["saas", "store", "paper"])
 def test_reviewed_pilots(profile, monkeypatch, pilot):
     monkeypatch.setattr(city, "local_model", lambda: "test")
     monkeypatch.setattr(city, "local_agent", _agent)
     fixture = city.dispatch(profile, dict(kind="fixture", pilot=pilot))
     assert fixture["passed"] and fixture["unresolved"]
-    if pilot == "saas":
+    if pilot == "paper":
+        rows = fixture["rows"]
+        assert rows[3]["fill"] == "1.0922" and rows[3]["exposure"] == 10921
+        assert rows[11]["fill"] == "1.0876" and rows[11]["stop"] == "latched"
+        assert all(r["exposure"] == 0 for r in rows[11:])
+        assert fixture["metrics"]["paper P&L cents"] == -48
+        assert fixture["metrics"]["max drawdown cents"] == 112
+    elif pilot == "saas":
         assert fixture["rows"][0]["ids"] == ["A-17", "C-41"]
         assert fixture["metrics"]["regressions passed"] == 2
         assert "404 → 200" in fixture["tests"][0]
@@ -338,7 +345,15 @@ def test_reviewed_pilots(profile, monkeypatch, pilot):
     assert s["board"][0]["reviewer"] != s["board"][0]["owner"]
     assert (profile.home / s["path"]).read_text() == s["artifact"]
     assert "Unresolved" in s["artifact"]
-    for forbidden in ("publish", "refund", "purchase", "deploy", "contact"):
+    for forbidden in (
+        "publish",
+        "refund",
+        "purchase",
+        "deploy",
+        "contact",
+        "trade",
+        "order",
+    ):
         with pytest.raises(ValueError):
             action(profile, forbidden)
     action(profile, "accept", hash=s["hash"])
@@ -364,3 +379,51 @@ def test_reports_do_not_count_unknown_receipt_as_free(profile, monkeypatch):
     monkeypatch.setattr(city.time, "time", lambda: start + 86401)
     later = city.dispatch(profile, dict(kind="reports", days=1))
     assert later["runs"] == later["failures"] == [] and later["decisions"]
+
+
+@pytest.mark.parametrize(
+    "kind,record",
+    [
+        (
+            "saas",
+            dict(id="OWN-9", issue="Sync failed", priority="high", endpoint="settings"),
+        ),
+        (
+            "store",
+            dict(
+                sku="OWN-9",
+                item="Notebook",
+                stock=8,
+                reserved=3,
+                supplier=4,
+                listing="In stock",
+            ),
+        ),
+    ],
+)
+def test_workspace_records_only(profile, monkeypatch, kind, record):
+    monkeypatch.setattr(city, "local_model", lambda: "test")
+    monkeypatch.setattr(city, "local_agent", _agent)
+    for records in [None, [], [record, record], [{}]]:
+        with pytest.raises(ValueError):
+            action(
+                profile,
+                "plan",
+                mode="live",
+                pilot=kind,
+                text="Check records",
+                records=records,
+            )
+    s = action(
+        profile, "plan", mode="live", pilot=kind, text="Check records", records=[record]
+    )
+    with pytest.raises(ValueError):
+        action(profile, "approve", mode="demo", grant=s["grant"])
+    action(profile, "approve", mode="live", grant=s["grant"])
+    city.drain(profile)
+    s = city.view(profile)
+    assert s["status"] == "review" and "OWN-9" in s["artifact"]
+    assert "Order 017" not in s["artifact"] and "A-17" not in s["artifact"]
+    assert city.dispatch(profile, dict(kind="reports"))["jobs"][0]["evidence"][
+        "imported"
+    ]
