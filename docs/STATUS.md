@@ -1,5 +1,11 @@
 # Qubit Office — session status (2026-10-24)
 
+**City panels and visitor terminals · local development evidence (2026-12-18)**
+
+- Office 6fde509 and 7912245 add district scenery, persistent building navigation, expandable panels and visitor job transcripts. Visitor terminals dispatch worker requests. They do not provide shell access.
+- Type checking, build and 92 focused tests passed. Chromium covered 46 public floors, simulated island seats, audio rendering, hiring, transfers, report states, demo separation and visitor drafts at desktop and phone widths. A local Strata job returned a receipt in the isolated preview. Both local services answered health checks. External workers were not exercised.
+- Clearing unused build and application caches recovered about 6.9 GB more, leaving 21.8 GB available.
+
 **City room upgrades · local development evidence (2026-12-18)**
 
 - Office d80732f adds eight finish and sound families across room layouts, animated scenery, door lights and an active-room indicator. The type check, build and 96 focused tests passed. Layout checks covered 49 destinations. Browser checks exercised 46 interiors, including a walk into the island scene. The three age-gated venues were excluded from the interactive sweep.
