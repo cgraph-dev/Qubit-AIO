@@ -1,5 +1,11 @@
 # Qubit Office — session status (2026-10-24)
 
+**City speech, rooms, training and scheduling · 18 December 2026**
+
+- Local Office build 47d48014 shares the Office bubble painter across the map and embedded scenes. Shared tasks allocate workrooms. Selected furniture opens existing panels. Routine admission enforces daily run limits and quiet hours. Shared rejections can start a separate local exercise.
+- The Office build and type check passed with 231 focused tests. Browser checks sampled speech on the map and three venues, exercised 46 public floors, checked hiring, workspace modes and task room routing, and covered 13,580 animation frames. A synthetic rejection in the isolated preview produced two reviewed Strata outputs under separate specialist IDs on the same model. Both local health endpoints responded.
+- The overnight check is still pending. No independent production verification, release decision or external integration parity is claimed.
+
 **City venue staff, training exercises and storage · 18 December 2026**
 
 - Office 0477630, 068c8fd and 9d62676 add physical roster locations, staff uniforms and duties, opt-in case exercises, private debrief drafts, accepted-file checks and task revisions in the source conversation. The local review of R01–R13 at 9b57fb2 lists outstanding acceptance work. No upstream parity or production worker verdict is implied.
