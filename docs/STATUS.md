@@ -1,5 +1,11 @@
 # Qubit Office — session status (2026-10-24)
 
+**City W11 and W12 · local development evidence (2026-12-18)**
+
+- Demo paper research replays 14 recorded ECB EUR/USD marks. After review flagged ambiguous stop timing, the corrected artifact separates the signal, next fill and exposure at mark. Strata restarted before QA. The retry reached internal acceptance in the isolated browser test with one task and two settled receipts (`run_fc7f11920022429c`, `run_beedc568f8d4426c`).
+- Regular City imports ticket and inventory records for local work. Preview browser checks switched between separate Demo and regular profiles. No order placement, publishing or external contact. Focused Python checks passed (60), Office tests passed (56), TypeScript and build passed.
+- The short two-profile restart rehearsal passed with distinct receipts and unchanged control queue. The bounded overnight service `qubit-city-w12-20261218` started at 18:57 EET. W12 remains open pending December 19 morning evidence under `~/.local/state/qubit-city/w12-20261218/`. Ongoing operation remains disabled.
+
 **City W8–W10 · local development evidence (2026-12-18)**
 
 - The owner report inbox reads scoped tasks, events, decisions and provider receipts over 1, 7 or 30 days. Open receipts stay distinct from settled charges.
