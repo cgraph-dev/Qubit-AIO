@@ -1,5 +1,12 @@
 # Qubit Office — session status (2026-10-24)
 
+**Mansion pilot (2026-12-18)**
+
+- The private v1 Office bridge accepts City project commands only in an explicitly bound, isolated City profile. The local Office host supplies the workspace and checks the owner capability. Production profiles reject this route. The pilot has separate native Nora, editor and analyst seats. The one-cent sandbox balance adjustment is an admission allowance in each isolated seat's ledger. The model endpoint is pinned to loopback Strata. The disposable CLI exposes only the todo toolset.
+- The live development pilot ran project `1b93b420ef01499a88d1bd33b30985ed`. Closing the browser did not stop the editor. The first review rejected the draft. A requested revision moved the invitation to 2 pm. The supervisor passed the revision, and the scripted local owner accepted the file. The four settled run IDs were `run_8477f4b7693e4e83`, `run_fb4388bdbb1941e3`, `run_dd284932b4c541f6`, `run_ac23fd1477da470e`. A separate earlier profile has an unsettled timed-out review. No attestation or production dispatch was performed.
+- A separate live greeting and four-part council stopped at plan approval with zero native tasks. Focused City project, work loop, runtime and bridge checks passed (49 tests). A temporary copy of the December 18 baseline database passed SQLite quick_check after migration with task, seat and receipt counts unchanged. This is a bounded correspondence pilot. General project graphs, production authorization, external integration grants and automatic staffing remain open.
+
+
 **City integration (2026-12-18)**
 
 - Added the original [City handbook](QUBIT_CITY_ULTIMATE_IMPLEMENTATION_PLAN.md) and a profile-scoped, read-only inventory through `qubit office city-runtime` and `GET /api/office/v1/city-runtime`. The City client can use the installed CLI while the existing private socket listener is running its previous version.

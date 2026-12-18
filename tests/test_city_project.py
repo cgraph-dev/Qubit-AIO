@@ -98,3 +98,62 @@ def test_council(profile, monkeypatch):
     assert s["seats"]["nora"] != s["work"][0]["assignee_id"]
     assert action(profile, "accept", hash=s["hash"])["status"] == "accepted"
     assert not city.view(profile)["unsettled"]
+
+
+def test_private_route(profile):
+    from voicebridge import office_bridge as bridge
+
+    def send(cfg, key, version):
+        return bridge.dispatch_profile(
+            cfg,
+            key,
+            path=bridge.PREFIX + "city-project",
+            query="",
+            method="POST",
+            body={"kind": "read", "version": version},
+        )[0]
+
+    assert send(profile, profile.key, 1) == 200
+    assert send(profile, profile.key, 2) == 400
+    assert send(profile, str(uuid.uuid4()), 1) == 403
+    assert send(object(), "default", 1) == 403
+
+
+def test_rejection_pauses_and_replay(profile, monkeypatch):
+    outcomes = iter(["Invalid", "REJECT Missing content"])
+
+    def answer(model, prompt):
+        return dict(
+            state="OK",
+            reply=next(outcomes),
+            session=str(uuid.uuid4()),
+            receipt={
+                "usage": dict(
+                    provider="custom",
+                    model=model,
+                    cost_usd_est=0,
+                    cost_status="measured",
+                )
+            },
+        )
+
+    monkeypatch.setattr(city, "local_model", lambda: "test")
+    monkeypatch.setattr(city, "local_agent", answer)
+    s = action(profile, "plan", text="Write an invitation")
+    action(profile, "approve", grant=s["grant"])
+    action(profile, "stop")
+    city.drain(profile)
+    with pytest.raises(ValueError):
+        action(profile, "resume")
+    action(profile, "reset")
+    action(profile, "resume")
+    city.drain(profile)
+    s = city.view(profile)
+    assert not s["passed"] and s["work"][0]["status"] == "fixing"
+    with pytest.raises(ValueError):
+        action(profile, "accept", hash=s["hash"])
+    updated = action(profile, "revise", hash=s["hash"], text="Include the time")
+    assert updated["status"] == "approval" and updated["grant"] != s["grant"]
+    assert [r["seq"] for r in city.view(profile, 3)["events"]] == list(
+        range(4, updated["revision"] + 1)
+    )
