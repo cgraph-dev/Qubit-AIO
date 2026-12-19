@@ -1932,3 +1932,5 @@ frame metrics remain unmeasured. Phase 1 is next.
 **2026-12-20 · Animated window reflections** — Added clipped, pixel-safe glass sweeps and horizon shimmer to every room vista. The reflection layer stays inside each pane and leaves original window frames, furniture and walkable geometry untouched. Qubit-Office typecheck and city/layout tests passed.
 
 **2026-12-20 · Occupied-room beacons** — Added a tiny pulsing status light to the reserved room header for occupied rooms. It uses the live occupancy flag and remains outside furniture, visitors and interaction paths. Qubit-Office typecheck and city/layout tests passed.
+
+**2026-12-20 · Headless room awareness loop** — Removed the visible scene/case card from every venue. The existing room canvas now owns the fictional awareness dialogue through real occupants, with automatic incident → evidence → safer-response → new-incident cycles. This keeps building views in one room surface and removes manual scene controls. Qubit-Office typecheck and focused town tests passed.
