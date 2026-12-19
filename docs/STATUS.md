@@ -1930,3 +1930,5 @@ frame metrics remain unmeasured. Phase 1 is next.
 **2026-12-20 · Night window treatment** — Replaced the old darkened daytime sun block with a deterministic pixel crescent and star field in room vistas. The night horizon now reads as a distinct time-of-day state while keeping window placement and existing floor furniture alignment unchanged. Qubit-Office typecheck and city/layout tests passed.
 
 **2026-12-20 · Animated window reflections** — Added clipped, pixel-safe glass sweeps and horizon shimmer to every room vista. The reflection layer stays inside each pane and leaves original window frames, furniture and walkable geometry untouched. Qubit-Office typecheck and city/layout tests passed.
+
+**2026-12-20 · Occupied-room beacons** — Added a tiny pulsing status light to the reserved room header for occupied rooms. It uses the live occupancy flag and remains outside furniture, visitors and interaction paths. Qubit-Office typecheck and city/layout tests passed.
