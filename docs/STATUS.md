@@ -24,6 +24,8 @@ Qubit-Office dc449367 applies Obsidian Markdown, Bases and JSON Canvas conventio
 
 Qubit-Office 22503b09 adds a City-wide glass, cyan-light visual pass for rooms, operations panels and agent consoles. A fresh dispatch capture is at `~/Projects/Qubit-City-Review/city-redesign-ceo.png`; full room-family approval remains open.
 
+Qubit-Office 2efc4b31 and fe63f5c0 add the deterministic eight-theme asset manifest, validation command and searchable map destination control. The current frame probe passes with no browser errors under the 60-agent demo load.
+
 - Office build `12ebe91a` audited 17 Git trees in 13 repositories and matched all 122 installed skills to pinned blobs. Two local Qubit CLI sessions supplied constrained changes for separate test worktrees. A separate local Codex session computed the expected combined result. A policy exercise checked review persistence, stale decisions, duplicate requests and workspace isolation. All used the local Strata model with zero reported cost. These are isolated synthetic jobs on the production server.
 - The owner approved six captured views only. Office type checks, build, 14 focused tests and browser checks for vault downloads, note conflicts, local QA video seeking and demo comparison passed. Three focused Python pilot tests passed. External integration parity and release remain open.
 - The original paper review rejected the stop and entry labels. Replay v3 now dates both entry inputs and distinguishes trigger and fill. Its first QA review passed. The second overnight run ends at 07:10 EET on December 19. The original and corrected report checks are scheduled for 07:05 and 07:20. Inspect `~/Projects/Qubit-City-Review/morning.json` and `morning-v3.json` separately. No final overnight result yet.
