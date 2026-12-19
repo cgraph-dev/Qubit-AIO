@@ -1928,3 +1928,5 @@ frame metrics remain unmeasured. Phase 1 is next.
 **2026-12-20 · Room crest placement correction** — Kept deterministic regal room motifs inside reserved architectural header bands. This prevents decorative marks from crossing furniture, visitors or interaction spots while preserving per-room identity. Qubit-Office typecheck, city art/layout tests and diff checks passed.
 
 **2026-12-20 · Night window treatment** — Replaced the old darkened daytime sun block with a deterministic pixel crescent and star field in room vistas. The night horizon now reads as a distinct time-of-day state while keeping window placement and existing floor furniture alignment unchanged. Qubit-Office typecheck and city/layout tests passed.
+
+**2026-12-20 · Animated window reflections** — Added clipped, pixel-safe glass sweeps and horizon shimmer to every room vista. The reflection layer stays inside each pane and leaves original window frames, furniture and walkable geometry untouched. Qubit-Office typecheck and city/layout tests passed.
