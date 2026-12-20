@@ -2,6 +2,10 @@
 
 Updated 2026-12-20. Replace stale entries here each session. Store long run logs with their evidence.
 
+## Parity lane — models, cron, sessions, files
+
+Closed four backend/UI parity gaps on branch `parity/models-cron-sessions-files`: dashboard MoA preset edits now use the validated, confirm-gated vendored config write and editable Models modal; `/api/sessions/{id}/messages/{message_id}` returns one full display row with lineage, credential redaction and typed 404s; paused cron draft routes (`GET/POST /api/cron/jobs/paused/{draft_id}`) and `POST /api/cron/jobs/{id}/cancel` operate on the real store with idempotent draft receipts, target checks and execution cancel markers; and `/api/files/ticket` mints/redeems path-bound tickets while `/api/fs/rename` is a confined, brokered, atomic no-replace rename capability. Focused new tests passed: 7 cron, 7 files, 3 sessions, 7 MoA backend, and 7 ModelsPage Vitest tests. The latest-Hermes `/api/gateway/migrate/backends/*` card remains product-specific out of scope.
+
 ## Runtime
 
 Commit `8e780dd0e` scales project context to the model window and isolates truncation warnings across copied contexts. Each directory now gets a share of the budget. The focused run passed 69 tests.
