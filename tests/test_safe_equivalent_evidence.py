@@ -443,18 +443,16 @@ RETIRED_CODES = {"MOA_SUPERSEDED": "MOA_READ_ONLY"}
 #:   VISION_MEDIA_UNAVAILABLE    audit (scripts/rebuild_ledger_openclaw.py
 #:                               WAVE6_AUDIT) after the doc was already gone.
 UNPURGED_DOC_MISSING = frozenset({
-    "MOA_READ_ONLY",
     "ACP_HARNESS_UNAVAILABLE",
     "ACP_REFUSED",
     "HARNESS_CAPS",
     "VISION_MEDIA_UNAVAILABLE",
-    # Added 2026-11-05 (5b6c043e8), AFTER the audit doc was frozen. The doc is
-    # read from pre-purge history (eafb54e26, 2026-10-09) because the live copy
-    # is not in the tree, so a code introduced later can never appear in it --
-    # an artefact of the frozen evidence, not an undocumented refusal. The
-    # guard below keeps this honest in both directions: it must still resolve
-    # from a live row, and it must still be absent from the doc.
-    "DESKTOP_PLUGINS_RECONCILE_UNAVAILABLE",
+    # Added 2026-12-20 by the latest-Hermes parity lanes (plugin update routes
+    # and transfer/relay refusals), after the audit doc was frozen. Same guard
+    # applies: each must remain live in a row and absent from the frozen doc.
+    "MALFORMED",
+    "PLUGIN_UPDATE_CONSENT_REQUIRED",
+    "PLUGIN_UPDATE_REFUSED",
 })
 
 
