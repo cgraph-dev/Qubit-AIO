@@ -585,6 +585,54 @@ MIT License text requirement (vendored dashboard provenance record):
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
+## Hermes agent — saved gateway connections (latest-Hermes parity)
+
+Ported from NousResearch/hermes-agent (MIT © 2025 Nous Research) at commit
+`89d051cef4283d8006fb52186e751282c05f9d42`:
+
+- `qubit_runtime/qubit_cli/gateway_connections.py` ← `hermes_cli/gateway_connections.py`
+- `qubit_runtime/qubit_cli/gateway_connections_normalize.py` ← `hermes_cli/gateway_connections_normalize.py`
+- `qubit_runtime/qubit_cli/gateway_connections_oauth.py` ← `hermes_cli/gateway_connections_oauth.py`
+- `qubit_runtime/qubit_cli/gateway_connections_probe.py` ← `hermes_cli/gateway_connections_probe.py`
+- `qubit_runtime/qubit_cli/gateway_connections_reach.py` ← `hermes_cli/gateway_connections_reach.py`
+- `qubit_runtime/qubit_cli/gateway_connections_ssh.py` ← `hermes_cli/gateway_connections_ssh.py`
+- `qubit_runtime/qubit_cli/gateway_connections_ssh_programs.py` ← `hermes_cli/gateway_connections_ssh_programs.py`
+- `qubit_runtime/qubit_cli/gateway_connections_ssh_remote.py` ← `hermes_cli/gateway_connections_ssh_remote.py`
+- `qubit_runtime/qubit_cli/gateway_connections_ssh_transport.py` ← `hermes_cli/gateway_connections_ssh_transport.py`
+- `qubit_runtime/qubit_cli/oauth_callback_page.py` ← `hermes_cli/oauth_callback_page.py`
+- `tests/fixtures/gateway_connections/normalize_cases.json` ← the shared normalizer fixture
+
+Local adaptations: imports renamed to `qubit_cli` / `qubit_constants` /
+`qubit_platform`; `utils.atomic_rename` replaced by the runtime-local
+`qubit_cli.gateway_connections_publish` helper; Hermes Cloud machine-pass
+integration omitted because Qubit has no cloud-agent runtime; OAuth callback
+URL completion restricted to http(s) loopback redirects on the callback path;
+callback page copy and imagery branded for Qubit; `validate_connection` added
+so the dashboard can validate before staging confirmation.
+
+MIT License text requirement: include the copyright notice and this permission
+statement in distributions:
+
+> Copyright (c) 2025 Nous Research
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
 ## OpenJarvis skill source resolvers — Apache-2.0
 
 Adapted from [open-jarvis/OpenJarvis](https://github.com/open-jarvis/OpenJarvis)
