@@ -218,38 +218,6 @@ def _dir_owner(path: Path) -> str:
         return f"{domain}\\{name}" if domain else name
     import pwd  # windows-footgun: ok — POSIX branch only
 
-_warned_unhardened: set[Path] = set()
-# Mailbox dirs already reported unusable by this process: WARNING once per dir, DEBUG after,
-# because the receipt readers re-enter ``_locked`` while Bot Chat is waiting.
-_warned_unusable: set[Path] = set()
-
-
-class MailboxUnusable(PermissionError):
-    """This token cannot list, create or lock inside the mailbox dir (#139485, #138872).
-
-    On Windows an elevated install/update creates ``runtime/bot_live_delivery`` owned by
-    Administrators with no entry for the user; the same user's non-elevated gateway then
-    cannot even open ``.lock``. Bot Chat deliveries pause; nothing else depends on the dir.
-    A ``PermissionError`` subclass so every existing caller keeps its handling.
-    """
-
-
-def _dir_owner(path: Path) -> str:
-    """Best-effort owner name for the log line; never raises (an ACL that hides it is the reported case)."""
-    if os.name == "nt":
-        try:
-            import pywintypes
-            import win32security
-        except ImportError as exc:
-            return f"unknown ({exc})"
-        try:
-            descriptor = win32security.GetFileSecurity(str(path), win32security.OWNER_SECURITY_INFORMATION)
-            name, domain, _ = win32security.LookupAccountSid(None, descriptor.GetSecurityDescriptorOwner())
-        except pywintypes.error as exc:
-            return f"unknown ({exc})"
-        return f"{domain}\\{name}" if domain else name
-    import pwd  # windows-footgun: ok — POSIX branch only
-
     try:
         uid = path.stat().st_uid
     except OSError as exc:

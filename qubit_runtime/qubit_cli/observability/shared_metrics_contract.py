@@ -347,10 +347,6 @@ RAM_BUCKETS = frozenset({
 })
 GPU_CLASSES = frozenset({"amd", "apple_silicon", "intel", "none", "nvidia", "unknown"})
 YES_NO = frozenset({"no", "yes"})
-_INSTALL_V4_SNAPSHOT_DIMENSIONS = {
-    "behind_bucket": BEHIND_BUCKETS, "gpu_class": GPU_CLASSES, "local_model_provider_used": YES_NO,
-    "ram_bucket": RAM_BUCKETS, "release_channel": RELEASE_CHANNELS, "version_age_bucket": VERSION_AGE_BUCKETS,
-}
 
 # ---- v5 engagement ----
 ENGAGEMENT_SURFACES = frozenset({"acp", "cli", "cron", "desktop", "gateway", "tui"})
@@ -978,10 +974,6 @@ RAM_BUCKETS = frozenset({
 })
 GPU_CLASSES = frozenset({"amd", "apple_silicon", "intel", "none", "nvidia", "unknown"})
 YES_NO = frozenset({"no", "yes"})
-_INSTALL_V4_SNAPSHOT_DIMENSIONS = {
-    "behind_bucket": BEHIND_BUCKETS, "gpu_class": GPU_CLASSES, "local_model_provider_used": YES_NO,
-    "ram_bucket": RAM_BUCKETS, "release_channel": RELEASE_CHANNELS, "version_age_bucket": VERSION_AGE_BUCKETS,
-}
 
 # ---- v5 engagement ----
 ENGAGEMENT_SURFACES = frozenset({"acp", "cli", "cron", "desktop", "gateway", "tui"})
@@ -1508,7 +1500,9 @@ _MODEL_CALL_DIMENSIONS: dict[str, frozenset[str]] = {
 # The prepared-compaction module owns its closed vocabularies; merge its snapshot dimension in here so
 # every later reference (metric fields, legacy shapes) sees the same complete set.
 _INSTALL_V4_SNAPSHOT_DIMENSIONS = {
-    **_INSTALL_V4_SNAPSHOT_DIMENSIONS, **PREPARED_COMPACTION_SNAPSHOT_DIMENSIONS,
+    "behind_bucket": BEHIND_BUCKETS, "gpu_class": GPU_CLASSES, "local_model_provider_used": YES_NO,
+    "ram_bucket": RAM_BUCKETS, "release_channel": RELEASE_CHANNELS, "version_age_bucket": VERSION_AGE_BUCKETS,
+    **PREPARED_COMPACTION_SNAPSHOT_DIMENSIONS,
 }
 
 _COUNTER_DIMENSION_VALUES: dict[str, dict[str, frozenset[str]]] = {

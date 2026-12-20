@@ -11,7 +11,6 @@ import pytest
 import qubit_cli.gateway as gateway
 import qubit_cli.gateway_windows as gateway_windows
 import qubit_cli.setup as setup
-from qubit_cli import gateway, gateway_windows, setup
 
 
 _BREAKAWAY_MARKER = "_QUBIT_GATEWAY_BREAKAWAY"
