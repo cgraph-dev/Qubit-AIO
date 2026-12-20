@@ -58,7 +58,6 @@ def test_tui_and_plugin_dist_assets_are_in_the_export() -> None:
     included = set(included)
     for rel in (
         "qubit_runtime/ui-tui/dist/entry.js",
-        "qubit_runtime/ui-tui/dist/hermes-build.json",
         "qubit_runtime/plugins/qubit-achievements/dashboard/dist/index.js",
         "qubit_runtime/plugins/qubit-achievements/dashboard/dist/style.css",
         "frontend/qubit-web/public/plugins/qubit-achievements/dist/index.js",

@@ -76,8 +76,12 @@
       ],
       "backend": [
         {
+          "path": "voicebridge/qubit_compat_routes.py",
+          "needles": ["/api/plugins/qubit-achievements/achievements"]
+        },
+        {
           "path": "voicebridge/qubit_compat.py",
-          "needles": ["/api/plugins/qubit-achievements/achievements", "h_plugin_kanban_events"]
+          "needles": ["h_plugin_kanban_events"]
         },
         {
           "path": "qubit_runtime/plugins/qubit-achievements/dashboard/plugin_api.py",
@@ -118,8 +122,12 @@
       "dirs": ["frontend/qubit-app/plugins/qubit-reports"],
       "backend": [
         {
+          "path": "voicebridge/qubit_compat_routes.py",
+          "needles": ["/api/analytics", "/api/logs"]
+        },
+        {
           "path": "voicebridge/qubit_compat.py",
-          "needles": ["/api/analytics", "h_analytics", "/api/logs", "h_logs"]
+          "needles": ["h_analytics", "h_logs"]
         },
         {
           "path": "voicebridge/communications/reports.py",
