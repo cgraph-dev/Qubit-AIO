@@ -45,6 +45,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 # install), then the checkout. Keeps an isolated install self-contained.
 from . import resources as _resources  # noqa: E402
 from . import chat_uploads as _chat_uploads  # noqa: E402
+from . import compat_report_export as _compat_report_export  # noqa: E402
 from . import qubit_plugins as _qubit_plugins  # noqa: E402
 from . import qubit_desktop_plugins as _qubit_desktop_plugins  # noqa: E402
 from . import read_cache as _rc  # noqa: E402
@@ -20621,6 +20622,24 @@ def h_chat_media_upload(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return _ok(**result)
 
 
+def h_export_report_preflight(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                              p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/fs/export-report/preflight -> helper availability by format."""
+    return _compat_report_export.h_export_report_preflight(cfg, q, b, p)
+
+
+def h_export_report(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                    p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/fs/export-report -> export the approved report snapshot."""
+    if _estop(cfg):
+        return 403, {"ok": False, "state": "UNAVAILABLE",
+                     "code": "EMERGENCY_STOP",
+                     "detail": "emergency stop latched; report export refused",
+                     "owner": "qubit-policy",
+                     "rollback": "nothing written; nothing to roll back"}
+    return _compat_report_export.h_export_report(cfg, q, b, p)
+
+
 def h_files_mkdir(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                   p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """POST /api/files/mkdir -> confined, brokered directory creation.
@@ -23292,6 +23311,8 @@ def _family_mutation(cfg: Any, family: str, action: str,
 HANDLERS["h_chat_image_upload"] = h_chat_image_upload
 HANDLERS["h_chat_file_upload"] = h_chat_file_upload
 HANDLERS["h_chat_media_upload"] = h_chat_media_upload
+HANDLERS["h_export_report_preflight"] = h_export_report_preflight
+HANDLERS["h_export_report"] = h_export_report
 
 for _qfb_family in sorted({e["family"] for e in _QUBIT_FAMILY_BRIDGE}):
     _qfb_methods = sorted({m for e in _QUBIT_FAMILY_BRIDGE
