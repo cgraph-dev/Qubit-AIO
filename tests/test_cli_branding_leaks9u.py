@@ -157,7 +157,11 @@ def test_update_and_tools_prints_are_debranded():
     assert "entry from ~/.hermes/platforms/pairing" not in pairing
 
     git = _read("update_cmd_git.py")
-    assert "_UPSTREAM_ADD_CMD" not in git
+    # The shared upstream hint is allowed, but it must derive the official URL
+    # through install_source (no hardcoded upstream brand/domain).
+    assert "NousResearch" not in git and "nousresearch.com" not in git.lower()
+    assert "hermes-agent" not in git.lower()
+    assert "OFFICIAL_REPO_URL = install_source.official_repo_url()" in git
     assert "may miss updates from NousResearch" not in git
 
 
