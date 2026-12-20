@@ -1625,6 +1625,108 @@ def h_config(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return result
 
 
+def h_config_issues(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                    p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/config/issues -> startup config.yaml validation warnings.
+
+    Port of the reference ``web_routers/config_env.py:get_config_issues``: runs
+    the vendored ``validate_config_structure`` over the scoped profile's config
+    and returns ``{issues: [{severity, message, hint}]}``. Read-only; secret
+    values are never read or returned (messages/hints are redacted at the
+    boundary). Raw config YAML stays behind ``SECRET_NEVER_SERVED``.
+    """
+    profile = (q.get("profile") or "").strip() or None
+    try:
+        _vendored_runtime(cfg)
+        from qubit_cli.config_backend import ConfigBackendUnavailable
+        from qubit_cli.config import validate_config_structure
+        try:
+            home = settings_profile_home(cfg, q)
+        except Exception as exc:
+            return _settings_profile_error(exc)
+        try:
+            if home is not None:
+                with _settings_config_scope(home):
+                    issues = validate_config_structure()
+            else:
+                from qubit_cli.web_server_profiles import _profile_scope
+                with _profile_scope(profile):
+                    issues = validate_config_structure()
+        except ConfigBackendUnavailable as exc:
+            return 503, {"ok": False, "code": "CONFIG_BACKEND_UNAVAILABLE",
+                         "detail": _redact(str(exc))[:300]}
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    return 200, {"issues": [
+        {"severity": str(getattr(issue, "severity", "warning")),
+         "message": _redact(getattr(issue, "message", "")),
+         "hint": _redact(getattr(issue, "hint", ""))}
+        for issue in issues
+    ]}
+
+
+def _shared_metrics_consent_state(cfg: Any, profile: Optional[str]) -> Dict[str, Any]:
+    from qubit_cli.web_server_profiles import _config_profile_scope
+    from qubit_cli.web_routers.shared_metrics import _read_consent
+
+    with _config_profile_scope(profile):
+        return _read_consent()
+
+
+def h_shared_metrics_consent_get(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                 p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/shared-metrics/consent -> the profile's first-run offer state.
+
+    Port of the vendored ``web_routers/shared_metrics.py`` read: one answer per
+    profile from its raw config.yaml (``telemetry.shared_metrics.enabled`` /
+    ``.send``), never from shipped defaults.
+    """
+    profile = (q.get("profile") or "").strip() or None
+    try:
+        _vendored_runtime(cfg)
+        state = _shared_metrics_consent_state(cfg, profile)
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    return 200, state
+
+
+def h_shared_metrics_consent_put(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                 p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """PUT /api/shared-metrics/consent -> write the profile's consent answer.
+
+    Delegates to the vendored ``save_consent`` under the profile write scope
+    (profile scope + config mutation lock), so every surface shares the same
+    config.yaml answer. ``enabled``/``send`` must be real booleans; sending
+    cannot outlive collection (the vendored helper coerces ``send`` to false
+    when collection is off). Never touches secret material.
+    """
+    if not isinstance(b, dict):
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "consent body must be an object"}
+    enabled = b.get("enabled")
+    send = b.get("send", False)
+    if not isinstance(enabled, bool) or not isinstance(send, bool):
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "enabled and send must be booleans"}
+    profile = (q.get("profile") or "").strip() or None
+    try:
+        _vendored_runtime(cfg)
+        from qubit_cli.web_routers._common import config_write_scope
+        from qubit_cli.observability.shared_metrics_consent import save_consent
+        from qubit_cli.web_routers.shared_metrics import _read_consent
+
+        with config_write_scope(profile):
+            save_consent(enabled, send)
+            state = _read_consent()
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    _audit("shared_metrics.consent", "dashboard:user",
+           {"enabled": bool(state.get("enabled")),
+            "send": bool(state.get("send")),
+            "profile": profile or ""})
+    return 200, state
+
+
 def h_config_defaults(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                       p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """GET /api/config/defaults -> the live Qubit default record."""
@@ -3046,6 +3148,39 @@ def _profile_dir_or_error(P: Any, name: str
     return prof_dir, None
 
 
+def _unfinished_profile_delete_rows(P: Any) -> List[Dict[str, str]]:
+    """Profiles whose delete did not finish: tombstoned (hidden from the list)
+    but their directory still exists. Port of the reference
+    ``web_routers/profiles.py:_unfinished_delete_rows`` with the Qubit CLI
+    commands and NO absolute filesystem path (PRB-09)."""
+    rows: List[Dict[str, str]] = []
+    try:
+        from qubit_constants import named_profile_is_deleted
+
+        root = P._get_profiles_root()
+        if not root.is_dir():
+            return rows
+        for entry in P._iter_named_profile_dirs(live_only=False):
+            try:
+                if not entry.is_dir() or not named_profile_is_deleted(entry):
+                    continue
+            except OSError:
+                continue
+            name = entry.name
+            rows.append({
+                "name": name,
+                "path": name,
+                "message": (
+                    f"Deletion of profile '{name}' did not finish: its files "
+                    f"still remain. Finish it with `qubit agent profile delete "
+                    f"{name}`, or keep it with `qubit agent profile rename "
+                    f"{name} <new-name>`."),
+            })
+    except Exception:
+        return []
+    return rows
+
+
 def h_profiles(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """GET /api/profiles -> the reference profile registry (one authority).
@@ -3081,7 +3216,8 @@ def h_profiles(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                       "model": active_row.get("model") or "",
                       "provider": active_row.get("provider") or ""}
     # {profiles: ProfileInfo[]} wire shape (+ the canonical active selection).
-    return _ok(profiles=items, active=active_payload)
+    return _ok(profiles=items, active=active_payload,
+               unfinished_deletes=_unfinished_profile_delete_rows(P))
 
 
 def h_profile_soul(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -11513,7 +11649,106 @@ def h_profile_create(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return _ok(ok=True, name=canon, path=canon, model_set=model_set,
                model_error=model_error, mcp_written=mcp_written,
                hub_installs=hub_installs, skills_disabled=skills_disabled,
-               qubit_counterpart="CLI `qubit agent profile create`")
+               warnings=[], qubit_counterpart="CLI `qubit agent profile create`")
+
+
+_PROFILE_EXPORT_MAX_BYTES = 25 * 1024 * 1024
+_PROFILE_EXPORT_MAX_EXTRA_FILES = 64
+_PROFILE_EXPORT_MAX_EXTRA_CHARS = 1024 * 1024
+
+
+def h_profile_export_download(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                              p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/profiles/{name}/export/download -> scrubbed profile archive.
+
+    Port of the reference ``web_routers/profiles.py:download_profile_export_endpoint``
+    over the vendored ``profiles.export_profile``. That exporter already drops
+    credential stores (.env, auth.json, OS stores, ...) and force-redacts text
+    files, so the archive never carries secrets. The compat dispatcher is JSON
+    only, so the archive bytes ride a secure bounded base64 envelope (25 MiB
+    cap, same contract as ``/api/files/download``); the download needs no
+    confirmation because it performs no persistent mutation and exposes only
+    the redacted export the CLI produces.
+    """
+    import base64
+    import hashlib
+    import tempfile
+
+    name = str(p.get("name", "") or "").strip()
+    if not name:
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "profile name required",
+                     "qubit_counterpart": "CLI `qubit profile export`"}
+    try:
+        P = _profiles_module(cfg)
+    except Exception as exc:
+        return _fail(exc)
+    _prof_dir, err = _profile_dir_or_error(P, name)
+    if err is not None:
+        return err
+    try:
+        canon = P.normalize_profile_name(name)
+        P.validate_profile_name(canon)
+    except ValueError as exc:
+        return 400, {"ok": False, "code": "PROFILE_BAD_NAME",
+                     "detail": _redact(str(exc))[:300],
+                     "qubit_counterpart": "CLI `qubit profile export`"}
+    extra_files: Optional[Dict[str, str]] = None
+    raw_extra = b.get("extra_files") if isinstance(b, dict) else None
+    if raw_extra not in (None, {}):
+        if not isinstance(raw_extra, dict):
+            return 400, {"ok": False, "code": "MALFORMED",
+                         "detail": "extra_files must be an object of text files"}
+        if len(raw_extra) > _PROFILE_EXPORT_MAX_EXTRA_FILES:
+            return 400, {"ok": False, "code": "PROFILE_EXPORT_INVALID",
+                         "detail": f"extra_files is limited to {_PROFILE_EXPORT_MAX_EXTRA_FILES} files"}
+        cleaned: Dict[str, str] = {}
+        total_chars = 0
+        for rel, content in raw_extra.items():
+            if not isinstance(rel, str) or not isinstance(content, str):
+                return 400, {"ok": False, "code": "MALFORMED",
+                             "detail": "extra_files keys and values must be strings"}
+            if not rel.strip() or len(rel) > 512 or "\x00" in rel:
+                return 400, {"ok": False, "code": "PROFILE_EXPORT_INVALID",
+                             "detail": "invalid extra_files path"}
+            total_chars += len(content)
+            if total_chars > _PROFILE_EXPORT_MAX_EXTRA_CHARS:
+                return 413, {"ok": False, "code": "PROFILE_EXPORT_TOO_LARGE",
+                             "detail": "extra_files exceed the 1 MiB text cap"}
+            cleaned[rel] = content
+        extra_files = cleaned
+    try:
+        with tempfile.TemporaryDirectory(prefix="qubit-profile-export-") as tmp:
+            target = Path(tmp) / f"{canon}.tar.gz"
+            archive = P.export_profile(canon, str(target), extra_files=extra_files)
+            path = Path(archive)
+            size = path.stat().st_size
+            if size > _PROFILE_EXPORT_MAX_BYTES:
+                return 413, {"ok": False, "code": "PROFILE_EXPORT_TOO_LARGE",
+                             "detail": (f"profile archive is {size} bytes; the dashboard "
+                                        f"download cap is {_PROFILE_EXPORT_MAX_BYTES} bytes "
+                                        "— use CLI `qubit profile export`")}
+            data = path.read_bytes()
+    except FileNotFoundError as exc:
+        return 404, {"ok": False, "code": "PROFILE_NOT_FOUND",
+                     "detail": _redact(str(exc))[:300],
+                     "qubit_counterpart": "CLI `qubit agent profile list`"}
+    except ValueError as exc:
+        return 400, {"ok": False, "code": "PROFILE_EXPORT_INVALID",
+                     "detail": _redact(str(exc))[:300],
+                     "qubit_counterpart": "CLI `qubit profile export`"}
+    except OSError as exc:
+        return _fail(exc)
+    except Exception as exc:
+        return _fail(exc)
+    digest = hashlib.sha256(data).hexdigest()
+    filename = f"{canon}.tar.gz"
+    _audit("profile.export_download", "dashboard:user",
+           {"name": canon, "bytes": len(data), "sha256": digest[:16]})
+    return _ok(ok=True, filename=filename, media_type="application/gzip",
+               size=len(data), sha256=digest,
+               content_base64=base64.b64encode(data).decode("ascii"),
+               qubit_counterpart="CLI `qubit profile export`")
 
 
 def h_profile_export(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -12855,6 +13090,173 @@ def h_host_identity(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     Qubit dashboard SPA.
     """
     return _ok(protocolVersion=1, pid=os.getpid(), role="serve", servesSpa=True)
+
+
+def _oauth_account_scope_error(exc: Exception) -> Tuple[int, Dict[str, Any]]:
+    from fastapi import HTTPException
+
+    if isinstance(exc, HTTPException):
+        return int(exc.status_code), {
+            "ok": False, "code": "OAUTH_ERROR",
+            "detail": _redact(str(exc.detail))[:400],
+            "qubit_counterpart": "CLI `qubit auth list <provider>`"}
+    return _fail(exc)
+
+
+def _oauth_account_rows(provider_id: str) -> List[Dict[str, Any]]:
+    """Non-secret metadata for one provider's pooled accounts.
+
+    Built from the canonical credential-pool store (``auth.read_credential_pool``)
+    on purpose: it never loads/refreshes a token and never returns one. State is
+    the same four-way mapping the reference ``oauth_cli_login.account_rows``
+    uses; Qubit has no in-app CLI sign-in relay, so ``can_sign_in`` is honest
+    ``False`` (the account is managed with ``qubit auth``).
+    """
+    import time
+    from agent.credential_pool import STATUS_DEAD, STATUS_EXHAUSTED
+    from qubit_cli.auth import read_credential_pool
+
+    raw = read_credential_pool(provider_id)
+    entries = [entry for entry in raw if isinstance(entry, dict)]
+    entries.sort(key=lambda entry: int(entry.get("priority") or 0))
+    now = time.time()
+    rows: List[Dict[str, Any]] = []
+    for index, entry in enumerate(entries):
+        status = entry.get("last_status")
+        try:
+            reset = float(entry.get("last_error_reset_at") or 0)
+        except (TypeError, ValueError):
+            reset = 0.0
+        if status == STATUS_DEAD:
+            state, reset_at = "signed_out", None
+        elif status == STATUS_EXHAUSTED and reset > now:
+            state, reset_at = "rate_limited", reset
+        else:
+            state, reset_at = ("active" if index == 0 else "ready"), None
+        rows.append({
+            "id": str(entry.get("id") or ""),
+            "label": str(entry.get("label") or entry.get("source") or provider_id),
+            "state": state,
+            "reset_at": reset_at,
+            "can_sign_in": False,
+        })
+    return rows
+
+
+def h_oauth_accounts(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                     p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/providers/oauth/{provider_id}/accounts -> pooled metadata.
+
+    Port of the reference accounts read without secrets: id/label/state/reset
+    only (never a token, preview, or credential path). Scoped to the requested
+    profile's credential store.
+    """
+    provider_id = str(p.get("provider_id", "") or "").strip().lower()
+    if not provider_id:
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "provider_id required"}
+    profile = (q.get("profile") or "").strip() or None
+    try:
+        _vendored_runtime(cfg)
+        from qubit_cli.web_server_profiles import _profile_scope
+        from qubit_cli.auth import PROVIDER_REGISTRY
+
+        with _profile_scope(profile):
+            rows = _oauth_account_rows(provider_id)
+            if not rows:
+                known = provider_id in PROVIDER_REGISTRY
+                if not known:
+                    try:
+                        from providers import get_provider_profile
+                        known = get_provider_profile(provider_id) is not None
+                    except Exception:
+                        known = False
+                if not known:
+                    return 400, {
+                        "ok": False, "code": "OAUTH_ERROR",
+                        "detail": f"{provider_id} has no accounts Qubit can list",
+                        "qubit_counterpart": "CLI `qubit auth status`"}
+    except Exception as exc:
+        return _oauth_account_scope_error(exc)
+    return _ok(provider=provider_id, accounts=rows,
+               qubit_counterpart="CLI `qubit auth list <provider>`")
+
+
+def h_oauth_account_delete(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                           p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """DELETE /api/providers/oauth/{provider_id}/accounts/{entry_id} -> remove.
+
+    Removes ONE pooled account (by entry id) through the canonical credential
+    pool and its source-removal step, so a seeded/env row stays removed instead
+    of resurrecting on the next load. Confirm-gated + profile-scoped + audited;
+    never returns or logs secret material. The collection DELETE form accepts
+    ``entry_id`` in the body/query as a convenience alias.
+    """
+    provider_id = str(p.get("provider_id", "") or "").strip().lower()
+    entry_id = str(p.get("entry_id") or
+                   (b.get("entry_id") if isinstance(b, dict) else "") or
+                   (b.get("id") if isinstance(b, dict) else "") or
+                   (q.get("entry_id") or "") or "").strip()
+    if not provider_id or not entry_id:
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "provider_id and entry_id required"}
+    guard = _compat_confirm(
+        cfg, "oauth.account_remove",
+        f"Remove pooled {provider_id} account {_redact(entry_id)!r} from "
+        "Qubit's credential pool?",
+        q, b, payload={"provider": provider_id, "entry_id": entry_id},
+        match_payload=True)
+    if guard is not None:
+        return guard
+    profile = (q.get("profile") or "").strip() or None
+    cleaned: List[str] = []
+    hints: List[str] = []
+    try:
+        _vendored_runtime(cfg)
+        from qubit_cli.web_server_profiles import _profile_scope
+
+        # Same profile-scope rule as the existing OAuth disconnect: the compat
+        # boundary already authenticated the caller and the request's explicit
+        # ?profile= selects the target; an unnamed request acts on the launch
+        # profile (the SPA's default when no switcher scope is chosen).
+        with _profile_scope(profile):
+            from agent.credential_pool import load_pool
+            from agent.credential_sources import find_removal_step
+            from qubit_cli.auth import suppress_credential_source
+
+            pool = load_pool(provider_id)
+            entries = pool.entries()
+            index = next((i for i, entry in enumerate(entries, start=1)
+                          if entry.id == entry_id), None)
+            if index is None:
+                return 404, {"ok": False, "code": "OAUTH_ACCOUNT_NOT_FOUND",
+                             "detail": "No such account",
+                             "qubit_counterpart": "CLI `qubit auth list <provider>`"}
+            removed = pool.remove_index(index)
+            if removed is None:
+                return 404, {"ok": False, "code": "OAUTH_ACCOUNT_NOT_FOUND",
+                             "detail": "No such account"}
+            step = find_removal_step(provider_id, removed.source or "")
+            if step is not None:
+                try:
+                    result = step.remove_fn(provider_id, removed)
+                    cleaned = list(result.cleaned)
+                    hints = list(result.hints)
+                    if result.suppress:
+                        suppress_credential_source(provider_id, removed.source)
+                except Exception:
+                    try:
+                        suppress_credential_source(provider_id, removed.source)
+                    except Exception:
+                        pass
+    except Exception as exc:
+        return _oauth_account_scope_error(exc)
+    _audit("oauth.account_remove", "dashboard:user",
+           {"provider": provider_id, "entry_id": entry_id,
+            "cleaned": len(cleaned)})
+    return _ok(ok=True, provider=provider_id, entry_id=entry_id,
+               removed=True, cleaned=cleaned, hints=hints,
+               qubit_counterpart="CLI `qubit auth remove <provider> <id>`")
 
 
 def h_providers_oauth(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -20672,6 +21074,12 @@ _EXTRA_HANDLERS: Dict[str, Handler] = {
     "h_terminal_backend_set": h_terminal_backend_set,
     "h_computer_use_grant": h_computer_use_grant,
     "h_profile_export": h_profile_export,
+    "h_profile_export_download": h_profile_export_download,
+    "h_config_issues": h_config_issues,
+    "h_shared_metrics_consent_get": h_shared_metrics_consent_get,
+    "h_shared_metrics_consent_put": h_shared_metrics_consent_put,
+    "h_oauth_accounts": h_oauth_accounts,
+    "h_oauth_account_delete": h_oauth_account_delete,
     "h_portal": h_portal,
     "h_plugin_asset": h_plugin_asset,
     "h_skills_hub_official": h_skills_hub_official,

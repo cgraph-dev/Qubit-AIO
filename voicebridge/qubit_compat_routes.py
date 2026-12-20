@@ -275,6 +275,9 @@ _r("POST", r"/api/sessions/prune", "sessions_prune")
 _r("POST", r"/api/sessions/bulk-delete", "sessions_bulk_delete")
 _r("DELETE", r"/api/sessions/empty", "sessions_empty_delete")
 _r("GET", r"/api/config", "h_config")
+_r("GET", r"/api/config/issues", "h_config_issues")
+_r("GET", r"/api/shared-metrics/consent", "h_shared_metrics_consent_get")
+_r("PUT", r"/api/shared-metrics/consent", "h_shared_metrics_consent_put")
 _r("GET", r"/api/config/schema", "h_config_schema")
 _r("GET", r"/api/config/defaults", "h_config_defaults")
 _r("GET", r"/api/config/effective", "h_config_effective")
@@ -455,6 +458,12 @@ _r("GET", r"/api/host/identity", "h_host_identity")
 # the vendored router instead of the OAUTH_MANUAL_HANDOFF refusal). Start is a
 # non-destructive login initiation (no confirm gate, like the reference);
 # disconnect clears credentials and stages through the one confirm path.
+_r("GET", r"/api/providers/oauth/(?P<provider_id>[^/]+)/accounts",
+   "h_oauth_accounts")
+_r("DELETE", r"/api/providers/oauth/(?P<provider_id>[^/]+)/accounts/(?P<entry_id>[^/]+)",
+   "h_oauth_account_delete")
+_r("DELETE", r"/api/providers/oauth/(?P<provider_id>[^/]+)/accounts",
+   "h_oauth_account_delete")
 _r("POST", r"/api/providers/oauth/(?P<provider_id>[^/]+)/start", "h_oauth_start")
 _r("POST", r"/api/providers/oauth/(?P<provider_id>[^/]+)/submit", "h_oauth_submit")
 _r("GET", r"/api/providers/oauth/(?P<provider_id>[^/]+)/poll/(?P<session_id>[^/]+)",
@@ -1021,6 +1030,8 @@ _r("DELETE", r"/api/providers/custom-endpoints/(?P<id>[^/]+)",
    "h_custom_endpoints_delete")
 _r("PUT", r"/api/tools/terminal/backend", "h_terminal_backend_set")
 _r("POST", r"/api/tools/computer-use/permissions/grant", "h_computer_use_grant")
+_r("POST", r"/api/profiles/(?P<name>[^/]+)/export/download",
+   "h_profile_export_download")
 _r("POST", r"/api/profiles/(?P<name>[^/]+)/export", "h_profile_export")
 
 # Wave 4 genuine gaps: the vendored portal read (de-branded at the Qubit
