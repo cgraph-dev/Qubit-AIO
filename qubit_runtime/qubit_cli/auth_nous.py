@@ -23,8 +23,10 @@ from qubit_cli.auth_constants import (
     _decode_jwt_claims, AUTH_LOCK_TIMEOUT_SECONDS, AuthError, DEFAULT_NOUS_CLIENT_ID,
     DEFAULT_NOUS_INFERENCE_URL, DEFAULT_NOUS_PORTAL_URL, DEFAULT_NOUS_SCOPE, DEFAULT_NOUS_WELCOME_URL,
     DEVICE_AUTH_POLL_INTERVAL_CAP_SECONDS, NOUS_AUTH_PATH_INVOKE_JWT, NOUS_BILLING_MANAGE_SCOPE,
+    NOUS_CLOUD_AGENTS_MANAGE_SCOPE,
     NOUS_DEVICE_CODE_SOURCE, NOUS_INFERENCE_INVOKE_SCOPE, NOUS_INVOKE_JWT_MIN_TTL_SECONDS,
     WELCOME_CLAIM_FLAG, _nous_err, httpx)
+from qubit_cli import hosting
 from qubit_cli.guest_handoff import drain, note_replacement, result_lines
 
 if TYPE_CHECKING:  # annotation-only; the runtime import would be a cycle
@@ -243,6 +245,25 @@ def _scope_values(raw_scope: Any) -> set[str]:
     return scopes
 
 
+def nous_install_scope(base: Any = None) -> str:
+    """The scope the install's own Nous login asks for: *base* (default ``inference:invoke``) plus
+    ``cloud_agents:manage``, except on a cloud machine (``hosting.hosted_by_nous_cloud``), which
+    never asks for it so it does not hold its teammates' machines by default."""
+    parts = base.split() if isinstance(base, str) and base.strip() else DEFAULT_NOUS_SCOPE.split()
+    parts = [p for p in parts if p != NOUS_CLOUD_AGENTS_MANAGE_SCOPE]
+    if not hosting.hosted_by_nous_cloud():
+        parts.append(NOUS_CLOUD_AGENTS_MANAGE_SCOPE)
+    return " ".join(dict.fromkeys(parts))
+
+
+def nous_refresh_scope(granted: Any) -> Optional[str]:
+    """The ``scope`` an install-login refresh asks for, or None to refresh as before (no scope): a
+    login already granted the Cloud scope keeps it on every refresh, and a cloud machine never asks."""
+    if hosting.hosted_by_nous_cloud() or NOUS_CLOUD_AGENTS_MANAGE_SCOPE in _scope_values(granted):
+        return None
+    return nous_install_scope(granted)
+
+
 def _nous_invoke_jwt_status(
     token: Any, *, scope: Any = None, expires_at: Any = None,
     min_ttl_seconds: int = NOUS_INVOKE_JWT_MIN_TTL_SECONDS) -> Optional[str]:
@@ -408,6 +429,8 @@ def _shared_lock_timeout(timeout_seconds: float) -> float:
 _NOUS_SHARED_STATE_KEYS = (
     "access_token", "refresh_token", "token_type", "scope", "client_id", "portal_base_url",
     "inference_base_url", "obtained_at", "expires_at",
+    # The device-code grant's own approval time; rotates with the grant, never with the token.
+    "grant_obtained_at",
     # Guest (``auth_method: anonymous``) identity: the ``anon_`` credential is the refresh material.
     "auth_method", "account_tier", "anon_token", "user_id", "org_id")
 # Shared-store key: an account's latest refresh, kept beside a different identity the store holds.
@@ -647,11 +670,20 @@ def _try_import_shared_nous_state(*, timeout_seconds: float = 15.0) -> Optional[
 
 def _refresh_access_token(
     *, client: httpx.Client, portal_base_url: str, client_id: str, refresh_token: str,
+    scope: Optional[str] = None,
 ) -> dict[str, Any]:
     response = client.post(
         f"{portal_base_url}/api/oauth/token",
         headers={"x-nous-refresh-token": refresh_token},
-        data={"grant_type": "refresh_token", "client_id": client_id})
+        data={"grant_type": "refresh_token", "client_id": client_id, **({"scope": scope} if scope else {})})
+    if scope and response.status_code == 400:
+        try:
+            error_code = response.json().get("error") if isinstance(response.json(), dict) else None
+        except Exception:
+            error_code = None
+        if error_code == "invalid_scope":
+            return _refresh_access_token(
+                client=client, portal_base_url=portal_base_url, client_id=client_id, refresh_token=refresh_token)
     if response.status_code == 200:
         payload = response.json()
         if "access_token" not in payload:
@@ -708,16 +740,37 @@ def _refresh_access_token(
     raise _nous_err(description, code, relogin=relogin)
 
 
+def _call_refresh_access_token(
+    *, client: httpx.Client, portal_base_url: str, client_id: str, refresh_token: str,
+    scope: Optional[str] = None,
+) -> dict[str, Any]:
+    """Call the module's refresh function, passing ``scope`` only when it accepts the keyword
+    (tests and older callers monkeypatch the four-argument shape)."""
+    import inspect
+    fn = _refresh_access_token
+    try:
+        params = inspect.signature(fn).parameters
+        accepts_scope = "scope" in params or any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+    except (TypeError, ValueError):
+        accepts_scope = False
+    if scope and accepts_scope:
+        return fn(client=client, portal_base_url=portal_base_url, client_id=client_id,
+                  refresh_token=refresh_token, scope=scope)
+    return fn(client=client, portal_base_url=portal_base_url, client_id=client_id,
+              refresh_token=refresh_token)
+
+
 def _refresh_nous_or_quarantine(
     *, client: httpx.Client, auth_store: dict[str, Any], state: dict[str, Any],
     portal_base_url: str, client_id: str, refresh_token: str, reason: str,
     persist: Callable[[], None]) -> dict[str, Any]:
     """Redeem the refresh token; on terminal failure quarantine state + pool, persist, re-raise."""
-    from qubit_cli.auth import _refresh_access_token, _is_terminal_nous_refresh_error
+    from qubit_cli.auth import _is_terminal_nous_refresh_error
     try:
-        return _refresh_access_token(
+        return _call_refresh_access_token(
             client=client, portal_base_url=portal_base_url, client_id=client_id,
-            refresh_token=refresh_token)
+            refresh_token=refresh_token, scope=nous_refresh_scope(state.get("scope")))
     except AuthError as exc:
         if _is_terminal_nous_refresh_error(exc):
             _quarantine_nous_oauth_state(state, exc, reason=reason)
@@ -854,6 +907,7 @@ def refresh_nous_oauth_from_state(
         "token_type": src.get("token_type") or "Bearer",
         "scope": src.get("scope") or DEFAULT_NOUS_SCOPE,
         "obtained_at": src.get("obtained_at"), "expires_at": src.get("expires_at"),
+        "grant_obtained_at": src.get("grant_obtained_at"),
         "agent_key": src.get("agent_key"), "agent_key_expires_at": src.get("agent_key_expires_at"),
         "tls": {"insecure": bool(insecure), "ca_bundle": ca_bundle}}
     verify = _resolve_verify(insecure=insecure, ca_bundle=ca_bundle, auth_state=state)
@@ -868,9 +922,10 @@ def refresh_nous_oauth_from_state(
                 raise _nous_err(
                     "No refresh token is available for Qubit Labs.", "nous_auth_missing_refresh_token",
                     relogin=True)
-            refreshed = _refresh_access_token(
+            refreshed = _call_refresh_access_token(
                 client=client, portal_base_url=state["portal_base_url"],
-                client_id=state["client_id"], refresh_token=refresh_token_value)
+                client_id=state["client_id"], refresh_token=refresh_token_value,
+                scope=nous_refresh_scope(state.get("scope")))
             _apply_nous_refreshed_tokens(
                 state, refreshed, refresh_token_value,
                 inference_base_url=_healed_nous_inference_url(refreshed))
@@ -1421,7 +1476,7 @@ def _nous_device_code_login(
         inference_base_url or os.getenv("NOUS_INFERENCE_BASE_URL")
         or pconfig.inference_base_url).rstrip("/")
     client_id = client_id or pconfig.client_id
-    scope = scope or pconfig.scope
+    scope = scope or nous_install_scope(pconfig.scope)
     verify: bool | str = False if insecure else (ca_bundle if ca_bundle else True)
     if _is_remote_session():
         open_browser = False
@@ -1464,6 +1519,7 @@ def _nous_device_code_login(
         "access_token": token_data["access_token"],
         "refresh_token": token_data.get("refresh_token"),
         "obtained_at": now.isoformat(), "expires_at": _iso_after(now, token_expires_in),
+        "grant_obtained_at": now.isoformat(),
         "expires_in": token_expires_in, "tls": _tls_state_from_verify(verify),
         **_NOUS_EMPTY_AGENT_KEY_FIELDS}
     try:
