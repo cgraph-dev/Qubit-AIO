@@ -2,6 +2,20 @@
 
 Updated 2026-12-20. Replace stale entries here each session. Store long run logs with their evidence.
 
+## Latest-Hermes closure verification
+
+Added the read-only closure verifier `scripts/hermes_latest_parity_e2e.py`, its
+focused tests `tests/test_hermes_latest_gap_closure_e2e.py` (12 hermetic tests
+pass; live wrapper opt-in), and the gap ledger
+`docs/HERMES_LATEST_GAP_CLOSURE.md` indexed from `docs/README.md`. No product
+code was edited. A safe read-only baseline run against live `:8890` classified
+6 open pre-pin CLOSE gaps (`CHAT-3`, `CHANNELS-1` AllowlistInput, `SHARED-1`,
+`FILES-1` ticket, `BE-SHARED-METRICS`, `BE-FILES`), 8 `OWNER`, 3 `ENV`
+(update-check degraded, WhatsApp logged out, cron delivery failures), and 25
+`SKIP` (post-pin/Hermes-only) without restarting or mutating the service.
+`python3 scripts/verify_doc_citations.py` passes. Post-pin gaps wait for owner
+decision `O-01`; the verifier enforces them only with `--include-post-pin`.
+
 ## Runtime
 
 Commit `8e780dd0e` scales project context to the model window and isolates truncation warnings across copied contexts. Each directory now gets a share of the budget. The focused run passed 69 tests.
