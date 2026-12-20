@@ -118,8 +118,11 @@ def test_independent_verifier_passes_its_self_check():
 
 
 def test_route_registration_and_projection_shape(tmp_path):
-    source = (ROOT / "voicebridge" / "qubit_compat.py").read_text(
-        encoding="utf-8")
+    source = (
+        (ROOT / "voicebridge" / "qubit_compat.py").read_text(encoding="utf-8")
+        + (ROOT / "voicebridge" / "qubit_compat_routes.py").read_text(
+            encoding="utf-8")
+    )
     assert "h_business_agent_effective" in source
     assert "agents/(?P<id>[^/]+)/effective" in source
     verifier = _load_verifier()

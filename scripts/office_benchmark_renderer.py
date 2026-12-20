@@ -188,13 +188,15 @@ def _one_floor_campus(floor):
 
 
 def _build_report(*, floor_filter: Optional[str], iterations: int, floor_budget_ms: float) -> Dict[str, Any]:
+    from voicebridge.business.roles import RoleRegistry
     from voicebridge.office.world.tower_plan import (
         build_tower_plan,
         tower_payload,
         validate_tower_plan,
     )
 
-    plan = build_tower_plan()
+    registry = RoleRegistry.default()
+    plan = build_tower_plan(registry)
     problems = validate_tower_plan(plan)
     tower_counts = plan.counts()
     fixture_checks = {
@@ -241,7 +243,7 @@ def _build_report(*, floor_filter: Optional[str], iterations: int, floor_budget_
     atlas = _atlas_plan(floor)
 
     timings = {
-        "tower_build": _timed(lambda: build_tower_plan(), iterations),
+        "tower_build": _timed(lambda: build_tower_plan(registry), iterations),
         "floor_projection": _timed(
             lambda: tower_payload(plan, floor=floor.floor_id), iterations
         ),

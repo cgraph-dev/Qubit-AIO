@@ -166,8 +166,8 @@ def test_counts_are_derived_from_rows(env):
     code, body = _call(cfg, {"tenant_id": seeded["tenant"].tenant_id})
     assert code == 200
     counts = body["projection"]["counts"]
-    assert counts["floors"] == 100
-    assert counts["rooms"] == 300
+    assert counts["floors"] == 5
+    assert counts["rooms"] == 15
     assert counts["desks"] > 0
     assert counts["agents"] == 1
     assert counts["tasks"] == 1
@@ -358,5 +358,5 @@ def test_links_name_the_contract_route_template(env):
     links = body["projection"]["links"]
     assert links["route_template"] == (
         "/qubit-office?floor={floor_id}&room={room_id}&agent={agent_id}")
-    assert len(links["floors"]) == 100
+    assert len(links["floors"]) == 5
     assert links["floors"][0]["path"].startswith("/qubit-office?floor=floor-")

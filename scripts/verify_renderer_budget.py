@@ -298,13 +298,15 @@ def _build_report(
     sample: Optional[Dict[str, float]],
     sample_path: Optional[str],
 ) -> Dict[str, Any]:
+    from voicebridge.business.roles import RoleRegistry
     from voicebridge.office.world.tower_plan import (
         build_tower_plan,
         tower_payload,
         validate_tower_plan,
     )
 
-    plan = build_tower_plan()
+    registry = RoleRegistry.default()
+    plan = build_tower_plan(registry)
     problems = validate_tower_plan(plan)
     counts = plan.counts()
     fixture_checks = {
@@ -349,7 +351,7 @@ def _build_report(
     projection = _timed(
         lambda: tower_payload(plan, floor=floor.floor_id), iterations,
     )
-    digest_build = build_tower_plan()
+    digest_build = build_tower_plan(registry)
     deterministic = digest_build.digest == plan.digest
 
     budget_rows = _budget_rows(tier, sample)

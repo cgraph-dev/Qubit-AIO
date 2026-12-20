@@ -32,6 +32,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from voicebridge.business.roles import RoleRegistry  # noqa: E402
 from voicebridge.office.world.tower_plan import (  # noqa: E402
     build_tower_plan,
     validate_tower_plan,
@@ -149,7 +150,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         parser.error("choose --check and/or --out")
 
     try:
-        plan = build_tower_plan()
+        plan = build_tower_plan(RoleRegistry.default())
     except Exception as exc:  # pragma: no cover - defensive
         print(f"generate_campus_fixture: cannot build plan: {exc}", file=sys.stderr)
         return 2
