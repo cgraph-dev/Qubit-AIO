@@ -2,6 +2,17 @@
 
 Updated 2026-12-20. Replace stale entries here each session. Store long run logs with their evidence.
 
+## /chat Model Provider panel fix (2026-12-20 22:50 EET)
+
+Fixed the right-side MODEL picker on an unbound `/chat` terminal: when no session id is bound yet, the picker now emits the `/model <model> --provider <provider>` command into the live PTY (text and submit sent as separate frames so the TUI submits rather than treating the newline as paste) instead of falling through to the global `POST /api/model/set` main-model write. `/model` command behavior itself was not changed. Commits `f225d5906` (preserved concurrent edits) and `fbf45358d`.
+
+Evidence:
+- `node_modules/.bin/vitest run src/components/ChatSidebar.test.tsx src/pages/TerminalChatPage.panel.test.tsx` → `61 passed`.
+- `tsc -b --noEmit` → exit 0.
+- Live `:8890/chat` browser check: picker footer `Applies to this session.`; selecting `strata` / `qwen4-35b-a3b-abliterated-iq2_m` updated the MODEL card and logged `Model switched in-place: deepseek-v4.1-flash-fast (opencode-go) -> qwen4-35b-a3b-abliterated-iq2_m (strata)`; no `/api/model/set` request. **Not a release verified verdict.**
+
+`/chat` vs Strata dashboard speed note: `/chat` sends the full agent context (~72K tokens in the measured session); Strata log showed `93 generated in 3161 ms (29.4 tok/s)` plus `1630 ms` prompt read, with KV streaming overflow and 62–88% expert-cache hit rate. Short direct dashboard chat avoids that context and prefills, so its displayed output rate is much higher.
+
 ## Remaining latest-Hermes parity items — closed (2026-12-20 21:30 EET)
 
 Merged the six follow-up parity lanes (`parity2/uploads-report-linear`, `parity2/transfer-routes`, `parity2/webapp-access`, `parity2/gateway-connections`, `parity2/cloud-routes`, `parity2/relay-migrate`) and closed every remaining checklist item: chat file/media uploads, report export, Linear preview, transfer/backup-chunk routes, Webapp access/tickets, saved gateway connections, cloud agents/machines, messaging relay control verb, and backend-migration plan/status/apply/restore. Residual policy items (`CONFIG-1`, `ENV-1`, `BE-AUDIO`, `BE-OAUTH`, `BE-HERMES-UPDATE`, `BE-WEBSOCKET`, `BE-GATES-33`, `DOCS-1`) are verified as intentional gates/own surfaces with no dead controls; security gates were not weakened. Process inspection now resolves the gateway pid automatically, so `ENV-SERVICE` and `ENV-TUI` pass after deploy.
