@@ -585,6 +585,48 @@ MIT License text requirement (vendored dashboard provenance record):
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
+## Hermes agent latest parity ports — uploads, report export, Linear preview (MIT)
+
+Ported or adapted from NousResearch/hermes-agent (MIT © 2025 Nous Research) at
+commit `89d051cef4283d8006fb52186e751282c05f9d42`:
+
+- `skills/productivity/microsoft-office/scripts/report_md.py` and
+  `report_export.py` → `voicebridge/office_report_export/report_md.py` and
+  `report_export.py` (verbatim helper scripts, including their MIT headers).
+- `hermes_cli/linear_issue_preview.py` →
+  `voicebridge/linear_issue_preview.py` (adapted Qubit home constant names, a
+  local plain-text excerpt helper replacing the GitHub PR preview import,
+  User-Agent naming, and explicit HTTP error response closing; cache, budget and
+  credential-ladder behavior preserved).
+- `hermes_cli/web_routers/uploads.py`, `files.py` (chat media handler),
+  `report_export.py`, and `linear.py` route semantics →
+  `voicebridge/chat_uploads.py`, `voicebridge/compat_report_export.py`,
+  `voicebridge/qubit_compat.py`, and `voicebridge/qubit_compat_routes.py`
+  (adapted to Qubit's profile homes, multipart parser, approved project-root
+  confinement, typed response envelopes and OpenAPI compat route table).
+
+MIT License text requirement (retained provenance record):
+
+> Copyright (c) 2025 Nous Research
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
 ## OpenJarvis skill source resolvers — Apache-2.0
 
 Adapted from [open-jarvis/OpenJarvis](https://github.com/open-jarvis/OpenJarvis)

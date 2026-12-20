@@ -46,6 +46,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 from . import resources as _resources  # noqa: E402
 from . import chat_uploads as _chat_uploads  # noqa: E402
 from . import compat_report_export as _compat_report_export  # noqa: E402
+from . import linear_issue_preview as _linear_issue_preview  # noqa: E402
 from . import qubit_plugins as _qubit_plugins  # noqa: E402
 from . import qubit_desktop_plugins as _qubit_desktop_plugins  # noqa: E402
 from . import read_cache as _rc  # noqa: E402
@@ -20640,6 +20641,61 @@ def h_export_report(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return _compat_report_export.h_export_report(cfg, q, b, p)
 
 
+LINEAR_ISSUE_MAX_CONCURRENT = 4
+_LINEAR_ISSUE_SLOTS = threading.BoundedSemaphore(LINEAR_ISSUE_MAX_CONCURRENT)
+
+
+def _linear_error_response(exc: Any) -> Tuple[int, Dict[str, Any]]:
+    status = int(getattr(exc, "status", 502) or 502)
+    detail = str(getattr(exc, "detail", "") or "")
+    if status == 400:
+        code = "LINEAR_BAD_REQUEST"
+    elif status == 404:
+        code = ("LINEAR_NOT_CONNECTED"
+                if detail == _linear_issue_preview.NOT_CONNECTED_DETAIL
+                else "LINEAR_NOT_FOUND")
+    elif status == 429:
+        code = "LINEAR_RATE_LIMITED"
+    else:
+        code = "LINEAR_UNAVAILABLE"
+    return status, {"ok": False, "code": code, "detail": detail}
+
+
+def h_linear_issue(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                   p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/linear/issue -> cached/coalesced live Linear issue preview.
+
+    Validates ``workspace``/``identifier`` (400), runs inside the requesting
+    profile's home + secret scope (``LINEAR_API_KEY`` or hosted connector), and
+    maps upstream failures to typed 404/429/502 answers. Tokens only travel in
+    the outbound Authorization header and never appear in payloads or errors.
+    """
+    from . import compat_profile_scope as CPS
+
+    LP = _linear_issue_preview
+    workspace = str(q.get("workspace") or b.get("workspace") or "").strip()
+    identifier = str(q.get("identifier") or b.get("identifier") or "").strip()
+    profile = CPS.profile_name(q, b)
+    try:
+        workspace, identifier = LP.validate_issue_ref(workspace, identifier)
+    except LP.LinearPreviewError as exc:
+        return _linear_error_response(exc)
+    err, home = CPS.scope_for(cfg, profile)
+    if err is not None:
+        return err.status, {"ok": False, "code": err.code,
+                            "detail": err.detail}
+    try:
+        with _LINEAR_ISSUE_SLOTS:
+            with CPS.profile_scope(home):
+                payload = LP.get_issue_preview(workspace, identifier)
+        return _ok(**payload)
+    except LP.LinearPreviewError as exc:
+        return _linear_error_response(exc)
+    except Exception:  # noqa: BLE001 - never leak an unhandled 500 detail
+        return 502, {"ok": False, "code": "LINEAR_UNAVAILABLE",
+                     "detail": LP.UNAVAILABLE_DETAIL}
+
+
 def h_files_mkdir(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                   p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """POST /api/files/mkdir -> confined, brokered directory creation.
@@ -23313,6 +23369,7 @@ HANDLERS["h_chat_file_upload"] = h_chat_file_upload
 HANDLERS["h_chat_media_upload"] = h_chat_media_upload
 HANDLERS["h_export_report_preflight"] = h_export_report_preflight
 HANDLERS["h_export_report"] = h_export_report
+HANDLERS["h_linear_issue"] = h_linear_issue
 
 for _qfb_family in sorted({e["family"] for e in _QUBIT_FAMILY_BRIDGE}):
     _qfb_methods = sorted({m for e in _QUBIT_FAMILY_BRIDGE
