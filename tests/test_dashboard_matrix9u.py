@@ -464,11 +464,24 @@ JOURNAL_CONFIRM_MATRIX = [
 ]
 
 
+JOURNAL_CONFIRM_PREVALIDATED = {
+    # Missing resources are typed 404s before a delete confirmation is staged;
+    # the real create+delete settle path is test_webhook_confirmation_settles.
+    ("DELETE", "/api/webhooks/probe"): (404, "WEBHOOK_NOT_FOUND"),
+}
+
+
 @pytest.mark.parametrize(
     "area,method,path,body", JOURNAL_CONFIRM_MATRIX,
     ids=[f"{a}-{m}-{p}" for a, m, p, _b in JOURNAL_CONFIRM_MATRIX])
 def test_journal_confirmation_stages_a_real_id(cfg, area, method, path, body):
     code, out = _dispatch(cfg, method, path, body)
+    prevalidated = JOURNAL_CONFIRM_PREVALIDATED.get((method, path))
+    if prevalidated is not None:
+        expected_code, expected_name = prevalidated
+        assert code == expected_code, (area, method, path, code, out)
+        assert out.get("code") == expected_name, (area, method, path, out)
+        return
     assert code == 409, (area, method, path, code, out)
     assert isinstance(out, dict), (area, method, path, out)
     assert out.get("code") == "CONFIRM_REQUIRED", (area, method, path, out)
@@ -516,7 +529,12 @@ BOOLEAN_CONFIRM_MATRIX = [
 # (provider and model are required before the ``confirm`` flag is consulted,
 # mirroring the reference web_routers/profiles.py:update_profile_model_endpoint).
 BOOLEAN_CONFIRM_PREVALIDATED = {
-    ("PUT", "/api/profiles/probe/model"): "provider and model are required",
+    ("PUT", "/api/profiles/probe/model"):
+        (400, "MALFORMED", "provider and model are required"),
+    # Existence is validated before staging a delete confirmation; a missing
+    # probe profile/webhook is a typed 404, not a fabricated confirmation.
+    ("DELETE", "/api/profiles/probe"): (404, "PROFILE_NOT_FOUND", None),
+    ("DELETE", "/api/webhooks/probe"): (404, "WEBHOOK_NOT_FOUND", None),
 }
 
 
@@ -531,10 +549,12 @@ def test_boolean_confirm_mutation_is_typed(cfg, area, method, path, body):
     # covered elsewhere (e.g. test_wave1_dispatch_non_refusal_success).
     prevalidated = BOOLEAN_CONFIRM_PREVALIDATED.get((method, path))
     if prevalidated is not None:
-        assert code == 400, (area, method, path, code, out)
-        assert out.get("code") == "MALFORMED", (area, method, path, out)
-        assert prevalidated in str(out.get("detail", "")), \
-            (area, method, path, out)
+        expected_code, expected_name, detail = prevalidated
+        assert code == expected_code, (area, method, path, code, out)
+        assert out.get("code") == expected_name, (area, method, path, out)
+        if detail is not None:
+            assert detail in str(out.get("detail", "")), \
+                (area, method, path, out)
         return
     assert code == 409, (area, method, path, code, out)
     assert out.get("code") in (

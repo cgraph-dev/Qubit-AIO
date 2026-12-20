@@ -449,7 +449,8 @@ def test_gates_never_touch_filesystem_or_network(tmp_path, monkeypatch):
     removed = before - after
     assert not removed, sorted(removed)
     added = after - before
-    assert all(str(p).endswith("approvals.jsonl") for p in added), sorted(added)
+    assert all(str(p).endswith(("approvals.jsonl", "approvals.jsonl.lock"))
+               for p in added), sorted(added)
 
 
 # --------------------------------------------- git review reads (real backend)

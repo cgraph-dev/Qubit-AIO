@@ -335,12 +335,12 @@ KANBAN_NATIVE_WRITE_ROUTES = [
     ("DELETE", "/api/plugins/kanban/tasks/task-1"),
     ("POST", "/api/plugins/kanban/tasks/task-1/comments"),
     ("POST", "/api/plugins/kanban/boards"),
+    ("POST", "/api/plugins/kanban/links"),
+    ("DELETE", "/api/plugins/kanban/links"),
 ]
 
 # Routes with no Qubit-native equivalent stay on the shared typed gate.
 KANBAN_WRITE_ROUTES = [
-    ("POST", "/api/plugins/kanban/links"),
-    ("DELETE", "/api/plugins/kanban/links"),
     ("POST", "/api/plugins/kanban/tasks/task-1/attachments"),
     ("DELETE", "/api/plugins/kanban/attachments/5"),
     ("POST", "/api/plugins/kanban/tasks/task-1/reclaim"),
@@ -392,7 +392,11 @@ def test_kanban_core_writes_are_native_confirm_gated(tmp_path, monkeypatch):
     for method, path, body in (
             ("POST", "/api/plugins/kanban/tasks", {"title": "probe"}),
             ("POST", "/api/plugins/kanban/tasks/bulk", {"ids": ["1"]}),
-            ("POST", "/api/plugins/kanban/boards", {"slug": "probe"})):
+            ("POST", "/api/plugins/kanban/boards", {"slug": "probe"}),
+            ("POST", "/api/plugins/kanban/links",
+             {"parent_id": 1, "child_id": 2}),
+            ("DELETE", "/api/plugins/kanban/links",
+             {"parent_id": 1, "child_id": 2})):
         code, out = HC.dispatch(cfg, method, path, {}, body)
         assert code == 409, (method, path, code, out)
         assert out["code"] == "CONFIRM_REQUIRED", (method, path, out)
@@ -595,7 +599,7 @@ def test_plugin_engine_unavailable_is_typed(tmp_path, monkeypatch):
     cfg = _cfg(tmp_path, monkeypatch)
     monkeypatch.setattr(HP, "_ENGINES", {})
 
-    def _boom(_name):
+    def _boom(_name, **_kwargs):
         raise HP.PluginUnavailable("engine exploded")
 
     monkeypatch.setattr(HP, "_load_engine", _boom)
