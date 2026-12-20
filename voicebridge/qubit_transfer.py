@@ -297,11 +297,13 @@ def _append_chunk(path: Path, offset: int, data: bytes,
 
 
 def _prune_uploads(current: Path) -> None:
-    for path in current.parent.glob(f"{_UPLOAD_PREFIX}*.vbp"):
-        with contextlib.suppress(OSError):
-            if (path != current and path.is_file()
-                    and time.time() - path.stat().st_mtime > _UPLOAD_STALE_SECONDS):
-                path.unlink()
+    for pattern in (f"{_UPLOAD_PREFIX}*.vbp", f"{_UPLOAD_PREFIX}*.zip"):
+        for path in current.parent.glob(pattern):
+            with contextlib.suppress(OSError):
+                if (path != current and path.is_file()
+                        and time.time() - path.stat().st_mtime
+                        > _UPLOAD_STALE_SECONDS):
+                    path.unlink()
 
 
 def _prune_packs(current: Path) -> None:
