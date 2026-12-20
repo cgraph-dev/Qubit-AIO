@@ -37,3 +37,14 @@ def test_parent_warning_survives_child_drain():
     ctx.run(pb.drain_truncation_warnings)
     messages = pb.drain_truncation_warnings()
     assert len(messages) == 1 and "parent.md" in messages[0]
+
+
+def test_middle_scope_survives_two_large_guides(tmp_path):
+    (tmp_path / ".git").mkdir()
+    child = tmp_path / "pkg" / "src"
+    child.mkdir(parents=True)
+    for folder, rule in [(tmp_path, "ROOT"), (child.parent, "PACKAGE"), (child, "MODULE")]:
+        (folder / "AGENTS.md").write_text(rule + "\n" + "x" * 8000)
+    prompt = pb._load_agents_md(child, 4096)
+    assert prompt.index("ROOT") < prompt.index("PACKAGE") < prompt.index("MODULE")
+    assert len(prompt) <= int(4096 * 4 * .06)

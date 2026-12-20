@@ -1770,17 +1770,28 @@ def _load_agents_md(cwd_path: Path, context_length: Optional[int] = None) -> str
     files) is deduplicated. With a single match — the common case, and always the case outside a git repo —
     output is identical to the historical single-file behavior.
     """
-    sections: list[str] = []
-    seen_content: set = set()
+    entries = []
+    seen_content = set()
     for label, candidate, content in _agents_md_candidates(cwd_path):
-        if content and content not in seen_content:  # else: empty, or an identical copy along the chain
+        if content and content not in seen_content:
             seen_content.add(content)
-            sections.append(_context_section(content, label, label, candidate, context_length))
-    if len(sections) <= 1:
-        return sections[0] if sections else ""
-    # Per-file budgets applied above; also cap the merged chain so a deep monorepo can't multiply the budget.
-    return _truncate_content("\n\n".join(sections), "AGENTS.md (directory chain)", context_length=context_length,
-                             read_path=str(cwd_path.resolve() / "AGENTS.md"))
+            entries.append((label, candidate, f"## {label}\n\n{_scan_context_content(content, label)}"))
+    if not entries:
+        return ""
+    # Reserve space for each scope. Short guides give their unused share to longer
+    # guides. Render in original order so a nested rule still follows its parent.
+    cap = _get_context_file_max_chars(context_length)
+    remaining = cap - 2 * (len(entries) - 1)
+    if remaining < 32 * len(entries):
+        return _truncate_content("\n\n".join(body for _, _, body in entries),
+                                 "AGENTS.md (directory chain)", max_chars=cap)
+    sections = [""] * len(entries)
+    for position, index in enumerate(sorted(range(len(entries)), key=lambda i: len(entries[i][2]))):
+        label, candidate, body = entries[index]
+        share = remaining // (len(entries) - position)
+        sections[index] = _truncate_content(body, label, max_chars=share, read_path=str(candidate))
+        remaining -= len(sections[index])
+    return "\n\n".join(sections)
 
 
 def _load_claude_md(cwd_path: Path, context_length: Optional[int] = None) -> str:
