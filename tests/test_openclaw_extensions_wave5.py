@@ -190,10 +190,12 @@ def test_wave5_is_exactly_the_remaining_inventory_rows() -> None:
 
 
 def test_every_wave5_extension_is_mapped_and_typed() -> None:
+    from _purged_ledger import require_ledger
+
     records = _records()
     assert set(records) == set(WAVE5)
-    ids = {row["id"] for row in
-           json.loads(SECTION_PATH.read_text(encoding="utf-8"))["rows"]}
+    ids = {row["id"] for row in json.loads(require_ledger(
+        "docs/generated/QUBIT_GAP_LEDGER.openclaw.json"))["rows"]}
     for name, rec in records.items():
         assert rec["disposition"] in rebuild.EXTENSION_DISPOSITIONS, name
         assert rec["needs"] in rebuild.EXTENSION_NEEDS, name
@@ -229,6 +231,11 @@ def test_wave5_summary_is_consistent() -> None:
 
 
 def test_wave5_ledger_meta_matches_the_generator() -> None:
+    if not SECTION_PATH.is_file():
+        pytest.skip(
+            "docs/generated/QUBIT_GAP_LEDGER.openclaw.json is a gitignored "
+            "generated artifact; regenerate it with "
+            "scripts/rebuild_ledger_openclaw.py")
     section = json.loads(SECTION_PATH.read_text(encoding="utf-8"))
     assert section["extension_wave5"] == rebuild.wave5_summary()
     assert rebuild._render(rebuild.build_ledger()) == \

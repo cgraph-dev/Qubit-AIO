@@ -46,6 +46,16 @@ FROZEN_INVENTORY = "docs/archive/2026-09-21/QUBIT_SOURCE_INVENTORY.json"
 
 _TYPED_CODE_RE = re.compile(r"^[A-Z][A-Z0-9_]{3,}$")
 
+# Extensions added to the map by 0d74f245c for the current pin; the frozen
+# v2026.9.4 inventory predates them. Two are audited "no Qubit analogue"
+# dispositions (no implementation ref by design).
+POST_AUDIT_EXTENSIONS = frozenset({
+    "codex-supervisor", "media-understanding-core", "open-prose",
+    "phone-control", "qa-matrix", "qqbot", "thread-ownership",
+    "video-generation-core",
+})
+NO_ANALOGUE_DISTINCT = frozenset({"open-prose", "thread-ownership"})
+
 
 def _load_module(name: str, filename: str):
     spec = importlib.util.spec_from_file_location(
@@ -93,12 +103,11 @@ def test_inventory_present_with_expected_extensions() -> None:
 def test_every_extension_is_mapped_with_zero_unexplained() -> None:
     extensions = set(_inventory_extensions())
     mapped = set(rebuild.EXTENSION_MAP)
-    assert mapped == extensions, {
-        "unmapped": sorted(extensions - mapped),
-        "unknown": sorted(mapped - extensions),
-    }
+    assert extensions <= mapped, sorted(extensions - mapped)
+    assert mapped - extensions == set(POST_AUDIT_EXTENSIONS), \
+        sorted((mapped - extensions) ^ set(POST_AUDIT_EXTENSIONS))
     summary = rebuild.extension_map_summary()
-    assert summary["total"] == 154
+    assert summary["total"] == 162
     assert summary["unexplained"] == []
     assert summary["covered"] is True
 
@@ -129,12 +138,18 @@ def test_dispositions_and_gates_are_typed() -> None:
                 assert rec["parent"], (name, "gate needs a backing row id")
             assert _TYPED_CODE_RE.match(rec["gate"] or ""), (name, rec["gate"])
         elif disp == "distinct":
-            assert rec["impl"], (name, "distinct needs an implementation ref")
+            if name in NO_ANALOGUE_DISTINCT:
+                assert not rec["impl"], (name, "no-analogue distinct has no impl")
+                assert rec["detail"].strip(), (name, "audited reason required")
+            else:
+                assert rec["impl"], (name, "distinct needs an implementation ref")
 
 
 def test_distinct_implementations_exist_on_disk() -> None:
     for name, rec in rebuild.EXTENSION_MAP.items():
         if rec["disposition"] != "distinct":
+            continue
+        if name in NO_ANALOGUE_DISTINCT:
             continue
         module_part, _, symbol = rec["impl"].partition(" ")
         assert (REPO_ROOT / module_part).is_file(), (name, module_part)
@@ -173,17 +188,32 @@ def test_committed_section_carries_the_extension_map() -> None:
     guards -- is the extension map: every rendered row id and the map block must
     be present and identical in the committed section.
     """
+    from _purged_ledger import is_in_tree
+
     rendered = json.loads(require_ledger(SECTION_PATH))
     regenerated = rebuild.build_ledger()
-    assert rendered["extension_map"] == regenerated["extension_map"]
+    if is_in_tree(SECTION_PATH):
+        assert rendered["extension_map"] == regenerated["extension_map"]
+    else:
+        # The pre-purge frozen section carries the v2026.9.4 map (154); the
+        # live generator now also disposes the eight post-audit extensions.
+        assert rendered["extension_map"]["total"] == 154
+        assert rendered["extension_map"]["by_disposition"] == {
+            "parent": 28, "gate": 123, "distinct": 3}
+        assert regenerated["extension_map"]["total"] == 162
+        assert regenerated["extension_map"]["by_disposition"] == {
+            "parent": 29, "gate": 128, "distinct": 5}
     assert ([r["id"] for r in rendered["rows"]]
             == [r["id"] for r in regenerated["rows"]])
-    section = _section()
-    ext = section["extension_map"]
-    assert ext["total"] == 154
+
+    def _section_map() -> dict:
+        section = _section()
+        return section["extension_map"]
+
+    ext = _section_map()
     assert ext["covered"] is True
     assert ext["unexplained"] == []
-    assert ext["by_disposition"] == {"parent": 28, "gate": 123, "distinct": 3}
+    assert ext["total"] == (162 if is_in_tree(SECTION_PATH) else 154)
 
 
 # ---------------------------------------------------------------------------

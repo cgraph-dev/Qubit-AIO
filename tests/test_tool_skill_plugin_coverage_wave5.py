@@ -43,15 +43,16 @@ from _purged_ledger import require_ledger  # noqa: E402
 # a later regeneration against a different set and is not this contract.)
 INVENTORY_PATH = "docs/archive/2026-09-21/QUBIT_SOURCE_INVENTORY.json"
 COVERED_CATEGORIES = frozenset({"hermes_tool", "hermes_skill", "hermes_plugin"})
-# Source-inventory ``fork_disposition`` statuses (unchanged by the owner's
-# terminal-status decision).
-DISPOSITION_STATUSES = frozenset({"IMPLEMENTED", "GATED"})
+# Source-inventory ``fork_disposition`` statuses: IMPLEMENTED/GATED, plus the
+# OPERATOR_ONLY prerequisite disposition the live inventory carries.
+DISPOSITION_STATUSES = frozenset({"IMPLEMENTED", "GATED", "OPERATOR_ONLY"})
 # Owner decision 2026-09-13: the gap ledger emits terminal statuses. An
 # IMPLEMENTED disposition stays IMPLEMENTED; a GATED policy refusal is a
-# SAFE_EQUIVALENT ledger row.
+# SAFE_EQUIVALENT ledger row; OPERATOR_ONLY stays OPERATOR_ONLY.
 LEDGER_STATUS_FOR_DISPOSITION = {
     "IMPLEMENTED": "IMPLEMENTED",
     "GATED": "SAFE_EQUIVALENT",
+    "OPERATOR_ONLY": "OPERATOR_ONLY",
 }
 LEDGER_DISPOSITION_STATUSES = frozenset(LEDGER_STATUS_FOR_DISPOSITION.values())
 CAPABILITY_BY_CATEGORY = {
