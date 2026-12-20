@@ -77,6 +77,12 @@ CORRUPT_CODE = "WEBHOOK_STORE_CORRUPT"
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,63}$")
 _EVENT_RE = re.compile(r"^[a-z0-9][a-z0-9_.:-]{0,63}$")
 
+# Signature schemes a route can pin (same vocabulary as the dashboard contract):
+# new routes default to the timestamp-bound generic scheme; records stored
+# before pins existed stay unpinned (``None``) until explicitly updated.
+SIGNATURE_SCHEMES = ("generic", "github", "gitlab", "linear")
+_SIGNATURE_SCHEME_SET = frozenset(SIGNATURE_SCHEMES)
+
 # Accepted inbound signature/timestamp/delivery-id header names (case
 # insensitive). The signature is hex HMAC-SHA256 over ``f"{timestamp}.{body}"``
 # and may carry a ``sha256=`` prefix (GitHub-style).
@@ -219,6 +225,7 @@ def _public(rec: Dict[str, Any]) -> Dict[str, Any]:
     return {"id": rec["id"], "url": _redact(rec.get("url", ""))[:160],
             "events": list(rec.get("events", [])),
             "secret": _redact_secret_kind(rec.get("secret_ref", "")),
+            "signature": rec.get("signature"),
             "enabled": bool(rec.get("enabled", True)),
             "created_at": rec.get("created_at"),
             "updated_by": rec.get("updated_by")}
@@ -257,9 +264,20 @@ def _check_secret_ref(value: str) -> str:
     return ref
 
 
+def validate_signature(value: Any) -> Optional[str]:
+    """Validate an explicit signature pin; ``None``/omitted means no override."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or value not in _SIGNATURE_SCHEME_SET:
+        raise WebhookError(
+            BAD_INPUT_CODE,
+            "signature must be one of: " + ", ".join(SIGNATURE_SCHEMES))
+    return value
+
+
 def validate_edit(changes: Dict[str, Any]) -> Dict[str, Any]:
     """Normalize only submitted fields. Omitted fields keep their saved values."""
-    if not changes or set(changes) - {"url", "events", "secret_ref"}:
+    if not changes or set(changes) - {"url", "events", "secret_ref", "signature"}:
         raise WebhookError(BAD_INPUT_CODE, "supply at least one editable webhook field")
     clean = {}
     if "url" in changes:
@@ -275,11 +293,19 @@ def validate_edit(changes: Dict[str, Any]) -> Dict[str, Any]:
         if not isinstance(changes["secret_ref"], str):
             raise WebhookError(BAD_INPUT_CODE, "signing secret reference must be text")
         clean["secret_ref"] = _check_secret_ref(changes["secret_ref"])
+    if "signature" in changes:
+        signature = validate_signature(changes["signature"])
+        if signature is None:
+            raise WebhookError(BAD_INPUT_CODE,
+                               "signature must be one of: "
+                               + ", ".join(SIGNATURE_SCHEMES))
+        clean["signature"] = signature
     return clean
 
 
 def add(cfg: Any, sub_id: str, url: str, events: List[str], secret_ref: str,
         *, extra_hosts: Optional[List[str]] = None,
+        signature: Optional[str] = None,
         requested_by: str = "cli:user",
         confirmed: bool = False) -> Dict[str, Any]:
     """Record a subscription (URL policy + reference-only secret)."""
@@ -289,6 +315,7 @@ def add(cfg: Any, sub_id: str, url: str, events: List[str], secret_ref: str,
     clean_id, clean_url, clean_events, ref = validate_subscription(
         sub_id, url, events, secret_ref, extra_hosts=extra_hosts,
     )
+    pin = validate_signature(signature) or "generic"
     with _write_lock(cfg):
         state = _load(cfg)
         if len(state["subscriptions"]) >= MAX_SUBS:
@@ -296,7 +323,8 @@ def add(cfg: Any, sub_id: str, url: str, events: List[str], secret_ref: str,
         if clean_id in state["subscriptions"]:
             raise WebhookError(EXISTS_CODE, f"subscription {clean_id!r} exists")
         rec = {"id": clean_id, "url": clean_url, "events": clean_events,
-               "secret_ref": ref, "created_at": _now(), "updated_by": requested_by}
+               "secret_ref": ref, "signature": pin,
+               "created_at": _now(), "updated_by": requested_by}
         state["subscriptions"][clean_id] = rec
         _save(cfg, state)
     _audit("add", requested_by, {"id": clean_id, "events": clean_events})

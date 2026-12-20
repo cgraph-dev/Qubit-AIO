@@ -1100,8 +1100,11 @@ QUBIT_READ_AUTHORITY: tuple = (
     # vendored fork's static platform catalog while PUT enable/disable wrote
     # the Qubit account registry (``voicebridge.messaging``), so toggling a
     # platform 404'd MSG_NOT_FOUND. Serve GET from the same handler
-    # (``h_platforms``) the writes use.
+    # (``h_platforms``) the writes use. The sibling ``/signature`` route shares
+    # the prefix; ``/api/messaging/catalog`` is Qubit's curated available-row
+    # read and must reach the compat handler too.
     "/api/messaging/platforms",
+    "/api/messaging/catalog",
     # PRB-09: the profile list/show route must serve the Qubit shape (redacted,
     # canonical active selection) instead of the fork's raw profile records,
     # which expose absolute runtime paths.
