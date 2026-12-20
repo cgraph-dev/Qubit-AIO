@@ -73,7 +73,7 @@ def _make_handler(*, sub="", path=None, headers=None, peer="127.0.0.1",
     captured: dict = {}
 
     def _send(code, body, ctype="text/plain", extra_headers=None,
-              cache_control="no-store"):
+              cache_control="no-store", *, studio_frame_origin=""):
         captured["code"] = code
         captured["body"] = body
         captured["ctype"] = ctype

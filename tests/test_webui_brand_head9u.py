@@ -46,7 +46,8 @@ def _serve(base: Path) -> tuple[int, str]:
     handler._qubit_dist = lambda: base  # type: ignore[method-assign]
     captured: dict[str, object] = {}
 
-    def _send(code, body, ctype="text/plain", extra_headers=None):
+    def _send(code, body, ctype="text/plain", extra_headers=None,
+              *, studio_frame_origin=""):
         captured["code"] = code
         captured["body"] = body
         captured["ctype"] = ctype

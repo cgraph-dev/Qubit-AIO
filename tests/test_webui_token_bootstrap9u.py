@@ -34,7 +34,8 @@ def _handler(*, peer="127.0.0.1", host="127.0.0.1", headers=None):
     handler.server = type("S", (), {"app": _App()})()
     handler._captured = {}
 
-    def _send(code, body, ctype="text/plain", extra_headers=None):
+    def _send(code, body, ctype="text/plain", extra_headers=None,
+              *, studio_frame_origin=""):
         handler._captured.update(
             code=code, body=bytes(body), ctype=ctype,
             extra_headers=extra_headers or [])
