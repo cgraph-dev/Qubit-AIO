@@ -18,6 +18,6 @@ The December 17 review left dashboard actions, physical pairing and service owne
 
 ## Office
 
-The owner approved lighting and window placement in the HQ and venue captures from Office build `420bfbec`. The owner separately approved the title captures for the December 20 loading screen. Office `d3106626` covered 49 venues in normal and reduced motion. The district art awaits owner review. Personal vault file merge and withdrawal preserved a test annotation. Obsidian app editing was tested separately in an isolated vault. Shared inbox refresh works in Terminal and VS Code. Existing conversation sync remains partial. Follow [open threads](OPEN_THREADS.md) for separate integration checks.
+The owner approved lighting and window placement in the HQ and venue captures from Office build `420bfbec`. The owner separately approved the title captures for the December 20 loading screen. Office `353b4f18` checked 150 seating and theme combinations. Visual approval remains open. Personal vault file merge and withdrawal preserved a test annotation. Obsidian app editing was tested separately in an isolated vault. Shared inbox refresh works in Terminal and VS Code. Existing conversation sync remains partial. Follow [open threads](OPEN_THREADS.md) for separate integration checks.
 
 For the full prior log run `git show 1a9ab9583:docs/STATUS.md`.
