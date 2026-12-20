@@ -17268,8 +17268,9 @@ def mcp_auth(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     if not ref:
         return mcp_oauth_start(cfg, q, b, p)
     if not MS._REF_RE.match(ref):
-        return 400, {"ok": False, "code": "SECRET_WRITE_REFUSED",
-                     "detail": "Authentication requires an env, vault, or file reference."}
+        return _gate("SECRET_WRITE_REFUSED",
+                     "Authentication requires an env, vault, or file reference.",
+                     "CLI `qubit auth login` (references only)")
     guard = _compat_confirm(
         cfg, "mcp_server_auth",
         f"recording a credential reference for {name!r} requires explicit "
