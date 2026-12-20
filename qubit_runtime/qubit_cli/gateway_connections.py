@@ -2,7 +2,7 @@
 machine's Webapp read and write.
 
 The file is ``<root>/gateway-connections.json`` beside the machine's UI preferences store (same
-root rule as :func:`hermes_cli.ui_preferences.store_path`: a profile home names its root), mode
+root rule as :func:`qubit_cli.ui_preferences.store_path`: a profile home names its root), mode
 0600. Its document is Electron's v2 connection registry (``apps/desktop/electron/connection-registry.ts``)
 plus a ``revision`` counter and ``importedFrom`` (the Desktop userData directories already merged in,
 so a connection removed here is never re-imported). Writers share the ``<store>.lock`` directory lock,
@@ -333,7 +333,7 @@ def save_connection(payload: dict) -> tuple[dict, dict]:
 
 def mutate_registry(change: Callable[[dict], tuple[dict, Any]]) -> dict:
     """Apply *change* (registry -> ``(registry, extra)``) to EVERY row under the store lock: the
-    Cloud machine sync (``hermes_cli.cloud_agents.sync``) writes its rows through this."""
+    Cloud machine sync (``qubit_cli.cloud_agents.sync``) writes its rows through this."""
     return _mutate(change)[0]
 
 

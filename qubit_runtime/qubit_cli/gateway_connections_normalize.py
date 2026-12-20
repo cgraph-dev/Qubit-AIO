@@ -17,11 +17,11 @@ LOCAL_CONNECTION_ID = "local"
 REGISTRY_QUARANTINE_CAP = 20
 LABEL_MAX = 64
 KINDS = ("local", "remote", "cloud", "ssh")
-_RESERVED_REMOTE_PROFILES = {"hermes", "test", "tmp", "root", "sudo"}
+_RESERVED_REMOTE_PROFILES = {"qubit", "hermes", "test", "tmp", "root", "sudo"}
 _HEADER_NAME_RE = re.compile(r"^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
 _FORBIDDEN_HEADERS = {
     "authorization", "connection", "content-length", "content-type", "cookie", "host", "origin",
-    "referer", "te", "trailer", "transfer-encoding", "upgrade", "x-hermes-session-token",
+    "referer", "te", "trailer", "transfer-encoding", "upgrade", "x-hermes-session-token", "x-qubit-session-token",
 }
 
 

@@ -1127,6 +1127,9 @@ QUBIT_READ_AUTHORITY: tuple = (
     # the upstream portal host verbatim; BRAND.md requires zero legacy brand on
     # the served surface).
     "/api/portal",
+    # Qubit Cloud machines/agents: the compat handlers own the install login,
+    # gateway-connections sync and machine-pass cache; never fork-proxied.
+    "/api/cloud",
     # Custom provider endpoints: the confirmed compat write persists to
     # ``qubit_custom_endpoints.json``, but GET was fork-proxied (the vendored
     # config_env router serves config.yaml ``providers``), so a saved endpoint
@@ -1709,11 +1712,12 @@ class WebUIHandler(BaseHTTPRequestHandler):
         return True
 
     def _json(self, obj: Any, code: int = 200, *, settings: bool = False,
-              config_draft: Optional[Tuple[Dict[str, Any], ...]] = None) -> None:
+              config_draft: Optional[Tuple[Dict[str, Any], ...]] = None,
+              redact: bool = True) -> None:
         # G2: redact at the transport/JSON boundary so a served response can
         # never carry a secret, while the internal receipt stays intact.
-        redact = _redact_settings_response if settings else _redact_served
-        payload = redact(obj)
+        redactor = (_redact_settings_response if settings else _redact_served) if redact else (lambda value: value)
+        payload = redactor(obj)
         if config_draft is not None and code == 200:
             from .config_approval import draft_response
 
@@ -4121,7 +4125,8 @@ class WebUIHandler(BaseHTTPRequestHandler):
             from . import settings_fields
 
             out = settings_fields.editable_schema(out)
-        self._json(out, code, settings=settings_read, config_draft=draft)
+        self._json(out, code, settings=settings_read, config_draft=draft,
+                   redact=not HC.cloud_token_response_ok(method, api_path, code))
 
     def _qubit_backend_enabled(self) -> bool:
         """Cutover flag: serve safe dashboard reads from the vendored Qubit
@@ -5126,6 +5131,10 @@ class WebUIHandler(BaseHTTPRequestHandler):
                             "notifications": store.recent_notifications(limit=50)})
             except Exception as exc:
                 self._json({"state": "degraded", "detail": str(exc)[:160]})
+        elif path.startswith("/api/cloud/"):
+            # Cloud machines/agents on the classic prefix as well as /agent/api.
+            # ``_qubit_api`` enforces the session token gate (either header).
+            self._qubit_api("GET")
         elif path == "/api/profiles":
             # PRB-09 one authority: the Qubit handler serves the redacted
             # profile shape + canonical active selection; `/api/profiles` is in
@@ -6382,7 +6391,9 @@ class WebUIHandler(BaseHTTPRequestHandler):
             # Qubit SPA POST backend (compat, same modules as CLI/voice).
             # Auth: X-Qubit-Session-Token or X-Api-Token.
             self._qubit_api("POST")
-        elif path.startswith("/api/webapp/") or path.startswith("/api/webapp-access/"):
+        elif (path.startswith("/api/webapp/") or path.startswith("/api/webapp-access/")
+              or path.startswith("/api/cloud/")):
+            # Classic-prefix Webapp/access and Cloud routes (same compat handlers as /agent/api).
             self._qubit_api("POST")
         elif self._is_office_client_path(path):
             # The vendored office client's LITERAL ``/api/*`` mutations

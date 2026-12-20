@@ -1109,6 +1109,15 @@ _r("POST", r"/api/profiles/(?P<name>[^/]+)/export", "h_profile_export")
 # webui.QUBIT_READ_AUTHORITY so this compat handler answers instead of the fork
 # proxy (whose payload would carry the upstream portal host verbatim).
 _r("GET", r"/api/portal", "h_portal")
+# Qubit Cloud machines/agents (latest-Hermes cloud_routes parity, BE-CLOUD).
+# The routes delegate to qubit_cli.cloud_agents under the default profile's
+# install login and the shared gateway-connections store.
+_r("GET", r"/api/cloud/machines", "h_cloud_machines")
+_r("POST", r"/api/cloud/machines/refresh", "h_cloud_machines_refresh")
+_r("GET", r"/api/cloud/agents", "h_cloud_agents")
+_r("POST", r"/api/cloud/agents/(?P<agent_id>[^/]+)/start", "h_cloud_agent_start")
+_r("POST", r"/api/cloud/agents/(?P<agent_id>[^/]+)/connect", "h_cloud_agent_connect")
+_r("POST", r"/api/cloud/agents/(?P<agent_id>[^/]+)/token", "h_cloud_agent_token")
 _r("GET", r"/dashboard-plugins/(?P<plugin_name>[^/]+)/(?P<file_path>.+)",
    "h_plugin_asset")
 
