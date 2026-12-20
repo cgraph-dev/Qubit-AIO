@@ -1049,23 +1049,25 @@ CONTEXT_TRUNCATE_HEAD_RATIO = 0.7
 CONTEXT_TRUNCATE_TAIL_RATIO = 0.2
 
 # Dynamic cap (no explicit context_file_max_chars): a small slice of the window since context files
-# share the cached prefix; small models stay at the floor.
+# share the cached prefix; keep a short preview on small models.
 _CONTEXT_FILE_WINDOW_FRACTION = 0.06
 _CONTEXT_FILE_DYNAMIC_CEILING = 500_000
 
 
 def _dynamic_context_file_max_chars(context_length: Optional[int]) -> int:
-    """Char cap from the model's window, clamped to [20K floor, 500K ceiling]; flat default when unknown."""
+    """Char cap from the model's window, clamped to [256, 500K]; flat default when unknown."""
     if not isinstance(context_length, int) or context_length <= 0:
         return CONTEXT_FILE_MAX_CHARS
     budget = int(context_length * CHARS_PER_TOKEN * _CONTEXT_FILE_WINDOW_FRACTION)
-    return max(CONTEXT_FILE_MAX_CHARS, min(budget, _CONTEXT_FILE_DYNAMIC_CEILING))
+    return max(256, min(budget, _CONTEXT_FILE_DYNAMIC_CEILING))
 
 
 def _get_context_file_max_chars(context_length: Optional[int] = None) -> int:
     """Context-file truncation limit: explicit config.yaml ``context_file_max_chars`` wins, else the dynamic cap."""
     val = _config_readonly("context_file_max_chars").get("context_file_max_chars")
-    return int(val) if isinstance(val, (int, float)) and val > 0 else _dynamic_context_file_max_chars(context_length)
+    if isinstance(val, (int, float)) and not isinstance(val, bool) and 1 <= val < float("inf"):
+        return int(val)
+    return _dynamic_context_file_max_chars(context_length)
 
 
 # Truncation warnings for run_agent to surface. A ContextVar so concurrent gateway prompt builds cannot
@@ -1078,9 +1080,8 @@ _truncation_warnings: contextvars.ContextVar[Optional[list]] = contextvars.Conte
 def drain_truncation_warnings() -> list:
     """Return and clear any truncation warnings accumulated in this context."""
     warnings = _truncation_warnings.get() or []
-    drained = list(warnings)
-    warnings.clear()
-    return drained
+    _truncation_warnings.set(None)
+    return list(warnings)
 
 
 # Skills index (two-layer cache: in-process LRU, then disk snapshot).
@@ -1557,9 +1558,8 @@ def _truncate_content(
     msg = f"⚠️  Context file {filename} TRUNCATED: {len(content)} chars exceeds limit of {max_chars} — {remedy}"
     logger.warning(msg)
     if queue_warning:
-        if (warnings := _truncation_warnings.get()) is None:
-            _truncation_warnings.set(warnings := [])
-        warnings.append(msg)
+        # Context copies share mutable values. Always replace the buffer.
+        _truncation_warnings.set([*(_truncation_warnings.get() or []), msg])
     head_chars = int(max_chars * CONTEXT_TRUNCATE_HEAD_RATIO)
     tail_chars = int(max_chars * CONTEXT_TRUNCATE_TAIL_RATIO)
     omitted = _omitted_headings(content, head_chars, len(content) - tail_chars)
@@ -1569,7 +1569,14 @@ def _truncate_content(
         f"omitted.{sections} If you need the full instructions, read the complete file with the read_file "
         f"tool: {read_path or filename}]\n\n"
     )
-    return content[:head_chars] + marker + content[-tail_chars:]
+    if head_chars + tail_chars + len(marker) > max_chars:
+        marker = f"\n[truncated; read_file: {read_path or filename}]\n"
+        if len(marker) >= max_chars:
+            return f"[...truncated {filename}]"[:max_chars]
+        available = max_chars - len(marker)
+        tail_chars = available // 4
+        head_chars = available - tail_chars
+    return content[:head_chars] + marker + (content[-tail_chars:] if tail_chars else "")
 
 
 def _omitted_headings(content: str, start: int, end: int, limit: int = 15) -> list:
