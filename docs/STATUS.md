@@ -20,6 +20,10 @@ Commit `6e01aeb5c` keeps the `/chat` MODEL card on the live terminal pick instea
 cd frontend/qubit-web && node_modules/.bin/vitest run src/lib/runtimeModelFromSessionInfo.test.ts src/components/ChatSidebar.test.tsx src/pages/TerminalChatPage.panel.test.tsx
 ```
 
+## Channels and webhooks parity
+
+Commits `21f86dea9` and `04eea15d6` close WEBHOOKS-1 and the usable Channels parity gaps. Webhooks now validate and persist `generic`/`github`/`gitlab`/`linear` signature pins through create/list/show/update while legacy records stay unpinned; `ChannelsPage` has `AllowlistInput`, the `usePlatformsSignaturePoll` digest poll, and `AvailablePlatforms` fed by `GET /api/messaging/catalog` with installation through the existing pinned plugin installer. Relay shared-bot linking remains omitted: the vendored gateway has no local account-link control verb and the connector/Portal path is external, so no fake endpoints were added (owner decision required). Focused backend tests passed (128 existing + 9 parity + 32 signature/catalog/plugin checks); focused Vitest passed (24 across 7 files).
+
 ## Release evidence
 
 The December 17 review left dashboard actions, physical pairing and service ownership, plugin authorization and native upgrades open. Regenerate the relevant ledgers before changing a verdict. No release matrix ran in this session.
