@@ -21,7 +21,10 @@ import re
 import secrets
 from typing import Any, Dict, Optional, Tuple
 
-from qubit_constants import WEBAPP_ATTACHMENT_MAX_BYTES
+# Keep the default in step with qubit_constants.WEBAPP_ATTACHMENT_MAX_BYTES
+# without importing the vendored runtime at voicebridge import time; the compat
+# handler reads the live runtime constant per request when it is available.
+WEBAPP_ATTACHMENT_MAX_BYTES = 16 * 1024 * 1024
 
 CHAT_FILE_BODY_MAX_BYTES = WEBAPP_ATTACHMENT_MAX_BYTES + 64 * 1024
 CHAT_IMAGE_MAX_BYTES = 25 * 1024 * 1024

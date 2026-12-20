@@ -20540,18 +20540,32 @@ def h_chat_image_upload(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
 # Chat upload caps (reference web_upload_limit.py). Kept as module globals so
 # focused tests can patch the effective ceiling while the helper module owns
 # the body limits used by webui when reading a request before parsing.
+_DEFAULT_FILE_UPLOAD_MAX_BYTES = 16 * 1024 * 1024
+_DEFAULT_CHAT_MEDIA_MAX_BYTES = 64 * 1024 * 1024
 CHAT_FILE_UPLOAD_MAX_BYTES = _chat_uploads.WEBAPP_ATTACHMENT_MAX_BYTES
 CHAT_MEDIA_MAX_BYTES = _chat_uploads.CHAT_MEDIA_MAX_BYTES
 
 
-def _chat_upload_ceiling(current: int, default: int, attr: str) -> int:
-    if current != default:
-        return current
-    value = getattr(_chat_uploads, attr, default)
+def _chat_upload_ceiling(current: int, literal_default: int, attr: str,
+                         runtime_value: Any = None) -> int:
+    """Effective cap; a focused test patch on this module/helper wins."""
+    if current != literal_default:
+        return int(current)
+    module_value = getattr(_chat_uploads, attr, literal_default)
     try:
-        return int(value)
+        module_int = int(module_value)
     except (TypeError, ValueError):
-        return default
+        module_int = literal_default
+    if module_int != literal_default:
+        return module_int
+    if runtime_value is not None:
+        try:
+            runtime_int = int(runtime_value)
+        except (TypeError, ValueError):
+            return literal_default
+        if runtime_int != literal_default:
+            return runtime_int
+    return literal_default
 
 
 def _chat_upload_profile(q: Dict[str, str], b: Dict[str, Any]) -> str:
@@ -20581,13 +20595,11 @@ def h_chat_file_upload(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     import qubit_constants as _QC
 
     profile = _chat_upload_profile(q, b)
-    default_cap = _chat_uploads.WEBAPP_ATTACHMENT_MAX_BYTES
-    cap = CHAT_FILE_UPLOAD_MAX_BYTES
-    if cap == default_cap:
-        runtime_cap = int(getattr(
-            _QC, "WEBAPP_ATTACHMENT_MAX_BYTES", default_cap) or default_cap)
-        if runtime_cap != default_cap:
-            cap = runtime_cap
+    cap = _chat_upload_ceiling(
+        CHAT_FILE_UPLOAD_MAX_BYTES, _DEFAULT_FILE_UPLOAD_MAX_BYTES,
+        "WEBAPP_ATTACHMENT_MAX_BYTES",
+        getattr(_QC, "WEBAPP_ATTACHMENT_MAX_BYTES", None),
+    )
     try:
         result = _chat_uploads.stage_chat_file(b, profile, max_bytes=cap)
     except _chat_uploads.ChatUploadError as exc:
@@ -20608,9 +20620,9 @@ def h_chat_media_upload(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     gateway-readable path, name, bytes and MIME type.
     """
     profile = _chat_upload_profile(q, b)
-    default_cap = _chat_uploads.CHAT_MEDIA_MAX_BYTES
     cap = _chat_upload_ceiling(
-        CHAT_MEDIA_MAX_BYTES, default_cap, "CHAT_MEDIA_MAX_BYTES",
+        CHAT_MEDIA_MAX_BYTES, _DEFAULT_CHAT_MEDIA_MAX_BYTES,
+        "CHAT_MEDIA_MAX_BYTES",
     )
     try:
         result = _chat_uploads.store_chat_media(b, profile, max_bytes=cap)

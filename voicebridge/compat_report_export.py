@@ -61,7 +61,7 @@ def _helper_script() -> Path:
 def _documents_python() -> Optional[Path]:
     """The profile's documents interpreter if already built; never builds it."""
     try:
-        from pm.operations import environment_python
+        from pm import environment_python
 
         return environment_python("documents")
     except Exception:
@@ -166,9 +166,22 @@ def _remote_fs_backend(path: str, profile: str) -> Any:
     """The SSH workspace reader for *path*, or None when this host owns it."""
     try:
         from qubit_cli.web_routers.files import _remote_fs_backend as remote
-
-        return remote(path, profile or None)
     except Exception:
+        return None
+    try:
+        return remote(path, profile or None)
+    except Exception as exc:
+        status = int(getattr(exc, "status_code", 0) or 0)
+        detail = str(getattr(exc, "detail", "") or exc)
+        if status:
+            raise ReportExportError(status, "REMOTE_WORKSPACE", detail) from exc
+        if type(exc).__name__ == "SshWorkspaceFsError":
+            raise ReportExportError(
+                503, "REMOTE_WORKSPACE",
+                detail or "SSH workspace is unavailable",
+            ) from exc
+        # A probe-side import/probe failure is not evidence the path is remote;
+        # the local confinement checks below still guard the export.
         return None
 
 
