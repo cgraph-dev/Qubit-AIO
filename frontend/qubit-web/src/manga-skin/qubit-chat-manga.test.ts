@@ -36,7 +36,8 @@ describe("native /qubit-chat Manga agent contract", () => {
     expect(chat).toContain('buttonLabel="Attach image, PDF or file"');
     expect(chat).toContain("onFiles={(files) =>");
     expect(chat).toContain("onClick={toggleVoice}");
-    expect(chat).toContain("onClick={() => send(input)}");
+    expect(chat).toContain("if (!images.length) return send(input);");
+    expect(chat).toContain("onClick={() => void submitComposer()}");
     expect(chat).toContain("onClick={startFresh}");
     expect(chat).toContain("onClick={copyLast}");
     expect(chat).toContain("onClick={summarizeSession}");

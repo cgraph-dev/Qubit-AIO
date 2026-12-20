@@ -37,8 +37,9 @@ async function render(props: {
   });
 }
 
-async function flush() {
-  for (let i = 0; i < 20; i += 1) {
+async function waitForLocale(locale: string) {
+  for (let i = 0; i < 400; i += 1) {
+    if (ctx.locale === locale) return;
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
     });
@@ -85,7 +86,7 @@ describe("I18nProvider", () => {
     await act(async () => {
       ctx.setLocale("fr");
     });
-    await flush();
+    await waitForLocale("fr");
 
     expect(ctx.locale).toBe("fr");
     expect(ctx.t.common.save).toBe("Enregistrer");

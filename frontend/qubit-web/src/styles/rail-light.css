@@ -43,7 +43,7 @@
   .qm-cut-star { --beat: qm-cut-star; }
   .qm-shards { --beat: qm-shards; }
   #app-sidebar .qm-section-titleplate .qubit-sidebar-title__chev {
-    animation: qm-gold 6s ease-out calc(.74s + var(--rail-order, 1) * .44s + var(--lag)) infinite both;
+    animation: qm-gold 6s ease-out calc(.74s + var(--rail-order, 1) * .44s + var(--lag, 0s)) infinite both;
   }
   .qubit-sidebar-title__chev--1 { --lag: 0s; }
   .qubit-sidebar-title__chev--2 { --lag: .055s; }

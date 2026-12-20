@@ -104,7 +104,7 @@ import { SidebarTooltip } from "@/components/SidebarTooltip";
 import { navDescription, sectionizeNav, MANGA_SIDEBAR_SECTIONS } from "@/lib/sidebar-sections";
 import { isMangaThemeName } from "@/themes/presets";
 import { mangaRouteEligible } from "@/manga-skin/manga-store";
-import { MangaStudioBrandAtom } from "@/manga-skin/MangaStudioArt";
+import { MangaStudioBrandAtom, MangaStudioTitleOrnaments } from "@/manga-skin/MangaStudioArt";
 import "@/styles/qplate.css";
 import "@/styles/sidebar-studio.css";
 import "@/styles/qubit-mark.css";
@@ -1205,7 +1205,10 @@ export default function App() {
                     id="qubit-sidebar-plugin-nav-heading"
                   >
                     {useMangaNavigation && !collapsed ? (
-                      <QubitSidebarTitle index="08" label={t.app.pluginNavSection.toUpperCase()} />
+                      <>
+                        <QubitSidebarTitle index="08" label={t.app.pluginNavSection.toUpperCase()} />
+                        <MangaStudioTitleOrnaments />
+                      </>
                     ) : (
                       <>
                         <span className="qagent-sidebar__section-index">++</span>

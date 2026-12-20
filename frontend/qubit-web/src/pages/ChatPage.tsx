@@ -60,6 +60,7 @@ import { MangaChatLoader } from "@/components/MangaChatLoader";
 import { ChatToolsSummary } from "@/components/ChatToolsSummary";
 import { Markdown } from "@/components/Markdown";
 import { firstFileFromTransfer, firstImageFromClipboard } from "@/lib/chatImagePaste";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import { formatLearnCommand, useLearnSeedHandoff } from "@/lib/learn-handoff";
 import { readChatPanelCollapsed, writeChatPanelCollapsed } from "@/lib/chat-panel-collapsed";
 
@@ -1992,8 +1993,8 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
 
   const copyMessageText = useCallback(async (text: string, source: "last" | "selection" | number) => {
     try {
-      await navigator.clipboard.writeText(text);
-      setCopyState(source);
+      const copied = await copyTextToClipboard(text);
+      setCopyState(copied ? source : "failed");
     } catch {
       setCopyState("failed");
     }
