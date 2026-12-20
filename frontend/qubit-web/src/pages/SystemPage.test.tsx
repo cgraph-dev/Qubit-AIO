@@ -404,10 +404,10 @@ describe("SystemPage operations honesty", () => {
     const open = buttonByText("Open console");
     expect(open).not.toBeNull();
     await act(async () => open!.click());
-    await waitFor(() =>
-      expect(container.querySelector('[data-testid="sys-loc"]')?.textContent).toBe(
+    await waitFor(
+      () =>
+        container.querySelector('[data-testid="sys-loc"]')?.textContent ===
         "/operations",
-      ),
     );
   });
 
@@ -435,10 +435,9 @@ describe("SystemPage operations honesty", () => {
     expect(pass).not.toBeNull();
     await act(async () => typeIntoSakuga(pass, "secret-pass"));
     await act(async () => buttonByText("Create backup")!.click());
-    await waitFor(() => expect(apiMocks.runBackup).toHaveBeenCalledWith("secret-pass"));
-    await waitFor(() =>
-      expect(container.textContent).toContain("portable-1.vbp"),
-    );
+    await waitFor(() => apiMocks.runBackup.mock.calls.length > 0);
+    expect(apiMocks.runBackup).toHaveBeenCalledWith("secret-pass");
+    await waitFor(() => Boolean(container.textContent?.includes("portable-1.vbp")));
     expect(buttonByText("Download backup")).toBeNull();
 
     const path = inputByLabel("Restore from backups path");
@@ -448,12 +447,11 @@ describe("SystemPage operations honesty", () => {
     await waitFor(() => Boolean(buttonByText("Restore")));
     expect(apiMocks.runImport).not.toHaveBeenCalled();
     await act(async () => buttonByText("Restore")!.click());
-    await waitFor(() =>
-      expect(apiMocks.runImport).toHaveBeenCalledWith(
-        "/state/portable-1.vbp",
-        true,
-        "secret-pass",
-      ),
+    await waitFor(() => apiMocks.runImport.mock.calls.length > 0);
+    expect(apiMocks.runImport).toHaveBeenCalledWith(
+      "/state/portable-1.vbp",
+      true,
+      "secret-pass",
     );
   });
 
@@ -474,8 +472,10 @@ describe("SystemPage operations honesty", () => {
     });
     await renderSystem();
     await waitFor(() =>
-      expect(container.textContent).toContain(
-        "the update source has no branch origin/production",
+      Boolean(
+        container.textContent?.includes(
+          "the update source has no branch origin/production",
+        ),
       ),
     );
     expect(container.textContent).toContain("degraded");
