@@ -583,3 +583,24 @@ def require_file_tooling(what: str) -> None:
         raise ConfigBackendUnavailable(
             f"{what} copies the local config.yaml, and the {get_config_backend().name!r} config "
             "backend has none. It is not available with this backend.")
+
+
+def drop_other_access(path: Path) -> None:
+    """Strip world bits from a just-written config file (#59726).
+
+    The round-trip writers carry the file's existing mode across the atomic replace, so a
+    config.yaml that was ever world-readable/writable stayed that way through every writer except
+    ``save_config``. Writers that bypass ``FileBackend.write_path`` (migrations, restores,
+    clones) call this after their own write. Only the "other" bits go: group bits and setgid stay for shared-group homes.
+    Managed installs and containers keep their deliberate modes, as in ``config._secure_file``.
+    """
+    from qubit_constants import _container_or_chmod_skipped, get_managed_system
+    home = path.parent if path.name == CONFIG_FILENAME else None
+    if get_managed_system(home) is not None or _container_or_chmod_skipped():
+        return
+    try:
+        mode = path.stat().st_mode & 0o7777
+        if mode & 0o007:
+            os.chmod(path, mode & ~0o007)
+    except (OSError, NotImplementedError):
+        pass

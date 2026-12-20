@@ -20,7 +20,7 @@ from __future__ import annotations
 def _qubit_home():
     """Qubit home: profile-aware, never a hardcoded ~/.hermes."""
     try:
-        from qubit_runtime.qubit_constants import get_qubit_home
+        from qubit_constants import get_qubit_home
         return get_qubit_home()
     except Exception:
         return Path(os.environ.get("QUBIT_HOME") or Path.home() / ".qubit")

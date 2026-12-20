@@ -674,6 +674,53 @@ MIT License text requirement (retained provenance record):
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
+## Hermes agent — runtime scope, dotenv parser and transfer-pause dependencies (MIT)
+
+Ported or adapted from NousResearch/hermes-agent (MIT © 2025 Nous Research) at
+commit `89d051cef4283d8006fb52186e751282c05f9d42`:
+
+- `hermes_cli/dotenv_parser.py` → `qubit_runtime/qubit_cli/dotenv_parser.py`
+- `hermes_cli/env_loader.py` (`_dotenv_rewrite`, `dotenv_text_for_load`) →
+  `qubit_runtime/qubit_cli/env_loader.py`
+- `hermes_cli/profile_env.py` → `qubit_runtime/qubit_cli/profile_env.py`
+- `hermes_scope.py` → `qubit_runtime/qubit_scope.py`
+- `agent/runtime_scope.py` → `qubit_runtime/agent/runtime_scope.py`
+- `hermes_cli/profiles_initialization.py` (`is_profile_staging`,
+  `publish_staging`, consent/config reset helpers, `prepare_imported_tree`,
+  `_drop_env_hook_opt_in`) → `qubit_runtime/qubit_cli/profiles_initialization.py`
+- `hermes_cli/profile_provision.py` (`_create_lock`) →
+  `qubit_runtime/qubit_cli/profile_provision.py`
+- `hermes_cli/backup_keep_host/messaging.py` →
+  `qubit_runtime/qubit_cli/backup_keep_host/messaging.py`
+- `hermes_cli/backup_keep_host/undo.py` →
+  `qubit_runtime/qubit_cli/backup_keep_host/undo.py`
+- `hermes_cli/backup_keep_host/policy.py` (constants, `merge_config`,
+  `merge_auth`, `kept_summary`, `_pausable`, `_pause_store`,
+  `paused_jobs_copy`, `routine_stores`, `write_paused_routines`) →
+  `qubit_runtime/qubit_cli/backup_keep_host/policy.py`
+- `cron/jobs.py` (`skip_missed` pause/resume markers and stale-error
+  accounting) → `qubit_runtime/cron/jobs.py`
+- `hermes_cli/config_backend.py` (`drop_other_access`) →
+  `qubit_runtime/qubit_cli/config_backend.py`
+- `hermes_cli/home_data_layout.py` (`PROXY_TOKEN_FILE`, `HOME_ENV_FILES`,
+  `is_proxy_token_path`) → `qubit_runtime/qubit_cli/home_data_layout.py`
+- `hermes_cli/profiles_config.py` (`_strip_update_installs`) →
+  `qubit_runtime/qubit_cli/profiles_config.py`
+- `gateway/config.py` (`platform_value`) →
+  `qubit_runtime/gateway/config.py`
+
+Local adaptations: `hermes_cli`→`qubit_cli`, `hermes_constants`→
+`qubit_constants`, `hermes_yaml`→`qubit_yaml`, `hermes_scope`→`qubit_scope`,
+and `hermes_platform`→`qubit_platform`; runtime scope binding uses Qubit's
+context-local home/secret/terminal scope helpers; the runtime scope module
+omits the newer hosted `Profile` facade whose storage/config-store modules
+are not present in this tree; the profile provision port carries the shared
+create lock; the backup keep-host policy carries the pause/merge helpers used
+by profile transfer without the newer full import-record/service-manager
+restore path. Qubit host env prefixes include `QUBIT_`.
+
+MIT License text requirement: see the retained MIT notice for NousResearch/hermes-agent above.
+
 ## OpenJarvis skill source resolvers — Apache-2.0
 
 Adapted from [open-jarvis/OpenJarvis](https://github.com/open-jarvis/OpenJarvis)
