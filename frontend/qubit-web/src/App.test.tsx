@@ -34,6 +34,9 @@ vi.mock("@/components/AuthWidget", () => ({ AuthWidget: () => null }));
 vi.mock("@/components/ProfileSwitcher", () => ({ ProfileSwitcher: () => null }));
 vi.mock("@/components/ProfileScopeBanner", () => ({ ProfileScopeBanner: () => null }));
 vi.mock("@/components/MemoryPressureBanner", () => ({ MemoryPressureBanner: () => null }));
+vi.mock("@/components/SharedMetricsConsentBanner", () => ({
+  SharedMetricsConsentBanner: () => createElement("div", { "data-testid": "shared-metrics-consent-banner" }),
+}));
 vi.mock("@/components/LanguageSwitcher", () => ({ LanguageSwitcher: () => null }));
 vi.mock("@/components/ThemeSwitcher", () => ({ ThemeSwitcher: () => null }));
 vi.mock("@nous-research/ui/hooks/use-below-breakpoint", () => ({ useBelowBreakpoint: () => false }));
@@ -56,6 +59,7 @@ describe("App /qubit-office route", () => {
   it("renders the standalone Office launcher, not the embedded plugin", () => {
     const html = renderAtOffice();
     expect(html).toContain('data-testid="qubit-office-launcher"');
+    expect(html).toContain('data-testid="shared-metrics-consent-banner"');
     expect(html).toContain("http://127.0.0.1:4747/");
     expect(html).toContain("Open Qubit Office");
     expect(html).not.toContain('data-plugin="qubit-office"');
