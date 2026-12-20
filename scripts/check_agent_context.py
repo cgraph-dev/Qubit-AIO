@@ -16,6 +16,11 @@ def main():
         raise SystemExit(f"Startup instructions total {size} bytes. Move history to Git.")
     if "@AGENTS.md" not in (root / "CLAUDE.md").read_text().splitlines():
         raise SystemExit("Missing Claude import")
+    for path in (root / "qubit_runtime").rglob("AGENTS.md"):
+        if "ENGINEERING.md" in path.read_text() and (
+            path.stat().st_size > 1024 or not path.with_name("ENGINEERING.md").is_file()
+        ):
+            raise SystemExit(f"Check scoped guide {path}")
     skills = set()
     for provider in [".agents", ".claude", ".opencode"]:
         folder = root / provider / "skills"
