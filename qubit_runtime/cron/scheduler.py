@@ -686,6 +686,14 @@ class _CombinedCancelEvent:
         for event in self._events:
             event.set()
 
+    @property
+    def reason(self):
+        """Why the run is being torn down, from whichever source fired."""
+        for event in self._events:
+            if event.is_set():
+                return getattr(event, "reason", None)
+        return None
+
 
 def get_running_job_ids() -> "frozenset[str]":
     """Thread-safe snapshot of executing job IDs (dispatch until ``_process_job`` returns). Read by
