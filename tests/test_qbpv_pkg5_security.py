@@ -231,12 +231,12 @@ def test_legal_notices_and_attribution_are_intact():
 
 def test_project_license_metadata_does_not_relicense_upstream():
     project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]
-    license_text = project["license"]["text"]
-    # the Qubit license scope is explicit and does not claim MIT for Qubit code
-    assert "applies only to original Qubit material" in license_text
-    assert "Third-party/upstream-derived material remains under its original" \
-        in license_text
+    # PEP 639 license expression + the root LICENSE carrying the full boundary.
+    assert project["license"] == "LicenseRef-Qubit-VoiceBridge-Educational"
     assert "THIRD_PARTY_NOTICES.md" in project["license-files"]
+    flat = " ".join(LICENSE.read_text(encoding="utf-8").split())
+    assert "applies only to original" in flat
+    assert "does not replace, restrict, or relicense any third-party" in flat
 
 
 def test_vendored_runtime_provenance_manifest_declares_the_pin():

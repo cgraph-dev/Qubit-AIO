@@ -18,20 +18,23 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 
 
-def _pyproject_license() -> dict:
+def _pyproject_license() -> str:
     with open(REPO / "pyproject.toml", "rb") as fh:
         data = tomllib.load(fh)
     return data["project"]["license"]
 
 
 def test_pyproject_license_is_educational_boundary():
+    # PEP 639: project.license is an SPDX expression referencing the root
+    # LICENSE, which carries the full educational boundary text.
     lic = _pyproject_license()
-    text = lic["text"] if isinstance(lic, dict) else str(lic)
-    assert "Educational Project License" in text
-    assert "applies only to original Qubit material" in text
-    # never the old proprietary claim, never a whole-repo open-source claim
-    assert "Proprietary" not in text
-    assert "open source" not in text.lower()
+    assert isinstance(lic, str)
+    assert lic == "LicenseRef-Qubit-VoiceBridge-Educational"
+    assert "proprietary" not in lic.lower()
+    assert "open source" not in lic.lower()
+    flat = " ".join((REPO / "LICENSE").read_text().split())
+    assert "EDUCATIONAL PROJECT LICENSE" in flat.upper()
+    assert "applies only to original" in flat
     # license-files carries the root LICENSE AND the third-party notices so a
     # built wheel ships both legal files (regression: notices must not be
     # dropped from the wheel while still shipping in the sdist)
@@ -66,10 +69,9 @@ def test_sbom_project_license_derived_and_consistent():
     from voicebridge import release as R
     rec = R.sbom(repo=REPO)
     text = rec["project_license"]
-    pp_lic = _pyproject_license()
-    pp_text = pp_lic["text"] if isinstance(pp_lic, dict) else str(pp_lic)
+    pp_text = _pyproject_license()
     assert text == pp_text  # SBOM reads the canonical pyproject license
-    assert "Educational Project License" in text
+    assert text == "LicenseRef-Qubit-VoiceBridge-Educational"
     assert "Proprietary" not in text
     assert "THIRD_PARTY_NOTICES.md" in rec["notices"]
 
@@ -114,9 +116,10 @@ def test_no_stale_proprietary_license_string_in_release_metadata():
     from voicebridge import release as R
     report = R.certify()
     blob = str(report)
-    assert "Educational Project License" in R.sbom(repo=REPO)["project_license"]
+    assert "LicenseRef-Qubit-VoiceBridge-Educational" in \
+        R.sbom(repo=REPO)["project_license"]
     # certify embeds the SBOM license text; assert it is the educational text
-    assert "Educational Project License" in blob
+    assert "LicenseRef-Qubit-VoiceBridge-Educational" in blob
     assert "Proprietary" not in R.sbom(repo=REPO)["project_license"]
 
 
