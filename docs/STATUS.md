@@ -18,6 +18,6 @@ The December 17 review left dashboard actions, physical pairing and service owne
 
 ## Office
 
-The owner approved lighting and window placement in the HQ and venue captures from Office build `420bfbec`. The owner separately approved the title captures for the December 20 loading screen. An isolated Obsidian vault preserved a manual annotation across merge and withdrawal. VS Code inbox refresh passed a simulated lifecycle check. Live session coverage remains open. Follow [open threads](OPEN_THREADS.md) for separate integration checks.
+The owner approved lighting and window placement in the HQ and venue captures from Office build `420bfbec`. The owner separately approved the title captures for the December 20 loading screen. Office `b0f36741` rendered 49 distinct animated fixtures. Personal vault file merge and withdrawal preserved a test annotation. Obsidian app editing was tested separately in an isolated vault. Shared inbox refresh works in Terminal and VS Code. Existing conversation sync remains partial. Follow [open threads](OPEN_THREADS.md) for separate integration checks.
 
 For the full prior log run `git show 1a9ab9583:docs/STATUS.md`.
