@@ -247,7 +247,7 @@ def test_store_is_profile_local(tmp_path, monkeypatch):
     assert out["values"] == {"qubit.theme": "dark"}
 
 
-def test_webapp_status_is_typed_unavailable(tmp_path, monkeypatch):
+def test_webapp_status_reports_runtime_state(tmp_path, monkeypatch):
     from voicebridge import qubit_compat as QC
 
     cfg = _cfg(tmp_path, monkeypatch)
@@ -256,15 +256,14 @@ def test_webapp_status_is_typed_unavailable(tmp_path, monkeypatch):
 
     code, out = QC.dispatch(cfg, "GET", "/api/webapp-access/status")
     assert code == 200
-    assert out["ok"] is False
-    assert out["state"] == "UNAVAILABLE"
-    assert out["code"] == "WEBAPP_ACCESS_NOT_IMPLEMENTED"
-    assert out["implemented"] is False
-    assert out["available"] is False
+    assert out["ok"] is True
+    assert out["state"] == "OK"
+    assert out["implemented"] is True
+    assert out["available"] is True
     assert out["enabled"] is False
     assert out["mode"] is None
     assert out["public_url"] == ""
-    assert out["gateway"]["state"] == "unavailable"
+    assert out["gateway"]["state"] == "stopped"
     assert out["gateway"]["url"] is None
     assert out["local"]["host"] == "127.0.0.1"
     assert out["local"]["port"] == 8890
@@ -273,6 +272,7 @@ def test_webapp_status_is_typed_unavailable(tmp_path, monkeypatch):
     assert out["local"]["token_required"] is True
     assert isinstance(out["nous_signed_in"], bool)
     assert out["lan_address"] is None
+    assert out.get("code") != "WEBAPP_ACCESS_NOT_IMPLEMENTED"
     blob = json.dumps(out)
     assert "test-token" not in blob
 
@@ -315,7 +315,8 @@ def test_http_routes_require_auth_and_persist(tmp_path, monkeypatch):
         status, out = _http(port, "GET", "/api/webapp-access/status",
                             token="test-token")
         assert status == 200, out
-        assert out["code"] == "WEBAPP_ACCESS_NOT_IMPLEMENTED"
+        assert out["implemented"] is True
+        assert out.get("code") != "WEBAPP_ACCESS_NOT_IMPLEMENTED"
 
         status, _ = _http(port, "PUT", "/api/ui-preferences",
                           {"values": {"qubit.theme": "hijack"}})

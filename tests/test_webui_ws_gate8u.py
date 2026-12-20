@@ -43,6 +43,8 @@ sys.path.insert(0, str(REPO_ROOT))
 WS_API_PATHS = [
     ("/api/pty", "PTY_NO_SHELL"),
     ("/api/console", "PTY_NO_SHELL"),
+    # Webapp host terminal: raw host shell/PTY stays refused (no shell bypass).
+    ("/api/host-terminal", "PTY_NO_SHELL"),
     ("/api/ws", "WS_SINGLE_PATH"),
     ("/api/pub", "WS_SINGLE_PATH"),
     ("/api/audio/speak-stream", "WS_SINGLE_PATH"),
@@ -132,7 +134,7 @@ def _http(port, method, path, body=None, token="test-token"):
 
 def test_ws_gate_mapping_is_exactly_the_gated_endpoints():
     from voicebridge.webui import QUBIT_WS_GATE_CODES, qubit_ws_gate_code
-    assert len(QUBIT_WS_GATE_CODES) == len(WS_API_PATHS) == 7
+    assert len(QUBIT_WS_GATE_CODES) == len(WS_API_PATHS) == 8
     # The events feed is served as a real socket, so it is NOT in the gate map.
     assert "/api/events" not in QUBIT_WS_GATE_CODES
     assert set(QUBIT_WS_GATE_CODES) == {p for p, _ in WS_API_PATHS}
