@@ -36,6 +36,7 @@ import { PluginSlot } from "@/plugins";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { useBackdropPhase } from "@/lib/useBackdropPhase";
 import { createPtyCompositionForwarder } from "@/lib/pty-composition";
+import { isUserInitiatedTerminalInput, useLearnHandoff } from "@/lib/learn-handoff";
 import { shouldRestoreTerminalFocus } from "@/lib/pty-focus";
 import { PtyResumeSanitizer } from "@/lib/pty-resume-sanitizer";
 import { ptyAttachToken } from "@/lib/pty-attach-token";
@@ -217,6 +218,10 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
   // ws-ticket `profile` field and is resolved separately).
   const urlProfile = (searchParams.get("profile") || "").trim();
   const effectiveProfile = urlProfile || scopedProfile;
+  const learnHandoff = useLearnHandoff(
+    isActive,
+    `${effectiveProfile}\u0000${resumeParam}`,
+  );
   const voiceChatParams = new URLSearchParams();
   if (resumeParam) voiceChatParams.set("resume", resumeParam);
   if (effectiveProfile) voiceChatParams.set("profile", effectiveProfile);
@@ -561,6 +566,7 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
     // live owner per session, so the operator hit PTY_LIMIT or "session
     // already has a live owner" on the next turn. Detaching the handlers
     // first stops the old socket's onclose from scheduling its own reconnect.
+    learnHandoff.onTransportTeardown();
     const prev = wsRef.current;
     if (prev) {
       prev.onopen = null;
@@ -754,6 +760,7 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
           ) {
             term.focus();
           }
+          learnHandoff.onSocketOpen(ws);
         };
         ws.onmessage = (ev: MessageEvent) => {
           if (typeof ev.data === "string") {
@@ -818,6 +825,7 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
         ws.onerror = () => setPtyState("error");
         ws.onclose = () => {
           wsRef.current = null;
+          learnHandoff.onSocketClose(ws);
           connectInFlightRef.current = false;
           if (connectingTimerRef.current) {
             clearTimeout(connectingTimerRef.current);
@@ -906,7 +914,7 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
           }, delay);
         }
       });
-  }, [attachToken, beginResumeReplay, clearPerConnectionTimers, finishResumeHydration, pushTranscript, effectiveProfile]);
+  }, [attachToken, beginResumeReplay, clearPerConnectionTimers, finishResumeHydration, pushTranscript, effectiveProfile, learnHandoff]);
 
   useEffect(() => {
     connectRef.current = (profileId, forceFresh, rotateAttach) =>
@@ -1196,6 +1204,9 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
         useMobileReplacement && Date.now() <= mobileReplacementUntilRef.current,
       );
       ptyInputLineRef.current = normalized.nextLine;
+      if (isUserInitiatedTerminalInput(normalized.data)) {
+        learnHandoff.onUserInput();
+      }
       if (normalized.normalized) {
         mobileReplacementUntilRef.current = 0;
       }
@@ -1354,6 +1365,7 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
         /* already closed */
       }
       wsRef.current = null;
+      learnHandoff.onTransportTeardown();
       dataSub.dispose();
       resizeSub.dispose();
       scrollSub.dispose();
@@ -1379,7 +1391,7 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
       termRef.current = null;
       fitRef.current = null;
     };
-  }, [connect, clearPerConnectionTimers, pushTranscript]);
+  }, [connect, clearPerConnectionTimers, learnHandoff, pushTranscript]);
 
   // Soft-keyboard inset (phones): the keyboard overlays the layout viewport
   // instead of resizing it, so the host box never changes, fit() computes the

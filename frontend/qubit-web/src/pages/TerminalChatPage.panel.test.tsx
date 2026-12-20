@@ -10,7 +10,7 @@
  */
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const apiMocks = vi.hoisted(() => ({
@@ -242,6 +242,7 @@ class FakeWebSocket {
   url: string;
   readyState = 0;
   binaryType = "";
+  sent: string[] = [];
   onopen: ((ev: unknown) => void) | null = null;
   onmessage: ((ev: unknown) => void) | null = null;
   onerror: ((ev: unknown) => void) | null = null;
@@ -250,7 +251,7 @@ class FakeWebSocket {
     this.url = url;
     FakeWebSocket.instances.push(this);
   }
-  send() {}
+  send(data: string) { this.sent.push(String(data)); }
   close() {}
 }
 
@@ -1226,5 +1227,68 @@ describe("Qubit TerminalChatPage /chat?resume=<id>&profile=<p>", () => {
     expect(url.searchParams.has("profile")).toBe(false);
     expect(container.querySelector('[aria-label="Open this session in voice chat"]')?.getAttribute("href"))
       .toBe("/qubit-chat?resume=session-1&profile=other");
+  });
+});
+
+describe("Qubit TerminalChatPage learn handoff", () => {
+  it("submits /learn once after PTY open and clears the URL query", async () => {
+    apiMocks.wsTicket.mockImplementation(async () => ({ ticket: "learn-ticket" }));
+    const { default: TerminalChatPage } = await import("./TerminalChatPage");
+    function LocationProbe() {
+      const location = useLocation();
+      return <span data-testid="loc">{location.pathname + location.search}</span>;
+    }
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={["/chat?learn=docs%20notes&keep=1"]}>
+          <TerminalChatPage isActive />
+          <LocationProbe />
+        </MemoryRouter>,
+      );
+    });
+    await vi.waitFor(() => expect(FakeWebSocket.instances.length).toBeGreaterThan(0));
+    await vi.waitFor(() =>
+      expect(container.querySelector('[data-testid="loc"]')?.textContent).toBe(
+        "/chat?keep=1",
+      ),
+    );
+    const ws = FakeWebSocket.instances.at(-1)!;
+    await act(async () => {
+      ws.readyState = 1;
+      ws.onopen?.({});
+    });
+    await vi.waitFor(
+      () => expect(ws.sent.some((frame) => frame.includes("/learn"))).toBe(true),
+      { timeout: 3000 },
+    );
+    const learnFrames = ws.sent.filter((frame) => frame.includes("/learn"));
+    expect(learnFrames).toEqual(["/learn docs notes\r"]);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 950));
+    });
+    expect(ws.sent.filter((frame) => frame.includes("/learn"))).toHaveLength(1);
+  });
+
+  it("cancels an unsent learn handoff on user typing", async () => {
+    apiMocks.wsTicket.mockImplementation(async () => ({ ticket: "learn-cancel-ticket" }));
+    const { createLearnHandoffController } = await import("@/lib/learn-handoff");
+    const sent: string[] = [];
+    const controller = createLearnHandoffController({
+      delayMs: 30,
+      setTimer: (cb, ms) => setTimeout(cb, ms),
+      clearTimer: (timer) => clearTimeout(timer),
+    });
+    controller.enqueue("cancelled notes");
+    const socket = {
+      readyState: 1,
+      send(data: string) { sent.push(data); },
+    };
+    controller.onSocketOpen(socket);
+    controller.onUserInput();
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(sent).toEqual([]);
   });
 });

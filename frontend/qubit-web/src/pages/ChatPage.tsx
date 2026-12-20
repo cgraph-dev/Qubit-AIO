@@ -60,6 +60,7 @@ import { MangaChatLoader } from "@/components/MangaChatLoader";
 import { ChatToolsSummary } from "@/components/ChatToolsSummary";
 import { Markdown } from "@/components/Markdown";
 import { firstFileFromTransfer, firstImageFromClipboard } from "@/lib/chatImagePaste";
+import { formatLearnCommand, useLearnSeedHandoff } from "@/lib/learn-handoff";
 
 // Lazily loaded so the informational dashboard event WebSocket (opened by
 // ChatSidebar) is code-split out of the normal-chat chunk and never runs on a
@@ -753,6 +754,10 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   // A31: the side panel is one `role="complementary"` "Model & tools" wrapper
   // (the pinned Qubit structure) mounting the model box and session switcher.
   const [channel] = useState<string>(generateChatChannel);
+  const { seed: learnSeed, clearSeed: clearLearnSeed } = useLearnSeedHandoff(
+    isActive,
+    `${scopedProfile}\u0000${session}`,
+  );
   // A34: transcript selection projection.
   const [selectedMessages, setSelectedMessages] = useState<Set<number>>(
     () => new Set(),
@@ -1515,6 +1520,16 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
     [busy, session, reasoning, quick, localStrata, showThinking, nextModel, nextReasoning, followLiveVoice, routed, scopedProfile, recoveryKey,
       rememberTurn, readMessages, transcriptKey, readOnlyHistory, resumeParam],
   );
+
+  // Consume a one-shot Skills -> Chat `/learn` handoff once the transcript is
+  // ready and the composer can accept a turn. The URL/state is cleared on
+  // consumption so a reload never submits it again.
+  useEffect(() => {
+    if (!learnSeed || !isActive || !canCompose || busy || transcriptState !== "ready") return;
+    const command = formatLearnCommand(learnSeed);
+    clearLearnSeed();
+    if (command) send(command, "thinking");
+  }, [busy, canCompose, clearLearnSeed, isActive, learnSeed, send, transcriptState]);
 
   async function checkProfileTurn(cancel: boolean) {
     if (!currentRecovery || recoveryLock.current) return;

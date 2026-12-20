@@ -1438,3 +1438,20 @@ describe("ChatPage New chat mint reliability", () => {
     ).toContain("resume=voice-picked");
   });
 });
+
+
+it("delivers a ?learn handoff once and clears the URL param", async () => {
+  streamChatTurn.mockResolvedValueOnce(undefined);
+  await renderChatWithProbe("/qubit-chat?learn=docs%20notes&keep=1");
+  await vi.waitFor(() => expect(streamChatTurn).toHaveBeenCalledTimes(1));
+  expect(streamChatTurn.mock.calls[0][0]).toEqual(
+    expect.objectContaining({ text: "/learn docs notes", session: "dashboard-chat" }),
+  );
+  await vi.waitFor(() => {
+    const loc = container.querySelector('[data-testid="location"]')?.textContent ?? "";
+    expect(loc).not.toContain("learn=");
+    expect(loc).toContain("keep=1");
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  expect(streamChatTurn).toHaveBeenCalledTimes(1);
+});
