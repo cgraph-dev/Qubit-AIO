@@ -342,13 +342,13 @@ def _guard_delivery_target(folder: Path, name: Any) -> Path:
 
 def _delivery_folder(cfg: Any, source: Path, names: List[Any]) -> Path:
     folder = source.parent / f"{source.stem}-export"
-    for name in names:
-        _guard_delivery_target(folder, name)
     if folder.is_symlink() or (folder.exists() and not folder.is_dir()):
         raise ReportExportError(
             403, "DESTINATION_NOT_FOLDER",
             "Export destination is not a plain folder",
         )
+    for name in names:
+        _guard_delivery_target(folder, name)
     if folder.exists():
         folder = source.parent / f"{source.stem}-export-{uuid4().hex[:10]}"
         for name in names:

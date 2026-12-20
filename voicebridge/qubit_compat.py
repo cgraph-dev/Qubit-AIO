@@ -20542,6 +20542,7 @@ def h_chat_image_upload(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
 # the body limits used by webui when reading a request before parsing.
 _DEFAULT_FILE_UPLOAD_MAX_BYTES = 16 * 1024 * 1024
 _DEFAULT_CHAT_MEDIA_MAX_BYTES = 64 * 1024 * 1024
+WEBAPP_ATTACHMENT_MAX_BYTES = _DEFAULT_FILE_UPLOAD_MAX_BYTES
 CHAT_FILE_UPLOAD_MAX_BYTES = _chat_uploads.WEBAPP_ATTACHMENT_MAX_BYTES
 CHAT_MEDIA_MAX_BYTES = _chat_uploads.CHAT_MEDIA_MAX_BYTES
 
@@ -20600,6 +20601,12 @@ def h_chat_file_upload(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         "WEBAPP_ATTACHMENT_MAX_BYTES",
         getattr(_QC, "WEBAPP_ATTACHMENT_MAX_BYTES", None),
     )
+    if cap == _DEFAULT_FILE_UPLOAD_MAX_BYTES:
+        cap = _chat_upload_ceiling(
+            WEBAPP_ATTACHMENT_MAX_BYTES, _DEFAULT_FILE_UPLOAD_MAX_BYTES,
+            "WEBAPP_ATTACHMENT_MAX_BYTES",
+            getattr(_QC, "WEBAPP_ATTACHMENT_MAX_BYTES", None),
+        )
     try:
         result = _chat_uploads.stage_chat_file(b, profile, max_bytes=cap)
     except _chat_uploads.ChatUploadError as exc:
