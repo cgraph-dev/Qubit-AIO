@@ -14,6 +14,7 @@ import {
   Check,
   ChevronDown,
   Cpu,
+  Download,
   MoreVertical,
   Pencil,
   Package,
@@ -25,9 +26,15 @@ import {
 } from "lucide-react";
 import { H2 } from "@nous-research/ui/ui/components/typography/h2";
 import { api } from "@/lib/api";
-import type { ActiveProfileInfo, ProfileInfo } from "@/lib/api";
+import type {
+  ActiveProfileInfo,
+  ProfileInfo,
+  UnfinishedProfileDelete,
+} from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
+import { ProfileCreationReceipt, type CreationReceipt } from "./ProfileCreationReceipt";
+import { ActiveProfileBanner, UnfinishedDeletesNotice } from "./ProfilesNotices";
 import { useConfirmDelete } from "@nous-research/ui/hooks/use-confirm-delete";
 import { useModalBehavior } from "@/hooks/useModalBehavior";
 import { Card, CardContent } from "@nous-research/ui/ui/components/card";
@@ -63,6 +70,7 @@ function ProfileActionsMenu({
   settingActive,
   onCopyCommand,
   onDelete,
+  onDownloadExport,
   onEditDescription,
   onEditModel,
   onEditSoul,
@@ -197,6 +205,16 @@ function ProfileActionsMenu({
             {labels.openInTerminal}
           </Button>
 
+          <Button
+            variant="secondary"
+            role="menuitem"
+            className={itemClass}
+            onClick={run(onDownloadExport)}
+          >
+            <Download className="h-4 w-4" />
+            {labels.downloadExport}
+          </Button>
+
           {!isDefault && (
             <Button
               variant="secondary"
@@ -229,8 +247,10 @@ function ProfileActionsMenu({
 export default function ProfilesPage() {
   const navigate = useNavigate();
   const [profiles, setProfiles] = useState<ProfileInfo[]>([]);
+  const [unfinishedDeletes, setUnfinishedDeletes] = useState<UnfinishedProfileDelete[]>();
   const [activeInfo, setActiveInfo] = useState<ActiveProfileInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [creationReceipt, setCreationReceipt] = useState<CreationReceipt | null>(null);
   const showToast = useCallback((message: string, kind?: "success" | "error") => {
     showSakugaToast(message);
     emitFx(kind === "error" ? "error" : "success");
@@ -285,6 +305,8 @@ export default function ProfilesPage() {
       activeSetHint:
         p.activeSetHint ??
         "Dashboard switched to manage {name}. New CLI/gateway runs will use this profile too.",
+      downloadExport: p.downloadExport ?? "Download export",
+      exportDownloaded: p.exportDownloaded ?? "Export downloaded",
     };
   }, [t.profiles]);
 
@@ -369,6 +391,7 @@ export default function ProfilesPage() {
     Promise.all([api.getProfiles(), api.getActiveProfile().catch(() => null)])
       .then(([res, active]) => {
         setProfiles(res?.profiles ?? []);
+        setUnfinishedDeletes(res?.unfinished_deletes);
         setActiveInfo(active);
       })
       .catch((e) => showToast(`${t.status.error}: ${e}`, "error"))
@@ -433,13 +456,17 @@ export default function ProfilesPage() {
           "error",
         );
       } else {
-        showToast(`${t.profiles.created}: ${name}`, "success");
-      }
-      if (picked && res.model_set === false) {
-        showToast(
-          `Profile created, but the model could not be saved — set it from the profile editor.`,
-          "error",
-        );
+        const title = `${t.profiles.created}: ${name}`;
+        const messages = Array.from(new Set([
+          ...(res.warnings ?? []),
+          ...(picked && res.model_set === false
+            ? ["Profile created, but the model could not be saved — set it from the profile editor."]
+            : []),
+        ]));
+        // Replaced only by a successful create: a failed retry keeps the last receipt.
+        const receipt = messages.length ? { title, messages } : null;
+        setCreationReceipt(receipt);
+        if (!receipt) showToast(title, "success");
       }
       setNewName("");
       setNewDescription("");
@@ -724,6 +751,31 @@ export default function ProfilesPage() {
     }
   };
 
+  const handleDownloadExport = async (name: string) => {
+    try {
+      const res = await api.downloadProfileExport(name);
+      const binary = atob(res.content_base64 || "");
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const blob = new Blob([bytes], {
+        type: res.media_type || "application/gzip",
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = res.filename || `${name}.tar.gz`;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      showToast(`${L.exportDownloaded}: ${res.filename}`, "success");
+    } catch (e) {
+      showToast(`${t.status.error}: ${e}`, "error");
+    }
+  };
+
   const profileDelete = useConfirmDelete<string>({
     onDelete: useCallback(
       async (name: string) => {
@@ -808,6 +860,11 @@ export default function ProfilesPage() {
         title={t.profiles.confirmDeleteTitle}
         description={deleteMessage}
         loading={profileDelete.isDeleting}
+      />
+
+      <ProfileCreationReceipt
+        receipt={creationReceipt}
+        onDismiss={() => setCreationReceipt(null)}
       />
 
       {/* Create profile modal */}
@@ -978,28 +1035,8 @@ export default function ProfilesPage() {
       )}
 
       {/* Active profile banner */}
-      {activeInfo && (
-        <Card data-qm-zip-asset="profile-card">
-          <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 text-xs">
-            <span className="flex items-center gap-2 text-muted-foreground">
-              <Check className="h-3.5 w-3.5 text-success" />
-
-              <span>
-                {L.activeProfile}:{" "}
-                <span className="font-medium text-foreground">
-                  {activeInfo.active}
-                </span>
-              </span>
-            </span>
-
-            {activeInfo.current !== activeInfo.active && (
-              <span className="font-mono text-muted-foreground/80">
-                ({activeInfo.current})
-              </span>
-            )}
-          </CardContent>
-        </Card>
-      )}
+      <ActiveProfileBanner info={activeInfo} label={L.activeProfile} />
+      <UnfinishedDeletesNotice items={unfinishedDeletes} />
 
       {/* List */}
       <div className="flex flex-col gap-3">
@@ -1136,11 +1173,15 @@ export default function ProfilesPage() {
                             openInTerminal: t.profiles.openInTerminal,
                             rename: t.profiles.rename,
                             delete: t.common.delete,
+                            downloadExport: L.downloadExport,
                           }}
                           onCopyCommand={() =>
                             handleCopyTerminalCommand(p.name)
                           }
                           onDelete={() => profileDelete.requestDelete(p.name)}
+                          onDownloadExport={() =>
+                            void handleDownloadExport(p.name)
+                          }
                           onEditDescription={() => openDescEditor(p)}
                           onEditModel={() => openModelEditor(p)}
                           onEditSoul={() => openSoulEditor(p.name)}
@@ -1391,6 +1432,7 @@ interface ProfileActionsMenuProps {
   labels: {
     actions: string;
     delete: string;
+    downloadExport: string;
     editDescription: string;
     editModel: string;
     editSoul: string;
@@ -1402,6 +1444,7 @@ interface ProfileActionsMenuProps {
   settingActive: boolean;
   onCopyCommand: () => void;
   onDelete: () => void;
+  onDownloadExport: () => void;
   onEditDescription: () => void;
   onEditModel: () => void;
   onEditSoul: () => void;

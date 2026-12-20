@@ -438,6 +438,9 @@ export const en: Translations = {
     modelSaved: "Model updated",
     modelSelect: "Select a model",
     actions: "Actions",
+    unfinishedDelete: "Delete did not finish",
+    downloadExport: "Download export",
+    exportDownloaded: "Export downloaded",
   },
 
   pluginsPage: {

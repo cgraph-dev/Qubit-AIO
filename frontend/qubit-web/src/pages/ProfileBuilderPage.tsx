@@ -12,6 +12,7 @@ import type {
   SkillHubResult,
 } from "@/lib/api";
 import { refusalOrError } from "@/lib/policy-refusal";
+import { ProfileCreationReceipt, type CreationReceipt } from "./ProfileCreationReceipt";
 import {
   buildMcpServerCreate,
   emptyMcpServerDraft,
@@ -102,6 +103,7 @@ export default function ProfileBuilderPage() {
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState(false);
   const [createFeedback, setCreateFeedback] = useState<{ message: string; error: boolean }>();
+  const [creationReceipt, setCreationReceipt] = useState<CreationReceipt | null>(null);
 
   const nameValid = PROFILE_NAME_RE.test(name.trim());
 
@@ -299,16 +301,26 @@ export default function ProfileBuilderPage() {
           : undefined,
       });
       const pending = (res.hub_installs ?? []).filter((h) => h.pid).length;
-      const warnings = [];
-      if (pickedModel && !res.model_set) warnings.push("The selected model was not saved.");
-      const savedServers = res.mcp_written ?? 0;
-      if (savedServers < mcpServers.length) warnings.push(`Saved ${savedServers} of ${mcpServers.length} MCP servers.`);
-      if (pending < hubSkills.length) warnings.push(`Started ${pending} of ${hubSkills.length} Skills Hub installs.`);
+      const warnings = Array.from(new Set([
+        ...(res.warnings ?? []),
+        ...(pickedModel && !res.model_set ? ["The selected model was not saved."] : []),
+        ...(res.mcp_written ?? 0) < mcpServers.length
+          ? [`Saved ${res.mcp_written ?? 0} of ${mcpServers.length} MCP servers.`]
+          : [],
+        ...pending < hubSkills.length
+          ? [`Started ${pending} of ${hubSkills.length} Skills Hub installs.`]
+          : [],
+      ]));
       if (warnings.length) {
         setCreated(true);
-        setCreateFeedback({ message: `Profile "${res.name || n}" created. ${warnings.join(" ")}`, error: true });
+        setCreateFeedback(undefined);
+        setCreationReceipt({
+          title: `Profile "${res.name || n}" created`,
+          messages: warnings,
+        });
         return;
       }
+      setCreationReceipt(null);
       showToast(
         pending
           ? `Profile "${n}" created — ${pending} hub skill${pending === 1 ? "" : "s"} installing`
@@ -340,6 +352,11 @@ export default function ProfileBuilderPage() {
           Cancel
         </Button>
       </div>
+
+      <ProfileCreationReceipt
+        receipt={creationReceipt}
+        onDismiss={() => setCreationReceipt(null)}
+      />
 
       {/* Stepper */}
       <div className="flex flex-wrap items-center gap-2 text-sm">

@@ -1445,6 +1445,8 @@ export const api = {
     fetchJSON<Record<string, unknown>>(appendProfileParam("/api/config", profile), signal ? { signal } : undefined),
   getConfigDraft: (profile: string) =>
     fetchJSON<ConfigDraft>(appendProfileParam("/api/config?draft=1", profile)),
+  getConfigIssues: (profile = getManagementProfile()) =>
+    fetchJSON<ConfigIssuesResponse>(appendProfileParam("/api/config/issues", profile)),
   getBrowserDetected: (profile = getManagementProfile()) =>
     fetchJSON<{
       browsers: Array<{
@@ -1776,7 +1778,7 @@ export const api = {
 
   // Profiles
   getProfiles: () =>
-    fetchJSON<{ profiles: ProfileInfo[] }>("/api/profiles"),
+    fetchJSON<ProfilesResponse>("/api/profiles"),
   getActiveProfile: () =>
     fetchJSON<ActiveProfileInfo>("/api/profiles/active"),
   setActiveProfile: (name: string) =>
@@ -1812,6 +1814,8 @@ export const api = {
           name: string;
           path: string;
           model_set?: boolean;
+          model_error?: string;
+          warnings?: string[];
           mcp_written?: number;
           skills_disabled?: number;
           hub_installs?: Array<{ identifier: string; pid: number | null }>;
@@ -1822,6 +1826,15 @@ export const api = {
         }),
       confirm,
       true,
+    ),
+  downloadProfileExport: (name: string, extraFiles?: Record<string, string>) =>
+    fetchJSON<ProfileExportDownloadResponse>(
+      `/api/profiles/${encodeURIComponent(name)}/export/download`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(extraFiles ? { extra_files: extraFiles } : {}),
+      },
     ),
   // ``profile_desc`` (``_profile_field``) is confirm-gated: without ``confirm``
   // it stages a typed 409; the shared round-trip re-issues with it. The handler
@@ -2173,6 +2186,26 @@ export const api = {
       {
         method: "DELETE",
       },
+    ),
+  getOAuthAccounts: (providerId: string, profile = getManagementProfile()) =>
+    fetchJSON<OAuthAccountsResponse>(
+      appendProfileParam(
+        `/api/providers/oauth/${encodeURIComponent(providerId)}/accounts`,
+        profile,
+      ),
+    ),
+  deleteOAuthAccount: (
+    providerId: string,
+    entryId: string,
+    confirm?: (detail: string) => boolean | Promise<boolean>,
+  ) =>
+    runMutationWithConfirm(
+      () =>
+        fetchJSON<OAuthAccountDeleteResponse>(
+          `/api/providers/oauth/${encodeURIComponent(providerId)}/accounts/${encodeURIComponent(entryId)}`,
+          { method: "DELETE" },
+        ),
+      confirm,
     ),
 
   // Messaging platforms (gateway channels)
@@ -3533,6 +3566,16 @@ export interface ConfigDraft {
   missing_version: string;
 }
 
+export interface ConfigIssue {
+  severity: string;
+  message: string;
+  hint: string;
+}
+
+export interface ConfigIssuesResponse {
+  issues: ConfigIssue[];
+}
+
 export interface ConfigEffectiveResponse {
   ok: boolean;
   verdict: "active" | "stale" | "unknown";
@@ -4678,6 +4721,27 @@ export interface ActiveProfileInfo {
   current: string;
 }
 
+/** A profile whose delete did not finish: hidden from the list, files remain. */
+export interface UnfinishedProfileDelete {
+  message: string;
+  name: string;
+  path?: string;
+}
+
+export interface ProfilesResponse {
+  profiles: ProfileInfo[];
+  unfinished_deletes?: UnfinishedProfileDelete[];
+}
+
+export interface ProfileExportDownloadResponse {
+  ok: boolean;
+  filename: string;
+  media_type: string;
+  size: number;
+  sha256: string;
+  content_base64: string;
+}
+
 export interface ProfileDescribeAutoResult {
   ok: boolean;
   reason: string;
@@ -5097,6 +5161,30 @@ export interface OAuthProvider {
 
 export interface OAuthProvidersResponse {
   providers: OAuthProvider[];
+}
+
+/** Non-secret pooled-account metadata (no tokens or credential paths). */
+export interface OAuthAccount {
+  id: string;
+  label: string;
+  state: string;
+  reset_at: number | null;
+  can_sign_in: boolean;
+}
+
+export interface OAuthAccountsResponse {
+  ok?: boolean;
+  provider: string;
+  accounts: OAuthAccount[];
+}
+
+export interface OAuthAccountDeleteResponse {
+  ok: boolean;
+  provider: string;
+  entry_id: string;
+  removed: boolean;
+  cleaned?: string[];
+  hints?: string[];
 }
 
 /** Discriminated union — the shape of /start depends on the flow. */

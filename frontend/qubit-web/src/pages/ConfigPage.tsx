@@ -34,7 +34,7 @@ import {
   FolderTree,
   RefreshCw,
 } from "lucide-react";
-import { api, ConfirmRequiredError, type ConfigDraft } from "@/lib/api";
+import { api, ConfirmRequiredError, type ConfigDraft, type ConfigIssue } from "@/lib/api";
 import { ProfileContext } from "@/contexts/profile-context";
 import { getNestedValue, setNestedValue } from "@/lib/nested";
 import { useToast } from "@nous-research/ui/hooks/use-toast";
@@ -200,6 +200,7 @@ function ProfileSettings({ profile }: { profile: string }) {
   const mounted = useRef(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [configPath, setConfigPath] = useState<string | null>(null);
+  const [configIssues, setConfigIssues] = useState<ConfigIssue[]>([]);
   const [activeCategory, setActiveCategory] = useState<string>("");
   const [browserDetected, setBrowserDetected] = useState<BrowserDetected | null>(null);
   const [browserChoice, setBrowserChoice] = useState("");
@@ -271,6 +272,12 @@ function ProfileSettings({ profile }: { profile: string }) {
   useEffect(() => {
     let live = true;
     setLoadError(null);
+    setConfigIssues([]);
+    api.getConfigIssues(profile)
+      .then((res) => {
+        if (live) setConfigIssues(Array.isArray(res?.issues) ? res.issues : []);
+      })
+      .catch(() => { if (live) setConfigIssues([]); });
     Promise.all([api.getConfigDraft(profile), api.getSchema(profile), api.getDefaults(profile)])
       .then(([draft, resp, nextDefaults]) => {
         if (!live) return;
@@ -652,6 +659,26 @@ function ProfileSettings({ profile }: { profile: string }) {
     <div className="qm-config-page flex flex-col gap-4">
       <PluginSlot name="config:top" />
       <Toast toast={toast} />
+
+      {configIssues.length > 0 && (
+        <Card className="border-warning/50">
+          <CardContent className="flex flex-col gap-2 p-4 text-sm" role="status" data-testid="config-issues">
+            <div className="font-medium">Configuration issues</div>
+            {configIssues.map((issue, index) => (
+              <div key={index} className="text-xs">
+                <span className={issue.severity === "error" ? "font-semibold text-destructive" : "font-semibold text-warning"}>
+                  {issue.severity}
+                </span>
+                {": "}
+                <span>{issue.message}</span>
+                {issue.hint && (
+                  <span className="mt-0.5 block text-muted-foreground">{issue.hint}</span>
+                )}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {(() => {
         // Two model slots by design (terminal /chat pin vs main agent slot):

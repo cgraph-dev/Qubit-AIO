@@ -482,6 +482,9 @@ export interface Translations {
     actions?: string;
     manageSkills?: string;
     activeSetHint?: string;
+    unfinishedDelete?: string;
+    downloadExport?: string;
+    exportDownloaded?: string;
   };
 
   // ── Skills page ──
