@@ -23,6 +23,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 DEFAULT_MODULES = [
@@ -154,7 +155,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--modules-file", help="newline-separated module list")
     ap.add_argument("--repo", default=str(REPO))
-    ap.add_argument("--home", default=os.environ.get("QUBIT_HOME", str(Path.home() / ".local/state/qubit-voicebridge/runtime")))
+    ap.add_argument("--home", default=None, help=(
+        "QUBIT_HOME for the import probe (default: isolated temporary dir so "
+        "the installed runtime's dependency environment cannot replace the "
+        "project venv during probing)"))
     ap.add_argument("--save", help="write the baseline JSON here")
     ap.add_argument("--compare", help="compare against a saved baseline JSON")
     args = ap.parse_args()
@@ -163,7 +167,11 @@ def main() -> int:
     if args.modules_file:
         modules = [ln.strip() for ln in Path(args.modules_file).read_text().splitlines() if ln.strip()]
 
-    results = probe(modules, Path(args.repo), args.home)
+    if args.home is not None:
+        results = probe(modules, Path(args.repo), args.home)
+    else:
+        with tempfile.TemporaryDirectory(prefix="qubit-import-gate-home-") as isolated_home:
+            results = probe(modules, Path(args.repo), isolated_home)
     ok = sum(1 for v in results.values() if v == "OK")
     fail = len(results) - ok
 

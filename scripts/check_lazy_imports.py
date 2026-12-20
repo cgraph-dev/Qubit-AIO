@@ -54,6 +54,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -191,9 +192,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--runtime", default=str(RUNTIME))
-    ap.add_argument("--home", default=os.environ.get(
-        "QUBIT_HOME",
-        str(Path.home() / ".local/state/qubit-voicebridge/runtime")))
+    ap.add_argument("--home", default=None, help=(
+        "QUBIT_HOME for the import probe (default: isolated temporary dir so "
+        "the installed runtime's dependency environment cannot replace the "
+        "project venv during probing)"))
     args = ap.parse_args()
 
     runtime = Path(args.runtime)
@@ -211,7 +213,11 @@ def main() -> int:
     ours = {_module_name(p, runtime) for p in _iter_runtime_files(runtime)}
     pairs = [p for p in pairs if p["module"] in ours]
 
-    result = resolve_symbols(pairs, REPO, args.home)
+    if args.home is not None:
+        result = resolve_symbols(pairs, REPO, args.home)
+    else:
+        with tempfile.TemporaryDirectory(prefix="qubit-lazy-import-home-") as isolated_home:
+            result = resolve_symbols(pairs, REPO, isolated_home)
     missing_pairs = result.get("missing")
     import_errors = result.get("errors") or {}
 
