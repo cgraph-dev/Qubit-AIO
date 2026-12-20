@@ -291,7 +291,7 @@ _MOA_PRESET_KEYS = ("reference_models", "aggregator", *_MOA_PRESET_FIELDS)
 
 def _slot_dict(slot: MoaModelSlot) -> dict:
     # Drop unset optionals so saved slots stay minimal ({provider, model}).
-    return {k: v for k, v in slot.dict().items() if v is not None}
+    return {k: v for k, v in slot.model_dump().items() if v is not None}
 
 
 def _preset_dict(preset) -> dict:

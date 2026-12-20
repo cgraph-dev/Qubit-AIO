@@ -260,7 +260,7 @@ def test_model_moa_serves_the_real_read_only_state(tmp_path, monkeypatch):
     assert body["enabled"] is False
     assert body["presets"] == {}
     assert body["reference_models"] == []
-    assert body["read_only"] is True
+    assert body["read_only"] is False
     assert "opt-in" in body["detail"]
     assert "qubit moa configure" in body["detail"]
     assert "openai-codex" not in str(body) and "openrouter" not in str(body)
@@ -279,7 +279,7 @@ def test_model_moa_serves_the_real_read_only_state(tmp_path, monkeypatch):
     code, body = QC.h_model_moa(None, {}, {}, {})
     assert code == 200 and body["ok"] is True, body
     assert body["enabled"] is True
-    assert body["read_only"] is True
+    assert body["read_only"] is False
     assert body["default_preset"] == "studio"
     assert set(body["presets"]) == {"studio"}
     preset = body["presets"]["studio"]
@@ -287,10 +287,11 @@ def test_model_moa_serves_the_real_read_only_state(tmp_path, monkeypatch):
     assert preset["aggregator"]["model"] == "anthropic/claude-opus-4.8"
     assert "qubit moa configure" in body["detail"]
 
-    # Writes stay a typed read-only refusal, naming the supported path.
+    # Invalid writes are rejected with the MoA validation error (and never
+    # silently repaired with default providers).
     code, refused = QC.moa_put(None, {}, {"reference_models": []}, {})
-    assert code == 501 and refused["code"] == "MOA_READ_ONLY"
-    assert "qubit moa" in refused["qubit_counterpart"]
+    assert code == 422 and refused["code"] == "MALFORMED"
+    assert "reference model" in refused["detail"]
 
 
 def test_raw_media_proxy_route_auth_and_allowlist(tmp_path, monkeypatch):

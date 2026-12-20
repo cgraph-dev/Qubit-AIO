@@ -2747,8 +2747,11 @@ def h_model_moa(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
       ``DEFAULT_CONFIG`` preset is deliberately NOT served for a profile that
       never opted in, because the picker would not offer it.
 
-    The surface is read-only: preset writes go through ``qubit moa configure``
-    (or ``moa.presets`` in config.yaml), never a dashboard PUT.
+    The surface is editable from the dashboard (``PUT /api/model/moa``,
+    confirm-gated): actual writes go through the vendored ``set_moa_models``
+    implementation so validation, locking, and preservation of unrelated config
+    are identical to the vendored route. ``qubit moa configure`` and raw
+    ``moa.presets`` edits remain supported.
     """
     try:
         _vendored_runtime(cfg)
@@ -2762,10 +2765,10 @@ def h_model_moa(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
             enabled = False
         if enabled:
             state = normalize_moa_config(load_config().get("moa") or {})
-            return _ok(read_only=True,
+            return _ok(read_only=False,
                        detail=("Live MoA presets from this profile's config. "
-                               "Read-only here — edit with `qubit moa "
-                               "configure` or `moa.presets` in config.yaml."),
+                               "Edit them here, with `qubit moa configure`, or "
+                               "via `moa.presets` in config.yaml."),
                        **state)
     except Exception as exc:  # noqa: BLE001 - a read failure is typed, never a 500
         return _fail(exc)
@@ -2774,13 +2777,14 @@ def h_model_moa(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                reference_models=[], aggregator=slot,
                reference_temperature=0.0, aggregator_temperature=0.0,
                reference_timeout=None, degraded_reference_policy="loud",
-               enabled=False, read_only=True,
+               enabled=False, read_only=False,
                detail=("MoA is opt-in and not configured for this profile: no "
                        "enabled `moa.presets` entry exists, so the engine has "
-                       "nothing to run. Enable it with `qubit moa configure` "
-                       "(or an enabled preset in config.yaml), then reload. "
-                       "Qubit executes real MoA through the vendored engine; "
-                       "no preset is fabricated here."))
+                       "nothing to run. Add a preset here, or enable it with "
+                       "`qubit moa configure` (or an enabled preset in "
+                       "config.yaml), then reload. Qubit executes real MoA "
+                       "through the vendored engine; no preset is fabricated "
+                       "here."))
 
 
 def _publish_model_changed(cfg: Any, provider: str, model: str,
@@ -14457,13 +14461,81 @@ def skill_delete(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         return _skill_authority_error(exc)
 
 
+# The dashboard MoA write route used to be a read-only gate (MOA_READ_ONLY);
+# it is now a real confirm-gated config edit through the vendored route.
+@_model_management_profiled
 def moa_put(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
             p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
-    return _gate("MOA_READ_ONLY",
-                 "MoA presets are executed by Qubit but this dashboard route "
-                 "is read-only; edit them with `qubit moa configure` or the "
-                 "`moa.presets` map in config.yaml, then reload.",
-                 "CLI `qubit moa list|configure`", 501)
+    """PUT /api/model/moa -> real, validated, confirm-gated MoA preset write.
+
+    The body matches the reference ``MoaConfigPayload`` (named ``presets`` plus
+    the flat compatibility fields). Validation is reject-don't-repair: a
+    half-filled preset or recursive ``moa`` slot is a typed 422 and never
+    silently replaced by defaults. After the shared confirmation gate (e-stop +
+    single-use journal) the vendored ``set_moa_models`` performs the locked
+    read-modify-write against the profile's raw ``config.yaml``, preserving
+    unrelated keys and making omitted named presets authoritative deletions.
+    """
+    from fastapi import HTTPException
+    from pydantic import ValidationError
+
+    from qubit_cli.web_models import MoaConfigPayload
+    from qubit_cli.web_routers import models as _models
+
+    try:
+        validated = MoaConfigPayload.model_validate(b or {})
+    except ValidationError as exc:
+        return 422, {"ok": False, "code": "MALFORMED",
+                     "detail": _redact(str(exc))[:400]}
+    try:
+        _vendored_runtime(cfg)
+        from qubit_cli.moa_config import validate_moa_payload
+        if validated.presets:
+            raw_payload = {
+                "default_preset": validated.default_preset,
+                "active_preset": validated.active_preset,
+                "presets": {name: _models._preset_dict(preset)
+                            for name, preset in validated.presets.items()},
+            }
+        else:
+            raw_payload = _models._preset_dict(validated)
+        problems = validate_moa_payload(raw_payload)
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc)
+    if problems:
+        return 422, {"ok": False, "code": "MALFORMED",
+                     "detail": _redact("Invalid MoA config: "
+                                       + "; ".join(problems))[:400]}
+    profile = str(q.get("profile") or b.get("profile") or "").strip()
+    staged = validated.model_dump()
+    staged["profile"] = profile
+    guard = _compat_confirm(
+        cfg, "model.moa",
+        "Saving Mixture of Agents presets requires explicit confirmation.",
+        q, b, payload=staged, match_payload=True)
+    if guard is not None:
+        return guard
+    try:
+        result = _models.set_moa_models(validated, profile or None)
+    except HTTPException as exc:
+        status = int(exc.status_code or 400)
+        detail = exc.detail
+        if not isinstance(detail, str):
+            detail = str(detail)
+        return status, {"ok": False, "code": "MALFORMED",
+                        "detail": _redact(detail)[:400]}
+    except Exception as exc:  # noqa: BLE001 - typed compat failure, never a trace
+        return _fail(exc)
+    _rc.invalidate("config")
+    _rc.invalidate("model_info")
+    _audit("model.moa", "dashboard:user",
+           {"profile": profile,
+            "default_preset": str(result.get("default_preset") or ""),
+            "presets": sorted((result.get("presets") or {}).keys())})
+    return 200, {**result, "read_only": False,
+                 "detail": "Live MoA presets from this profile's config. "
+                           "Edit them here, with `qubit moa configure`, or "
+                           "via `moa.presets` in config.yaml."}
 
 
 def _mcp_error(exc: Exception) -> Tuple[int, Dict[str, Any]]:

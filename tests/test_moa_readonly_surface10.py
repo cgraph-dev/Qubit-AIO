@@ -1,10 +1,11 @@
-"""MoA read-only surface (fix10): serve the REAL engine state, never a fiction.
+"""MoA surface: serve the REAL engine state and edit it safely from Models.
 
 Qubit executes MoA through the vendored engine and advertises the ``moa``
 virtual provider exactly when the profile's RAW config enables a preset. The
 dashboard ``GET /api/model/moa`` mirrors that same gate: real presets when
-opted in, an explicit opt-in refusal otherwise. These tests are hermetic (tmp
-``QUBIT_HOME``/XDG only; no network, no live services).
+opted in, an explicit empty editable state otherwise. ``PUT /api/model/moa`` is
+a validated, confirm-gated config write through the vendored route. These
+tests are hermetic (tmp ``QUBIT_HOME``/XDG only; no network, no live services).
 """
 from __future__ import annotations
 
@@ -24,6 +25,14 @@ def home(tmp_path, monkeypatch):
 
 def _write_config(home, text: str) -> None:
     (home / "config.yaml").write_text(text, encoding="utf-8")
+
+
+def _cfg(tmp_path):
+    from voicebridge import config as C
+
+    p = tmp_path / "voice.yaml"
+    p.write_text("logging:\n  jsonl: false\n")
+    return C.Config.load(p)
 
 
 def _get():
@@ -57,7 +66,7 @@ def test_configured_profile_serves_exactly_its_real_presets(home):
     assert set(body["presets"]) == {"studio", "quiet"}
     assert body["default_preset"] == "studio"
     assert body["enabled"] is True
-    assert body["read_only"] is True
+    assert body["read_only"] is False
     assert body["presets"]["quiet"]["aggregator"]["model"] == "gpt-5.5"
     assert "qubit moa configure" in body["detail"]
 
@@ -103,7 +112,7 @@ def test_served_state_equals_the_engine_config(home):
     assert body["default_preset"] == expected["default_preset"]
     assert body["reference_models"] == expected["reference_models"]
     assert body["aggregator"] == expected["aggregator"]
-    assert body["read_only"] is True
+    assert body["read_only"] is False
 
 
 def test_unconfigured_profile_fabricates_nothing(home):
@@ -114,7 +123,7 @@ def test_unconfigured_profile_fabricates_nothing(home):
     assert body["reference_models"] == []
     assert body["aggregator"] == {"provider": "", "model": "",
                                   "enabled": False}
-    assert body["enabled"] is False and body["read_only"] is True
+    assert body["enabled"] is False and body["read_only"] is False
     # The merged DEFAULT_CONFIG preset names real providers, but they are NOT
     # this profile's opt-in choice, so they must not leak into the refusal.
     blob = str(body)
@@ -138,14 +147,57 @@ def test_read_is_side_effect_free(home):
     assert (home / "config.yaml").read_bytes() == before
 
 
-def test_put_is_a_typed_read_only_refusal(home):
+def test_put_requires_confirmation_then_persists_validated_presets(home, tmp_path):
     from voicebridge import qubit_compat as QC
 
-    code, refused = QC.moa_put(None, {}, {"presets": {}}, {})
-    assert code == 501 and refused["ok"] is False, refused
-    assert refused["code"] == "MOA_READ_ONLY"
-    assert "qubit moa" in refused["qubit_counterpart"]
-    assert "read-only" in refused["detail"]
+    cfg = _cfg(tmp_path)
+    body = {
+        "default_preset": "studio",
+        "active_preset": "",
+        "presets": {
+            "studio": {
+                "reference_models": [
+                    {"provider": "openrouter", "model": "deepseek/deepseek-v4-pro"},
+                ],
+                "aggregator": {
+                    "provider": "openrouter",
+                    "model": "anthropic/claude-opus-4.8",
+                },
+                "enabled": True,
+            },
+        },
+    }
+    # Unconfirmed writes stage on the shared journal and change nothing.
+    code, staged = QC.moa_put(cfg, {}, body, {})
+    assert code == 409 and staged["code"] == "CONFIRM_REQUIRED", staged
+    assert staged["confirmation_id"], staged
+    config_path = home / "config.yaml"
+    assert not config_path.exists() or "moa:" not in config_path.read_text(encoding="utf-8")
+
+    # The same request settled with its confirmation id writes the real config.
+    code, saved = QC.moa_put(
+        cfg, {}, {**body, "confirmation_id": staged["confirmation_id"]}, {})
+    assert code == 200 and saved["ok"] is True, saved
+    assert saved["read_only"] is False
+    assert saved["default_preset"] == "studio"
+    assert set(saved["presets"]) == {"studio"}
+    assert saved["presets"]["studio"]["aggregator"]["model"] == "anthropic/claude-opus-4.8"
+    from qubit_cli.config import read_raw_config
+    raw = read_raw_config()
+    assert raw["moa"]["presets"]["studio"]["reference_models"][0]["provider"] == "openrouter"
+
+    # Reject-don't-repair: incomplete slots are a typed 422 before any confirm stage.
+    code, bad = QC.moa_put(
+        cfg, {}, {
+            "presets": {
+                "broken": {
+                    "reference_models": [{"provider": "openrouter", "model": ""}],
+                    "aggregator": {"provider": "openrouter", "model": "m"},
+                },
+            },
+        }, {})
+    assert code == 422 and bad["code"] == "MALFORMED", bad
+    assert set(read_raw_config()["moa"]["presets"]) == {"studio"}
 
 
 def test_literal_reference_route_serves_real_state(home, tmp_path):
@@ -198,7 +250,7 @@ def test_literal_reference_route_serves_real_state(home, tmp_path):
             r.close()
         assert body["ok"] is True, body
         assert set(body["presets"]) == {"studio"}
-        assert body["read_only"] is True
+        assert body["read_only"] is False
         assert body["default_preset"] == "studio"
     finally:
         w.stop()
