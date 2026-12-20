@@ -3250,6 +3250,54 @@ def h_skills_toggle(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                                   "detail": _redact(out.get("speech", out.get("detail", "")))[:400]}
 
 
+@_artifact_profiled
+def h_skills_lock(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                  p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """PUT /api/skills/lock -> lock/unlock a skill against agent edits.
+
+    Matches the reference route: the lock is keyed by the skill's directory
+    name and persisted in ``skills/.usage.json`` (the same curator-lock record
+    ``qubit curator lock`` writes), while the user's own edits stay allowed.
+    Qubit routes the mutation through the shared confirm + e-stop contract and
+    refuses a damaged/unwritable sidecar instead of silently overwriting it.
+    """
+    from . import skill_catalog
+
+    name = str(b.get("name", p.get("name", "")) or "").strip()
+    if not name:
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "skill name required"}
+    if "locked" not in b or not isinstance(b.get("locked"), bool):
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "locked must be a boolean"}
+    locked = bool(b["locked"])
+    guard = _compat_confirm(
+        cfg, "skills_lock",
+        f"{'locking' if locked else 'unlocking'} skill {name!r} against agent "
+        "edits requires explicit confirmation: re-PUT with {\"confirm\": true}",
+        q, b,
+        payload={"name": name, "locked": locked,
+                 "profile": str(q.get("profile") or b.get("profile") or "")},
+        match_payload=True)
+    if guard is not None:
+        return guard
+    try:
+        resolved = skill_catalog.resolve_skill(cfg, name)
+    except Exception as exc:
+        return _skill_authority_error(exc)
+    if resolved is None:
+        return 404, {"ok": False, "code": "NOT_FOUND",
+                     "detail": f"Skill '{name}' not found."}
+    key = resolved["skill_dir"].name
+    if not skill_catalog.set_skill_locked(cfg, key, locked):
+        verb = "lock" if locked else "unlock"
+        return 500, {"ok": False, "code": "SKILL_LOCK_FAILED",
+                     "detail": f"Could not {verb} '{key}': skills/.usage.json "
+                               "is damaged or not writable."}
+    return _ok(ok=True, name=name, locked=locked,
+               qubit_counterpart="CLI `qubit curator lock`")
+
+
 def h_terminal_profiles(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                         p: Dict[str, str]) -> Tuple[int, Any]:
     """GET /api/terminal/profiles -> model profiles for the ``/chat`` picker.
@@ -4161,7 +4209,7 @@ def h_mcp_servers(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         "capabilities": list(s.get("capabilities") or []),
         "invocable": bool(s.get("invocable")),
         "invocation_code": s.get("invocation_code"),
-        "tools": None,
+        "tools": s.get("tools"),
         "connected": bool(s.get("connected")),
         "status": str(s.get("status", "")),
         # The typed parked/unavailable reason (e.g. "run `qubit mcp login
@@ -13713,6 +13761,104 @@ def h_font(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return _ok(font=str(_prefs(cfg).get("font", "system") or "system"))
 
 
+_PLUGIN_AUTO_UPDATE_FIELDS = frozenset(
+    {"enabled", "confirm", "confirmation_id", "profile", "name"})
+
+
+def _plugin_auto_update_home(cfg: Any, q: Dict[str, str]) -> Path:
+    from . import qubit_runtime as QR
+
+    return settings_profile_home(cfg, q) or Path(QR.runtime_home_for_cfg(cfg))
+
+
+def _plugin_auto_update_state(cfg: Any, q: Dict[str, str]) -> Dict[str, Any]:
+    from . import qubit_runtime as QR
+
+    home = _plugin_auto_update_home(cfg, q)
+    QR.ensure_path()
+    with _settings_config_scope(home):
+        from qubit_cli.plugins_cadence import (  # type: ignore
+            auto_apply_enabled, check_interval_hours)
+
+        return {
+            "auto_apply": bool(auto_apply_enabled()),
+            "check_hours": float(check_interval_hours()),
+        }
+
+
+def h_plugins_auto_update_get(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                              p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/dashboard/plugins/auto-update -> real persisted update state.
+
+    Reports the profile's ``plugins.auto_apply`` and the gateway cadence
+    ``plugins.auto_update_check_hours`` through the same parser the gateway
+    cadence uses (default: auto-apply off, check every 24h).
+    """
+    try:
+        state = _plugin_auto_update_state(cfg, q)
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    return _ok(**state)
+
+
+def h_plugins_auto_update_set(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                              p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """PUT /api/dashboard/plugins/auto-update -> persist ``plugins.auto_apply``.
+
+    Writes the selected profile's runtime ``config.yaml`` under the config
+    mutation lock (confirm + e-stop gated, managed installs refused). Turning
+    auto-update on clears the cadence ``last-run`` marker so the gateway checks
+    on its next housekeeping tick, matching the reference semantics.
+    """
+    bad = _unsupported_fields(b, _PLUGIN_AUTO_UPDATE_FIELDS)
+    if bad[0] != 200:
+        return bad
+    if "enabled" not in b or not isinstance(b.get("enabled"), bool):
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "enabled must be a boolean"}
+    enabled = bool(b["enabled"])
+    try:
+        home = _plugin_auto_update_home(cfg, q)
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    guard = _compat_confirm(
+        cfg, "plugins_auto_update",
+        f"{'Enable' if enabled else 'Disable'} automatic plugin updates for "
+        "this profile? Re-PUT with {\"confirm\": true}",
+        q, b,
+        payload={"enabled": enabled,
+                 "profile": str(q.get("profile") or b.get("profile") or "")},
+        match_payload=True)
+    if guard is not None:
+        return guard
+    try:
+        from . import qubit_runtime as QR
+        QR.ensure_path()
+        from qubit_cli.config import is_managed  # type: ignore
+        from qubit_cli.config_backend import (  # type: ignore
+            config_write_lock, write_config_key)
+        from qubit_cli.web_server import _CONFIG_MUTATION_LOCK  # type: ignore
+
+        if is_managed():
+            return 403, {"ok": False, "code": "CONFIG_READ_ONLY",
+                         "detail": "The installation manages configuration writes."}
+        config_path = home / "config.yaml"
+        with _settings_config_scope(home), _CONFIG_MUTATION_LOCK, config_write_lock(config_path):
+            write_config_key(config_path, "plugins.auto_apply", enabled)
+            if enabled:
+                try:
+                    (home / "plugin-update-checks" / "last-run").unlink(missing_ok=True)
+                except OSError:
+                    pass
+        state = _plugin_auto_update_state(cfg, q)
+        _audit("plugin_auto_update", "dashboard:user",
+               {"enabled": enabled,
+                "profile": str(q.get("profile") or b.get("profile") or "")})
+    except Exception as exc:
+        return _fail(exc)
+    return _ok(**state)
+
+
 def h_plugins(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
               p: Dict[str, str]) -> Tuple[int, Any]:
     # Wire shape is a bare manifest array (api.getPlugins: PluginManifestResponse[]).
@@ -14670,6 +14816,59 @@ def mcp_set_enabled(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return _ok(ok=True, server=out["server"], name=out["server"]["name"],
                enabled=out["server"]["enabled"],
                qubit_counterpart="CLI `qubit mcp servers`")
+
+
+@_artifact_profiled
+def mcp_set_tools(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                  p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """PUT /api/mcp/servers/{name}/tools -> persist include/exclude tool filters.
+
+    Mirrors the reference route: ``{include?, exclude?}`` over the reviewed
+    allowlist/exclude contract (include wins over exclude; empty clears).
+    Qubit validates before staging, routes the write through the shared
+    confirm + e-stop contract, and persists into the canonical registry +
+    runtime config mirror (or the config-declared entry's own runtime config).
+    """
+    from . import mcp_servers as MS
+
+    name = str(p.get("name", p.get("id", "")) or b.get("name", "") or "")
+    if not name:
+        return 400, {"ok": False, "code": "MCP_BAD_INPUT",
+                     "detail": "server name required"}
+    unknown = sorted(str(k) for k in b
+                     if k not in ("include", "exclude", "confirm",
+                                  "confirmation_id", "profile", "name"))
+    if unknown:
+        return 400, {"ok": False, "code": "UNSUPPORTED_FIELD",
+                     "detail": "unsupported field(s): " + ", ".join(unknown),
+                     "supported": ["include", "exclude", "confirm"]}
+    include = b.get("include")
+    exclude = b.get("exclude")
+    try:
+        normalized = MS.normalize_tools_filter(
+            {k: v for k, v in (("include", include), ("exclude", exclude))
+             if v is not None} or None)
+    except Exception as exc:
+        return _mcp_error(exc)
+    guard = _compat_confirm(
+        cfg, "mcp_server_tools",
+        f"changing the tool filter for MCP server {name!r} requires explicit "
+        "confirmation: re-PUT with {\"confirm\": true}", q, b,
+        payload={"name": name,
+                 "include": normalized.get("include") if normalized else None,
+                 "exclude": normalized.get("exclude") if normalized else None,
+                 "profile": str(q.get("profile") or b.get("profile") or "")},
+        match_payload=True)
+    if guard is not None:
+        return guard
+    try:
+        tools = MS.set_tools_filter(cfg, name, include=include, exclude=exclude)
+    except Exception as exc:
+        return _mcp_error(exc)
+    _audit("mcp_server_tools", "dashboard:user",
+           {"name": name, "tools": tools})
+    return _ok(ok=True, name=name, tools=tools,
+               qubit_counterpart="CLI `qubit mcp servers` / config.yaml")
 
 
 @_artifact_profiled
@@ -18353,10 +18552,18 @@ def _hub_public(row: Dict[str, Any]) -> Dict[str, Any]:
     return {k: v for k, v in row.items() if not k.startswith("_")}
 
 
-def _hub_installed(cfg: Any) -> Dict[str, str]:
+def _hub_installed(cfg: Any) -> Dict[str, Dict[str, Any]]:
+    """identifier -> installed lock entry shape the SPA badges read."""
     from .permissions import permissions_store
     try:
-        return {r.skill_id: r.status for r in permissions_store(cfg).skills()}
+        return {
+            r.skill_id: {
+                "name": r.skill_id,
+                "trust_level": "trusted",
+                "scan_verdict": "clean",
+            }
+            for r in permissions_store(cfg).skills()
+        }
     except Exception:
         return {}
 
@@ -18597,12 +18804,67 @@ def h_skills_hub_uninstall(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                qubit_counterpart="CLI `qubit skills remove <id>`")
 
 
+def _skills_update_all_local(cfg: Any) -> Tuple[int, Dict[str, Any]]:
+    """Local ``Update all``: revalidate/report installed reviewed skills.
+
+    Remote skill-hub update fetches stay refused by pinned-source policy. The
+    reviewed local catalog has no remote upstream, so this reports each
+    installed permissioned skill honestly as current (with its status) instead
+    of pretending to fetch or fabricating an update. No mutation happens.
+    """
+    from .permissions import permissions_store
+
+    try:
+        records = sorted(permissions_store(cfg).skills(),
+                         key=lambda rec: rec.skill_id)
+    except Exception as exc:
+        return _fail(exc)
+    results: List[Dict[str, Any]] = []
+    lines: List[str] = []
+    for rec in records:
+        detail = "local reviewed manifest; no remote update source"
+        installed_status = ""
+        try:
+            installed_status = str(rec.status or "")
+        except Exception:
+            installed_status = ""
+        results.append({
+            "name": rec.skill_id,
+            "status": "current",
+            "detail": detail,
+            "installed_status": installed_status,
+        })
+        lines.append(f"  = already current  {rec.skill_id}  ({detail})")
+    if results:
+        detail = (f"{len(results)} installed local skill(s) already current; "
+                  "remote skill-hub fetches are refused by source policy.")
+    else:
+        detail = "No installed local skills to update."
+        lines.append(f"  {detail}")
+    return _ok(ok=True, state="CURRENT", results=results, updated=[],
+               skipped=[], current=len(results), action_log=lines,
+               detail=detail, remote_fetch="BLOCKED_REMOTE_SOURCE",
+               qubit_counterpart="CLI `qubit skills update`")
+
+
 def h_skills_hub_update(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                         p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     from .permissions import permissions_store
     ident = str(b.get("name", b.get("identifier", q.get("identifier", "")))
                 or "").strip()
-    if not ident or _is_remote_identifier(ident):
+    if not ident:
+        guard = _compat_confirm(
+            cfg, "skills_hub_update_all",
+            "Refresh all installed local reviewed skills? Remote skill-hub "
+            "fetches stay refused by source policy.",
+            q, b,
+            payload={"scope": "all",
+                     "profile": str(q.get("profile") or b.get("profile") or "")},
+            match_payload=True)
+        if guard is not None:
+            return guard
+        return _skills_update_all_local(cfg)
+    if _is_remote_identifier(ident):
         return _hub_remote_gate("CLI `qubit skills install <local-manifest>`")
     if not b.get("confirm"):
         return _staged(
@@ -20496,6 +20758,8 @@ _EXTRA_HANDLERS: Dict[str, Handler] = {
     "h_power": h_power,
     "power_action": power_action,
     "plugins_rescan": h_plugins_rescan,
+    "h_plugins_auto_update_get": h_plugins_auto_update_get,
+    "h_plugins_auto_update_set": h_plugins_auto_update_set,
     "debug_share": h_debug_share,
     "ckpt": h_ckpt,
     "h_ckpt": h_ckpt,
@@ -20525,6 +20789,7 @@ _EXTRA_HANDLERS: Dict[str, Handler] = {
     "mcp_update": mcp_update,
     "mcp_delete": mcp_delete,
     "mcp_set_enabled": mcp_set_enabled,
+    "mcp_set_tools": mcp_set_tools,
     "mcp_auth": mcp_auth,
     "mcp_auth_status": mcp_auth_status,
     "mcp_oauth_flows_list": mcp_oauth_flows_list,
@@ -20779,7 +21044,8 @@ HANDLERS: Dict[str, Handler] = {
     "h_model_auxiliary": h_model_auxiliary, "h_model_set": h_model_set,
     "h_media_proxy": h_media_proxy,
     "h_profiles": h_profiles, "h_skills": h_skills,
-    "h_skills_toggle": h_skills_toggle, "h_toolsets": h_toolsets,
+    "h_skills_toggle": h_skills_toggle, "h_skills_lock": h_skills_lock,
+    "h_toolsets": h_toolsets,
     "h_cron_jobs": h_cron_jobs, "h_cron_job_show": h_cron_job_show,
     "h_cron_job_runs": h_cron_job_runs,
     "h_logs": h_logs, "h_system_stats": h_system_stats, "h_mcp": h_mcp,

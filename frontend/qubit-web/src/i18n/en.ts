@@ -496,6 +496,13 @@ export const en: Translations = {
     catalogConfiguration: "Configuration",
     catalogRemoteRefused: "Remote catalog refused by policy",
     catalogInstall: "Install",
+    updateAll: "Update all",
+    updatingAll: "Updating plugins…",
+    updateAllBlocked:
+      "Remote plugin updates are refused by source policy (BLOCKED_REMOTE_SOURCE); update individual local plugins or use the CLI.",
+    autoUpdate: "Auto-update",
+    autoUpdateDesc: (hours: number) =>
+      `Apply plugin updates automatically when the gateway checks (every ${hours} h). Updated code loads in new sessions.`,
   },
 
   skills: {

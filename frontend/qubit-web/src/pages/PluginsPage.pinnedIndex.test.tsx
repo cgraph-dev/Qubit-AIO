@@ -30,6 +30,8 @@ const apiMocks = vi.hoisted(() => ({
   removeAgentPlugin: vi.fn(),
   updateAgentPlugin: vi.fn(),
   getMemoryProviderConfig: vi.fn(),
+  getPluginAutoUpdate: vi.fn(),
+  setPluginAutoUpdate: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -177,6 +179,16 @@ beforeEach(() => {
   apiMocks.installAgentPluginFromIndex.mockRejectedValue(
     new Error("PLUGIN_INDEX_OPERATOR_GATED: REFUSED_PROOF"),
   );
+  apiMocks.getPluginAutoUpdate.mockResolvedValue({
+    ok: true,
+    auto_apply: false,
+    check_hours: 24,
+  });
+  apiMocks.setPluginAutoUpdate.mockResolvedValue({
+    ok: true,
+    auto_apply: true,
+    check_hours: 24,
+  });
 });
 
 afterEach(async () => {

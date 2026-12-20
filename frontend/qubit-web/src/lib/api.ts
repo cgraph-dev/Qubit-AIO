@@ -1969,6 +1969,28 @@ export const api = {
         }),
       confirm,
     ),
+  lockSkill: (
+    name: string,
+    locked: boolean,
+    profile?: string,
+    confirm?: (detail: string) => boolean | Promise<boolean>,
+  ) =>
+    runMutationWithConfirm(
+      () =>
+        fetchJSON<{ ok: boolean; name: string; locked: boolean }>(
+          "/api/skills/lock",
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name,
+              locked,
+              profile: profile || undefined,
+            }),
+          },
+        ),
+      confirm,
+    ),
   getSkillContent: (name: string, profile?: string) =>
     fetchJSON<SkillContent>(
       `/api/skills/content?name=${encodeURIComponent(name)}${profile ? `&profile=${encodeURIComponent(profile)}` : ""}`,
@@ -2387,6 +2409,29 @@ export const api = {
       },
     ),
 
+  getPluginAutoUpdate: (profile?: string) =>
+    fetchJSON<PluginAutoUpdateState>(
+      appendProfileParam("/api/dashboard/plugins/auto-update", profile),
+    ),
+
+  setPluginAutoUpdate: (
+    enabled: boolean,
+    profile?: string,
+    confirm?: (detail: string) => boolean | Promise<boolean>,
+  ) =>
+    runMutationWithConfirm(
+      () =>
+        fetchJSON<PluginAutoUpdateState>(
+          appendProfileParam("/api/dashboard/plugins/auto-update", profile),
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled }),
+          },
+        ),
+      confirm,
+    ),
+
   removeAgentPlugin: (name: string, profile?: string) =>
     fetchJSON<{ ok: boolean; name: string }>(
       appendProfileParam(`/api/dashboard/agent-plugins/${pluginPath(name)}`, profile),
@@ -2501,6 +2546,24 @@ export const api = {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ enabled }),
+          },
+        ),
+      confirm,
+    ),
+  setMcpServerTools: (
+    name: string,
+    filter: McpToolsFilter,
+    confirm?: (detail: string) => boolean | Promise<boolean>,
+    profile?: string,
+  ) =>
+    runMutationWithConfirm(
+      () =>
+        fetchJSON<{ ok: boolean; name: string; tools: McpToolsFilter | null }>(
+          appendProfileParam(`/api/mcp/servers/${encodeURIComponent(name)}/tools`, profile),
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(filter),
           },
         ),
       confirm,
@@ -3149,6 +3212,17 @@ export interface SkillHubMutationResponse {
    *  journal-settled local install path. */
   name?: string;
   receipt?: unknown;
+  /** Local update-all result rows + human action log. */
+  results?: Array<{
+    name: string;
+    status: string;
+    detail?: string;
+    installed_status?: string;
+  }>;
+  updated?: Array<Record<string, unknown>>;
+  skipped?: Array<{ name: string; reason?: string; detail?: string }>;
+  current?: number;
+  action_log?: string[];
 }
 
 export interface SkillHubInstalledEntry {
@@ -3223,6 +3297,11 @@ export interface SkillHubScan {
 
 // ── Admin types ───────────────────────────────────────────────────────
 
+export interface McpToolsFilter {
+  include?: string[];
+  exclude?: string[];
+}
+
 export interface McpServer {
   name: string;
   transport: "http" | "stdio" | "unknown";
@@ -3232,7 +3311,7 @@ export interface McpServer {
   env: Record<string, string>;
   auth: "header" | "oauth" | null;
   enabled: boolean;
-  tools: string[] | null;
+  tools: McpToolsFilter | string[] | null;
   /** Live transport state. A configured server is not necessarily connected;
    *  `connected` is the honest runtime truth the TUI banner counts. */
   connected?: boolean;
@@ -4721,6 +4800,7 @@ export interface SkillInfo {
   description: string;
   category: string;
   enabled: boolean;
+  locked?: boolean;
 }
 
 export interface SkillContent {
@@ -5285,6 +5365,18 @@ export interface AgentPluginUpdateResponse {
   output?: string;
   unchanged?: boolean;
   error?: string;
+  consent_required?: boolean;
+  sha?: string;
+  delta_lines?: string[];
+  scan_blocked?: boolean;
+  scan_verdict?: string;
+  scan_findings?: Array<Record<string, unknown>>;
+}
+
+export interface PluginAutoUpdateState {
+  ok?: boolean;
+  auto_apply: boolean;
+  check_hours: number;
 }
 
 export interface PluginProvidersPutRequest {

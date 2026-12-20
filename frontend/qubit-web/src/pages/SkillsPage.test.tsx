@@ -11,7 +11,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "./sakuga-test-dom";
-import { typeIntoSakuga, waitForSakuga } from "@qubit/shared/sakuga";
+import { clickSakuga, typeIntoSakuga, waitForSakuga } from "@qubit/shared/sakuga";
 
 const apiMocks = vi.hoisted(() => ({
   getSkills: vi.fn(),
@@ -19,6 +19,13 @@ const apiMocks = vi.hoisted(() => ({
   toggleSkill: vi.fn(),
   getProfiles: vi.fn(),
   getActiveProfile: vi.fn(),
+  getSkillHubSources: vi.fn(),
+  updateSkillsFromHub: vi.fn(),
+  getActionStatus: vi.fn(),
+  installSkillFromHub: vi.fn(),
+  searchSkillsHub: vi.fn(),
+  previewSkillFromHub: vi.fn(),
+  scanSkillFromHub: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => ({
@@ -114,6 +121,86 @@ beforeEach(() => {
     },
   ]);
   apiMocks.toggleSkill.mockResolvedValue({ ok: true });
+  apiMocks.getSkillHubSources.mockResolvedValue({
+    sources: [
+      {
+        id: "qubit-local",
+        label: "Qubit reviewed local manifests",
+        available: true,
+      },
+    ],
+    index_available: false,
+    featured: [
+      {
+        name: "Featured Skill",
+        description: "A locally reviewed skill",
+        source: "clawhub",
+        identifier: "featured-skill",
+        trust_level: "trusted",
+        repo: null,
+        tags: [],
+      },
+    ],
+    installed: {
+      "clawhub/featured-skill": {
+        name: "featured-skill",
+        trust_level: "trusted",
+        scan_verdict: "clean",
+      },
+    },
+  });
+  apiMocks.updateSkillsFromHub.mockResolvedValue({
+    ok: true,
+    state: "CURRENT",
+    results: [
+      {
+        name: "local-tool",
+        status: "current",
+        detail: "local reviewed manifest; no remote update source",
+      },
+    ],
+    skipped: [],
+    current: 1,
+    action_log: [
+      "  = already current  local-tool  (local reviewed manifest; no remote update source)",
+    ],
+    detail:
+      "1 installed local skill(s) already current; remote skill-hub fetches are refused by source policy.",
+  });
+  apiMocks.getActionStatus.mockResolvedValue({
+    running: false,
+    lines: [],
+  });
+  apiMocks.installSkillFromHub.mockResolvedValue({ ok: true });
+  apiMocks.searchSkillsHub.mockResolvedValue({
+    results: [],
+    source_counts: {},
+    timed_out: [],
+    installed: {},
+  });
+  apiMocks.previewSkillFromHub.mockResolvedValue({
+    name: "Featured Skill",
+    description: "A locally reviewed skill",
+    source: "clawhub",
+    identifier: "featured-skill",
+    trust_level: "trusted",
+    repo: null,
+    tags: [],
+    skill_md: "# skill",
+    files: ["SKILL.md"],
+  });
+  apiMocks.scanSkillFromHub.mockResolvedValue({
+    name: "Featured Skill",
+    identifier: "featured-skill",
+    source: "clawhub",
+    trust_level: "trusted",
+    verdict: "safe",
+    summary: "safe",
+    policy: "allow",
+    policy_reason: "allowed",
+    findings: [],
+    severity_counts: { critical: 0, high: 0, medium: 0, low: 0 },
+  });
   apiMocks.getProfiles.mockResolvedValue({ profiles: [] });
   apiMocks.getActiveProfile.mockResolvedValue({ current: "default", active: "default" });
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 500 })));
@@ -151,5 +238,51 @@ describe("SkillsPage filter panel (drift A21)", () => {
     await waitFor(() =>
       container.textContent!.includes("No skills match your search or filter."),
     );
+  });
+
+  it("marks installed hub hits through the normalized lock id", async () => {
+    await renderSkills();
+    const browse = Array.from(
+      container.querySelectorAll<HTMLElement>("sakuga-button, button"),
+    ).find((node) => node.textContent?.includes("Browse hub"));
+    expect(browse).toBeTruthy();
+    await waitForSakuga(browse!);
+    await act(async () => clickSakuga(browse!));
+
+    await waitFor(() => apiMocks.getSkillHubSources.mock.calls.length > 0);
+    await waitFor(() =>
+      container.textContent?.includes("Featured Skill") === true,
+    );
+    expect(container.textContent).toContain("Installed");
+  });
+
+  it("runs local Update all through the hub route and shows the action log", async () => {
+    await renderSkills();
+    const browse = Array.from(
+      container.querySelectorAll<HTMLElement>("sakuga-button, button"),
+    ).find((node) => node.textContent?.includes("Browse hub"));
+    expect(browse).toBeTruthy();
+    await waitForSakuga(browse!);
+    await act(async () => clickSakuga(browse!));
+
+    await waitFor(() =>
+      container.textContent?.includes("Featured Skill") === true,
+    );
+    const updateAll = Array.from(
+      container.querySelectorAll<HTMLElement>("sakuga-button, button"),
+    ).find((node) => node.textContent?.trim() === "Update all");
+    expect(updateAll).toBeTruthy();
+    await waitForSakuga(updateAll!);
+    await act(async () => clickSakuga(updateAll!));
+
+    await waitFor(() => apiMocks.updateSkillsFromHub.mock.calls.length > 0);
+    expect(apiMocks.updateSkillsFromHub).toHaveBeenCalledWith("current");
+    await waitFor(
+      () => container.querySelector('[data-testid="skill-action-log"]') !== null,
+    );
+    const log = container.querySelector('[data-testid="skill-action-log"]');
+    expect(log?.textContent).toContain("skills-update");
+    expect(log?.textContent).toContain("already current");
+    expect(log?.textContent).toContain("remote skill-hub fetches are refused");
   });
 });
