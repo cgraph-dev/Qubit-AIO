@@ -69,9 +69,12 @@ def test_local_profile_keeps_plain_text_input():
     tsx = _read(TSX)
     i = tsx.find("voice-edit-local-profile")
     assert i != -1
-    window = tsx[max(0, i - 600): i + 300]
-    assert "<input" in window, "local_profile must stay a plain-text <input>"
-    assert "<select" not in window.split("<input")[0][-200:], \
+    before = tsx[max(0, i - 600): i]
+    assert "<Input" in before or "<input" in before, \
+        "local_profile must stay a plain-text input"
+    last_input = max(before.rfind("<Input"), before.rfind("<input"))
+    last_select = max(before.rfind("<Select"), before.rfind("<select"))
+    assert last_input > last_select, \
         "local_profile must not become a select"
 
 

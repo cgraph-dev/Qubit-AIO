@@ -42,6 +42,7 @@ def _handler_for_get(api_path: str):
     h = W.WebUIHandler.__new__(W.WebUIHandler)
     h.path = "/agent" + api_path
     h.headers = {}
+    h.client_address = ("127.0.0.1", 51234)
     h._head_only = False
 
     class _FakeCfg:

@@ -66,13 +66,19 @@ DASHBOARD_ONLY_PLUGIN_ROUTES = {
     # (`kanban_fleet_*`) covers board/task/stats/config/projects; column
     # geometry is a layout detail of the dashboard, not a spoken capability.
     "h_plugin_kanban_workflow",
+    # Dependency-link controls on the board UI: task ids are structured
+    # arguments; the spoken Tier-1 kanban surface covers task/board operations.
+    "h_plugin_kanban_link",
+    "h_plugin_kanban_unlink",
     # Obsidian note editor routes. The note body is arbitrary markdown and the
     # note name is a vault-relative path, so these are the dashboard plugin's
-    # editor/refresh controls, not a spoken mutation; the structured-argument
-    # rule applies (same as the kanban write controls below).
+    # editor/read/refresh/trash controls, not a spoken mutation; the
+    # structured-argument rule applies (same as the kanban write controls).
     "h_plugin_obsidian_note_put",
     "h_plugin_obsidian_note_get",
+    "h_plugin_obsidian_view",
     "h_plugin_obsidian_refresh",
+    "h_plugin_obsidian_note_trash",
     # Vendored kanban WRITE controls. They are native-backed on the one board
     # store (confirm-gated); the capability is spoken through the Tier-1
     # ``kanban_*`` entries (``kanban_create``/``kanban_move``/``kanban_comment``

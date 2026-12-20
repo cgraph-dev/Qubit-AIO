@@ -73,7 +73,7 @@ def test_brain_classifier_uses_generate_and_forwards_the_system_prompt(monkeypat
 def test_local_generate_sends_think_false(monkeypatch):
     """Qwen3.5 thinks by default; the editor must request no-think."""
     import json
-    from voicebridge.desktop_helper import build_cfg
+    from voicebridge.config import Config
     from voicebridge.providers import gateway
 
     seen = {}
@@ -83,7 +83,9 @@ def test_local_generate_sends_think_false(monkeypatch):
         return json.dumps({"response": "OK"}).encode()
 
     monkeypatch.setattr("voicebridge.local_llm.post_json", fake_post)
-    res = gateway._local_generate("hi", build_cfg(), 16, system_prompt="sys")
+    cfg = Config(data={"intent": {"local_llm": {
+        "url": "http://127.0.0.1:11434", "model": "qubit-brain"}}})
+    res = gateway._local_generate("hi", cfg, 16, system_prompt="sys")
     assert res.ok is True
     assert seen["think"] is False
     assert seen["system"] == "sys"

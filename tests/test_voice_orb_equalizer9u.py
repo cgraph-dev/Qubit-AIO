@@ -241,7 +241,10 @@ def test_qt_bar_helpers_voice_only():
 def test_orb_tree_opens_no_mic():
     orb_dir = pathlib.Path(__file__).resolve().parent.parent \
         / "voicebridge" / "orb"
-    banned = ("sounddevice", "pyaudio", "numpy", "rfft", "open_stream",
+    # numpy is a runtime dependency used for vectorised pixel work in the
+    # orb renderer; it opens no audio device. Only mic/audio-capture tokens
+    # belong on the ban list.
+    banned = ("sounddevice", "pyaudio", "rfft", "open_stream",
               "parec", "arecord", "PortAudio", "get_record")
     hits = []
     for py in orb_dir.glob("*.py"):
