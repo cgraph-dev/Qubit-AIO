@@ -717,9 +717,8 @@ def reset_style_cache() -> None:
     in-flight state.
     """
     _STYLE_CACHE.clear()
-    from .context_compiler import _reset_compiler_cache as _drop_compiler
     try:
-        _drop_compiler()
+        _reset_compiler_cache()
     except Exception:  # noqa: BLE001 - style reset must not raise
         pass
 

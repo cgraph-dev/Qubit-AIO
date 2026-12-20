@@ -580,10 +580,7 @@ class McpConfigLoader:
     def _load_mapping(self, path: pathlib.Path, *, json5: bool) -> Optional[Dict[str, object]]:
         """Load a config file into a top-level mapping, or None if unreadable/unparseable."""
         if json5:
-            if (pathlib.Path(__file__).resolve().parents[1] / "_data" / "qubit_runtime").is_dir():
-                from voicebridge._data.qubit_runtime.qubit_cli.foreign_config import load_openclaw_config
-            else:
-                from qubit_runtime.qubit_cli.foreign_config import load_openclaw_config
+            from qubit_cli.foreign_config import load_openclaw_config
             return load_openclaw_config(path)
 
         text = path.read_text(encoding="utf-8-sig")

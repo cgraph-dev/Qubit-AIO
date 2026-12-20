@@ -15,6 +15,7 @@ from pathlib import Path
 # wiped (#57828) so early recovery provably runs before third-party imports (test_early_recovery).
 # The parser internals are imported lazily below because gateway tests stub ``sys.modules["dotenv"]``.
 import dotenv
+from qubit_cli.dotenv_parser import decode_dotenv_bytes
 try:  # the left-core profile_env table lands with the left-core port (lane1)
     from qubit_cli.left_core_migration import profile_env_names
 except ImportError:  # pragma: no cover - interim tree before the left-core port
@@ -555,6 +556,34 @@ def apply_config_bootstrap_env(backend_names, home: Path | None = None, project_
         value = env.get(name)
         if value is not None and os.environ.get(name) != value:
             os.environ[name] = value
+
+
+def _dotenv_rewrite(raw: bytes) -> str | None:
+    """The gateway's UTF-8 replacement text, or None to parse the original bytes instead."""
+    from qubit_cli.config import _sanitize_env_lines
+
+    # UTF-32 LE shares its prefix with UTF-16 LE. Never rewrite a UTF-32 file.
+    if raw.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+        return None
+    utf16 = raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE))
+    try:
+        with io.TextIOWrapper(io.BytesIO(raw), encoding="utf-16" if utf16 else "utf-8-sig",
+                              errors="strict" if utf16 else "replace", newline=None) as stream:
+            original = stream.readlines()
+    except UnicodeDecodeError:
+        return None
+    if not utf16 and original and original[0].startswith("\ufffd"):
+        return None  # Don't persist undecodable leading bytes as part of the first key.
+    sanitized = _sanitize_env_lines([line.replace("\x00", "") for line in original])
+    return "".join(sanitized) if utf16 or sanitized != original else None
+
+
+def dotenv_text_for_load(raw: bytes) -> str:
+    """Read-only equivalent of sanitizing the file before the gateway's dotenv parser reads it."""
+    replacement = _dotenv_rewrite(raw)
+    if replacement is not None:
+        raw = replacement.replace("\n", os.linesep).encode("utf-8")
+    return decode_dotenv_bytes(raw)
 
 
 def _sanitize_env_file_if_needed(path: Path) -> None:

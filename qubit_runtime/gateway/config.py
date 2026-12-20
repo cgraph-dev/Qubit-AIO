@@ -331,6 +331,22 @@ SHARED_LISTENER_MIRROR_PLATFORMS = frozenset({"api_server", "webhook"})
 SHARED_LISTENER_MIRROR_PATHS: dict[str, str] = {"api_server": "/v1", "webhook": "/webhooks/<route>"}
 
 
+def platform_value(key: Any) -> str:
+    """The platform a ``platforms`` map key names, by name alone (no plugin needs to be registered):
+    stripped and lower-cased, a bundled plugin's manifest name mapped to its platform. ``""`` for a
+    key that names nothing."""
+    if not isinstance(key, str) or not key.strip():
+        return ""
+    value = key.strip().lower()
+    if value in Platform._value2member_map_:
+        return Platform._value2member_map_[value].value
+    global _Platform__bundled_plugin_names, _Platform__bundled_plugin_aliases
+    if _Platform__bundled_plugin_names is None:
+        _Platform__bundled_plugin_names, _Platform__bundled_plugin_aliases = Platform._scan_bundled_plugin_platforms()
+    names, aliases = _Platform__bundled_plugin_names, _Platform__bundled_plugin_aliases
+    return value if value in names else aliases.get(value) or value
+
+
 def platform_binds_port(platform_value: str, extra: Optional[dict] = None) -> bool:
     """True when *platform_value* actually binds a port for *extra* config."""
     if platform_value not in PORT_BINDING_PLATFORM_VALUES:
