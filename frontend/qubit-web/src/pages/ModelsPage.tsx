@@ -782,7 +782,27 @@ function MoaModelsModal({
     setBusy(true);
     setError(null);
     try {
-      const saved = await api.saveMoaModels(draft);
+      let saved: MoaConfigResponse;
+      try {
+        saved = await api.saveMoaModels(draft);
+      } catch (e) {
+        const pending = e as {
+          detail?: string;
+          settle?: () => Promise<unknown>;
+        };
+        if (pending && typeof pending.settle === "function") {
+          const ok =
+            typeof window !== "undefined" &&
+            typeof window.confirm === "function" &&
+            window.confirm(
+              pending.detail || "Save Mixture of Agents presets?",
+            );
+          if (!ok) throw e;
+          saved = (await pending.settle()) as MoaConfigResponse;
+        } else {
+          throw e;
+        }
+      }
       onSaved(saved);
       onClose();
     } catch (e) {
@@ -806,11 +826,17 @@ function MoaModelsModal({
     };
     setDraft((prev) => ({
       ...prev,
-      default_preset: prev.default_preset || name,
+      default_preset:
+        prev.default_preset &&
+        prev.default_preset !== "none" &&
+        prev.presets[prev.default_preset]
+          ? prev.default_preset
+          : name,
       presets: {
         ...prev.presets,
         [name]: {
           ...seed,
+          ...(preset?.fanout ? { fanout: preset.fanout } : {}),
           reference_models: seed.reference_models.map((slot) => ({ ...slot })),
           aggregator: { ...seed.aggregator },
         },
@@ -1211,14 +1237,14 @@ function ModelSettingsPanel({
 
         {/* Mixture of Agents — same card/control as the reference. The backend
             reports the profile's REAL presets when MoA is opted in, and an
-            explicit opt-in `detail` otherwise. `read_only` means Qubit executes
-            MoA but preset writes go through `qubit moa configure`; the modal is
-            then a viewer. */}
+            explicit empty editable state otherwise. `read_only` is honored for
+            a backend that cannot edit presets (the modal is then a viewer). */}
         {(() => {
           const presetNames = moa ? Object.keys(moa.presets || {}) : [];
           const presetCount = presetNames.length;
           const configurable = presetCount > 0;
           const readOnly = Boolean(moa?.read_only);
+          const canOpen = Boolean(moa) && (!readOnly || configurable);
           const summary = !moa
             ? "not loaded"
             : configurable
@@ -1251,19 +1277,25 @@ function ModelSettingsPanel({
                 )}
                 {!configurable && moa?.detail && (
                   <div className="mt-1 text-xs text-text-tertiary [overflow-wrap:anywhere]">
-                    Configured presets appear here once the backend enables the
-                    MoA surface.
+                    {readOnly
+                      ? "Configured presets appear here once the backend enables the MoA surface."
+                      : "No presets configured yet — open Configure to add one."}
                   </div>
                 )}
               </div>
               <Button
                 variant="secondary"
                 onClick={() => setMoaModalOpen(true)}
-                disabled={!moa || !configurable}
+                disabled={!canOpen}
+                aria-label={
+                  readOnly && configurable
+                    ? "View Mixture of Agents"
+                    : "Configure Mixture of Agents"
+                }
                 title={
                   !moa
                     ? "MoA configuration is unavailable"
-                    : !configurable
+                    : !canOpen
                       ? moa.detail || "No MoA presets are configured"
                       : undefined
                 }

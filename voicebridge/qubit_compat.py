@@ -1293,6 +1293,99 @@ def h_session_messages(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                       "(agent.turn)")
 
 
+def _redact_message_text(text: str) -> str:
+    """Mask credential shapes in a served message without truncating it."""
+    try:
+        from . import redaction as R
+        out = str(text)
+        out = R._BEARER.sub(lambda m: f"{m.group(1)} {R.MASK}", out)
+        out = R._JWT.sub(R.MASK, out)
+        out = R._SK_KEY.sub(R.MASK, out)
+        out = R._URL_USERINFO.sub(
+            lambda m: f"{m.group(1)}{R.MASK}:{R.MASK}@", out)
+        out = R._URL_SECRET_QUERY.sub(
+            lambda m: f"{m.group(1)}{R.MASK}", out)
+        out = R._SECRET_KEY.sub(
+            lambda m: f"{m.group(1)}{m.group(2)}{R.MASK}", out)
+        return out
+    except Exception:
+        return _redact(text)
+
+
+@_session_history_profiled
+def h_session_message_show(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                           p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/sessions/{id}/messages/{message_id} -> one full display message.
+
+    Ported from the reference ``web_routers/sessions.py::get_session_message``:
+    resolves the session (following a compression lineage to its live tip),
+    reads one display-visible row by durable id across that lineage, and
+    returns ``{session_id, profile, message}`` with the full untruncated
+    content. Missing session/message/row ids are a typed 404. Read-only.
+    """
+    try:
+        message_id = int(str(p.get("message_id", "") or ""))
+    except (TypeError, ValueError):
+        return 404, {"ok": False, "code": "MESSAGE_NOT_FOUND",
+                     "detail": "Message not found"}
+    if message_id < 1:
+        return 404, {"ok": False, "code": "MESSAGE_NOT_FOUND",
+                     "detail": "Message not found"}
+    cs, db, _sessions_dir = _chat_session_db(cfg)
+    if db is None:
+        return _fail(RuntimeError("canonical session store unavailable"))
+    sid = _resolve_timeline_session(db, p.get("id", ""))
+    if not sid:
+        return 404, {"ok": False, "code": "MESSAGE_NOT_FOUND",
+                     "detail": "Message not found"}
+    try:
+        _vendored_runtime(cfg)
+        from qubit_state_messages import (
+            _DISPLAY_ACTIVE_CLAUSE, DISPLAY_VISIBLE_SQL,
+        )
+
+        try:
+            lineage = db._resume_lineage_ids(sid) or [sid]
+        except Exception:
+            lineage = [sid]
+        placeholders = ", ".join("?" for _ in lineage)
+        row = db._read_one(
+            f"SELECT * FROM messages WHERE id = ? AND session_id IN ({placeholders})"
+            f"{_DISPLAY_ACTIVE_CLAUSE}{DISPLAY_VISIBLE_SQL}",
+            [message_id, *lineage])
+    except Exception as exc:  # noqa: BLE001 - typed compat failure, never 500 raw
+        return _fail(exc)
+    if row is None:
+        return 404, {"ok": False, "code": "MESSAGE_NOT_FOUND",
+                     "detail": "Message not found"}
+    try:
+        raw_msg = db._row_to_message_dict(
+            row, warn_context="get_display_message", summary_flag=True)
+        base = cs._msg(raw_msg) if cs is not None else {}
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc)
+    wire: Dict[str, Any] = {**raw_msg, **base}
+    wire["id"] = int(raw_msg.get("id") or message_id)
+    wire["session_id"] = str(raw_msg.get("session_id") or sid)
+    for key in ("observed", "active", "compacted"):
+        if key in raw_msg:
+            wire[key] = raw_msg[key]
+    projected = _rebrand_chat_message(wire)
+    if isinstance(projected.get("content"), str):
+        projected["content"] = _redact_message_text(projected["content"])
+    for key in ("reasoning", "reasoning_content"):
+        if isinstance(projected.get(key), str):
+            projected[key] = _redact_message_text(projected[key])
+    meta = projected.get("meta")
+    if isinstance(meta, dict):
+        for key in ("reasoning", "reasoning_content"):
+            if isinstance(meta.get(key), str):
+                meta[key] = _redact_message_text(meta[key])
+    profile = str(q.get("profile") or "").strip() or "default"
+    return _ok(session_id=sid, profile=profile, message=projected,
+               store_authority=CHAT_SESSION_AUTHORITY)
+
+
 @_session_history_profiled
 def h_session_export(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                      p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
@@ -2849,8 +2942,11 @@ def h_model_moa(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
       ``DEFAULT_CONFIG`` preset is deliberately NOT served for a profile that
       never opted in, because the picker would not offer it.
 
-    The surface is read-only: preset writes go through ``qubit moa configure``
-    (or ``moa.presets`` in config.yaml), never a dashboard PUT.
+    The surface is editable from the dashboard (``PUT /api/model/moa``,
+    confirm-gated): actual writes go through the vendored ``set_moa_models``
+    implementation so validation, locking, and preservation of unrelated config
+    are identical to the vendored route. ``qubit moa configure`` and raw
+    ``moa.presets`` edits remain supported.
     """
     try:
         _vendored_runtime(cfg)
@@ -2864,10 +2960,10 @@ def h_model_moa(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
             enabled = False
         if enabled:
             state = normalize_moa_config(load_config().get("moa") or {})
-            return _ok(read_only=True,
+            return _ok(read_only=False,
                        detail=("Live MoA presets from this profile's config. "
-                               "Read-only here — edit with `qubit moa "
-                               "configure` or `moa.presets` in config.yaml."),
+                               "Edit them here, with `qubit moa configure`, or "
+                               "via `moa.presets` in config.yaml."),
                        **state)
     except Exception as exc:  # noqa: BLE001 - a read failure is typed, never a 500
         return _fail(exc)
@@ -2876,13 +2972,14 @@ def h_model_moa(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                reference_models=[], aggregator=slot,
                reference_temperature=0.0, aggregator_temperature=0.0,
                reference_timeout=None, degraded_reference_policy="loud",
-               enabled=False, read_only=True,
+               enabled=False, read_only=False,
                detail=("MoA is opt-in and not configured for this profile: no "
                        "enabled `moa.presets` entry exists, so the engine has "
-                       "nothing to run. Enable it with `qubit moa configure` "
-                       "(or an enabled preset in config.yaml), then reload. "
-                       "Qubit executes real MoA through the vendored engine; "
-                       "no preset is fabricated here."))
+                       "nothing to run. Add a preset here, or enable it with "
+                       "`qubit moa configure` (or an enabled preset in "
+                       "config.yaml), then reload. Qubit executes real MoA "
+                       "through the vendored engine; no preset is fabricated "
+                       "here."))
 
 
 def _publish_model_changed(cfg: Any, provider: str, model: str,
@@ -4020,6 +4117,190 @@ def _cron_mutate(fn_name: str, cfg: Any, q: Dict[str, str],
         return _ok(result=res, enabled=(fn_name == "resume"),
                    qubit_counterpart="CLI `qubit cron pause|resume`")
     return _ok(result=res, qubit_counterpart="CLI `qubit cron run`")
+
+
+def _cron_paused_target(profile: str) -> Dict[str, str]:
+    from fastapi import HTTPException
+
+    if not str(profile or "").strip():
+        raise HTTPException(status_code=400,
+                            detail="Paused creation requires a profile.")
+    from qubit_cli.web_server_cron import _cron_profile_home
+
+    name, _home = _cron_profile_home(profile)
+    from qubit_cli.install_identity import get_install_id
+
+    install_id = get_install_id()
+    if not install_id:
+        raise HTTPException(status_code=503,
+                            detail="Cannot verify the target installation.")
+    return {"install_id": install_id, "profile": name}
+
+
+def _paused_profile_query(q: Dict[str, str]) -> Tuple[Optional[str], Optional[Tuple[int, Dict[str, Any]]]]:
+    if "profile" not in q:
+        return None, (422, {"ok": False, "code": "MALFORMED",
+                            "detail": "profile query parameter is required"})
+    profile = str(q.get("profile") or "").strip()
+    if not profile:
+        return None, (400, {"ok": False, "code": "MALFORMED",
+                            "detail": "Paused creation requires a profile."})
+    return profile, None
+
+
+def _paused_target_failure(exc: Exception) -> Tuple[int, Dict[str, Any]]:
+    from fastapi import HTTPException
+
+    if isinstance(exc, HTTPException):
+        status = int(exc.status_code or 400)
+        detail = str(exc.detail)
+        code = ("CRON_PROFILE_INVALID" if status in (400, 404)
+                else "CRON_INSTALL_UNVERIFIED")
+        return status, {"ok": False, "code": code,
+                        "detail": _redact(detail)[:300]}
+    return _cron_failure(exc)
+
+
+def h_cron_paused_target(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                         p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/cron/jobs/paused/{draft_id} -> resolved target profile + install id."""
+    from uuid import UUID
+
+    raw_draft = str(p.get("draft_id") or "")
+    try:
+        UUID(raw_draft)
+    except (TypeError, ValueError):
+        return 422, {"ok": False, "code": "MALFORMED",
+                     "detail": "draft_id must be a UUID"}
+    profile, err = _paused_profile_query(q)
+    if err is not None:
+        return err
+    try:
+        _vendored_runtime(cfg)
+        target = _cron_paused_target(profile or "")
+    except Exception as exc:  # noqa: BLE001 - typed failure, never a trace
+        return _paused_target_failure(exc)
+    return 200, target
+
+
+def cron_create_paused(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                       p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/cron/jobs/paused/{draft_id} -> idempotent paused draft create.
+
+    The draft id is a durable idempotency key: repeated saves of the same body
+    return the same paused job; an edited body or a previously-deleted draft is
+    a typed 409 conflict, never a duplicate or an armed job. Creation is
+    confirm-gated on the shared journal and targets the requested profile after
+    checking expected_profile/expected_install when provided.
+    """
+    from uuid import UUID
+
+    from fastapi import HTTPException
+    from pydantic import ValidationError
+
+    raw_draft = str(p.get("draft_id") or "")
+    try:
+        draft_uuid = UUID(raw_draft)
+    except (TypeError, ValueError):
+        return 422, {"ok": False, "code": "MALFORMED",
+                     "detail": "draft_id must be a UUID"}
+    profile, err = _paused_profile_query(q)
+    if err is not None:
+        return err
+    profile = profile or ""
+    try:
+        _vendored_runtime(cfg)
+        from qubit_cli.web_models import CronJobCreate
+
+        body_fields = {k: v for k, v in (b or {}).items()
+                       if k not in ("confirm", "confirmed", "confirmation_id")}
+        body = CronJobCreate.model_validate(body_fields)
+    except ValidationError as exc:
+        return 422, {"ok": False, "code": "MALFORMED",
+                     "detail": _redact(str(exc))[:400]}
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc)
+    if not body.paused:
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "Paused creation requires a profile and "
+                               "paused=true."}
+    expected_profile = q.get("expected_profile")
+    expected_install = q.get("expected_install")
+    try:
+        target = _cron_paused_target(profile)
+    except Exception as exc:  # noqa: BLE001
+        return _paused_target_failure(exc)
+    if expected_profile is not None or expected_install is not None:
+        if target != {"profile": expected_profile,
+                      "install_id": expected_install}:
+            return 409, {"ok": False, "code": "CRON_DRAFT_TARGET_CHANGED",
+                         "detail": "The target machine or profile has changed."}
+    staged_payload = {
+        **body.model_dump(),
+        "draft_id": str(draft_uuid),
+        "profile": profile,
+        "expected_profile": expected_profile,
+        "expected_install": expected_install,
+    }
+    guard = _compat_confirm(
+        cfg, "cron.create_paused",
+        "Scheduling a paused routine requires explicit confirmation.",
+        q, b, payload=staged_payload, match_payload=True)
+    if guard is not None:
+        return guard
+    try:
+        from qubit_cli.web_server_cron import _create_cron_job_sync
+
+        job = _create_cron_job_sync(body, profile, str(draft_uuid))
+    except HTTPException as exc:
+        status = int(exc.status_code or 400)
+        detail = str(exc.detail)
+        code = ("CRON_DRAFT_CONFLICT" if status == 409
+                else "CRON_PROFILE_INVALID" if status in (400, 404)
+                else "MALFORMED")
+        return status, {"ok": False, "code": code,
+                        "detail": _redact(detail)[:300]}
+    except Exception as exc:  # noqa: BLE001
+        return _cron_failure(exc)
+    from . import cron_bridge as CB
+
+    selected = str(job.get("profile") or job.get("profile_name") or profile)
+    try:
+        shaped = CB.shape_job(job, profile=selected)
+    except Exception as exc:  # noqa: BLE001
+        return _cron_failure(exc)
+    return _ok(**shaped)
+
+
+def cron_cancel(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/cron/jobs/{id}/cancel -> stop the job's live run.
+
+    Writes the execution's cancel marker in the owning profile's home (the same
+    seam ``qubit cron cancel`` uses); with nothing in flight it answers
+    ``cancelled: false`` and leaves the schedule untouched. e-stop-gated.
+    """
+    from . import cron_bridge as CB
+
+    job_id = str(p.get("id") or "").strip()
+    if not job_id:
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "cron job id required"}
+    if _estop(cfg):
+        return 403, {"ok": False, "code": "EMERGENCY_STOP",
+                     "detail": "emergency stop latched; cron cancel refused"}
+    profile = str(q.get("profile") or "").strip()
+    try:
+        with CB.profile_scope(cfg, profile):
+            job = CB.get_job(cfg, job_id)
+            if job is None:
+                return 404, {"ok": False, "code": "CRON_NOT_FOUND",
+                             "detail": f"cron job {job_id!r} not found"}
+            canonical = str(job.get("id") or job_id)
+            result = CB.cancel(cfg, canonical)
+    except Exception as exc:  # noqa: BLE001
+        return _cron_failure(exc)
+    return _ok(job_id=canonical, **result)
 
 
 def h_logs(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -15353,13 +15634,81 @@ def skill_delete(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         return _skill_authority_error(exc)
 
 
+# The dashboard MoA write route used to be a read-only gate (MOA_READ_ONLY);
+# it is now a real confirm-gated config edit through the vendored route.
+@_model_management_profiled
 def moa_put(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
             p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
-    return _gate("MOA_READ_ONLY",
-                 "MoA presets are executed by Qubit but this dashboard route "
-                 "is read-only; edit them with `qubit moa configure` or the "
-                 "`moa.presets` map in config.yaml, then reload.",
-                 "CLI `qubit moa list|configure`", 501)
+    """PUT /api/model/moa -> real, validated, confirm-gated MoA preset write.
+
+    The body matches the reference ``MoaConfigPayload`` (named ``presets`` plus
+    the flat compatibility fields). Validation is reject-don't-repair: a
+    half-filled preset or recursive ``moa`` slot is a typed 422 and never
+    silently replaced by defaults. After the shared confirmation gate (e-stop +
+    single-use journal) the vendored ``set_moa_models`` performs the locked
+    read-modify-write against the profile's raw ``config.yaml``, preserving
+    unrelated keys and making omitted named presets authoritative deletions.
+    """
+    from fastapi import HTTPException
+    from pydantic import ValidationError
+
+    from qubit_cli.web_models import MoaConfigPayload
+    from qubit_cli.web_routers import models as _models
+
+    try:
+        validated = MoaConfigPayload.model_validate(b or {})
+    except ValidationError as exc:
+        return 422, {"ok": False, "code": "MALFORMED",
+                     "detail": _redact(str(exc))[:400]}
+    try:
+        _vendored_runtime(cfg)
+        from qubit_cli.moa_config import validate_moa_payload
+        if validated.presets:
+            raw_payload = {
+                "default_preset": validated.default_preset,
+                "active_preset": validated.active_preset,
+                "presets": {name: _models._preset_dict(preset)
+                            for name, preset in validated.presets.items()},
+            }
+        else:
+            raw_payload = _models._preset_dict(validated)
+        problems = validate_moa_payload(raw_payload)
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc)
+    if problems:
+        return 422, {"ok": False, "code": "MALFORMED",
+                     "detail": _redact("Invalid MoA config: "
+                                       + "; ".join(problems))[:400]}
+    profile = str(q.get("profile") or b.get("profile") or "").strip()
+    staged = validated.model_dump()
+    staged["profile"] = profile
+    guard = _compat_confirm(
+        cfg, "model.moa",
+        "Saving Mixture of Agents presets requires explicit confirmation.",
+        q, b, payload=staged, match_payload=True)
+    if guard is not None:
+        return guard
+    try:
+        result = _models.set_moa_models(validated, profile or None)
+    except HTTPException as exc:
+        status = int(exc.status_code or 400)
+        detail = exc.detail
+        if not isinstance(detail, str):
+            detail = str(detail)
+        return status, {"ok": False, "code": "MALFORMED",
+                        "detail": _redact(detail)[:400]}
+    except Exception as exc:  # noqa: BLE001 - typed compat failure, never a trace
+        return _fail(exc)
+    _rc.invalidate("config")
+    _rc.invalidate("model_info")
+    _audit("model.moa", "dashboard:user",
+           {"profile": profile,
+            "default_preset": str(result.get("default_preset") or ""),
+            "presets": sorted((result.get("presets") or {}).keys())})
+    return 200, {**result, "read_only": False,
+                 "detail": "Live MoA presets from this profile's config. "
+                           "Edit them here, with `qubit moa configure`, or "
+                           "via `moa.presets` in config.yaml."}
 
 
 def _mcp_error(exc: Exception) -> Tuple[int, Dict[str, Any]]:
@@ -16341,6 +16690,151 @@ _FILES_HTTP = {
     "POWER_UNAVAILABLE": 403, "CIRCUIT_OPEN": 403, "OUT_OF_SCOPE": 403,
     "MALFORMED_INPUT": 400,
 }
+
+
+def h_files_ticket(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                   p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/files/ticket -> short-lived path-bound download/stream ticket.
+
+    Ports the reference browser-file ticket flow onto the vendored
+    ``web_server_file_tickets`` store: validates the requested route/path,
+    confines the target to the Qubit read roots, captures the resolved file and
+    owning profile home, and mints a ticket bound to that exact query string.
+    """ 
+    from pathlib import Path as _Path
+
+    from . import files as FI
+
+    route = str(b.get("route") or "").strip().lower()
+    if route not in ("download", "stream"):
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "route must be 'download' or 'stream'"}
+    path = str(b.get("path") or "").strip()
+    if not path:
+        return 400, {"ok": False, "code": "MALFORMED", "detail": "path required"}
+    profile = b.get("profile")
+    if profile is not None and not isinstance(profile, str):
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "profile must be a string"}
+    session_id = b.get("session_id")
+    if session_id is not None and not isinstance(session_id, str):
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "session_id must be a string"}
+    if session_id is not None and not session_id.strip():
+        return 404, {"ok": False, "code": "FILES_NOT_FOUND",
+                     "detail": "Session not found"}
+    counterpart = "GET /api/files/read + CLI `qubit files read`"
+    if _estop(cfg):
+        return 403, {"ok": False, "state": "UNAVAILABLE",
+                     "code": "EMERGENCY_STOP",
+                     "detail": "emergency stop latched; file ticket refused",
+                     "owner": "qubit-policy",
+                     "rollback": "nothing read; nothing to roll back",
+                     "qubit_counterpart": counterpart}
+    try:
+        target = FI._resolve_inside(cfg, path)
+        FI._refuse_special(target)
+        if target.is_dir():
+            raise FI.FilesError(FI.BAD_INPUT_CODE,
+                                "not a file; use `files list`")
+        size = target.stat().st_size
+        if size > FI.MAX_FILE_BYTES:
+            raise FI.FilesError(
+                FI.TOO_LARGE_CODE,
+                f"file is {size} bytes (limit {FI.MAX_FILE_BYTES})")
+    except FI.FilesError as exc:
+        return _FILES_HTTP.get(exc.code, 400), {
+            "ok": False, "code": _redact(exc.code)[:80],
+            "detail": _redact(exc.detail)[:300], "owner": "qubit-policy",
+            "rollback": "nothing read; nothing to roll back",
+            "qubit_counterpart": counterpart}
+    except OSError as exc:
+        return 500, {"ok": False, "code": "FILES_IO",
+                     "detail": _redact(str(exc))[:300], "owner": "qubit-policy",
+                     "rollback": "nothing read; nothing to roll back",
+                     "qubit_counterpart": counterpart}
+    try:
+        from . import qubit_runtime as QR
+
+        profile_name = str(profile or "").strip()
+        if profile_name and profile_name.lower() != "current":
+            home = settings_profile_home(cfg, {"profile": profile_name})
+            owner = _Path(home) if home is not None else _Path(
+                QR.runtime_home_for_cfg(cfg))
+        else:
+            owner = _Path(QR.runtime_home_for_cfg(cfg))
+        _vendored_runtime(cfg)
+        from qubit_cli import web_server_file_tickets as ft
+        from qubit_constants import named_profile_home
+
+        homes = [owner]
+        target_home = named_profile_home(target)
+        if target_home is not None and target_home not in homes:
+            homes.append(target_home)
+        authority = ft.FileAuthority(target, tuple(homes))
+        try:
+            authority.check_live()
+        except FileNotFoundError as exc:
+            return 404, {"ok": False, "code": "FILES_NOT_FOUND",
+                         "detail": _redact(str(exc))[:300],
+                         "qubit_counterpart": counterpart}
+        query = {"path": path}
+        if profile is not None:
+            query["profile"] = profile
+        if session_id is not None:
+            query["session_id"] = session_id
+        ticket = ft.mint(route, query, authority=authority, session_token=None)
+    except Exception as exc:  # noqa: BLE001 - typed compat failure
+        return _settings_profile_error(exc)
+    return _ok(ticket=ticket, route=route, path=path)
+
+
+class _TicketQueryParams:
+    """Minimal Starlette-shaped query params for vendored file-ticket redeem."""
+
+    def __init__(self, items: List[Tuple[str, str]]) -> None:
+        self._items = list(items)
+        self._map = {k: v for k, v in self._items}
+
+    def get(self, key: str, default: str = "") -> str:
+        return self._map.get(key, default)
+
+    def multi_items(self) -> List[Tuple[str, str]]:
+        return list(self._items)
+
+
+def redeem_file_ticket(method: str, api_path: str, raw_path: str) -> bool:
+    """Redeem ``?ticket=`` for a Qubit compat GET/HEAD file download URL."""
+    try:
+        from types import SimpleNamespace
+        from urllib.parse import parse_qsl
+
+        from . import qubit_runtime as QR
+
+        QR.ensure_path()
+        query_string = raw_path.partition("?")[2]
+        params = _TicketQueryParams(parse_qsl(query_string,
+                                              keep_blank_values=True))
+        state = SimpleNamespace()
+        request = SimpleNamespace(
+            method=str(method).upper(),
+            query_params=params,
+            url=SimpleNamespace(path=api_path),
+            state=state,
+        )
+        from qubit_cli import web_server_file_tickets as ft
+
+        if not ft.redeem(request):
+            return False
+        authority = getattr(state, "file_ticket_authority", None)
+        if authority is not None:
+            try:
+                authority.check_live()
+            except FileNotFoundError:
+                return False
+        return True
+    except Exception:  # noqa: BLE001 - any failure refuses the ticket
+        return False
 
 
 def h_files_download(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -19685,7 +20179,8 @@ def _file_patch_http(code: str) -> int:
             FP.CONFINEMENT_CODE: 503, FP.CONFLICT_CODE: 409,
             FP.NOT_FOUND_CODE: 400, FP.PARSE_CODE: 400,
             FP.TOO_LARGE_CODE: 400, FP.TOO_MANY_LINES_CODE: 400,
-            FP.IO_CODE: 400, FP.ROLLBACK_CODE: 400}.get(code, 400)
+            FP.IO_CODE: 400, FP.ROLLBACK_CODE: 400,
+            FP.RENAME_UNSUPPORTED_CODE: 501}.get(code, 400)
 
 
 def _file_patch_refusal(code: str, detail: str, counterpart: str,
@@ -19825,6 +20320,59 @@ def h_fs_write_text(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return _ok(ok=True, path=str(target), state=receipt.get("state"),
                receipt=receipt,
                qubit_counterpart="CLI `qubit patch rollback` (undo available)")
+
+
+def h_fs_rename(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/fs/rename -> confined, brokered, audited in-place rename.
+
+    Uses the same ``local.files_rename`` broker capability as the confined file
+    writes: e-stop/global-disable checked first, a durable ``confirmation_id``
+    required (a client boolean is never authority), source/destination resolved
+    inside an approved project root (symlinks and traversal refused), and an
+    atomic no-replace rename (existing target is a typed conflict). The receipt
+    records old/new paths; renaming back undoes it.
+    """
+    import os as _os
+
+    from . import file_patch as FP
+
+    counterpart = "CLI `qubit files rename` (or manual rename back)"
+    path = str(b.get("path", q.get("path", "")) or "").strip()
+    name = b.get("name", q.get("name", ""))
+    if not path:
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "path required",
+                     "qubit_counterpart": counterpart}
+    try:
+        clean_name = FP.validate_rename_name(name)
+        target = FP.resolve_target(cfg, path, allow_directory=True)
+    except FP.FilePatchError as exc:
+        return _file_patch_refusal(
+            exc.code, exc.detail, counterpart,
+            rollback="nothing renamed; target unchanged")
+    if not _os.path.lexists(target):
+        return _file_patch_refusal(
+            FP.NOT_FOUND_CODE, "path not found", counterpart,
+            rollback="nothing renamed; target unchanged")
+    args = {"target_path": path, "new_name": clean_name,
+            "requested_by": "dashboard:user", "project_root": ""}
+    resp, receipt = _brokered_file_mutation(
+        cfg, FP.rename_capability_name(), args, q=q, b=b, target=str(target),
+        detail=(f"renaming {path!r} to {clean_name!r} is a brokered, "
+                "confirmed, confined atomic rename; re-POST with the "
+                "confirmation_id to apply"),
+        counterpart=counterpart)
+    if resp is not None:
+        return resp
+    receipt = receipt or {}
+    new_path = str(receipt.get("renamed_to")
+                   or (target.parent / clean_name))
+    _audit("files.rename", "dashboard:user",
+           {"path": str(target), "to": new_path})
+    return _ok(ok=True, path=new_path, state=receipt.get("state"),
+               receipt=receipt,
+               qubit_counterpart="rename the path back to undo")
 
 
 def h_files_upload(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -21483,6 +22031,9 @@ _EXTRA_HANDLERS: Dict[str, Handler] = {
     "cron_pause": lambda cfg, q, b, p: _cron_mutate("pause", cfg, q, b, p),
     "cron_resume": lambda cfg, q, b, p: _cron_mutate("resume", cfg, q, b, p),
     "cron_trigger": lambda cfg, q, b, p: _cron_mutate("run_due", cfg, q, b, p),
+    "h_cron_paused_target": h_cron_paused_target,
+    "cron_create_paused": cron_create_paused,
+    "cron_cancel": cron_cancel,
     "pairing_create": lambda cfg, q, b, p: h_pairing_mutate("create", cfg, q, b),
     "pairing_approve": lambda cfg, q, b, p: h_pairing_mutate("approve", cfg, q, b),
     "pairing_revoke": lambda cfg, q, b, p: h_pairing_mutate("revoke", cfg, q, b),
@@ -21557,6 +22108,7 @@ _EXTRA_HANDLERS: Dict[str, Handler] = {
     "msg_update": msg_update,
     "h_analytics_models": h_analytics_models,
     "h_files_read": h_files_read,
+    "h_files_ticket": h_files_ticket,
     "h_files_download": h_files_download,
     "files_delete": files_delete,
     "hooks_delete": hooks_delete,
@@ -21704,6 +22256,7 @@ _EXTRA_HANDLERS: Dict[str, Handler] = {
     "h_skills_hub_uninstall": h_skills_hub_uninstall,
     "h_skills_hub_update": h_skills_hub_update,
     "h_fs_write_text": h_fs_write_text,
+    "h_fs_rename": h_fs_rename,
     "h_files_upload": h_files_upload,
     "h_files_mkdir": h_files_mkdir,
     "h_git_stage": h_git_write("stage"),
@@ -21784,6 +22337,7 @@ HANDLERS: Dict[str, Handler] = {
     "h_health": h_health, "h_egress_status": h_egress_status,
     "h_sessions_list": h_sessions_list, "h_sessions_stats": h_sessions_stats,
     "h_session_show": h_session_show, "h_session_messages": h_session_messages,
+    "h_session_message_show": h_session_message_show,
     "h_session_export": h_session_export,
     "h_session_mutation_snapshot": h_session_mutation_snapshot,
     "h_session_latest_descendant": h_session_latest_descendant,

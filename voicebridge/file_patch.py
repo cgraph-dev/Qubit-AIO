@@ -41,11 +41,15 @@ rather than inventing a new one:
 from __future__ import annotations
 
 import base64
+import ctypes
+import errno
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -67,6 +71,7 @@ ROLLBACK_CODE = "FILE_PATCH_ROLLBACK"
 DELETE_ROOT_CODE = "FILE_PATCH_DELETE_ROOT"
 DELETE_NOT_EMPTY_CODE = "FILE_PATCH_DELETE_NOT_EMPTY"
 DELETE_ARCHIVE_CODE = "FILE_PATCH_DELETE_ARCHIVE"
+RENAME_UNSUPPORTED_CODE = "FILE_PATCH_RENAME_UNSUPPORTED"
 
 MAX_PATCH_BYTES = 256 * 1024
 MAX_PATCH_LINES = 5000
@@ -1087,6 +1092,216 @@ def _rollback_receipt(state: str, target: Path, actor: str, before: bytes,
     }
 
 
+# -------------------------------------------------------------------- rename
+_AT_FDCWD = -100
+_RENAME_NOREPLACE = 1
+_RENAME_EXCL = 0x00000004
+_LINUX_SYS_RENAMEAT2 = {
+    "x86_64": 316,
+    "amd64": 316,
+    "aarch64": 276,
+    "arm64": 276,
+    "riscv64": 276,
+    "i386": 353,
+    "i686": 353,
+    "armv7l": 382,
+    "ppc64": 357,
+    "ppc64le": 357,
+    "s390x": 347,
+}
+
+
+class AtomicRenameUnsupportedError(OSError):
+    """Raised when the host filesystem lacks an atomic no-replace rename primitive."""
+
+
+def validate_rename_name(raw_name: Any) -> str:
+    """Validate and normalize the replacement basename for an in-place rename."""
+    if not isinstance(raw_name, str) or "\x00" in raw_name:
+        raise FilePatchError(BAD_INPUT_CODE, "invalid name")
+    name = raw_name.strip()
+    if (not name or name in {".", ".."} or "/" in name or "\\" in name
+            or any(ord(ch) < 32 for ch in name)
+            or len(name.encode("utf-8", "surrogatepass")) > 255):
+        raise FilePatchError(BAD_INPUT_CODE, "invalid name")
+    return name
+
+
+def _try_linux_renameat2(src_b: bytes, dst_b: bytes,
+                         source: Path, destination: Path) -> bool:
+    libc = ctypes.CDLL(None, use_errno=True)
+    renameat2 = getattr(libc, "renameat2", None)
+    if renameat2 is not None:
+        renameat2.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int,
+                              ctypes.c_char_p, ctypes.c_uint]
+        renameat2.restype = ctypes.c_int
+        ctypes.set_errno(0)
+        rc = renameat2(_AT_FDCWD, src_b, _AT_FDCWD, dst_b, _RENAME_NOREPLACE)
+        if rc == 0:
+            return True
+        err = ctypes.get_errno()
+        if err not in (errno.ENOSYS, errno.EINVAL):
+            raise OSError(err, os.strerror(err), str(source), None,
+                          str(destination))
+        return False
+    syscall = getattr(libc, "syscall", None)
+    sys_nr = _LINUX_SYS_RENAMEAT2.get(platform.machine().lower())
+    if syscall is not None and sys_nr is not None:
+        syscall.argtypes = [
+            ctypes.c_long, ctypes.c_int, ctypes.c_char_p,
+            ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+        syscall.restype = ctypes.c_long
+        ctypes.set_errno(0)
+        rc = syscall(sys_nr, _AT_FDCWD, src_b, _AT_FDCWD, dst_b,
+                     _RENAME_NOREPLACE)
+        if rc == 0:
+            return True
+        err = ctypes.get_errno()
+        if err not in (errno.ENOSYS, errno.EINVAL):
+            raise OSError(err, os.strerror(err), str(source), None,
+                          str(destination))
+    return False
+
+
+def _rename_noreplace(source: Path, destination: Path) -> None:
+    """Rename *source* to *destination* without replacing an existing target."""
+    if sys.platform == "win32":
+        os.rename(source, destination)
+        return
+    src_b = os.fsencode(source)
+    dst_b = os.fsencode(destination)
+    if sys.platform.startswith("linux") and _try_linux_renameat2(
+            src_b, dst_b, source, destination):
+        return
+    if sys.platform == "darwin":
+        libsystem = ctypes.CDLL(None, use_errno=True)
+        renamex_np = getattr(libsystem, "renamex_np", None)
+        if renamex_np is not None:
+            renamex_np.argtypes = [ctypes.c_char_p, ctypes.c_char_p,
+                                   ctypes.c_uint]
+            renamex_np.restype = ctypes.c_int
+            ctypes.set_errno(0)
+            rc = renamex_np(src_b, dst_b, _RENAME_EXCL)
+            if rc == 0:
+                return
+            err = ctypes.get_errno()
+            if err not in (errno.ENOSYS, errno.ENOTSUP):
+                raise OSError(err, os.strerror(err), str(source), None,
+                              str(destination))
+    not_sup = getattr(errno, "ENOTSUP", errno.EOPNOTSUPP)
+    raise AtomicRenameUnsupportedError(
+        not_sup, "Atomic rename is not supported on this filesystem",
+        str(source))
+
+
+def _is_case_only_same_entry(source: Path, destination: Path) -> bool:
+    if source.name == destination.name or \
+            source.name.casefold() != destination.name.casefold():
+        return False
+    try:
+        entries = os.listdir(source.parent)
+    except OSError:
+        return False
+    if destination.name in entries or source.name not in entries:
+        return False
+    try:
+        return os.path.samestat(os.lstat(source), os.lstat(destination))
+    except OSError:
+        return False
+
+
+def _map_rename_oserror(exc: OSError) -> FilePatchError:
+    if isinstance(exc, FileExistsError) or exc.errno in (
+            errno.EEXIST, errno.ENOTEMPTY, errno.ENOTDIR, errno.EISDIR):
+        return FilePatchError(CONFLICT_CODE, "target already exists")
+    if exc.errno in (errno.EXDEV, errno.EBUSY):
+        return FilePatchError(CONFLICT_CODE,
+                              exc.strerror or "could not rename path")
+    if isinstance(exc, FileNotFoundError) or exc.errno == errno.ENOENT:
+        return FilePatchError(NOT_FOUND_CODE, "path not found")
+    if isinstance(exc, PermissionError) or exc.errno in (
+            errno.EACCES, errno.EPERM):
+        return FilePatchError(OUTSIDE_ROOT_CODE, "permission denied")
+    if exc.errno in {getattr(errno, "ENOTSUP", -1),
+                     getattr(errno, "EOPNOTSUPP", -1), errno.ENOSYS}:
+        raise AtomicRenameUnsupportedError(
+            exc.errno or errno.ENOTSUP,
+            exc.strerror or "Atomic rename is not supported on this filesystem")
+    return FilePatchError(IO_CODE,
+                          exc.strerror or str(exc) or "could not rename path")
+
+
+def rename_path(cfg: Any, target_path: str, new_name: str, *,
+                requested_by: str = "cli:user", confirmed: bool = False,
+                project_root: str = "") -> Dict[str, Any]:
+    """Rename one confined file or directory in place; brokered and audited.
+
+    Runs the same e-stop / confirmation / confinement gates as the other file
+    patch writes, resolves source inside an approved project root (symlinks
+    refused), validates the replacement basename (no separators/traversal), and
+    performs an atomic no-replace rename so an existing destination is never
+    overwritten. Directories keep their contents. The undo is renaming back.
+    """
+    actor = str(requested_by or "unknown")[:120]
+    confinement_reason, _binary = _require_gates(cfg, confirmed)
+    name = validate_rename_name(new_name)
+    target = resolve_target(cfg, target_path, project_root=project_root,
+                            allow_directory=True)
+    if not os.path.lexists(target):
+        raise FilePatchError(NOT_FOUND_CODE, "path not found")
+    try:
+        real = target.resolve()
+    except (OSError, RuntimeError) as exc:
+        raise FilePatchError(BAD_INPUT_CODE, f"cannot resolve target ({exc})")
+    if any(real == root.resolve() for root in _approved_roots(cfg)):
+        raise FilePatchError(
+            BAD_INPUT_CODE,
+            "refusing to rename an approved project root itself")
+    kind = "directory" if target.is_dir() else "file"
+    destination = target.parent / name
+    if target.name == name:
+        _audit("rename_noop", actor, {"target": str(target)})
+        return {
+            "state": "OK",
+            "code": "FILES_RENAMED",
+            "target": _redact(str(target))[:MAX_PATH_CHARS],
+            "renamed_to": _redact(str(target))[:MAX_PATH_CHARS],
+            "renamed": False,
+            "requested_by": _redact(actor)[:120],
+            "kind": kind,
+            "confinement": _redact(confinement_reason)[:160],
+            "trust": "confined-rename",
+            "rollback": "nothing changed",
+        }
+    case_only = _is_case_only_same_entry(target, destination)
+    if not case_only and os.path.lexists(destination):
+        raise FilePatchError(CONFLICT_CODE, "target already exists")
+    try:
+        if case_only:
+            os.rename(target, destination)
+        else:
+            _rename_noreplace(target, destination)
+    except AtomicRenameUnsupportedError:
+        raise
+    except OSError as exc:
+        raise _map_rename_oserror(exc) from exc
+    _fsync_dir(destination.parent)
+    _audit("rename", actor, {
+        "target": str(target), "to": str(destination), "kind": kind})
+    return {
+        "state": "OK",
+        "code": "FILES_RENAMED",
+        "target": _redact(str(target))[:MAX_PATH_CHARS],
+        "renamed_to": _redact(str(destination))[:MAX_PATH_CHARS],
+        "renamed": True,
+        "requested_by": _redact(actor)[:120],
+        "kind": kind,
+        "confinement": _redact(confinement_reason)[:160],
+        "trust": "confined-rename",
+        "rollback": "rename the path back to its previous name to undo",
+    }
+
+
 def capability_name() -> str:
     """Broker capability id for the confirmed, reversible file patch."""
     return "local.apply_patch"
@@ -1119,3 +1334,8 @@ def write_bytes_capability_name() -> str:
 def download_capability_name() -> str:
     """Broker capability id for the confined, bounded binary download/read."""
     return "local.files_download"
+
+
+def rename_capability_name() -> str:
+    """Broker capability id for the confined, atomic file/folder rename."""
+    return "local.files_rename"

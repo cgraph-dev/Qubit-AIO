@@ -245,7 +245,7 @@ def test_moa_defaults_do_not_fabricate_providers(tmp_path, monkeypatch):
     assert served["reference_models"] == [], served
     assert served["presets"] == {}, served
     assert served["enabled"] is False, served
-    assert served["read_only"] is True, served
+    assert served["read_only"] is False, served
     assert served["aggregator"] == {"provider": "", "model": "",
                                     "enabled": False}, served
     # The refusal states the real reason and the supported way to enable MoA.
@@ -255,10 +255,12 @@ def test_moa_defaults_do_not_fabricate_providers(tmp_path, monkeypatch):
     blob = str(served)
     assert "openai-codex" not in blob and "openrouter" not in blob
 
-    # The write path is a typed read-only refusal: no preset can be stored here.
+    # The write path is real but confirm-gated: an unconfirmed PUT stages and
+    # stores nothing. (Settled persistence is covered in test_moa_readonly_surface10.)
     code, refused = QC.moa_put(cfg, {}, {
-        "reference_models": [{"provider": "openai-codex", "model": "gpt-5.5"}]},
-        {})
-    assert code == 501 and refused["ok"] is False, refused
-    assert refused["code"] == "MOA_READ_ONLY", refused
-    assert "qubit moa" in refused["qubit_counterpart"], refused
+        "presets": {"studio": {
+            "reference_models": [{"provider": "openai-codex", "model": "gpt-5.5"}],
+            "aggregator": {"provider": "openai-codex", "model": "gpt-5.5"},
+        }}}, {})
+    assert code == 409 and refused["code"] == "CONFIRM_REQUIRED", refused
+    assert refused["confirmation_id"], refused

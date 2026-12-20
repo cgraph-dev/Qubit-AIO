@@ -425,7 +425,7 @@ def fire_claim_fence(job_id: str, *, expected_owner: str):
 
 # Fields that must never change after creation: ``id`` is a path component under OUTPUT_DIR, so an
 # update could leak ``../escape``/absolute/nested values into output writes/deletes.
-_IMMUTABLE_JOB_FIELDS = frozenset({"id"})
+_IMMUTABLE_JOB_FIELDS = frozenset({"id", "paused_draft"})
 
 
 def _job_output_dir(job_id: str) -> Path:
@@ -1626,6 +1626,9 @@ def save_jobs(
 ):
     """Save all jobs under the lock; see ``_save_jobs_unlocked`` for ``removed_ids``/``replace``."""
     with _jobs_lock():
+        if removed_ids:
+            from cron.job_definition import retire_paused_drafts
+            retire_paused_drafts(_peek_jobs_unlocked(), removed_ids)
         _save_jobs_unlocked(jobs, removed_ids=removed_ids, replace=replace)
 
 
@@ -1825,6 +1828,7 @@ def create_job(
     interpreter: Optional[str] = None,
     timezone: Optional[str] = None,
     grace_minutes: Optional[int] = None,
+    _paused_draft: Optional[dict[str, str]] = None,
 ) -> dict[str, Any]:
     """Create a new cron job and return the stored record.
 
@@ -1928,6 +1932,7 @@ def create_job(
         ("attach_to_session", normalized_attach), ("reasoning_effort", normalized_reasoning_effort),
         ("failure_deliver", f["failure_deliver"]), ("interpreter", f["interpreter"]),
         ("timezone", f["timezone"]), ("grace_minutes", f["grace_minutes"]),
+        ("paused_draft", _paused_draft),
     ):
         if value is not None:
             job[key] = value
@@ -2323,6 +2328,13 @@ def remove_job(job_id: str) -> bool:
         return True
 
 
+def cancel_job_run(job_id: str, reason: Optional[str] = None) -> dict[str, Any]:
+    """Stop the job's live run (if any); its schedule is untouched. See ``cron.cancellation``."""
+    from cron.cancellation import cancel_run
+
+    return cancel_run(job_id, reason=reason)
+
+
 def _set_alert_flag(job_id: str, field: str, value: bool) -> bool:
     """Set/clear a persisted alert-dedup marker (alert exactly once until the condition heals;
     survives restarts) and return the PRIOR value. Field: ``preflight_alerted`` (blocked config).
@@ -2381,14 +2393,15 @@ def _record_run_outcome(
     delivery_failed = isinstance(delivery_error, str) and bool(delivery_error.strip())
     job["last_status"] = status or (
         "error" if not success else ("delivery_failed" if delivery_failed else "ok"))
-    job["last_error"] = None if success else error
+    cancelled = status == "cancelled"  # an operator stop is not a failure
+    job["last_error"] = None if success or cancelled else error
     if success:
         # Healthy run: drop the alert-once dedup markers so a FUTURE break re-alerts, and clear
         # the forward-failure stamp so it only describes CURRENT auto-fire health.
         job.pop("preflight_alerted", None)
         job.pop("last_fire_error", None)
         job["failure_streak"] = 0
-    else:
+    elif not cancelled:
         # Consecutive agent-failure streak; delivery failures do NOT count
         # (scheduler._failure_streak_nudge).
         job["failure_streak"] = int(job.get("failure_streak") or 0) + 1

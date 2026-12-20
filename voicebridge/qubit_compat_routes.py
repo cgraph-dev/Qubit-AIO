@@ -254,6 +254,8 @@ _r("GET", r"/api/sessions/(?P<id>[^/]+)/export", "h_session_export")
 _r("GET", r"/api/sessions/(?P<id>[^/]+)/mutation-snapshot", "h_session_mutation_snapshot")
 _r("GET", r"/api/sessions/(?P<id>[^/]+)/latest-descendant", "h_session_latest_descendant")
 _r("GET", r"/api/sessions/(?P<id>[^/]+)/messages", "h_session_messages")
+_r("GET", r"/api/sessions/(?P<id>[^/]+)/messages/(?P<message_id>[0-9]+)",
+   "h_session_message_show")
 # Durable timeline jump surface (reference sessions.py:619/641), served over
 # the canonical Qubit session DB by the W9 slice-0 ``qubit_state_timeline``.
 _r("GET", r"/api/sessions/(?P<id>[^/]+)/timeline", "h_session_timeline")
@@ -1086,9 +1088,11 @@ _r("PUT", r"/api/dashboard/plugin-providers", "plugin_providers_write")
 # Wave 4 real brokered writes (staged -> confirm -> apply): confined file
 # patches, brokered git-write authorizations, and blueprint instantiation.
 _r("POST", r"/api/fs/write-text", "h_fs_write_text")
+_r("POST", r"/api/fs/rename", "h_fs_rename")
 _r("POST", r"/api/files/upload", "h_files_upload")
 _r("POST", r"/api/files/upload-stream", "h_files_upload")
 _r("POST", r"/api/files/mkdir", "h_files_mkdir")
+_r("POST", r"/api/files/ticket", "h_files_ticket")
 # Browser clipboard image paste (dashboard -> embedded chat). Hermes serves
 # this as a real handler with no gate; the compat surface owns POSTs, so the
 # port lives here and writes to QUBIT_HOME/images/ for the TUI's /image.
@@ -1100,6 +1104,11 @@ _r("POST", r"/api/git/review/commit", "h_git_commit")
 _r("POST", r"/api/git/worktree/add", "h_git_worktree_add")
 _r("POST", r"/api/git/worktree/remove", "h_git_worktree_remove")
 _r("POST", r"/api/git/branch/switch", "h_git_branch_switch")
+_r("GET", r"/api/cron/jobs/paused/(?P<draft_id>[^/]+)",
+   "h_cron_paused_target")
+_r("POST", r"/api/cron/jobs/paused/(?P<draft_id>[^/]+)",
+   "cron_create_paused")
+_r("POST", r"/api/cron/jobs/(?P<id>[^/]+)/cancel", "cron_cancel")
 _r("POST", r"/api/cron/blueprints/instantiate", "h_blueprint_instantiate")
 
 # Dashboard agent-plugin mutations: the specific typed routes precede the

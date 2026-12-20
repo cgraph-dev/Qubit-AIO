@@ -23,6 +23,7 @@ const apiMocks = vi.hoisted(() => ({
   getActiveTerminalProfile: vi.fn(),
   setTerminalProfile: vi.fn(),
   setModelAssignment: vi.fn(),
+  saveMoaModels: vi.fn(),
   getModelOptions: vi.fn(),
 }));
 
@@ -187,7 +188,7 @@ describe("ModelsPage USE AS actions (drift A20)", () => {
 });
 
 describe("ModelsPage Mixture of Agents card", () => {
-  it("renders the canonical MoA state and keeps Configure disabled when no preset exists", async () => {
+  it("renders the canonical MoA state and lets an editable empty card open Configure", async () => {
     await renderModels();
     await vi.waitFor(() =>
       expect(container.textContent).toContain("Mixture of Agents"),
@@ -199,11 +200,84 @@ describe("ModelsPage Mixture of Agents card", () => {
     const configureButtons = Array.from(
       container.querySelectorAll<HTMLButtonElement>("button, sakuga-button"),
     ).filter((button) => button.textContent?.trim() === "Configure");
-    expect(configureButtons.some((button) => button.disabled)).toBe(true);
+    expect(configureButtons.some((button) => button.disabled)).toBe(false);
     expect(apiMocks.getMoaModels).toHaveBeenCalled();
   });
 
-  it("renders real presets read-only and opens a viewer with no Save", async () => {
+  it("renders real presets as an editable modal and saves through the API", async () => {
+    const reference = {
+      provider: "openrouter",
+      model: "deepseek/deepseek-v4-pro",
+    };
+    const aggregator = {
+      provider: "openrouter",
+      model: "anthropic/claude-opus-4.8",
+    };
+    const config = {
+      default_preset: "studio",
+      active_preset: "",
+      presets: {
+        studio: {
+          reference_models: [reference],
+          aggregator,
+          reference_temperature: null,
+          aggregator_temperature: null,
+          reference_timeout: null,
+          degraded_reference_policy: "loud",
+          enabled: true,
+        },
+      },
+      reference_models: [reference],
+      aggregator,
+      reference_temperature: null,
+      aggregator_temperature: null,
+      reference_timeout: null,
+      degraded_reference_policy: "loud",
+      enabled: true,
+      read_only: false,
+      detail: "Live MoA presets from this profile's config.",
+    };
+    apiMocks.getMoaModels.mockResolvedValue(config);
+    apiMocks.saveMoaModels.mockResolvedValue({
+      ...config,
+      ok: true,
+      read_only: false,
+    });
+    await renderModels();
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("studio"),
+    );
+    const configure = document.body.querySelector<HTMLButtonElement>(
+      '[aria-label="Configure Mixture of Agents"]',
+    );
+    expect(configure).toBeTruthy();
+    expect((configure as HTMLElement).hasAttribute("disabled")).toBe(false);
+
+    await act(async () => {
+      configure!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain(
+        "Configure Mixture of Agents presets",
+      ),
+    );
+    const save = Array.from(
+      document.body.querySelectorAll<HTMLButtonElement>("button, sakuga-button"),
+    ).find((button) => button.textContent?.trim() === "Save");
+    expect(save).toBeTruthy();
+    expect((save as HTMLElement).hasAttribute("disabled")).toBe(false);
+
+    await act(async () => {
+      save!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await vi.waitFor(() =>
+      expect(apiMocks.saveMoaModels).toHaveBeenCalledWith(
+        expect.objectContaining({ default_preset: "studio" }),
+      ),
+    );
+  });
+
+  it("renders read-only presets and opens a viewer with no Save", async () => {
     const reference = {
       provider: "openrouter",
       model: "deepseek/deepseek-v4-pro",
@@ -242,9 +316,9 @@ describe("ModelsPage Mixture of Agents card", () => {
     );
     expect(document.body.textContent).toContain("Read-only");
 
-    const view = Array.from(
-      document.body.querySelectorAll<HTMLButtonElement>("button, sakuga-button"),
-    ).find((button) => button.textContent?.trim() === "View");
+    const view = document.body.querySelector<HTMLButtonElement>(
+      '[aria-label="View Mixture of Agents"]',
+    );
     expect(view).toBeTruthy();
     expect((view as HTMLElement).hasAttribute("disabled")).toBe(false);
 
