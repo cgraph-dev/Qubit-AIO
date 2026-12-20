@@ -60,6 +60,8 @@ import { MangaChatLoader } from "@/components/MangaChatLoader";
 import { ChatToolsSummary } from "@/components/ChatToolsSummary";
 import { Markdown } from "@/components/Markdown";
 import { firstFileFromTransfer, firstImageFromClipboard } from "@/lib/chatImagePaste";
+import { formatLearnCommand, useLearnSeedHandoff } from "@/lib/learn-handoff";
+import { readChatPanelCollapsed, writeChatPanelCollapsed } from "@/lib/chat-panel-collapsed";
 
 // Lazily loaded so the informational dashboard event WebSocket (opened by
 // ChatSidebar) is code-split out of the normal-chat chunk and never runs on a
@@ -730,7 +732,9 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   // A26: the Qubit chat control family includes a side-panel toggle and a
   // terminal-input control. The side panel is collapsible; the terminal input
   // is a typed refusal because Qubit policy (PTY_NO_SHELL) refuses raw shells.
-  const [sidePanelOpen, setSidePanelOpen] = useState(true);
+  const [sidePanelOpen, setSidePanelOpen] = useState(
+    () => !readChatPanelCollapsed(),
+  );
   // Bumped after a New-chat mint so `ChatSessionList` remounts and refetches,
   // surfacing the freshly created session immediately (its internal fetch only
   // runs on mount / manual Refresh).
@@ -753,6 +757,10 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
   // A31: the side panel is one `role="complementary"` "Model & tools" wrapper
   // (the pinned Qubit structure) mounting the model box and session switcher.
   const [channel] = useState<string>(generateChatChannel);
+  const { seed: learnSeed, clearSeed: clearLearnSeed } = useLearnSeedHandoff(
+    isActive,
+    `${scopedProfile}\u0000${session}`,
+  );
   // A34: transcript selection projection.
   const [selectedMessages, setSelectedMessages] = useState<Set<number>>(
     () => new Set(),
@@ -1515,6 +1523,16 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
     [busy, session, reasoning, quick, localStrata, showThinking, nextModel, nextReasoning, followLiveVoice, routed, scopedProfile, recoveryKey,
       rememberTurn, readMessages, transcriptKey, readOnlyHistory, resumeParam],
   );
+
+  // Consume a one-shot Skills -> Chat `/learn` handoff once the transcript is
+  // ready and the composer can accept a turn. The URL/state is cleared on
+  // consumption so a reload never submits it again.
+  useEffect(() => {
+    if (!learnSeed || !isActive || !canCompose || busy || transcriptState !== "ready") return;
+    const command = formatLearnCommand(learnSeed);
+    clearLearnSeed();
+    if (command) send(command, "thinking");
+  }, [busy, canCompose, clearLearnSeed, isActive, learnSeed, send, transcriptState]);
 
   async function checkProfileTurn(cancel: boolean) {
     if (!currentRecovery || recoveryLock.current) return;
@@ -2689,7 +2707,13 @@ function ProfileChatPage({ isActive, scopedProfile, routed }: {
               >
                 <Button fx={false}
                   variant="secondary"
-                  onClick={() => setSidePanelOpen((open) => !open)}
+                  onClick={() =>
+                    setSidePanelOpen((open) => {
+                      const next = !open;
+                      writeChatPanelCollapsed(!next);
+                      return next;
+                    })
+                  }
                   {...{ "aria-expanded": String(sidePanelOpen), "aria-controls": "chat-side-panel" }}
                   aria-label={
                     sidePanelOpen

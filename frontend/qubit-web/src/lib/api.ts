@@ -3654,6 +3654,9 @@ export interface HookCreate {
 }
 
 export interface UpdateCheckResponse {
+  state?: string;
+  code?: string;
+  detail?: string;
   install_method: string;
   current_version: string;
   // commits behind: >=1 known count, 0 up to date, -1 behind by unknown
@@ -3663,6 +3666,9 @@ export interface UpdateCheckResponse {
   can_apply: boolean;
   update_command: string;
   message: string | null;
+  remote?: string | null;
+  branch?: string | null;
+  remote_branch_found?: boolean | null;
 }
 
 export interface SystemStats {

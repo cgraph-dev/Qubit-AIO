@@ -9,9 +9,10 @@
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "./sakuga-test-dom";
+import { typeIntoSakuga } from "@qubit/shared/sakuga";
 
 function toastText(): string {
   return document.querySelector("sakuga-toast")?.shadowRoot?.textContent ?? "";
@@ -35,6 +36,8 @@ const apiMocks = vi.hoisted(() => ({
   stopGateway: vi.fn(),
   restartGateway: vi.fn(),
   getActionStatus: vi.fn(),
+  runBackup: vi.fn(),
+  runImport: vi.fn(),
 }));
 
 const ConfirmRequiredError = vi.hoisted(
@@ -93,6 +96,11 @@ function powerStatus(emergency_stop: boolean, global_disable = false) {
   };
 }
 
+function LocationProbe() {
+  const location = useLocation();
+  return <span data-testid="sys-loc">{location.pathname}</span>;
+}
+
 async function renderSystem() {
   const [
     { default: SystemPage },
@@ -113,11 +121,20 @@ async function renderSystem() {
           <PageHeaderProvider pluginTabs={[]}>
             <SystemPage />
           </PageHeaderProvider>
+          <LocationProbe />
         </MemoryRouter>
       </I18nProvider>,
     ),
   );
   await waitFor(() => container.textContent!.includes("Power control"));
+}
+
+function inputByLabel(label: string): HTMLElement | null {
+  return (
+    [...container.querySelectorAll<HTMLElement>("sakuga-input")].find(
+      (el) => (el as HTMLElement & { label?: string }).label === label,
+    ) ?? null
+  );
 }
 
 function buttonByText(text: string): HTMLButtonElement | null {
@@ -150,6 +167,10 @@ beforeEach(() => {
   apiMocks.checkQubitUpdate.mockRejectedValue(new Error("operator-owned"));
   apiMocks.getGatewayStatus.mockResolvedValue({ supervision: "" });
   apiMocks.getPowerStatus.mockResolvedValue(powerStatus(false));
+  apiMocks.getActionStatus.mockReset();
+  apiMocks.getActionStatus.mockResolvedValue({ name: "backup_create", running: false, exit_code: 0, lines: [] });
+  apiMocks.runBackup.mockReset();
+  apiMocks.runImport.mockReset();
   apiMocks.powerAction.mockResolvedValue({ state: "OK", health: "degraded" });
   vi.stubGlobal("confirm", vi.fn(() => true));
   vi.stubGlobal("ResizeObserver", class { disconnect() {} observe() {} unobserve() {} });
@@ -374,5 +395,90 @@ describe("SystemPage global disable confirmation", () => {
 
     await waitFor(() => buttonByText("Globally disable") === null);
     expect(apiMocks.powerAction).not.toHaveBeenCalled();
+  });
+});
+
+describe("SystemPage operations honesty", () => {
+  it("leads Open console to the working /operations route without the dead modal", async () => {
+    await renderSystem();
+    const open = buttonByText("Open console");
+    expect(open).not.toBeNull();
+    await act(async () => open!.click());
+    await waitFor(
+      () =>
+        container.querySelector('[data-testid="sys-loc"]')?.textContent ===
+        "/operations",
+    );
+  });
+
+  it("removes the dead backup download and upload restore controls", async () => {
+    await renderSystem();
+    expect(buttonByText("Download backup")).toBeNull();
+    expect(buttonByText("Restore upload")).toBeNull();
+    expect(document.querySelector('[data-testid="system-restore-input"]')).toBeNull();
+    expect(buttonByText("Create backup")).not.toBeNull();
+    expect(buttonByText("Restore path")).not.toBeNull();
+    expect(container.textContent).toContain("IMPORT_REVIEW_REQUIRED");
+    expect(container.textContent).toContain("never exposed for browser download");
+  });
+
+  it("creates a server-side backup path and restores that path through the confirm gate", async () => {
+    apiMocks.runBackup.mockResolvedValue({
+      ok: true,
+      name: "backup_create",
+      result: { path: "/state/portable-1.vbp", bytes: 1234 },
+    });
+    apiMocks.runImport.mockResolvedValue({ ok: true, name: "backup_restore" });
+    await renderSystem();
+
+    const pass = inputByLabel("Backup passphrase");
+    expect(pass).not.toBeNull();
+    await act(async () => typeIntoSakuga(pass, "secret-pass"));
+    await act(async () => buttonByText("Create backup")!.click());
+    await waitFor(() => apiMocks.runBackup.mock.calls.length > 0);
+    expect(apiMocks.runBackup).toHaveBeenCalledWith("secret-pass");
+    await waitFor(() => Boolean(container.textContent?.includes("portable-1.vbp")));
+    expect(buttonByText("Download backup")).toBeNull();
+
+    const path = inputByLabel("Restore from backups path");
+    expect(path).not.toBeNull();
+    await act(async () => typeIntoSakuga(path, "/state/portable-1.vbp"));
+    await act(async () => buttonByText("Restore path")!.click());
+    await waitFor(() => Boolean(buttonByText("Restore")));
+    expect(apiMocks.runImport).not.toHaveBeenCalled();
+    await act(async () => buttonByText("Restore")!.click());
+    await waitFor(() => apiMocks.runImport.mock.calls.length > 0);
+    expect(apiMocks.runImport).toHaveBeenCalledWith(
+      "/state/portable-1.vbp",
+      true,
+      "secret-pass",
+    );
+  });
+
+  it("shows a degraded update check accurately", async () => {
+    apiMocks.getStatus.mockResolvedValue({
+      can_update_qubit: true,
+      active_sessions: 0,
+    });
+    apiMocks.checkQubitUpdate.mockResolvedValue({
+      state: "DEGRADED",
+      install_method: "git-checkout",
+      current_version: "0.0.13",
+      behind: null,
+      update_available: false,
+      can_apply: false,
+      update_command: "git pull --ff-only",
+      message: "the update source has no branch origin/production",
+    });
+    await renderSystem();
+    await waitFor(() =>
+      Boolean(
+        container.textContent?.includes(
+          "the update source has no branch origin/production",
+        ),
+      ),
+    );
+    expect(container.textContent).toContain("degraded");
+    expect(container.textContent).not.toContain("latest");
   });
 });
