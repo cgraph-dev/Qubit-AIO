@@ -3542,6 +3542,33 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 length = int(self.headers.get("Content-Length", 0))
             except ValueError:
                 length = 0
+            # Chat upload routes carry bounded bodies (same ceilings as the
+            # vendored upload limit middleware): refuse an oversized declared
+            # body before reading/spooling it. Authentication already passed
+            # above; multipart parsing still runs below for the file route.
+            _upload_route = api_path.rstrip("/")
+            if _upload_route in (
+                    "/api/chat/file-upload", "/api/chat/image-upload",
+                    "/api/chat/media-upload"):
+                from . import chat_uploads as _CU
+
+                _upload_cap = {
+                    "/api/chat/file-upload": _CU.CHAT_FILE_BODY_MAX_BYTES,
+                    "/api/chat/image-upload": _CU.CHAT_IMAGE_BODY_MAX_BYTES,
+                    "/api/chat/media-upload": _CU.CHAT_MEDIA_BODY_MAX_BYTES,
+                }[_upload_route]
+                if length < 0:
+                    self.close_connection = True
+                    self._json({"ok": False, "code": "UPLOAD_BAD_LENGTH",
+                                "detail": "Invalid upload request length."},
+                                400)
+                    return
+                if length > _upload_cap:
+                    self.close_connection = True
+                    self._json({"ok": False, "code": "UPLOAD_TOO_LARGE",
+                                "detail": "Upload request is too large"},
+                                413)
+                    return
             if api_path.rstrip("/") == "/api/qubit/kitchen/analyze":
                 from .kitchen import MAX_UPLOAD_BODY_BYTES
 
