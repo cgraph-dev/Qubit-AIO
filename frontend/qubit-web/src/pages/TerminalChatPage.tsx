@@ -37,6 +37,9 @@ import { copyTextToClipboard } from "@/lib/clipboard";
 import { useBackdropPhase } from "@/lib/useBackdropPhase";
 import { createPtyCompositionForwarder } from "@/lib/pty-composition";
 import { isUserInitiatedTerminalInput, useLearnHandoff } from "@/lib/learn-handoff";
+import { SGR_MOUSE_RE } from "@/lib/pty-mouse-report";
+import { installTerminalTouchScroll } from "@/lib/terminal-touch-scroll";
+import { readChatPanelCollapsed, writeChatPanelCollapsed } from "@/lib/chat-panel-collapsed";
 import { shouldRestoreTerminalFocus } from "@/lib/pty-focus";
 import { PtyResumeSanitizer } from "@/lib/pty-resume-sanitizer";
 import { ptyAttachToken } from "@/lib/pty-attach-token";
@@ -425,7 +428,9 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
   const connectionGenerationRef = useRef(0);
   // Right-side panel (model control + status + sessions), collapsible and open
   // by default, matching the Qubit `/qubit-chat` ChatPage panel.
-  const [sidePanelOpen, setSidePanelOpen] = useState(true);
+  const [sidePanelOpen, setSidePanelOpen] = useState(
+    () => !readChatPanelCollapsed(),
+  );
   // The side panel plays the SAME backdrop file as the nav rail. Two elements
   // on one duration lock in phase within seconds, which reads as one pulsing
   // animation instead of two plates — so this one starts mid-clip and runs a
@@ -1141,6 +1146,7 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
     fit.fit();
     termRef.current = term;
     fitRef.current = fit;
+    const disposeTouchScroll = installTerminalTouchScroll(el, term);
 
     // Host metrics sync (reference ChatPage parity). A raw
     // ``new ResizeObserver(() => fit.fit())`` refits on every box change —
@@ -1180,6 +1186,7 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
     // Keystrokes → PTY, gated while disconnected so typing into a dead
     // terminal prints a one-shot "reconnecting" notice instead of vanishing.
     const forwardPtyData = (data: string, useMobileReplacement = true) => {
+      if (SGR_MOUSE_RE.test(data)) return;
       const ws = wsRef.current;
       if (
         !ws ||
@@ -1225,6 +1232,7 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
     compositionRef.current = compositionForwarder;
 
     const dataSub = term.onData((data) => {
+      if (SGR_MOUSE_RE.test(data)) return;
       compositionForwarder.noteTerminalData(data);
       emitTerminalTypeFx(term, data);
       forwardPtyData(data);
@@ -1377,6 +1385,7 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
       el.removeEventListener("keydown", imeCompositionGuard, true);
       compositionForwarder.dispose();
       compositionRef.current = null;
+      disposeTouchScroll();
       if (hostSyncRaf) cancelAnimationFrame(hostSyncRaf);
       if (metricsDebounce) clearTimeout(metricsDebounce);
       window.removeEventListener("resize", scheduleWindowResizeSync);
@@ -1602,7 +1611,10 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
               <div className="absolute right-2 top-2 z-20">
                 <Button
                   variant="secondary"
-                  onClick={() => setSidePanelOpen(true)}
+                  onClick={() => {
+                    writeChatPanelCollapsed(false);
+                    setSidePanelOpen(true);
+                  }}
                   {...{ "aria-expanded": "false", "aria-controls": "chat-side-panel" }}
                   aria-label="Show chat side panel"
                   title="Show side panel"
@@ -1743,7 +1755,10 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
             <div className="flex shrink-0 items-center justify-end px-2 pt-1.5">
               <Button
                 variant="secondary"
-                onClick={() => setSidePanelOpen(false)}
+                onClick={() => {
+                  writeChatPanelCollapsed(true);
+                  setSidePanelOpen(false);
+                }}
                 {...{ "aria-expanded": "true", "aria-controls": "chat-side-panel" }}
                 aria-label="Collapse chat side panel"
                 title="Collapse side panel"

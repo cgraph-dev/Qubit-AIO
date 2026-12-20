@@ -509,6 +509,7 @@ describe("Qubit TerminalChatPage right-side panel", () => {
   });
 
   it("collapses and re-expands the panel with the a11y toggle", async () => {
+    window.localStorage.removeItem("qubit-chat-panel-collapsed");
     await renderTerminal();
     await vi.waitFor(() => expect(panel()).not.toBeNull());
 
@@ -523,6 +524,7 @@ describe("Qubit TerminalChatPage right-side panel", () => {
       collapse.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
     expect(panel()).toBeNull();
+    expect(window.localStorage.getItem("qubit-chat-panel-collapsed")).toBe("1");
     expect(
       container.querySelector(
         '[aria-label="Show chat side panel"]',
@@ -540,6 +542,7 @@ describe("Qubit TerminalChatPage right-side panel", () => {
         .dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
     expect(panel()).not.toBeNull();
+    expect(window.localStorage.getItem("qubit-chat-panel-collapsed")).toBe("0");
   });
 
   it("keeps the terminal test ids when a grant is present", async () => {

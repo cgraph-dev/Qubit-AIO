@@ -17,14 +17,14 @@ import { exposePluginSDK } from "./plugins";
 import { installFxBridge, loadSakugaCore } from "@qubit/shared/sakuga";
 import { ThemeProvider } from "./themes";
 import { QUBIT_BASE_PATH } from "./lib/api";
-import { installChunkReloadRecovery } from "./lib/preload-recovery";
+import { startChunkLoadRecovery } from "./lib/chunk-load-recovery";
 import { installBuildWatch, showBuildNotice } from "./lib/build-watch";
 
 // A rebuild wipes replaced chunks: an already-open tab whose index references
 // one gets "Failed to fetch dynamically imported module" on the next lazy
-// route. Recover with a single reload to the current index instead of a dead
-// page (loop-guarded inside).
-installChunkReloadRecovery();
+// route. Recover with a single reload only when a fresh index names a newer
+// entry (loop-guarded per running build inside).
+startChunkLoadRecovery();
 
 // Builds keep old chunks on disk, so an open tab keeps running old code until
 // it reloads — which is how a shipped fix can look like it "disappeared". Tell
