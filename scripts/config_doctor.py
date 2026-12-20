@@ -42,9 +42,10 @@ MISSING, DEGRADED, WARN, FAIL = "MISSING", "DEGRADED", "WARN", "FAIL"
 OPTIONAL_GUARDED = {"psutil", "onnx", "prompt_toolkit", "websocket",
                     "pystray",
                     # optional extras / guarded imports that degrade typed
-                    # when absent (orb-qt, embedding router).
-                    "pyside6", "onnxruntime", "tokenizers"}
-LOCAL_TOP = {"voicebridge", "scripts", "browser_auto"}
+                    # when absent (orb-qt, embedding router, report-export
+                    # documents environment).
+                    "pyside6", "onnxruntime", "tokenizers", "docx"}
+LOCAL_TOP = {"voicebridge", "scripts", "browser_auto", "report_md"}
 
 
 def _import_scan() -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:

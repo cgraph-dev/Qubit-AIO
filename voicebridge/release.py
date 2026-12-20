@@ -693,6 +693,8 @@ def import_scan_installed(base: Path, declared: set[str],
     declared = {_normalize_import(d) for d in declared}
     import ast
     local = {"voicebridge", "scripts", "browser_auto",
+             # Bundled report-export helper sibling (voicebridge/office_report_export).
+             "report_md",
              # Qubit-owned vendored Qubit fork (qubit_runtime/): a local
              # source tree, not a PyPI distribution. See the owner amendment
              # docs/archive/2026-09-21/QUBIT_OWNER_AMENDMENT_2026-09-11_HERMES_RUNTIME.md.
@@ -747,7 +749,8 @@ def declared_module_names(pyproject: Optional[Path] = None) -> set[str]:
     return _module_names_for_distributions(names)
 
 
-_DIST_ALIASES = {"pyyaml": "yaml", "piper_tts": "piper", "python_dotenv": "dotenv"}
+_DIST_ALIASES = {"pyyaml": "yaml", "piper_tts": "piper",
+                  "pillow": "pil", "python_dotenv": "dotenv"}
 
 # Modules imported through guarded optional paths (try/except ImportError) as
 # inventoried in docs/archive/2026-09-21/PACKET_0A_MISMATCH_REPORT.md section D. They degrade
@@ -756,8 +759,9 @@ _DIST_ALIASES = {"pyyaml": "yaml", "piper_tts": "piper", "python_dotenv": "doten
 OPTIONAL_GUARDED = {"psutil", "onnx", "prompt_toolkit", "websocket",
                     "pystray",
                     # optional extras / guarded imports that raise a typed
-                    # degradation when absent (orb-qt, embedding router).
-                    "pyside6", "onnxruntime", "tokenizers"}
+                    # degradation when absent (orb-qt, embedding router,
+                    # report-export documents environment).
+                    "pyside6", "onnxruntime", "tokenizers", "docx"}
 
 
 def _normalize_import(name: str) -> str:

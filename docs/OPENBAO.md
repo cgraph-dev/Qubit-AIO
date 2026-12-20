@@ -102,7 +102,7 @@ mapping. Use the actual absolute path. Only enable it for this profile.
 secrets:
   command:
     enabled: true
-    command: /home/YOUR_USER/.local/share/qubit-openbao/source
+    command: /home/example/.local/share/qubit-openbao/source
     override_existing: false
 ```
 

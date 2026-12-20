@@ -243,16 +243,22 @@ def test_installed_dependency_scan_resolves_declared_alias_and_bundled_runtime(
     runtime = pkg / "_data" / "qubit_runtime"
     runtime.mkdir(parents=True)
     (pkg / "compat.py").write_text(
-        "import dotenv\nfrom qubit_runtime.qubit_cli import foreign_config\n"
+        "import dotenv\nimport PIL\nfrom report_md import parse_report\n"
+        "import docx\nfrom qubit_runtime.qubit_cli import foreign_config\n"
     )
-    monkeypatch.setattr(metadata, "requires", lambda _: ["python-dotenv==1.2.2"])
+    monkeypatch.setattr(metadata, "requires",
+                        lambda _: ["python-dotenv==1.2.2", "Pillow==13.0.0"])
 
     declared = R.declared_module_names_from_metadata()
     assert R.import_scan_installed(pkg, declared) == []
-    assert R.import_scan_installed(pkg, set()) == ["dotenv at compat.py:1"]
+    assert R.import_scan_installed(pkg, set()) == [
+        "dotenv at compat.py:1", "PIL at compat.py:2",
+    ]
 
     runtime.rmdir()
-    assert R.import_scan_installed(pkg, declared) == ["qubit_runtime at compat.py:2"]
+    assert R.import_scan_installed(pkg, declared) == [
+        "qubit_runtime at compat.py:5",
+    ]
 
 
 def test_import_scan_installed_syntax_error_reported(tmp_path):

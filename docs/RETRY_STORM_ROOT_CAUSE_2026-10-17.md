@@ -188,7 +188,7 @@ tests moved to a real check (`test -f <tmpfile>`) in the same commit.
   draft of this section: the check as originally installed was *never* run by the
   checker and could never pass. It was written
 
-      cd /home/trick/Projects/Repos/qubit-voicebridge && grep -q "opencode-go" … && grep -q "UNKNOWN_SPEND" … && .venv/bin/python -m pytest … 
+      cd /home/example/Projects/Repos/qubit-voicebridge && grep -q "opencode-go" … && grep -q "UNKNOWN_SPEND" … && .venv/bin/python -m pytest … 
 
   and `office/exit_check.py` executes shell-free against an allowlist
   (`true|false|test|[|grep|egrep|fgrep|sqlite3`) — `&&`, `;`, `>`, `` ` `` and
@@ -201,7 +201,7 @@ tests moved to a real check (`test -f <tmpfile>`) in the same commit.
   Replacement, validated (`validate_exit_check` → `None`) and run (`rc=0`) before
   installation:
 
-      grep -q UNKNOWN_SPEND /home/trick/Projects/Repos/Qubit/docs/RETRY_STORM_ROOT_CAUSE_2026-10-17.md
+      grep -q UNKNOWN_SPEND /home/example/Projects/Repos/Qubit/docs/RETRY_STORM_ROOT_CAUSE_2026-10-17.md
 
   It pins the one fact that cannot be faked by a stub; the reviewer carries the
   rest. Hand-verified this turn against the live tree at `Repos/Qubit`:
