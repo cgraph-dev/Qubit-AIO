@@ -528,6 +528,12 @@ describe("ChatSidebar SSE event feed", () => {
   });
 
   it("restores a resumed terminal's actual provider even without a switch request", async () => {
+    // Regression 2026-12-20: with NO queued request in play the stored session
+    // row must never be published as an "applied" pick. That push seeded the
+    // caller's pick with the PRE-switch row, which then shadowed the live PTY
+    // grant — the MODEL card stayed on the old model while the terminal ran
+    // the new one. The grant (`terminalModel`) is the truth here; the read only
+    // reports `terminal_model_request` transitions.
     const onTerminalModelApplied = vi.fn();
     const { ChatSidebar } = await import("./ChatSidebar");
     apiMocks.getChatTerminalModel.mockResolvedValueOnce({
@@ -539,7 +545,72 @@ describe("ChatSidebar SSE event feed", () => {
         terminalModel={{ model: "deepseek", provider: "opencode-go" }}
         onTerminalModelApplied={onTerminalModelApplied} />,
     );
-    expect(onTerminalModelApplied).toHaveBeenCalledWith({ model: "qwen", provider: "strata" });
+    await flushMicrotasks();
+    expect(onTerminalModelApplied).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("deepseek");
+    expect(container.textContent).not.toContain("qwen");
+  });
+
+  it("ignores a stale applied request left from an earlier switch", async () => {
+    // `state: "applied"` outlives the switch that produced it: a later terminal
+    // `/model` moves the session on while the row still reads applied/old. Only
+    // a request THIS watch observed queued may publish its model.
+    const onTerminalModelApplied = vi.fn();
+    const { ChatSidebar } = await import("./ChatSidebar");
+    apiMocks.getChatTerminalModel.mockResolvedValueOnce({
+      terminal_model_request: { id: "old", state: "applied", model: "qwen", provider: "strata" },
+      session: { id: "terminal-id", model: "deepseek", provider: "opencode-go" },
+    });
+    await render(
+      <ChatSidebar channel="chat-1" sessionId="terminal-id" terminalSession
+        terminalModel={{ model: "deepseek", provider: "opencode-go" }}
+        onTerminalModelApplied={onTerminalModelApplied} />,
+    );
+    await flushMicrotasks();
+    expect(onTerminalModelApplied).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("deepseek");
+  });
+
+  it("publishes a queued pick optimistically and clears it when the switch is refused", async () => {
+    const onSessionModelChange = vi.fn();
+    const onTerminalModelApplied = vi.fn();
+    const { ChatSidebar } = await import("./ChatSidebar");
+    const choice = { id: "request-2", model: "shared-model", provider: "next-provider" };
+    apiMocks.patchChatSession.mockResolvedValueOnce({
+      ok: true, terminal_model_request: { ...choice, state: "queued" },
+    });
+    apiMocks.getChatTerminalModel
+      .mockResolvedValueOnce({ terminal_model_request: null })
+      .mockResolvedValueOnce({ terminal_model_request: { ...choice, state: "queued" } })
+      .mockResolvedValueOnce({ terminal_model_request: { ...choice, state: "context_refused" } });
+    vi.useFakeTimers();
+    try {
+      await render(
+        <ChatSidebar
+          channel="chat-1"
+          profile="profile-a"
+          sessionId="terminal-id"
+          terminalSession
+          terminalModel={{ model: "shared-model", provider: "active-provider" }}
+          onSessionModelChange={onSessionModelChange}
+          onTerminalModelApplied={onTerminalModelApplied}
+        />,
+      );
+      const button = container.querySelector('sakuga-button[title="active-provider/shared-model"]');
+      await act(async () => button?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      await act(async () => {
+        await pickerMocks.lastProps?.onApply?.({ provider: choice.provider, model: choice.model });
+      });
+      expect(onSessionModelChange).toHaveBeenCalledWith({
+        model: choice.model,
+        provider: choice.provider,
+      });
+      await act(async () => { vi.advanceTimersByTime(2000); });
+      expect(onTerminalModelApplied).toHaveBeenCalledWith(null);
+      expect(container.textContent).toContain("could not meet the terminal context requirement");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps the attached terminal model active until its queued choice is applied", async () => {

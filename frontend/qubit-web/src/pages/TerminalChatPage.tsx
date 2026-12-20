@@ -292,11 +292,21 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
   // server's one-off JSON control frame (the implicit active-session fallback).
   const effectiveResumeRef = useRef<string | null>(null);
   const [resumeTarget, setResumeTarget] = useState<string | null>(null);
-  // Per-session model picked from THIS page's MODEL card (bound below via
+  // Read into the 10 s grant poll without re-creating its interval.
+  const resumeTargetRef = useRef<string | null>(null);
+  useEffect(() => {
+    resumeTargetRef.current = resumeTarget;
+  }, [resumeTarget]);
+  // Per-session model pick staged from THIS page's MODEL card (bound below via
   // `sessionId`). Paired with the session id so switching sessions can never
-  // show another session's pick; the next PTY grant re-resolves from the
-  // server row and converges anyway. Without this the card kept showing the
-  // stale grant until reconnect after a pick.
+  // show another session's pick. `pending: true` = the dashboard queued the
+  // switch for the next terminal turn — the card shows the operator's choice
+  // until the server settles the request; once settled the pick yields back to
+  // the live PTY grant (`grant`) so a later terminal `/model` or another tab's
+  // pick can move the card again. A pick must never outlive the truth: the
+  // previous code pushed the STORED session row as an "applied" pick on every
+  // mount and never released it, which pinned the MODEL card to the
+  // pre-switch model while the terminal ran the new one (2026-12-20).
   const [sessionModelPick, setSessionModelPick] = useState<{
     id: string;
     model: string;
@@ -1124,6 +1134,41 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
     termRef.current = term;
     fitRef.current = fit;
 
+    // Host metrics sync (reference ChatPage parity). A raw
+    // ``new ResizeObserver(() => fit.fit())`` refits on every box change —
+    // including a hidden/temporarily-zero box, which fit() turns into a 1×1
+    // terminal and sends the PTY a RESIZE(1;1) that lays the Ink TUI out for a
+    // one-column screen and forces a full repaint back once the box returns.
+    // Coalesce into one rAF, skip disconnected/zero-size hosts, and let
+    // xterm's own onResize (only fired when the grid ACTUALLY changed) send
+    // the RESIZE escape — never poke the PTY for a no-op fit.
+    let hostSyncRaf = 0;
+    let metricsDebounce: ReturnType<typeof setTimeout> | null = null;
+    const syncTerminalMetrics = () => {
+      if (!el.isConnected || el.clientWidth <= 0 || el.clientHeight <= 0) {
+        return;
+      }
+      try {
+        fit.fit();
+      } catch {
+        /* host going away */
+      }
+    };
+    const scheduleHostSync = () => {
+      if (hostSyncRaf) return;
+      hostSyncRaf = requestAnimationFrame(() => {
+        hostSyncRaf = 0;
+        syncTerminalMetrics();
+      });
+    };
+    const scheduleWindowResizeSync = () => {
+      if (metricsDebounce) clearTimeout(metricsDebounce);
+      metricsDebounce = setTimeout(() => {
+        metricsDebounce = null;
+        syncTerminalMetrics();
+      }, 60);
+    };
+
     // Keystrokes → PTY, gated while disconnected so typing into a dead
     // terminal prints a one-shot "reconnecting" notice instead of vanishing.
     const forwardPtyData = (data: string, useMobileReplacement = true) => {
@@ -1280,18 +1325,13 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
     };
     el.addEventListener("keydown", imeCompositionGuard, true);
 
-    const observer = new ResizeObserver(() => fit.fit());
-    observer.observe(el);
+    const observerRefit = new ResizeObserver(() => scheduleHostSync());
+    observerRefit.observe(el);
+    window.addEventListener("resize", scheduleWindowResizeSync);
 
     // Re-measure once the bundled font swaps in: xterm sizes its grid against
     // the fallback font until then, and the WebGL atlas keeps fallback glyphs.
-    const stopFontRefit = refitWhenTerminalFontLoads(term, () => {
-      try {
-        fit.fit();
-      } catch {
-        /* host going away */
-      }
-    });
+    const stopFontRefit = refitWhenTerminalFontLoads(term, syncTerminalMetrics);
 
     if (
       shouldRestoreTerminalFocus(
@@ -1325,7 +1365,10 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
       el.removeEventListener("keydown", imeCompositionGuard, true);
       compositionForwarder.dispose();
       compositionRef.current = null;
-      observer.disconnect();
+      if (hostSyncRaf) cancelAnimationFrame(hostSyncRaf);
+      if (metricsDebounce) clearTimeout(metricsDebounce);
+      window.removeEventListener("resize", scheduleWindowResizeSync);
+      observerRefit.disconnect();
       stopFontRefit();
       connectInFlightRef.current = false;
       // The WebGL addon leaves its GL context alive on dispose; release it
@@ -1430,11 +1473,17 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
     const timer = window.setInterval(() => {
       if (disposedRef.current) return;
       const generation = connectionGenerationRef.current;
+      // The resume target is `?resume=` OR the server's active-session control
+      // frame (`effectiveResumeRef`): without the latter an implicitly resumed
+      // page polled a ticket with no session, so the grant carried the default
+      // model instead of the session's stored one and the MODEL card never
+      // converged (2026-12-20).
+      const resume = resumeRef.current || effectiveResumeRef.current || undefined;
       void api
         .wsTicket(
           selectedRef.current ?? undefined,
           undefined,
-          resumeRef.current || undefined,
+          resume,
           effectiveProfile || "current",
         )
         .then((next) => {
@@ -1444,6 +1493,21 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
               ? prev
               : next,
           );
+          // This grant is fresher than any settled pick: the pick only bridges
+          // the gap between the dashboard PATCH and the server applying it. A
+          // settled pick yields to the grant (the grant endorses it when they
+          // agree — same model — and corrects it when a terminal `/model` or
+          // another tab moved the session on). A still-`pending` pick is kept
+          // until the request settles, unless the grant ALREADY reports the
+          // picked model (the switch applied and persisted).
+          setSessionModelPick((prev) => {
+            if (!prev || prev.id !== (resumeTargetRef.current ?? "")) return prev;
+            if (!prev.pending) return null;
+            const same =
+              prev.model === next.model &&
+              (prev.provider || "") === (next.provider || "");
+            return same ? null : prev;
+          });
         })
         .catch(() => {
           /* transient; the next tick retries */
@@ -1511,115 +1575,129 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
       <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row lg:gap-3">
         <section
           aria-label="Qubit terminal pane"
-          className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-2"
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col"
         >
-          {!sidePanelOpen ? (
-            <div className="flex shrink-0 justify-end px-1">
-              <Button
-                variant="secondary"
-                onClick={() => setSidePanelOpen(true)}
-                {...{ "aria-expanded": "false", "aria-controls": "chat-side-panel" }}
-                aria-label="Show chat side panel"
-                title="Show side panel"
-              >
-                <PanelRightOpen className="h-4 w-4" />
-              </Button>
-            </div>
-          ) : null}
-          {notice ? (
-            <div
-              role="alert"
-              data-state="degraded"
-              className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-            >
-              {notice}
-            </div>
-          ) : null}
-          {showResumeLoadingOverlay ? (
-            <div
-              role="status"
-              className="shrink-0 rounded-md border border-current/15 bg-background-base/60 px-3 py-2 text-xs opacity-80"
-            >
-              {PTY_RESUME_LOADING_MESSAGE}
-            </div>
-          ) : null}
-          {shouldShowResumeChecking(resumeProbe) ? (
-            <div
-              role="status"
-              data-state="checking-resume"
-              className="shrink-0 rounded-md border border-current/15 bg-background-base/60 px-3 py-2 text-xs opacity-80"
-            >
-              Checking that this session exists…
-            </div>
-          ) : null}
-          {resumeProbe === "missing" ? (
-            <div
-              role="alert"
-              data-state="resume-missing"
-              className="flex min-h-0 flex-1 flex-col items-start justify-center gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-6"
-            >
-              <h2 className="text-sm font-medium text-destructive">
-                {RESUME_MISSING_TITLE}
-              </h2>
-              <p className="max-w-prose text-xs text-text-secondary">
-                {resumeMissingMessage(resumeParam)}
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button onClick={handleNewChat}>
-                  New chat
-                </Button>
-                <a
-                  href="/sessions"
-                  className="inline-flex items-center rounded-md px-2 py-1 text-xs text-midground hover:bg-midground/10"
+          {/* The host is the ONLY flow child. Notices, the collapse toggle and
+              the resume overlays are absolutely positioned over it (reference
+              ChatPage parity): a flow-positioned banner that appears or
+              disappears resizes the terminal box → ResizeObserver → fit() →
+              RESIZE → SIGWINCH, and the Ink TUI repaints its whole frame from
+              the top ("the TUI refreshes for a second, image jumps to the top
+              and back"). Keep the geometry fixed so transient chrome can never
+              refit the PTY. */}
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            {!sidePanelOpen ? (
+              <div className="absolute right-2 top-2 z-20">
+                <Button
+                  variant="secondary"
+                  onClick={() => setSidePanelOpen(true)}
+                  {...{ "aria-expanded": "false", "aria-controls": "chat-side-panel" }}
+                  aria-label="Show chat side panel"
+                  title="Show side panel"
                 >
-                  Browse sessions
-                </a>
+                  <PanelRightOpen className="h-4 w-4" />
+                </Button>
               </div>
+            ) : null}
+            {notice ? (
+              <div
+                role="alert"
+                data-state="degraded"
+                className="absolute inset-x-3 top-3 z-30 border border-destructive/50 bg-background-base/95 px-3 py-2 text-xs text-destructive"
+              >
+                {notice}
+              </div>
+            ) : null}
+            {showResumeLoadingOverlay ? (
+              <div
+                role="status"
+                className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-4"
+              >
+                <div className="rounded-md border border-current/15 bg-background-base/90 px-3 py-2 text-xs opacity-90">
+                  {PTY_RESUME_LOADING_MESSAGE}
+                </div>
+              </div>
+            ) : null}
+            {shouldShowResumeChecking(resumeProbe) ? (
+              <div
+                role="status"
+                data-state="checking-resume"
+                className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-4"
+              >
+                <div className="rounded-md border border-current/15 bg-background-base/90 px-3 py-2 text-xs opacity-90">
+                  Checking that this session exists…
+                </div>
+              </div>
+            ) : null}
+            {resumeProbe === "missing" ? (
+              <div
+                role="alert"
+                data-state="resume-missing"
+                className="absolute inset-0 z-20 flex flex-col items-start justify-center gap-3 rounded-lg border border-destructive/40 bg-background-base/95 p-6"
+              >
+                <h2 className="text-sm font-medium text-destructive">
+                  {RESUME_MISSING_TITLE}
+                </h2>
+                <p className="max-w-prose text-xs text-text-secondary">
+                  {resumeMissingMessage(resumeParam)}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button onClick={handleNewChat}>
+                    New chat
+                  </Button>
+                  <a
+                    href="/sessions"
+                    className="inline-flex items-center rounded-md px-2 py-1 text-xs text-midground hover:bg-midground/10"
+                  >
+                    Browse sessions
+                  </a>
+                </div>
+              </div>
+            ) : null}
+            <div
+              className="sr-only"
+              role="log"
+              aria-live="off"
+              aria-label="Chat transcript"
+              aria-atomic="false"
+              data-testid="chat-sr-transcript"
+            >
+              {srTranscript}
             </div>
-          ) : null}
-          <div
-            className="sr-only"
-            role="log"
-            aria-live="off"
-            aria-label="Chat transcript"
-            aria-atomic="false"
-            data-testid="chat-sr-transcript"
-          >
-            {srTranscript}
+            <div
+              className="sr-only"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+              aria-label="New chat output"
+              data-testid="chat-sr-announcer"
+            >
+              {srAnnouncement}
+            </div>
+            <div
+              ref={hostRef}
+              aria-label="Qubit terminal"
+              hidden={resumeProbe === "missing"}
+              className="min-h-0 flex-1 overflow-hidden rounded-lg border border-current/15 bg-background-base/60 p-2 [&_.xterm]:h-full [&_.xterm-viewport]:!bg-transparent"
+            />
+            <Button
+              variant="secondary"
+              onClick={() => void copyLastResponse()}
+              disabled={copyBusy || resumeProbe === "missing"}
+              title="Copy last assistant response as raw markdown"
+              aria-label="Copy last assistant response"
+              className="absolute bottom-3 right-3 z-10 rounded border border-current/30 bg-background-base/70 px-2 py-1 text-xs font-normal normal-case tracking-normal opacity-80 transition-opacity hover:border-current/60 hover:opacity-100 disabled:opacity-50"
+            >
+              <Copy className="h-3 w-3" />
+              {copyState === "copied"
+                ? "copied"
+                : copyState === "empty"
+                  ? "no response yet"
+                  : copyState === "failed"
+                    ? "copy failed"
+                    : "copy last response"}
+            </Button>
           </div>
-          <div
-            className="sr-only"
-            role="status"
-            aria-live="polite"
-            aria-atomic="true"
-            aria-label="New chat output"
-            data-testid="chat-sr-announcer"
-          >
-            {srAnnouncement}
-          </div>
-          <div
-            ref={hostRef}
-            aria-label="Qubit terminal"
-            hidden={resumeProbe === "missing"}
-            className="min-h-0 flex-1 overflow-hidden rounded-lg border border-current/15 bg-background-base/60 p-2 [&_.xterm]:h-full [&_.xterm-viewport]:!bg-transparent"
-          />
-          <Button
-            variant="secondary"
-            onClick={() => void copyLastResponse()}
-            disabled={copyBusy || resumeProbe === "missing"}
-            title="Copy last assistant response as raw markdown"
-            aria-label="Copy last assistant response"
-            className="absolute bottom-3 right-3 z-10 rounded border border-current/30 bg-background-base/70 px-2 py-1 text-xs font-normal normal-case tracking-normal opacity-80 transition-opacity hover:border-current/60 hover:opacity-100 disabled:opacity-50"
-          >
-            <Copy className="h-3 w-3" />
-            {copyState === "copied"
-              ? "copied"
-              : copyState === "empty"
-                ? "no response yet"
-                : copyState === "failed"
-                  ? "copy failed"
-                  : "copy last response"}
-          </Button>
         </section>
 
         {sidePanelOpen ? (
@@ -1702,10 +1780,23 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
                   // global branch applies, as before.
                   sessionId={resumeTarget ?? undefined}
                   onSessionModelChange={(selection) => {
+                    // A queued terminal pick (or a per-session PATCH) is shown
+                    // immediately as the optimistic pick until the server
+                    // settles it.
                     if (resumeTarget) setSessionModelPick({ id: resumeTarget, ...selection, pending: true });
                   }}
                   onTerminalModelApplied={(selection) => {
-                    if (resumeTarget) setSessionModelPick({ id: resumeTarget, ...selection });
+                    // `null` = the queued request settled WITHOUT switching
+                    // (confirmation/context refusal/failure): drop the
+                    // optimistic pick so the card falls back to the grant.
+                    if (!resumeTarget) return;
+                    if (selection) {
+                      setSessionModelPick({ id: resumeTarget, ...selection });
+                    } else {
+                      setSessionModelPick((prev) =>
+                        prev && prev.id === resumeTarget ? null : prev,
+                      );
+                    }
                   }}
                   // A page reload reattaches the old PTY. Rotate its token instead.
                   onReloadTerminal={handleNewChat}

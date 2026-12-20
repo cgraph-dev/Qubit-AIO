@@ -55,6 +55,31 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 /**
+ * The runtime model a ``session.info`` frame reports for ONE known session
+ * (upstream ChatSidebar parity: the gateway emits ``session.info`` with the
+ * model/provider the LIVE agent is on, and the card reads it ahead of the
+ * grant so a terminal ``/model`` switch moves the label as soon as it
+ * applies).
+ *
+ * The event hub is global, so every session's frames reach every subscriber;
+ * ``stored_session_id`` is the only session identity the payload carries. A
+ * frame is attributed only when that id names ``sessionId`` exactly — a
+ * broadcast without one, an empty id, or another session's frame returns
+ * ``undefined`` (ignore) rather than poisoning the card with a foreign model.
+ */
+export function runtimeModelFromSessionInfoPayload(
+  payload: unknown,
+  sessionId?: string | null,
+): ChatModelSelection | null | undefined {
+  const rec = asRecord(payload);
+  if (!rec) return undefined;
+  const stored =
+    typeof rec.stored_session_id === "string" ? rec.stored_session_id.trim() : "";
+  if (!sessionId || !stored || stored !== sessionId) return undefined;
+  return chatModelSelection(rec) ?? undefined;
+}
+
+/**
  * Recognise a chat-live frame from one parsed wire record (already
  * ``JSON.parse``d from ``data:``). Returns null for any non-chat frame so a
  * caller can pass every frame through without branching.

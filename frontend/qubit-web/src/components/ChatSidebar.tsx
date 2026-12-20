@@ -42,7 +42,12 @@ import {
   isEventsFeedMessage,
 } from "@/lib/events-reconnect";
 import { titleFromSessionInfoPayload } from "@/lib/chat-title";
-import { chatLiveFrame, chatModelSelection, type ChatModelSelection } from "@/lib/chatLiveEvents";
+import {
+  chatLiveFrame,
+  chatModelSelection,
+  runtimeModelFromSessionInfoPayload,
+  type ChatModelSelection,
+} from "@/lib/chatLiveEvents";
 
 import "./ChatSidebar.manga.css";
 import { cn } from "@/lib/utils";
@@ -98,7 +103,13 @@ interface ChatSidebarProps {
   /** Notified with the session's new model after a per-session pick succeeds. */
   onSessionModelChange?: (selection: ChatModelSelection) => void;
   terminalSession?: boolean;
-  onTerminalModelApplied?: (selection: ChatModelSelection) => void;
+  /**
+   * The terminal session's settled model. `null` means a queued dashboard pick
+   * was settled WITHOUT switching (confirmation required, context refused, or
+   * the switch failed) — the caller must drop its optimistic pick so the card
+   * falls back to the live grant.
+   */
+  onTerminalModelApplied?: (selection: ChatModelSelection | null) => void;
   onReloadTerminal?: () => void;
   className?: string;
   onDashboardNewSessionRequest?: () => void;
@@ -146,6 +157,21 @@ export function ChatSidebar({
   // the global dashboard switcher changes while the chat is open. A caller
   // that runs a resolved terminal profile passes `terminalModel`, which wins.
   const [effectiveModel, setEffectiveModel] = useState("");
+  // The LIVE runtime model a `session.info` frame reports (upstream
+  // ChatSidebar parity: `setRuntimeModel(model)` in the reference). Scoped to
+  // the session the frame named, so a previous session's runtime model can
+  // never outrank the new session's grant. Precedence is
+  // `runtimeModel > terminalModel > effectiveModel` — the gateway's own report
+  // of what the running agent is on beats both the caller-supplied grant and
+  // the config default-role read.
+  const [runtimeModel, setRuntimeModel] = useState<{
+    sessionId: string;
+    selection: ChatModelSelection;
+  } | null>(null);
+  const activeRuntimeModel =
+    runtimeModel && sessionId && runtimeModel.sessionId === sessionId
+      ? runtimeModel.selection
+      : null;
   // Whether the effective model supports reasoning effort — gates the
   // ReasoningPicker. Read from the same `/api/model/info` capabilities the
   // ModelInfoCard surfaces, so the dashboard exposes a control to *set* the
@@ -162,14 +188,21 @@ export function ChatSidebar({
   // ChatSidebar. Null when the confirm dialog is closed.
   const [pendingReloadModel, setPendingReloadModel] = useState<string | null>(null);
   const modelInfoRequest = useRef(0);
+  // What the MODEL card actually shows: the gateway's live runtime report
+  // first, then the resolved terminal grant / optimistic pick, then the
+  // config default-role read.
+  const displayModel:
+    | { provider?: string; model: string; contextTokens?: number; pending?: boolean }
+    | null
+    | undefined = activeRuntimeModel?.model ? activeRuntimeModel : terminalModel;
 
   const refreshEffectiveModel = useCallback(() => {
     const request = ++modelInfoRequest.current;
     // When the terminal grant names the model this session actually runs, read
     // ITS capabilities (the reasoning gate must match the displayed model, not
     // the default role).
-    const target = terminalModel?.model
-      ? { provider: terminalModel.provider, model: terminalModel.model }
+    const target = displayModel?.model
+      ? { provider: displayModel.provider, model: displayModel.model }
       : undefined;
     void api
       .getModelInfo(profile, target)
@@ -183,7 +216,7 @@ export function ChatSidebar({
       .catch(() => {
         // Best-effort: keep the last known label rather than blanking it.
       });
-  }, [profile, terminalModel?.model, terminalModel?.provider]);
+  }, [profile, displayModel?.model, displayModel?.provider]);
 
   // The SSE effect below is long-lived (it only rebuilds on channel/version),
   // so it must read the LATEST refresh callback rather than a stale closure
@@ -234,27 +267,41 @@ export function ChatSidebar({
     let timer: ReturnType<typeof setTimeout> | undefined;
     let queued = false;
     let attempts = 0;
+    // True once THIS effect has observed its own queued request. Only then is
+    // a later `applied` row a pick to publish: an old settled request left in
+    // the row (state `applied`, old model) must never override the live grant,
+    // and the stored session row is never adopted here at all — on mount it is
+    // the PRE-switch row, which is exactly what pinned the MODEL card to the
+    // old model while the terminal ran the new one (2026-12-20).
+    let sawQueued = false;
     const readStatus = async () => {
       try {
         const result = await api.getChatTerminalModel(sessionId, profile, controller.signal);
         if (controller.signal.aborted) return;
-        const applied = chatModelSelection(result.session);
-        if (applied) terminalAppliedRef.current?.(applied);
         const request = result.terminal_model_request;
         if (!request) return;
         attempts = 0;
         queued = request.state === "queued";
         if (queued) {
+          sawQueued = true;
           setModelNotice(`${request.model} is queued for the next terminal turn.`);
         } else if (request.state === "applied") {
-          if (applied?.model === request.model && applied.provider === request.provider) {
-            setModelNotice(`Terminal switched to ${request.model}.`);
+          if (sawQueued) {
+            setRuntimeModel(null);
+            terminalAppliedRef.current?.({
+              model: request.model,
+              ...(request.provider ? { provider: request.provider } : {}),
+            });
           }
+          setModelNotice(`Terminal switched to ${request.model}.`);
         } else if (request.state === "confirmation_required") {
+          if (sawQueued) terminalAppliedRef.current?.(null);
           setModelNotice("This switch needs confirmation for the current transcript. Use /model in the terminal.");
         } else if (request.state === "context_refused") {
+          if (sawQueued) terminalAppliedRef.current?.(null);
           setModelNotice("The selected model could not meet the terminal context requirement. The current model is still active.");
         } else {
+          if (sawQueued) terminalAppliedRef.current?.(null);
           setModelNotice("The terminal kept its current model. Check the terminal for the switch result.");
         }
       } catch {
@@ -390,6 +437,20 @@ export function ChatSidebar({
       }
 
       if (type === "session.info") {
+        // The gateway reports the LIVE runtime model on `session.info`
+        // (upstream ChatSidebar reads it into `runtimeModel` and renders
+        // `runtimeModel || effectiveModel`). Adopt it only when the frame's
+        // `stored_session_id` names THIS session — the hub is global.
+        const runtime = runtimeModelFromSessionInfoPayload(
+          payload,
+          sessionHandlersRef.current.sessionId,
+        );
+        if (runtime && sessionHandlersRef.current.sessionId) {
+          setRuntimeModel({
+            sessionId: sessionHandlersRef.current.sessionId,
+            selection: runtime,
+          });
+        }
         const title = titleFromSessionInfoPayload(payload);
         if (title !== undefined) {
           sessionHandlersRef.current.onSessionTitleChange?.(title);
@@ -590,16 +651,16 @@ export function ChatSidebar({
   // the truth for this session: show it instead of the default-role label, so
   // the card never says `qubit-brain4/ollama` while the terminal runs the
   // high-context profile. `/qubit-chat` passes nothing and keeps the role read.
-  const terminalModelName = terminalModel?.model
-    ? `${terminalModel.provider ? `${terminalModel.provider}/` : ""}${terminalModel.model}`
+  const terminalModelName = displayModel?.model
+    ? `${displayModel.provider ? `${displayModel.provider}/` : ""}${displayModel.model}`
     : "";
   const modelName = terminalModelName || effectiveModel || "—";
   // The pill next to the model name reports the MODEL, not the events feed:
   // a resolved PTY grant means the terminal session runs that model, even
   // while the SSE reader is still (re)connecting. Without a grant (qubit-chat)
   // the reader state is all we have.
-  const badgeLabel = terminalModel?.pending ? "saved" : terminalModelName ? "selected" : STATE_LABEL[state];
-  const badgeTone = terminalModel?.pending ? "secondary" : terminalModelName ? "secondary" : STATE_TONE[state];
+  const badgeLabel = displayModel?.pending ? "saved" : terminalModelName ? "selected" : STATE_LABEL[state];
+  const badgeTone = displayModel?.pending ? "secondary" : terminalModelName ? "secondary" : STATE_TONE[state];
   const modelLabel = modelName.split("/").slice(-1)[0] ?? "—";
   const banner = error;
 
@@ -699,10 +760,10 @@ export function ChatSidebar({
           // grant), not the global picker context — otherwise the dialog
           // disagrees with the MODEL card above it.
           currentOverride={
-            terminalModel?.model
+            displayModel?.model
               ? {
-                  provider: terminalModel.provider,
-                  model: terminalModel.model,
+                  provider: displayModel.provider,
+                  model: displayModel.model,
                 }
               : null
           }
@@ -723,10 +784,20 @@ export function ChatSidebar({
                   confirm_expensive_model: confirmExpensiveModel,
                 }, profile);
                 if (response.confirm_required) return response;
-                if (response.terminal_model_request?.state !== "queued") {
+                const queuedRequest = response.terminal_model_request;
+                if (queuedRequest?.state !== "queued") {
                   throw new Error("The terminal did not queue the model change.");
                 }
-                setModelNotice(`${response.terminal_model_request.model} is queued for the next terminal turn.`);
+                // Show the operator's choice immediately as the optimistic
+                // pick (badge "saved") until the server settles the request;
+                // the terminal-model watch below reports applied / refused and
+                // the PTY grant then takes the card back over.
+                setRuntimeModel(null);
+                onSessionModelChange?.({
+                  model: queuedRequest.model,
+                  ...(queuedRequest.provider ? { provider: queuedRequest.provider } : {}),
+                });
+                setModelNotice(`${queuedRequest.model} is queued for the next terminal turn.`);
                 setTerminalWatchVersion((version) => version + 1);
                 return response;
               }

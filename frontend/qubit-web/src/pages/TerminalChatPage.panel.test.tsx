@@ -567,6 +567,28 @@ describe("Qubit TerminalChatPage right-side panel", () => {
     ).toBeNull();
   });
 
+  it("keeps the terminal host as the only flow child of its wrapper (overlays never refit the PTY)", async () => {
+    // Regression 2026-12-20: the notice / resume-loading / checking banners
+    // were flow siblings of the terminal host. Showing or hiding one resized
+    // the host → ResizeObserver → fit() → RESIZE → SIGWINCH, and the Ink TUI
+    // repainted its whole frame from the top ("the TUI refreshes for a second,
+    // the image jumps to the top and back"). Everything over the terminal
+    // must be absolutely positioned (or sr-only) like the reference ChatPage,
+    // so the host box never changes when transient chrome toggles.
+    await renderTerminal();
+    await vi.waitFor(() => expect(container.querySelector('[aria-label="Qubit terminal"]')).not.toBeNull());
+    const host = container.querySelector('[aria-label="Qubit terminal"]')!;
+    const wrap = host.parentElement!;
+    const flowSiblings = Array.from(wrap.children).filter((el) => {
+      if (el === host) return false;
+      const cls = el.getAttribute("class") || "";
+      return !cls.includes("absolute") && !cls.includes("sr-only");
+    });
+    expect(flowSiblings).toEqual([]);
+    expect(wrap.className).toContain("flex-1");
+    expect(host.className).toContain("flex-1");
+  });
+
   it("exposes model switching through the MODEL card, not a second picker", async () => {
     await renderTerminal();
     // The lazy ChatSidebar (which owns the MODEL card + `/api/model/set`)
