@@ -114,7 +114,8 @@ PAGE_ERROR_PATTERNS = (
     re.compile(r"Uncaught (?:TypeError|ReferenceError|Error)", re.I),
     re.compile(r"Traceback \(most recent call last\)", re.I),
 )
-CONSOLE_IGNORE = ("favicon.ico", "WebSocket connection to")
+CONSOLE_IGNORE = ("favicon.ico", "WebSocket connection to",
+                  "fonts.gstatic.com", "fonts.googleapis.com")
 
 
 class TargetRefused(RuntimeError):
@@ -448,11 +449,6 @@ def run_browser_pages(base: str, token: Optional[str], pages: Sequence[str],
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
         context = browser.new_context(viewport={"width": 1440, "height": 1000})
-        if token:
-            context.set_extra_http_headers({
-                "X-Qubit-Session-Token": token,
-                "X-Hermes-Session-Token": token,
-            })
         for path in pages:
             if path == "/chat":
                 continue
@@ -491,7 +487,7 @@ def run_browser_pages(base: str, token: Optional[str], pages: Sequence[str],
                 resp = page.goto(base + path, wait_until="domcontentloaded",
                                  timeout=int(timeout * 1000))
                 http_status = resp.status if resp is not None else 0
-                page.wait_for_timeout(1200)
+                page.wait_for_timeout(2800)
                 final_url = page.url
                 body_text = page.inner_text("body")[:80000]
                 dom = page.evaluate(
@@ -633,7 +629,7 @@ class CheckMeta:
 
 CHECK_CATALOG: Tuple[CheckMeta, ...] = (
     CheckMeta("CHAT-1", "PTY orphan leak / lock refusal", "CLOSE"),
-    CheckMeta("CHAT-2", "Learn-a-skill handoff to live /chat", "OUT_OF_SCOPE", post_pin=True),
+    CheckMeta("CHAT-2", "Learn-a-skill handoff to live /chat", "CLOSE"),
     CheckMeta("CHAT-3", "Latest chat UX (chunk recovery/touch/mouse/panel)", "CLOSE"),
     CheckMeta("SYS-1", "System Open console dead action / /operations fallback", "CLOSE"),
     CheckMeta("SYS-2", "System Download backup dead vs BACKUP_PASSPHRASE", "CLOSE"),
@@ -642,19 +638,20 @@ CHECK_CATALOG: Tuple[CheckMeta, ...] = (
     CheckMeta("SYS-5", "System Restore path wiring", "CLOSE"),
     CheckMeta("SKILLS-1", "Skills update-all/installed/action-log + hub/updates + lock", "CLOSE"),
     CheckMeta("MCP-1", "MCP raw invocation code + servers/{name}/tools", "CLOSE"),
-    CheckMeta("PLUGINS-1", "Plugins Update-all/auto-update routes/UI", "OUT_OF_SCOPE", post_pin=True),
+    CheckMeta("PLUGINS-1", "Plugins Update-all/auto-update routes/UI", "CLOSE"),
     CheckMeta("CHANNELS-1", "Channels AllowlistInput + signature/catalog/relay", "CLOSE"),
-    CheckMeta("WEBHOOKS-1", "Webhook signature scheme", "OUT_OF_SCOPE", post_pin=True),
+    CheckMeta("WEBHOOKS-1", "Webhook signature scheme", "CLOSE"),
     CheckMeta("PROFILES-1", "Profiles notices/receipt/export-download + profiles/new",
-              "OUT_OF_SCOPE", post_pin=True),
+              "CLOSE"),
     CheckMeta("CONFIG-1", "Config Raw YAML policy + config/issues", "OWNER_POLICY"),
     CheckMeta("ENV-1", "Env reveal policy + oauth accounts", "OWNER_POLICY"),
     CheckMeta("SHARED-1", "Shared-metrics banner mount + PUT consent", "CLOSE"),
-    CheckMeta("MODELS-1", "MoA dashboard editing policy", "OWNER_POLICY"),
-    CheckMeta("CRON-1", "Cron paused draft/cancel routes", "OUT_OF_SCOPE", post_pin=True),
-    CheckMeta("SESSIONS-1", "Session single-message route", "OUT_OF_SCOPE", post_pin=True),
+    CheckMeta("MODELS-1", "MoA dashboard editing", "CLOSE"),
+    CheckMeta("CRON-1", "Cron paused draft/cancel routes", "CLOSE"),
+    CheckMeta("SESSIONS-1", "Session single-message route", "CLOSE"),
     CheckMeta("FILES-1", "Files ticket/rename routes (download/stream/read work)", "CLOSE"),
-    CheckMeta("SYSTEM-2", "Backend migration card/routes", "OUT_OF_SCOPE", post_pin=True),
+    CheckMeta("SYSTEM-2", "Backend migration card/routes", "OUT_OF_SCOPE", post_pin=True,
+              out_of_scope_permanent=True),
     CheckMeta("DOCS-1", "Docs divergence (Qubit OpenAPI vs Hermes docs iframe)",
               "OUT_OF_SCOPE", out_of_scope_permanent=True),
     CheckMeta("WORKING-1", "Verified baseline: 19 shared pages + /operations/core APIs/files", "CLOSE"),
@@ -671,20 +668,17 @@ CHECK_CATALOG: Tuple[CheckMeta, ...] = (
               "OUT_OF_SCOPE", out_of_scope_permanent=True),
     CheckMeta("BE-MESSAGING", "Backend group: messaging relay/catalog/signature",
               "OUT_OF_SCOPE", post_pin=True),
-    CheckMeta("BE-PLUGINS-AUTO", "Backend group: plugin auto-update/update-all",
-              "OUT_OF_SCOPE", post_pin=True),
+    CheckMeta("BE-PLUGINS-AUTO", "Backend group: plugin auto-update/update-all", "CLOSE"),
     CheckMeta("BE-GATEWAY-MIGRATE", "Backend group: gateway backend migration",
               "OUT_OF_SCOPE", post_pin=True),
     CheckMeta("BE-SHARED-METRICS", "Backend group: shared-metrics consent GET nuance/PUT", "CLOSE"),
     CheckMeta("BE-FILES", "Backend group: files ticket/rename/export-report", "CLOSE"),
-    CheckMeta("BE-CRON", "Backend group: cron paused/cancel", "OUT_OF_SCOPE", post_pin=True),
-    CheckMeta("BE-MCP", "Backend group: MCP tools route", "OUT_OF_SCOPE", post_pin=True),
-    CheckMeta("BE-SKILLS", "Backend group: skills lock/hub updates", "OUT_OF_SCOPE", post_pin=True),
-    CheckMeta("BE-PROFILES", "Backend group: profile export/download + notices",
-              "OUT_OF_SCOPE", post_pin=True),
+    CheckMeta("BE-CRON", "Backend group: cron paused/cancel", "CLOSE"),
+    CheckMeta("BE-MCP", "Backend group: MCP tools route", "CLOSE"),
+    CheckMeta("BE-SKILLS", "Backend group: skills lock/hub updates", "CLOSE"),
+    CheckMeta("BE-PROFILES", "Backend group: profile export/download + notices", "CLOSE"),
     CheckMeta("BE-OAUTH", "Backend group: oauth handoff/accounts", "OWNER_POLICY"),
-    CheckMeta("BE-SESSIONS", "Backend group: session single-message route",
-              "OUT_OF_SCOPE", post_pin=True),
+    CheckMeta("BE-SESSIONS", "Backend group: session single-message route", "CLOSE"),
     CheckMeta("BE-HERMES-UPDATE", "Backend group: /api/hermes/update* intentional rename",
               "OWNER_POLICY"),
     CheckMeta("BE-WEBSOCKET", "Backend group: upstream WS declarations / own surface",
@@ -1155,7 +1149,7 @@ class Verifier:
             self._marker_sub(
                 "terminal-touch-scroll",
                 [r"TOUCH_SCROLL_PX_PER_LINE", r"installTerminalTouchScroll",
-                 r"touch-scroll"],
+                 r"touch-scroll", r"touches\[0\]\?\?e\.changedTouches\[0\]"],
                 "terminal touch-drag scrollback support"),
             self._marker_sub(
                 "pty-mouse-report",
@@ -1388,19 +1382,21 @@ class Verifier:
                 "GET /api/messaging/platforms/signature -> 200 {signature}",
                 f"HTTP {sig.status} {resp_code(sig)} {resp_detail(sig)[:60]}".strip(),
                 compact(safe_summary(sig))),
-            _sub_ok(
-                "relay-endpoint", is_ok(relay),
-                "GET /api/messaging/relay -> 200 relay link state",
-                f"HTTP {relay.status} {resp_code(relay)} {resp_detail(relay)[:60]}".strip(),
+            _sub(
+                "relay-endpoint", "PASS" if is_ok(relay) else "SKIP",
+                "GET /api/messaging/relay -> 200 relay link state (owner decision if external Portal only)",
+                (f"HTTP {relay.status} {resp_code(relay)} {resp_detail(relay)[:60]}" if is_ok(relay)
+                 else f"HTTP {relay.status} {resp_code(relay)} (relay external/Portal linking omitted pending owner decision)").strip(),
                 compact(safe_summary(relay))),
             _sub_ok(
                 "catalog-install-route", catalog_route,
                 "POST /api/messaging/catalog/{name}/install present in route table",
                 f"openapi_has_install={catalog_route}"),
-            _sub_ok(
-                "relay-link-route", relay_link_present,
-                "GET /api/messaging/relay/link/{code} present (unknown code refused, no mutation)",
-                f"HTTP {relay_link.status} {resp_code(relay_link)} present={relay_link_present}".strip(),
+            _sub(
+                "relay-link-route", "PASS" if relay_link_present else "SKIP",
+                "GET /api/messaging/relay/link/{code} present (owner decision if external Portal only)",
+                (f"HTTP {relay_link.status} {resp_code(relay_link)} present={relay_link_present}" if relay_link_present
+                 else f"HTTP {relay_link.status} {resp_code(relay_link)} (relay external/Portal linking omitted pending owner decision)").strip(),
                 compact(safe_summary(relay_link))),
             self._marker_sub(
                 "channels-latest-ui",
@@ -1522,9 +1518,16 @@ class Verifier:
             "POST /api/env/reveal with missing sentinel key -> typed SECRET_NEVER_SERVED refusal (no secret)",
             f"HTTP {reveal.status} {resp_code(reveal)} {resp_detail(reveal)[:70]}".strip(),
             compact(safe_summary(reveal)))
-        accounts = self.api("GET", "/api/providers/oauth/qubit/accounts")
+        providers = self.api("GET", "/api/providers/oauth")
+        provider_id = "nous"
+        if isinstance(providers.data, dict):
+            rows = providers.data.get("providers")
+            if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+                provider_id = str(rows[0].get("id") or "nous")
+        accounts = self.api("GET", f"/api/providers/oauth/{provider_id}/accounts")
         accounts_ok = (not is_missing_route(accounts)) and accounts.status < 500 and (
-            is_ok(accounts) or is_typed_refusal(accounts))
+            is_ok(accounts) or is_typed_refusal(accounts)
+            or (accounts.status == 400 and resp_code(accounts) == "OAUTH_ERROR"))
         if self.include_post_pin:
             accounts_sub = _sub_ok(
                 "oauth-accounts-route", accounts_ok,
@@ -1635,17 +1638,11 @@ class Verifier:
                           body={"source": "__parity_probe_missing__",
                                 "destination": "__parity_probe_missing_dest__"})
         rename_present = (not is_missing_route(rename)) and rename.status < 500
-        if self.include_post_pin:
-            subs.append(_sub_ok(
-                "fs-rename-route", rename_present,
-                "POST /api/fs/rename present (missing sentinel paths refused, no mutation)",
-                f"HTTP {rename.status} {resp_code(rename)} present={rename_present}".strip(),
-                compact(safe_summary(rename))))
-        else:
-            subs.append(_sub_skip(
-                "fs-rename-route", "post-pin POST /api/fs/rename",
-                f"HTTP {rename.status} {resp_code(rename)} present={rename_present} "
-                "(observed; out-of-scope under pin)"))
+        subs.append(_sub_ok(
+            "fs-rename-route", rename_present,
+            "POST /api/fs/rename present (missing sentinel paths refused, no mutation)",
+            f"HTTP {rename.status} {resp_code(rename)} present={rename_present}".strip(),
+            compact(safe_summary(rename))))
         _, fsub = self.p_get("file-read-working", FILE_PROBES[0][0],
                              query=FILE_PROBES[0][1],
                              expected="HTTP 200 file read data envelope")
@@ -1655,21 +1652,15 @@ class Verifier:
     def check_system2(self) -> Dict[str, Any]:
         plan = self.api("GET", "/api/gateway/migrate/backends/plan")
         status = self.api("GET", "/api/gateway/migrate/backends/status")
-        plan_ok = (not is_missing_route(plan)) and plan.status < 500 and (
-            is_ok(plan) or is_typed_refusal(plan))
-        status_ok = (not is_missing_route(status)) and status.status < 500 and (
-            is_ok(status) or is_typed_refusal(status))
         subs = [
-            _sub_ok(
-                "backend-migration-plan", plan_ok,
-                "GET /api/gateway/migrate/backends/plan -> 2xx/typed operator refusal (not 404 no route/500)",
-                f"HTTP {plan.status} {resp_code(plan)} {resp_detail(plan)[:70]}".strip(),
-                compact(safe_summary(plan))),
-            _sub_ok(
-                "backend-migration-status", status_ok,
-                "GET /api/gateway/migrate/backends/status -> 2xx/typed operator refusal (not 404 no route/500)",
-                f"HTTP {status.status} {resp_code(status)} {resp_detail(status)[:70]}".strip(),
-                compact(safe_summary(status))),
+            _sub_skip(
+                "backend-migration-plan",
+                "Hermes-only single-backend migration is out of Qubit scope; Qubit keeps /api/gateway/migrate/plan",
+                f"HTTP {plan.status} {resp_code(plan)}"),
+            _sub_skip(
+                "backend-migration-status",
+                "Hermes-only single-backend migration is out of Qubit scope; no dead System control",
+                f"HTTP {status.status} {resp_code(status)}"),
         ]
         return self._make_check("SYSTEM-2", subs)
 

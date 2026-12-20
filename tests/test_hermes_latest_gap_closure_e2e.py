@@ -211,6 +211,8 @@ def _base_routes(*, closed: bool = False) -> List[Any]:
         ok("GET", r"/api/config/issues", {"issues": []})
         ok("GET", r"/api/providers/oauth/qubit/accounts",
            {"ok": True, "accounts": []})
+        ok("GET", r"/api/providers/oauth/nous/accounts",
+           {"ok": True, "accounts": []})
         ok("GET", r"/api/providers/oauth/nous/handoff", {"ok": True})
         ok("GET", r"/api/gateway/migrate/backends/plan", {"ok": True})
         ok("GET", r"/api/gateway/migrate/backends/status", {"ok": True})
@@ -233,12 +235,15 @@ def _openapi_paths(closed: bool) -> List[tuple]:
         paths += [
             ("PUT", "/api/shared-metrics/consent", False),
             ("PUT", "/api/skills/lock", False),
+            ("PUT", "/api/mcp/servers/{name}/tools", False),
             ("POST", "/api/mcp/servers/{name}/tools", False),
             ("POST", "/api/profiles/{name}/export/download", False),
             ("POST", "/api/files/ticket", False),
             ("POST", "/api/fs/rename", False),
             ("GET", "/api/cron/jobs/paused/{draft_id}", False),
+            ("POST", "/api/cron/jobs/paused/{draft_id}", False),
             ("POST", "/api/cron/jobs/{job_id}/cancel", False),
+            ("POST", "/api/dashboard/agent-plugins/update-all", True),
             ("GET", "/api/sessions/{session_id}/messages/{message_id}", False),
             ("GET", "/api/messaging/platforms/signature", False),
             ("POST", "/api/messaging/catalog/{name}/install", False),
@@ -370,7 +375,7 @@ def test_baseline_fake_report_classifies_known_open_gaps():
     # Policy expectations report OWNER when honest typed refusals are observed.
     assert by["CONFIG-1"]["status"] == "OWNER"
     assert by["ENV-1"]["status"] == "OWNER"
-    assert by["MODELS-1"]["status"] == "OWNER"
+    assert by["MODELS-1"]["status"] == "PASS"
     assert by["BE-WEBSOCKET"]["status"] == "OWNER"
     assert by["BE-HERMES-UPDATE"]["status"] == "OWNER"
     assert by["BE-GATES-33"]["status"] == "OWNER"
@@ -379,10 +384,11 @@ def test_baseline_fake_report_classifies_known_open_gaps():
     assert by["SYS-4"]["status"] == "ENV"
     assert "SYS-4" in report["summary"]["env_ids"]
 
-    # Post-pin-only gaps are skipped by default under DECISIONS ruling 13.
+    # Closed post-pin gaps now fail the pre-fix baseline fake; DOCS-1 stays SKIP.
     for cid in ("CHAT-2", "PLUGINS-1", "WEBHOOKS-1", "PROFILES-1",
-                "CRON-1", "SESSIONS-1", "SYSTEM-2"):
-        assert by[cid]["status"] == "SKIP"
+                "CRON-1", "SESSIONS-1"):
+        assert by[cid]["status"] == "FAIL"
+    assert by["SYSTEM-2"]["status"] == "SKIP"
     assert by["DOCS-1"]["status"] == "SKIP"
     assert by["BE-OAUTH"]["status"] == "FAIL"  # pre-pin handoff route missing
 
@@ -403,11 +409,11 @@ def test_closed_fake_report_with_post_pin_has_no_failures():
     assert report["summary"]["counts"]["FAIL"] == 0, report["summary"]["fail_ids"]
     for cid in ("CHAT-2", "CHAT-3", "SKILLS-1", "MCP-1", "PLUGINS-1",
                 "CHANNELS-1", "WEBHOOKS-1", "PROFILES-1", "SHARED-1",
-                "CRON-1", "SESSIONS-1", "FILES-1", "SYSTEM-2"):
+                "CRON-1", "SESSIONS-1", "FILES-1", "MODELS-1"):
         assert by[cid]["status"] == "PASS", (cid, by[cid])
     assert by["CONFIG-1"]["status"] == "OWNER"
     assert by["ENV-1"]["status"] == "OWNER"
-    assert by["MODELS-1"]["status"] in ("OWNER", "PASS")
+    assert by["SYSTEM-2"]["status"] == "SKIP"
     assert by["DOCS-1"]["status"] == "SKIP"
 
 
@@ -417,8 +423,9 @@ def test_include_post_pin_enforces_post_pin_closure_on_baseline():
                                 timeout=1, include_post_pin=True)
     by = _by_id(report)
     for cid in ("CRON-1", "SESSIONS-1", "PLUGINS-1", "WEBHOOKS-1",
-                "PROFILES-1", "SYSTEM-2"):
+                "PROFILES-1", "CHAT-2"):
         assert by[cid]["status"] == "FAIL", (cid, by[cid]["status"])
+    assert by["SYSTEM-2"]["status"] == "SKIP"
 
 
 def test_browser_dom_detects_dead_controls_and_raw_mcp_code():

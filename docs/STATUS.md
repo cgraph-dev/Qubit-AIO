@@ -2,11 +2,23 @@
 
 Updated 2026-12-20. Replace stale entries here each session. Store long run logs with their evidence.
 
+## Latest-Hermes gap closure — deployed and verified (2026-12-20 16:55 EET)
+
+Merged six parity workstreams (`parity/chat-system`, `parity/skills-mcp-plugins`, `parity/channels-webhooks`, `parity/profiles-config-metrics`, `parity/models-cron-sessions-files`, `parity/closure-e2e`) into `fix/release-installed-import-contract`. Added the gap closure ledger `docs/HERMES_LATEST_GAP_CLOSURE.md`, safe live verifier `scripts/hermes_latest_parity_e2e.py`, and hermetic/live tests `tests/test_hermes_latest_gap_closure_e2e.py`. Built `frontend/qubit-dist` (`npm run build`, build-info head `3cb11dd6c`, dirty) and restarted `qubit-voicebridge.service` at 16:48:27 EET (`READY`).
+
+Focused evidence:
+- Backend pytest: `101 passed, 1 deselected` across the PTY/update, skills/MCP/plugins, channels/webhooks, profiles/config/metrics, MoA, sessions, cron, files, and closure suites.
+- Frontend Vitest: `187 passed` across 26 focused files; `tsc -b --noEmit` exit 0; `npm run build` exit 0.
+- Hermetic closure verifier tests: `12 passed, 1 deselected`; live pytest wrapper with `QUBIT_LIVE_PARITY_E2E=1 QUBIT_LIVE_PARITY_REQUIRE_GREEN=1`: `1 passed, 12 deselected`.
+- Live read-only E2E verifier (`scripts/hermes_latest_parity_e2e.py --base http://127.0.0.1:8890 --browser auto --include-post-pin --json`): `PASS 28 / FAIL 0 / OWNER 7 / ENV 2 / SKIP 13` over 50 IDs; all 20 pages (19 shared + `/operations`) PASS in browser + `/chat` HTTP-shell mode. Default mode without `--include-post-pin` reports the same counts.
+- Remaining OWNER policy IDs (intentional, honest refusals/own surface): `CONFIG-1`, `ENV-1`, `BE-AUDIO`, `BE-OAUTH`, `BE-HERMES-UPDATE`, `BE-WEBSOCKET`, `BE-GATES-33`. ENV observations: `ENV-GATEWAY` (WhatsApp logged out/gateway degraded), `ENV-CRON` (3 `delivery_failed` jobs). SKIP: out-of-scope/Hermes-only items, relay owner `O-07`, and optional process inspection when not run; after restart local inspection showed no stale `ui-tui` children.
+- Not a release `VERIFIED` verdict; release matrix not run.
+
 ## Parity lane — models, cron, sessions, files
 
 Closed four backend/UI parity gaps on branch `parity/models-cron-sessions-files`: dashboard MoA preset edits now use the validated, confirm-gated vendored config write and editable Models modal; `/api/sessions/{id}/messages/{message_id}` returns one full display row with lineage, credential redaction and typed 404s; paused cron draft routes (`GET/POST /api/cron/jobs/paused/{draft_id}`) and `POST /api/cron/jobs/{id}/cancel` operate on the real store with idempotent draft receipts, target checks and execution cancel markers; and `/api/files/ticket` mints/redeems path-bound tickets while `/api/fs/rename` is a confined, brokered, atomic no-replace rename capability. Focused new tests passed: 7 cron, 7 files, 3 sessions, 7 MoA backend, and 7 ModelsPage Vitest tests. The latest-Hermes `/api/gateway/migrate/backends/*` card remains product-specific out of scope.
 
-## Latest-Hermes closure verification
+## Latest-Hermes closure verification — baseline (superseded)
 
 Added the read-only closure verifier `scripts/hermes_latest_parity_e2e.py`, its
 focused tests `tests/test_hermes_latest_gap_closure_e2e.py` (12 hermetic tests
@@ -40,7 +52,7 @@ cd frontend/qubit-web && node_modules/.bin/vitest run src/lib/runtimeModelFromSe
 
 ## Chat / System parity closure (branch `parity/chat-system`)
 
-Commit `eb742bccb` starts the PTY orphan reaper on the first accepted `/chat` connection (the listener builds `PtyWsServer` lazily after `WebUI.start()`), pops idle detached sessions before teardown to avoid reattach races, returns failed-replay terminals to the detached set, checks both bridge liveness spellings, and reaps real children/leases. Commit `5ac94756a` delivers the one-shot `?learn` handoff on `/chat` and `/qubit-chat`, clearing the query so reloads do not resend. Commit `0d85e2237` routes Open console to `/operations`, removes dead backup download / upload restore controls with honest policy notes, keeps Restore path through the confirm gate, reports degraded update state accurately, and falls back to the remote default branch only when `update.branch` is unset. Commit `6d884d0d5` ports chunk-load recovery, terminal touch scroll, SGR mouse filtering and panel-collapse persistence. Focused checks: pytest 87 passed (`tests/test_pty_orphan_reaper.py tests/test_pty_detach_reattach.py tests/test_pty_fresh_new_chat.py tests/test_pty_ws8u.py tests/test_update_check_branch_fallback.py tests/test_update_canonical_source_wave22.py tests/test_update_manager9u.py tests/test_update_channel_effective9u.py`); Vitest 116 passed over the focused chat/system/lib files. Live :8890 was not restarted; service reload is still required for the backend fixes.
+Commit `eb742bccb` starts the PTY orphan reaper on the first accepted `/chat` connection (the listener builds `PtyWsServer` lazily after `WebUI.start()`), pops idle detached sessions before teardown to avoid reattach races, returns failed-replay terminals to the detached set, checks both bridge liveness spellings, and reaps real children/leases. Commit `5ac94756a` delivers the one-shot `?learn` handoff on `/chat` and `/qubit-chat`, clearing the query so reloads do not resend. Commit `0d85e2237` routes Open console to `/operations`, removes dead backup download / upload restore controls with honest policy notes, keeps Restore path through the confirm gate, reports degraded update state accurately, and falls back to the remote default branch only when `update.branch` is unset. Commit `6d884d0d5` ports chunk-load recovery, terminal touch scroll, SGR mouse filtering and panel-collapse persistence. Focused checks: pytest 87 passed (`tests/test_pty_orphan_reaper.py tests/test_pty_detach_reattach.py tests/test_pty_fresh_new_chat.py tests/test_pty_ws8u.py tests/test_update_check_branch_fallback.py tests/test_update_canonical_source_wave22.py tests/test_update_manager9u.py tests/test_update_channel_effective9u.py`); Vitest 116 passed over the focused chat/system/lib files. Live :8890 was later rebuilt/restarted during the integrated closure deployment at 16:48 EET.
 
 ## Channels and webhooks parity
 

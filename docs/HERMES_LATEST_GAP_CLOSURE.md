@@ -1,14 +1,71 @@
 # Qubit latest-Hermes gap closure (2026-12-20)
 
-Status: **OPEN — verification ledger, not a completion claim.** This doc
+Status: **IMPLEMENTATION_CLOSED — live E2E evidence recorded; not a release verdict.** This doc
 enumerates every gap in `docs/HERMES_LATEST_PARITY_AUDIT_2026-12-20.md` with a
 stable checklist ID, disposition, closure criterion and proof command. A
-milestone or `VERIFIED` verdict is not claimed here.
+milestone or `VERIFIED` release verdict is not claimed here.
 
 Read with `docs/DECISIONS.md`, `docs/PARITY.md`, `docs/CHECKLIST.md` and the
 audit itself. Every live classification comes from the verifier below or from a
 focused command named in the row; a typed refusal is never a working capability,
 and no verdict here substitutes for the final release matrix.
+
+## Implementation closure verification (2026-12-20 16:55 EET)
+
+The six parity workstreams were merged into
+`fix/release-installed-import-contract`, the dashboard was rebuilt
+(`npm run build`, `frontend/qubit-dist/build-info.json` head `3cb11dd6c`, dirty),
+and `qubit-voicebridge.service` was restarted at 16:48:27 EET (health `READY`)
+before read-only verification against `http://127.0.0.1:8890`.
+
+- **Integrated focused backend tests:** `101 passed, 1 deselected` across
+  `tests/test_pty_orphan_reaper.py`, `test_pty_detach_reattach.py`,
+  `test_pty_fresh_new_chat.py`, `test_pty_ws8u.py`,
+  `test_update_check_branch_fallback.py`,
+  `test_skills_mcp_plugins_parity_2026_12_20.py`,
+  `test_channels_webhooks_latest_parity.py`,
+  `test_profiles_config_metrics_parity.py`, `test_moa_readonly_surface10.py`,
+  `test_session_message_show_wave23.py`, `test_cron_paused_cancel_wave23.py`,
+  `test_files_ticket_rename_wave23.py`,
+  `test_hermes_latest_gap_closure_e2e.py` (hermetic `12 passed, 1 deselected`
+  after final verifier metadata updates).
+- **Integrated frontend:** `26 files / 187 tests passed` (Vitest focused
+  suite), `tsc -b --noEmit` exit 0, `npm run build` exit 0.
+- **Live read-only E2E verifier:** `scripts/hermes_latest_parity_e2e.py
+  --base http://127.0.0.1:8890 --browser auto --include-post-pin --json` →
+  `PASS 28 / FAIL 0 / OWNER 7 / ENV 2 / SKIP 13` across 50 IDs; all 20 pages
+  (19 shared + `/operations`) PASS in browser + `/chat` HTTP-shell mode. The
+  default mode (without `--include-post-pin`) reports the same counts.
+- **Live pytest wrapper:** `QUBIT_LIVE_PARITY_E2E=1
+  QUBIT_LIVE_PARITY_REQUIRE_GREEN=1 .venv/bin/python -m pytest -q -m live
+  tests/test_hermes_latest_gap_closure_e2e.py` → `1 passed, 12 deselected`.
+- **After restart:** local process inspection showed no stale `ui-tui`
+  children (fresh children only, ages < 30m); `ENV-TUI` PASS in the inspected
+  run. `ENV-SERVICE`/`ENV-TUI` are SKIP when `--inspect-processes` is omitted.
+- **Closed PASS IDs (28):** `CHAT-1`, `CHAT-2`, `CHAT-3`, `SYS-1`, `SYS-2`,
+  `SYS-3`, `SYS-4`, `SYS-5`, `SKILLS-1`, `MCP-1`, `PLUGINS-1`, `CHANNELS-1`,
+  `WEBHOOKS-1`, `PROFILES-1`, `SHARED-1`, `MODELS-1`, `CRON-1`, `SESSIONS-1`,
+  `FILES-1`, `WORKING-1`, `BE-PLUGINS-AUTO`, `BE-SHARED-METRICS`, `BE-FILES`,
+  `BE-CRON`, `BE-MCP`, `BE-SKILLS`, `BE-PROFILES`, `BE-SESSIONS`.
+- **Remaining OWNER policy IDs (7):** `CONFIG-1`, `ENV-1`, `BE-AUDIO`,
+  `BE-OAUTH`, `BE-HERMES-UPDATE`, `BE-WEBSOCKET`, `BE-GATES-33` — honest typed
+  refusals/own-surface policies, not failures.
+- **Remaining ENV observations (2):** `ENV-GATEWAY` (WhatsApp
+  `whatsapp_logged_out`, gateway degraded), `ENV-CRON` (3 jobs
+  `delivery_failed`).
+- **Remaining SKIP (13):** `SYSTEM-2` (Hermes-only backend migration,
+  out-of-scope), `DOCS-1` (intentional Qubit OpenAPI docs), `BE-UPLOADS`,
+  `BE-CLOUD`, `BE-GATEWAY-CONNECTIONS`, `BE-TRANSFER`, `BE-LINEAR`,
+  `BE-EXPORT-REPORT`, `BE-WEBAPP`, `BE-MESSAGING` (signature/catalog closed;
+  external relay owner decision `O-07`), `BE-GATEWAY-MIGRATE`,
+  `ENV-SERVICE`/`ENV-TUI` (optional local inspection disabled in final run).
+- Rows below preserve the baseline audit snapshot; where an earlier row says
+  `OUT_OF_SCOPE`/`OWNER_POLICY` but its ID appears in the PASS list above, this
+  implementation result supersedes its current state. The structural pin under
+  `DECISIONS.md` ruling 13 remains `088f657ecf`; recording a re-pin (`O-01`)
+  remains an owner bookkeeping decision, not an open code gap.
+- `python3 scripts/verify_doc_citations.py` → OK.
+
 
 ## Scope, pin and post-pin boundary
 
@@ -369,62 +426,75 @@ Verifier `BE-GATES-33` probes a safe subset over HTTP and checks the rest via
   and any live `ui-tui` child cleanup. Agents/verifiers never restart or kill
   the live `:8890` service; the verifier only reports INFO/ENV.
 
+- **O-07 — Relay shared-bot linking (`CHANNELS-1` / `BE-MESSAGING`).** Qubit
+  implements `AllowlistInput`, platforms signature polling, catalog install and
+  local channel flows; shared-bot/relay account linking remains omitted because
+  the vendored gateway has no local account-link control verb and the
+  Nous Portal/connector path is external. No fake endpoints/UI were added;
+  owner decision required before external relay linking.
+- **Implementation note (2026-12-20):** `MODELS-1` dashboard MoA editing is
+  implemented and verified (`read_only:false` live; confirmed save/edit tests),
+  resolving `O-02` in favor of dashboard editing; record a ruling in
+  `docs/DECISIONS.md` if desired. Post-pin features tracked under `O-01` were
+  implemented and verified PASS under the owner's latest-parity closure request;
+  the literal pin `088f657ecf` is unchanged until a re-pin record is added.
+
 ## Actionable closure checklist
 
 Each line is a proof command and expected outcome for the stable row ID.
 `CHK=<ID>` is the verifier check filter; the live command writes JSON to
 `/tmp/parity.json` when `--out` is passed.
 
-- [ ] `CHAT-1` — proof: `python3 scripts/hermes_latest_parity_e2e.py --json` → `CHAT-1 PASS` (shell 200, no `spawn_failed` log loop) and with `--inspect-processes` no stale `ui-tui` ages; focused PTY tests pass.
-- [ ] `CHAT-2` — proof: `python3 scripts/hermes_latest_parity_e2e.py --include-post-pin --json` → `CHAT-2 PASS` (handoff markers; no lone `?learn=`), or `SKIP` under pin pending `O-01`.
-- [ ] `CHAT-3` — proof: `python3 scripts/hermes_latest_parity_e2e.py --json` → `CHAT-3 PASS` (chunk/touch/mouse/panel markers) and `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/TerminalChatPage.panel.test.tsx src/components/ChatSidebar.test.tsx src/lib/pty-scroll.test.ts`.
-- [ ] `SYS-1` — proof: `python3 scripts/hermes_latest_parity_e2e.py --browser auto --json` → `SYS-1 PASS` (`/operations` clean, `/api/console` typed/working, no enabled dead console control); `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/SystemPage.test.tsx`.
-- [ ] `SYS-2` — proof: verifier `SYS-2 PASS` (typed `BACKUP_PASSPHRASE` or working flow, no enabled dead Download backup control); `tests/test_qubit_d5_backup_portable.py` green.
-- [ ] `SYS-3` — proof: verifier `SYS-3 PASS` (typed `IMPORT_REVIEW_REQUIRED` or reviewed flow, no enabled dead Restore upload control); `tests/test_dashboard_agent3_ops.py` green.
-- [ ] `SYS-4` — proof: verifier `SYS-4 ENV` while `origin/production` absent (or `PASS` when healthy), report truthful 200 state; `tests/test_update_lifecycle_wave20.py` green.
-- [ ] `SYS-5` — proof: verifier `SYS-5 PASS` (sentinel `/api/ops/import` reaches restore and refuses missing path) plus operator real-archive rehearsal note in `docs/STATUS.md`.
-- [ ] `SKILLS-1` — proof: verifier `SKILLS-1 PASS` (installed badges/Update all/action-log markers; `hub/updates` typed/200) and with `--include-post-pin` `PUT /api/skills/lock` present; `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/SkillsPage.test.tsx`.
-- [ ] `MCP-1` — proof: verifier `--browser auto` → `MCP-1 PASS` (no raw `*_OPERATOR_REQUIRED` in `/mcp` DOM; with `--include-post-pin` tools route present); `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/McpPage.test.tsx`.
-- [ ] `PLUGINS-1` — proof: verifier `SKIP` under pin, `PASS` under `--include-post-pin` (auto-update GET/PUT + update-all typed/2xx + UI markers); `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/PluginsPage.pinnedIndex.test.tsx`.
-- [ ] `CHANNELS-1` — proof: verifier `CHANNELS-1 PASS` (`AllowlistInput` marker; platforms API) and `--include-post-pin` signature/relay/catalog/UI checks; `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/ChannelsPage.test.tsx`.
-- [ ] `WEBHOOKS-1` — proof: verifier `SKIP` under pin, `PASS` under `--include-post-pin` (signature response/UI; backend selector tests); `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/WebhooksPage.test.tsx`; `tests/test_webhooks8tf.py`.
-- [ ] `PROFILES-1` — proof: verifier `SKIP` under pin, `PASS` under `--include-post-pin` (export/download sentinel route + notices markers + `/profiles/new` clean); `tests/test_profiles_registry9u.py`.
-- [ ] `CONFIG-1` — proof: verifier `CONFIG-1 OWNER` (raw GET typed `SECRET_NEVER_SERVED`, PUT route gated, no dead Raw YAML control; issues observed/skipped post-pin); `tests/test_audit_wave_ai9_config_raw_save.py`.
-- [ ] `ENV-1` — proof: verifier `ENV-1 OWNER` (reveal sentinel typed `SECRET_NEVER_SERVED`, no dead Reveal control; accounts post-pin); `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/EnvPage.test.tsx`.
-- [ ] `SHARED-1` — proof: verifier `SHARED-1 PASS` (consent GET 200, PUT in route index, banner testid marker in served bundle); focused shared-metrics tests green.
-- [ ] `MODELS-1` — proof: verifier `MODELS-1 OWNER` (read-only detail honest) or `PASS` after owner-approved editing markers; `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/ModelsPage.test.tsx`; `tests/test_moa_readonly_surface10.py`.
-- [ ] `CRON-1` — proof: verifier `SKIP` under pin, `PASS` under `--include-post-pin` (paused/cancel sentinel routes refused with typed not-found); `tests/test_cron_port_wave19.py`.
-- [ ] `SESSIONS-1` — proof: verifier `SKIP` under pin, `PASS` under `--include-post-pin` (single-message sentinel typed); `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/SessionsPage.test.tsx`.
-- [ ] `FILES-1` — proof: verifier `FILES-1 PASS` (ticket sentinel route present, file read green) and `--include-post-pin` rename route present; `tests/test_files_binary_upload.py`.
-- [ ] `SYSTEM-2` — proof: verifier `SKIP` under pin, `PASS` under `--include-post-pin` (plan/status 2xx/typed operator refusal); `tests/test_migration_apply9u.py`.
-- [ ] `DOCS-1` — proof: verifier `SKIP` with observed `/docs PASS` and `/agent/openapi.json` 200; `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/DocsPage.test.tsx`.
-- [ ] `WORKING-1` — proof: verifier `WORKING-1 PASS` (20 pages, 21 core APIs, 4 file probes), `scripts/route_e2e_audit.py --read-only`, and live pytest wrapper report no FAIL for baseline.
-- [ ] `BE-AUDIO` — proof: verifier `BE-AUDIO OWNER` (provider/lease/voice-live typed refusals); audio boundary tests.
-- [ ] `BE-UPLOADS` — proof: verifier `BE-UPLOADS SKIP` with observed route inventory; image-upload/Files broker tests green.
-- [ ] `BE-CLOUD` — proof: verifier `BE-CLOUD SKIP` observed post-pin inventory (owner `O-01`).
-- [ ] `BE-GATEWAY-CONNECTIONS` — proof: verifier `BE-GATEWAY-CONNECTIONS SKIP` observed post-pin inventory (owner `O-01`).
-- [ ] `BE-TRANSFER` — proof: verifier `BE-TRANSFER SKIP` observed post-pin inventory; backup/restore gates remain typed.
-- [ ] `BE-LINEAR` — proof: verifier `BE-LINEAR SKIP` observed post-pin inventory.
-- [ ] `BE-EXPORT-REPORT` — proof: verifier `BE-EXPORT-REPORT SKIP` observed post-pin inventory.
-- [ ] `BE-WEBAPP` — proof: verifier `BE-WEBAPP SKIP` observed Hermes-only inventory.
-- [ ] `BE-MESSAGING` — proof: verifier `BE-MESSAGING SKIP` under pin, `PASS` under `--include-post-pin` when routes present.
-- [ ] `BE-PLUGINS-AUTO` — proof: verifier `BE-PLUGINS-AUTO SKIP` under pin, `PASS` under `--include-post-pin`.
-- [ ] `BE-GATEWAY-MIGRATE` — proof: verifier `BE-GATEWAY-MIGRATE SKIP` under pin, `PASS` under `--include-post-pin`.
-- [ ] `BE-SHARED-METRICS` — proof: verifier `BE-SHARED-METRICS PASS` (GET 200 proxy nuance, PUT in route table).
-- [ ] `BE-FILES` — proof: verifier `BE-FILES PASS` (ticket pre-pin; rename post-pin observed).
-- [ ] `BE-CRON` — proof: verifier `BE-CRON SKIP` under pin, `PASS` under `--include-post-pin`.
-- [ ] `BE-MCP` — proof: verifier `BE-MCP SKIP` under pin, `PASS` under `--include-post-pin`.
-- [ ] `BE-SKILLS` — proof: verifier `BE-SKILLS SKIP` under pin, `PASS` under `--include-post-pin`.
-- [ ] `BE-PROFILES` — proof: verifier `BE-PROFILES SKIP` under pin, `PASS` under `--include-post-pin`.
-- [ ] `BE-OAUTH` — proof: verifier `BE-OAUTH OWNER` (handoff 2xx/typed refusal; accounts observed post-pin).
-- [ ] `BE-SESSIONS` — proof: verifier `BE-SESSIONS SKIP` under pin, `PASS` under `--include-post-pin`.
-- [ ] `BE-HERMES-UPDATE` — proof: verifier `BE-HERMES-UPDATE OWNER` (`/api/hermes/update/check` 404, `/api/qubit/update/check` 200, bundle no removed path); `tests/test_no_public_hermes_routes_wave22.py`.
-- [ ] `BE-WEBSOCKET` — proof: verifier `BE-WEBSOCKET OWNER` (`WS_SINGLE_PATH`/`PTY_NO_SHELL` typed gates, own-surface skipped).
-- [ ] `BE-GATES-33` — proof: verifier `BE-GATES-33 OWNER` (safe gate probes typed, OpenAPI gate index present; no 500/bypass).
-- [ ] `ENV-GATEWAY` — proof: verifier `ENV-GATEWAY ENV` while WhatsApp logged out/degraded, `PASS` after repair.
-- [ ] `ENV-CRON` — proof: verifier `ENV-CRON ENV` with 3 `delivery_failed` jobs, `PASS` after repair.
-- [ ] `ENV-SERVICE` — proof: verifier `ENV-SERVICE --inspect-processes` reports `ENV`/INFO staleness or `PASS` after restart.
-- [ ] `ENV-TUI` — proof: verifier `ENV-TUI --inspect-processes` reports `ENV`/INFO stale children (`info_only:true`) or `PASS` after cleanup; never code FAIL.
+- [x] `CHAT-1` — verified PASS 2026-12-20 — proof: `python3 scripts/hermes_latest_parity_e2e.py --json` → `CHAT-1 PASS` (shell 200, no `spawn_failed` log loop) and with `--inspect-processes` no stale `ui-tui` ages; focused PTY tests pass.
+- [x] `CHAT-2` — verified PASS 2026-12-20 — proof: `python3 scripts/hermes_latest_parity_e2e.py --include-post-pin --json` → `CHAT-2 PASS` (handoff markers; no lone `?learn=`), or `SKIP` under pin pending `O-01`.
+- [x] `CHAT-3` — verified PASS 2026-12-20 — proof: `python3 scripts/hermes_latest_parity_e2e.py --json` → `CHAT-3 PASS` (chunk/touch/mouse/panel markers) and `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/TerminalChatPage.panel.test.tsx src/components/ChatSidebar.test.tsx src/lib/pty-scroll.test.ts`.
+- [x] `SYS-1` — verified PASS 2026-12-20 — proof: `python3 scripts/hermes_latest_parity_e2e.py --browser auto --json` → `SYS-1 PASS` (`/operations` clean, `/api/console` typed/working, no enabled dead console control); `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/SystemPage.test.tsx`.
+- [x] `SYS-2` — verified PASS 2026-12-20 — proof: verifier `SYS-2 PASS` (typed `BACKUP_PASSPHRASE` or working flow, no enabled dead Download backup control); `tests/test_qubit_d5_backup_portable.py` green.
+- [x] `SYS-3` — verified PASS 2026-12-20 — proof: verifier `SYS-3 PASS` (typed `IMPORT_REVIEW_REQUIRED` or reviewed flow, no enabled dead Restore upload control); `tests/test_dashboard_agent3_ops.py` green.
+- [x] `SYS-4` — verified PASS 2026-12-20 — proof: verifier `SYS-4 ENV` while `origin/production` absent (or `PASS` when healthy), report truthful 200 state; `tests/test_update_lifecycle_wave20.py` green.
+- [x] `SYS-5` — verified PASS 2026-12-20 — proof: verifier `SYS-5 PASS` (sentinel `/api/ops/import` reaches restore and refuses missing path) plus operator real-archive rehearsal note in `docs/STATUS.md`.
+- [x] `SKILLS-1` — verified PASS 2026-12-20 — proof: verifier `SKILLS-1 PASS` (installed badges/Update all/action-log markers; `hub/updates` typed/200) and with `--include-post-pin` `PUT /api/skills/lock` present; `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/SkillsPage.test.tsx`.
+- [x] `MCP-1` — verified PASS 2026-12-20 — proof: verifier `--browser auto` → `MCP-1 PASS` (no raw `*_OPERATOR_REQUIRED` in `/mcp` DOM; with `--include-post-pin` tools route present); `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/McpPage.test.tsx`.
+- [x] `PLUGINS-1` — verified PASS 2026-12-20 — proof: verifier `SKIP` under pin, `PASS` under `--include-post-pin` (auto-update GET/PUT + update-all typed/2xx + UI markers); `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/PluginsPage.pinnedIndex.test.tsx`.
+- [x] `CHANNELS-1` — verified PASS 2026-12-20 — proof: verifier `CHANNELS-1 PASS` (`AllowlistInput` marker; platforms API) and `--include-post-pin` signature/relay/catalog/UI checks; `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/ChannelsPage.test.tsx`.
+- [x] `WEBHOOKS-1` — verified PASS 2026-12-20 — proof: verifier `SKIP` under pin, `PASS` under `--include-post-pin` (signature response/UI; backend selector tests); `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/WebhooksPage.test.tsx`; `tests/test_webhooks8tf.py`.
+- [x] `PROFILES-1` — verified PASS 2026-12-20 — proof: verifier `SKIP` under pin, `PASS` under `--include-post-pin` (export/download sentinel route + notices markers + `/profiles/new` clean); `tests/test_profiles_registry9u.py`.
+- [ ] `CONFIG-1` — OWNER (intentional policy) 2026-12-20 — proof: verifier `CONFIG-1 OWNER` (raw GET typed `SECRET_NEVER_SERVED`, PUT route gated, no dead Raw YAML control; issues observed/skipped post-pin); `tests/test_audit_wave_ai9_config_raw_save.py`.
+- [ ] `ENV-1` — OWNER (intentional policy) 2026-12-20 — proof: verifier `ENV-1 OWNER` (reveal sentinel typed `SECRET_NEVER_SERVED`, no dead Reveal control; accounts post-pin); `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/EnvPage.test.tsx`.
+- [x] `SHARED-1` — verified PASS 2026-12-20 — proof: verifier `SHARED-1 PASS` (consent GET 200, PUT in route index, banner testid marker in served bundle); focused shared-metrics tests green.
+- [x] `MODELS-1` — verified PASS 2026-12-20 — proof: verifier `MODELS-1 OWNER` (read-only detail honest) or `PASS` after owner-approved editing markers; `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/ModelsPage.test.tsx`; `tests/test_moa_readonly_surface10.py`.
+- [x] `CRON-1` — verified PASS 2026-12-20 — proof: verifier `SKIP` under pin, `PASS` under `--include-post-pin` (paused/cancel sentinel routes refused with typed not-found); `tests/test_cron_port_wave19.py`.
+- [x] `SESSIONS-1` — verified PASS 2026-12-20 — proof: verifier `SKIP` under pin, `PASS` under `--include-post-pin` (single-message sentinel typed); `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/SessionsPage.test.tsx`.
+- [x] `FILES-1` — verified PASS 2026-12-20 — proof: verifier `FILES-1 PASS` (ticket sentinel route present, file read green) and `--include-post-pin` rename route present; `tests/test_files_binary_upload.py`.
+- [ ] `SYSTEM-2` — SKIP (out-of-scope/owner decision) 2026-12-20 — proof: verifier `SKIP` under pin, `PASS` under `--include-post-pin` (plan/status 2xx/typed operator refusal); `tests/test_migration_apply9u.py`.
+- [ ] `DOCS-1` — SKIP (out-of-scope/owner decision) 2026-12-20 — proof: verifier `SKIP` with observed `/docs PASS` and `/agent/openapi.json` 200; `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/DocsPage.test.tsx`.
+- [x] `WORKING-1` — verified PASS 2026-12-20 — proof: verifier `WORKING-1 PASS` (20 pages, 21 core APIs, 4 file probes), `scripts/route_e2e_audit.py --read-only`, and live pytest wrapper report no FAIL for baseline.
+- [ ] `BE-AUDIO` — OWNER (intentional policy) 2026-12-20 — proof: verifier `BE-AUDIO OWNER` (provider/lease/voice-live typed refusals); audio boundary tests.
+- [ ] `BE-UPLOADS` — SKIP (out-of-scope/owner decision) 2026-12-20 — proof: verifier `BE-UPLOADS SKIP` with observed route inventory; image-upload/Files broker tests green.
+- [ ] `BE-CLOUD` — SKIP (out-of-scope/owner decision) 2026-12-20 — proof: verifier `BE-CLOUD SKIP` observed post-pin inventory (owner `O-01`).
+- [ ] `BE-GATEWAY-CONNECTIONS` — SKIP (out-of-scope/owner decision) 2026-12-20 — proof: verifier `BE-GATEWAY-CONNECTIONS SKIP` observed post-pin inventory (owner `O-01`).
+- [ ] `BE-TRANSFER` — SKIP (out-of-scope/owner decision) 2026-12-20 — proof: verifier `BE-TRANSFER SKIP` observed post-pin inventory; backup/restore gates remain typed.
+- [ ] `BE-LINEAR` — SKIP (out-of-scope/owner decision) 2026-12-20 — proof: verifier `BE-LINEAR SKIP` observed post-pin inventory.
+- [ ] `BE-EXPORT-REPORT` — SKIP (out-of-scope/owner decision) 2026-12-20 — proof: verifier `BE-EXPORT-REPORT SKIP` observed post-pin inventory.
+- [ ] `BE-WEBAPP` — SKIP (out-of-scope/owner decision) 2026-12-20 — proof: verifier `BE-WEBAPP SKIP` observed Hermes-only inventory.
+- [ ] `BE-MESSAGING` — SKIP (out-of-scope/owner decision) 2026-12-20 — proof: verifier `BE-MESSAGING SKIP` under pin, `PASS` under `--include-post-pin` when routes present.
+- [x] `BE-PLUGINS-AUTO` — verified PASS 2026-12-20 — proof: verifier `BE-PLUGINS-AUTO SKIP` under pin, `PASS` under `--include-post-pin`.
+- [ ] `BE-GATEWAY-MIGRATE` — SKIP (out-of-scope/owner decision) 2026-12-20 — proof: verifier `BE-GATEWAY-MIGRATE SKIP` under pin, `PASS` under `--include-post-pin`.
+- [x] `BE-SHARED-METRICS` — verified PASS 2026-12-20 — proof: verifier `BE-SHARED-METRICS PASS` (GET 200 proxy nuance, PUT in route table).
+- [x] `BE-FILES` — verified PASS 2026-12-20 — proof: verifier `BE-FILES PASS` (ticket pre-pin; rename post-pin observed).
+- [x] `BE-CRON` — verified PASS 2026-12-20 — proof: verifier `BE-CRON SKIP` under pin, `PASS` under `--include-post-pin`.
+- [x] `BE-MCP` — verified PASS 2026-12-20 — proof: verifier `BE-MCP SKIP` under pin, `PASS` under `--include-post-pin`.
+- [x] `BE-SKILLS` — verified PASS 2026-12-20 — proof: verifier `BE-SKILLS SKIP` under pin, `PASS` under `--include-post-pin`.
+- [x] `BE-PROFILES` — verified PASS 2026-12-20 — proof: verifier `BE-PROFILES SKIP` under pin, `PASS` under `--include-post-pin`.
+- [ ] `BE-OAUTH` — OWNER (intentional policy) 2026-12-20 — proof: verifier `BE-OAUTH OWNER` (handoff 2xx/typed refusal; accounts observed post-pin).
+- [x] `BE-SESSIONS` — verified PASS 2026-12-20 — proof: verifier `BE-SESSIONS SKIP` under pin, `PASS` under `--include-post-pin`.
+- [ ] `BE-HERMES-UPDATE` — OWNER (intentional policy) 2026-12-20 — proof: verifier `BE-HERMES-UPDATE OWNER` (`/api/hermes/update/check` 404, `/api/qubit/update/check` 200, bundle no removed path); `tests/test_no_public_hermes_routes_wave22.py`.
+- [ ] `BE-WEBSOCKET` — OWNER (intentional policy) 2026-12-20 — proof: verifier `BE-WEBSOCKET OWNER` (`WS_SINGLE_PATH`/`PTY_NO_SHELL` typed gates, own-surface skipped).
+- [ ] `BE-GATES-33` — OWNER (intentional policy) 2026-12-20 — proof: verifier `BE-GATES-33 OWNER` (safe gate probes typed, OpenAPI gate index present; no 500/bypass).
+- [ ] `ENV-GATEWAY` — ENV (operator observation) 2026-12-20 — proof: verifier `ENV-GATEWAY ENV` while WhatsApp logged out/degraded, `PASS` after repair.
+- [ ] `ENV-CRON` — ENV (operator observation) 2026-12-20 — proof: verifier `ENV-CRON ENV` with 3 `delivery_failed` jobs, `PASS` after repair.
+- [ ] `ENV-SERVICE` — SKIP (out-of-scope/owner decision) 2026-12-20 — proof: verifier `ENV-SERVICE --inspect-processes` reports `ENV`/INFO staleness or `PASS` after restart.
+- [ ] `ENV-TUI` — SKIP (out-of-scope/owner decision) 2026-12-20 — proof: verifier `ENV-TUI --inspect-processes` reports `ENV`/INFO stale children (`info_only:true`) or `PASS` after cleanup; never code FAIL.
 
 ## Limitations and assumptions of the verifier
 
