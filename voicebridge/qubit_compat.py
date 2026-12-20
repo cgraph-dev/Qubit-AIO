@@ -13605,6 +13605,177 @@ def h_portal(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return _ok(**_scrub_portal_urls(payload or {}))
 
 
+# ---------------------------------------------------------------------------
+# Qubit Cloud machines/agents (latest-Hermes cloud_routes parity, BE-CLOUD)
+# ---------------------------------------------------------------------------
+# The six routes delegate to the ported ``qubit_cli.cloud_agents`` modules with
+# the install account's real Nous/Qubit Labs login (default profile scope),
+# the shared gateway-connections store, and the machine-pass cache. Errors keep
+# the upstream ``{detail: {code, message, ...}}`` shape. No portal token or
+# machine pass is ever logged or returned in an error; the token route's
+# successful body is the one intentional machine pass and is served no-store.
+
+_CLOUD_TOKEN_PATH_RE = re.compile(r"^/api/cloud/agents/(?P<agent_id>[^/]+)/token$")
+
+
+def _cloud_route_path(path: Any) -> str:
+    clean = str(path or "").split("?", 1)[0]
+    return clean.rstrip("/") if len(clean) > 1 else clean
+
+
+def cloud_token_response_ok(method: Any, path: Any, code: Any) -> bool:
+    """True for a 2xx ``POST /api/cloud/agents/{id}/token`` response.
+
+    The dashboard JSON writer redacts credential-shaped keys by default; the
+    machine-pass route's documented 2xx body is ``access_token`` and must reach
+    the authenticated caller intact (it is already no-store and never logged).
+    """
+    try:
+        ok = 200 <= int(code) < 300
+    except (TypeError, ValueError):
+        ok = False
+    return ok and str(method or "").upper() == "POST" and bool(
+        _CLOUD_TOKEN_PATH_RE.fullmatch(_cloud_route_path(path)))
+
+
+def _cloud_compat_call(cfg: Any, fn: Callable[[], Any]) -> Tuple[int, Dict[str, Any]]:
+    """Run one Cloud operation under the default profile's scope."""
+    try:
+        _vendored_runtime(cfg)
+        from qubit_cli.cloud_agents.portal import CloudAgentsError
+        from qubit_cli.web_server_profiles import _config_profile_scope
+    except Exception as exc:
+        return _fail(exc)
+    try:
+        with _config_profile_scope("default"):
+            result = fn()
+    except CloudAgentsError as exc:
+        return int(exc.status), {"detail": exc.detail()}
+    except Exception as exc:
+        return _fail(exc)
+    if (isinstance(result, tuple) and len(result) == 2
+            and isinstance(result[0], int)):
+        return result[0], result[1]
+    return 200, result
+
+
+def _cloud_request_error(message: str) -> Tuple[int, Dict[str, Any]]:
+    return 422, {"detail": {"code": "invalid_request", "message": message}}
+
+
+def _cloud_refresh_account(body: Any) -> Tuple[Optional[str], Optional[Tuple[int, Dict[str, Any]]]]:
+    if body is None:
+        return None, None
+    if not isinstance(body, dict):
+        return None, _cloud_request_error("Request body must be an object.")
+    extra = sorted(set(body) - {"accountId"})
+    if extra:
+        return None, _cloud_request_error(
+            "Extra inputs are not permitted: " + ", ".join(extra))
+    account = body.get("accountId")
+    if account is None:
+        return None, None
+    if not isinstance(account, str) or not (1 <= len(account) <= 512):
+        return None, _cloud_request_error(
+            "accountId must be a non-empty string of at most 512 characters.")
+    return account, None
+
+
+def _cloud_token_rejected(body: Any) -> Tuple[str, Optional[Tuple[int, Dict[str, Any]]]]:
+    if body is None:
+        return "", None
+    if not isinstance(body, dict):
+        return "", _cloud_request_error("Request body must be an object.")
+    extra = sorted(set(body) - {"rejectedToken"})
+    if extra:
+        return "", _cloud_request_error(
+            "Extra inputs are not permitted: " + ", ".join(extra))
+    rejected = body.get("rejectedToken")
+    if rejected is None:
+        return "", None
+    if not isinstance(rejected, str) or len(rejected) > 16384:
+        return "", _cloud_request_error(
+            "rejectedToken must be a string of at most 16384 characters.")
+    return rejected, None
+
+
+def h_cloud_machines(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                     p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/cloud/machines -> the install account's cached machine snapshot."""
+    def op() -> Any:
+        from qubit_cli.cloud_agents import machines
+        from qubit_cli.cloud_agents.self_id import own_identity
+        return machines.snapshot(own_identity(None))
+    return _cloud_compat_call(cfg, op)
+
+
+def h_cloud_machines_refresh(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                             p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/cloud/machines/refresh -> re-list one/all accounts then snapshot."""
+    account_id, error = _cloud_refresh_account(b)
+    if error is not None:
+        return error
+
+    def op() -> Any:
+        from qubit_cli.cloud_agents import machines
+        from qubit_cli.cloud_agents.self_id import own_identity
+        return machines.refresh(account_id, own_identity(None))
+    return _cloud_compat_call(cfg, op)
+
+
+def h_cloud_agents(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                   p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/cloud/agents -> the signed-in account's agents (or team picker)."""
+    org = q.get("org")
+    account = q.get("account")
+
+    def op() -> Any:
+        from qubit_cli.cloud_agents import discover
+        return discover(org, account)
+    return _cloud_compat_call(cfg, op)
+
+
+def h_cloud_agent_start(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                        p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/cloud/agents/{agent_id}/start -> start a machine and re-list."""
+    agent_id = str(p.get("agent_id") or "")
+    account = q.get("account")
+
+    def op() -> Any:
+        from qubit_cli.cloud_agents import checked_agent_id, start_agent
+        from qubit_cli.cloud_agents.self_id import own_identity
+        return start_agent(checked_agent_id(agent_id), account, own_identity(None))
+    return _cloud_compat_call(cfg, op)
+
+
+def h_cloud_agent_connect(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                          p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/cloud/agents/{agent_id}/connect -> clear suppression and reconnect."""
+    agent_id = str(p.get("agent_id") or "")
+    account = q.get("account")
+
+    def op() -> Any:
+        from qubit_cli.cloud_agents import checked_agent_id, connect_agent
+        from qubit_cli.cloud_agents.self_id import own_identity
+        return connect_agent(checked_agent_id(agent_id), account, own_identity(None))
+    return _cloud_compat_call(cfg, op)
+
+
+def h_cloud_agent_token(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                        p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/cloud/agents/{agent_id}/token -> cached machine pass (no-store)."""
+    rejected, error = _cloud_token_rejected(b)
+    if error is not None:
+        return error
+    agent_id = str(p.get("agent_id") or "")
+    account = q.get("account")
+
+    def op() -> Any:
+        from qubit_cli.cloud_agents import checked_agent_id, mint_agent_token
+        return mint_agent_token(checked_agent_id(agent_id), account, rejected, "")
+    return _cloud_compat_call(cfg, op)
+
+
 # W13 P0 route parity handlers. Redaction policy for the OAuth read: the
 # vendored status card embeds ``token_preview`` (a token fragment); Qubit never
 # serves secret material, so every provider record is passed through
@@ -22246,6 +22417,12 @@ _EXTRA_HANDLERS: Dict[str, Handler] = {
     "h_oauth_accounts": h_oauth_accounts,
     "h_oauth_account_delete": h_oauth_account_delete,
     "h_portal": h_portal,
+    "h_cloud_machines": h_cloud_machines,
+    "h_cloud_machines_refresh": h_cloud_machines_refresh,
+    "h_cloud_agents": h_cloud_agents,
+    "h_cloud_agent_start": h_cloud_agent_start,
+    "h_cloud_agent_connect": h_cloud_agent_connect,
+    "h_cloud_agent_token": h_cloud_agent_token,
     "h_plugin_asset": h_plugin_asset,
     "h_skills_hub_official": h_skills_hub_official,
     "h_skills_hub_sources": h_skills_hub_sources,
