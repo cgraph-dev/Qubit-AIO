@@ -66,3 +66,27 @@ def test_profile_mutations_are_skipped_by_default():
 def test_webhook_mutations_are_skipped_by_default():
     module = _load_audit()
     _assert_one_skip(module, module.audit_webhooks, "webhooks_create_delete")
+
+
+def test_read_only_mode_skips_writing_controls_without_clicking():
+    module = _load_audit()
+    module.READ_ONLY = True
+    try:
+        harness = module.Harness.__new__(module.Harness)
+        harness.rows = []
+        harness.traffic = []
+        assert module.READ_ONLY_SKIPPED_CONTROLS >= {
+            "skills_toggle_roundtrip", "plugins_catalog_toggle",
+            "channels_enable_stage_deny", "system_doctor",
+        }
+        assert harness._read_only_skip(
+            "/skills", "skills_toggle_roundtrip", "flip a skill") is True
+        row = harness.rows[-1]
+        assert row["disposition"] == "E2E_SKIP"
+        assert row["browser"] is False
+        assert "not written" in row["detail"]
+        assert harness._read_only_skip(
+            "/skills", "skills_search", "search installed skills") is False
+        assert len(harness.rows) == 1
+    finally:
+        module.READ_ONLY = False
