@@ -20,6 +20,10 @@ Commit `6e01aeb5c` keeps the `/chat` MODEL card on the live terminal pick instea
 cd frontend/qubit-web && node_modules/.bin/vitest run src/lib/runtimeModelFromSessionInfo.test.ts src/components/ChatSidebar.test.tsx src/pages/TerminalChatPage.panel.test.tsx
 ```
 
+## Chat / System parity closure (branch `parity/chat-system`)
+
+Commit `eb742bccb` starts the PTY orphan reaper on the first accepted `/chat` connection (the listener builds `PtyWsServer` lazily after `WebUI.start()`), pops idle detached sessions before teardown to avoid reattach races, returns failed-replay terminals to the detached set, checks both bridge liveness spellings, and reaps real children/leases. Commit `5ac94756a` delivers the one-shot `?learn` handoff on `/chat` and `/qubit-chat`, clearing the query so reloads do not resend. Commit `0d85e2237` routes Open console to `/operations`, removes dead backup download / upload restore controls with honest policy notes, keeps Restore path through the confirm gate, reports degraded update state accurately, and falls back to the remote default branch only when `update.branch` is unset. Commit `6d884d0d5` ports chunk-load recovery, terminal touch scroll, SGR mouse filtering and panel-collapse persistence. Focused checks: pytest 87 passed (`tests/test_pty_orphan_reaper.py tests/test_pty_detach_reattach.py tests/test_pty_fresh_new_chat.py tests/test_pty_ws8u.py tests/test_update_check_branch_fallback.py tests/test_update_canonical_source_wave22.py tests/test_update_manager9u.py tests/test_update_channel_effective9u.py`); Vitest 116 passed over the focused chat/system/lib files. Live :8890 was not restarted; service reload is still required for the backend fixes.
+
 ## Release evidence
 
 The December 17 review left dashboard actions, physical pairing and service ownership, plugin authorization and native upgrades open. Regenerate the relevant ledgers before changing a verdict. No release matrix ran in this session.
