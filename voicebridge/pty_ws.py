@@ -982,6 +982,17 @@ class PtyWsServer:
             _reject(handler, 423, "ESTOP_ENGAGED",
                     "Qubit emergency stop is engaged; terminal refused.")
             return
+        # The listener constructs this server lazily on the first /chat
+        # connection, after WebUI.start() ran, so start() never saw it and the
+        # orphan reaper never started. A live server therefore kept every
+        # detached TUI child (and its session lease) for hours past the idle
+        # timeout. Start it here on the first accepted real connection; the
+        # start is idempotent and cannot run for a rejected upgrade.
+        try:
+            self.start_reaper()
+        except Exception as exc:  # noqa: BLE001 - a reaper failure must not block chat
+            log_event("webui.pty.reaper_start_failed",
+                      detail=redact_text(str(exc))[:200])
         management_profile = ticket.management_profile
         if management_profile:
             # Bind model selection and resume to the authenticated grant.
@@ -1107,6 +1118,11 @@ class PtyWsServer:
                 # The TUI runs on the alternate screen, so the replay plus
                 # the forced redraw repaints in place rather than appending.
                 if not _replay_buffer(session, handler.connection):
+                    # The new socket failed before the pump attached. Put the
+                    # terminal back in the detached set (not orphaned in
+                    # _active with no pump, which no reaper ever saw) so a later
+                    # reload can still reattach or the idle sweep can retire it.
+                    self._detach(session)
                     _fail_chat_start(
                         handler, RuntimeError("replay to the new socket failed"))
                     return
@@ -1301,11 +1317,23 @@ class PtyWsServer:
         path, so an orphan is retired on schedule rather than never.
         """
         now = time.monotonic()
+        stale: list[_Session] = []
         with self._lock:
-            stale = [s for s in self._detached.values()
-                     if now - s.last_activity > self._idle]
-            stale += [s for s in self._detached_keyless
-                      if now - s.last_activity > self._idle]
+            # Pop the stale entries while holding the lock. A reattach pops the
+            # same key under this lock, so only one side can win: reattaching no
+            # longer races the sweep into closing a just-resumed conversation.
+            for key, session in list(self._detached.items()):
+                if now - session.last_activity > self._idle:
+                    if self._detached.get(key) is session:
+                        self._detached.pop(key, None)
+                        stale.append(session)
+            for session in list(self._detached_keyless):
+                if now - session.last_activity > self._idle:
+                    try:
+                        self._detached_keyless.remove(session)
+                    except ValueError:
+                        continue
+                    stale.append(session)
         for session in stale:
             try:
                 # RETIRE, do not merely unlink: a detached terminal that has
@@ -1448,21 +1476,16 @@ class PtyWsServer:
                 self._detached.pop(key)
         if session is None:
             return None
-        if getattr(session.bridge, "isalive", None) is not None:
+        alive_probe = getattr(session.bridge, "isalive", None)
+        if alive_probe is None:
+            # The production PtyBridge spells it ``is_alive`` (with isalive as
+            # the older test-double spelling). Check both so a dead terminal is
+            # retired on reattach instead of being re-adopted and torn down.
+            alive_probe = getattr(session.bridge, "is_alive", None)
+        if alive_probe is not None:
             try:
-                if not session.bridge.isalive():
-                    with self._lock:
-                        self._active.pop(id(session), None)
-                    try:
-                        session.bridge.close()
-                    except Exception:
-                        pass
-                    if session.loop is not None:
-                        try:
-                            session.loop.close()
-                        except Exception:
-                            pass
-                        session.loop = None
+                if not alive_probe():
+                    self._teardown(session)
                     return None
             except Exception:
                 pass
