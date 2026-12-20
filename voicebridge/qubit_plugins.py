@@ -75,6 +75,11 @@ def _qubit_home(cfg: Any) -> Path:
     return qubit_runtime.default_home()
 
 
+def _plugin_data_dir(cfg: Any, name: str) -> Path:
+    """Canonical per-plugin data directory under the resolved Qubit home."""
+    return _qubit_home(cfg) / "plugin-data" / name
+
+
 # ---------------------------------------------------------------------------
 # Legacy-named plugin dirs — one-time read-old/write-new migration
 # ---------------------------------------------------------------------------
@@ -142,7 +147,7 @@ def migrate_legacy_plugin_dirs(cfg: Any) -> Dict[str, Any]:
     for legacy_name, canonical_name in _LEGACY_PLUGIN_ALIASES.items():
         if applied.get(legacy_name):
             continue
-        canonical_data = home / "plugin-data" / canonical_name
+        canonical_data = _plugin_data_dir(cfg, canonical_name)
         seen = False
         for legacy in (home / "plugins" / legacy_name,
                        home / "plugin-data" / legacy_name):
