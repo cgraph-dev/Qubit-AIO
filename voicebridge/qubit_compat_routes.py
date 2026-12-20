@@ -1080,6 +1080,11 @@ _r("POST", r"/api/git/review/commit", "h_git_commit")
 _r("POST", r"/api/git/worktree/add", "h_git_worktree_add")
 _r("POST", r"/api/git/worktree/remove", "h_git_worktree_remove")
 _r("POST", r"/api/git/branch/switch", "h_git_branch_switch")
+_r("GET", r"/api/cron/jobs/paused/(?P<draft_id>[^/]+)",
+   "h_cron_paused_target")
+_r("POST", r"/api/cron/jobs/paused/(?P<draft_id>[^/]+)",
+   "cron_create_paused")
+_r("POST", r"/api/cron/jobs/(?P<id>[^/]+)/cancel", "cron_cancel")
 _r("POST", r"/api/cron/blueprints/instantiate", "h_blueprint_instantiate")
 
 # Dashboard agent-plugin mutations: the specific typed routes precede the

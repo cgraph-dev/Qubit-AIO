@@ -315,6 +315,14 @@ def trigger(cfg: Any, job_id: str) -> Optional[Dict[str, Any]]:
     return J.trigger_job(str(job_id))
 
 
+def cancel(cfg: Any, job_id: str, reason: str = "cancelled on request (Stop)") -> Dict[str, Any]:
+    """Stop the job's live run; the schedule is untouched."""
+    J = _store(cfg)
+    job = J.resolve_job_ref(str(job_id))
+    canonical = str((job or {}).get("id") or job_id)
+    return J.cancel_job_run(canonical, reason=reason)
+
+
 def store_path(cfg: Any) -> str:
     """Absolute path of the store backing this surface (for diagnostics/tests)."""
     J = _store(cfg)
@@ -323,5 +331,5 @@ def store_path(cfg: Any) -> str:
 
 __all__ = [
     "shape_job", "list_jobs", "get_job", "runs", "create", "update", "delete",
-    "pause", "resume", "trigger", "store_path",
+    "pause", "resume", "trigger", "cancel", "store_path",
 ]

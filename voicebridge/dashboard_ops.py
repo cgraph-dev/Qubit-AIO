@@ -1094,6 +1094,21 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
             return HC._cron_mutate(fn_name, cfg, query, {"confirm": True},
                                    {"id": str(staged.get("id", "") or "")})
         return _run
+    if action == "cron.create_paused":
+        def _run(cfg: Any, payload: Dict[str, Any]) -> Any:
+            from . import qubit_compat as HC
+
+            staged = dict(payload or {})
+            draft_id = str(staged.pop("draft_id", "") or "")
+            query = {"profile": str(staged.pop("profile", "") or "")}
+            for key in ("expected_profile", "expected_install"):
+                value = staged.pop(key, None)
+                if value is not None:
+                    query[key] = str(value)
+            body = {**staged, "confirm": True}
+            return HC.cron_create_paused(cfg, query, body,
+                                         {"draft_id": draft_id})
+        return _run
     if action in ("cron.create", "cron.update", "cron.delete"):
         def _run(cfg: Any, payload: Dict[str, Any]) -> Any:
             from . import qubit_compat as HC

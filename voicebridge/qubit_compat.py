@@ -3935,6 +3935,190 @@ def _cron_mutate(fn_name: str, cfg: Any, q: Dict[str, str],
     return _ok(result=res, qubit_counterpart="CLI `qubit cron run`")
 
 
+def _cron_paused_target(profile: str) -> Dict[str, str]:
+    from fastapi import HTTPException
+
+    if not str(profile or "").strip():
+        raise HTTPException(status_code=400,
+                            detail="Paused creation requires a profile.")
+    from qubit_cli.web_server_cron import _cron_profile_home
+
+    name, _home = _cron_profile_home(profile)
+    from qubit_cli.install_identity import get_install_id
+
+    install_id = get_install_id()
+    if not install_id:
+        raise HTTPException(status_code=503,
+                            detail="Cannot verify the target installation.")
+    return {"install_id": install_id, "profile": name}
+
+
+def _paused_profile_query(q: Dict[str, str]) -> Tuple[Optional[str], Optional[Tuple[int, Dict[str, Any]]]]:
+    if "profile" not in q:
+        return None, (422, {"ok": False, "code": "MALFORMED",
+                            "detail": "profile query parameter is required"})
+    profile = str(q.get("profile") or "").strip()
+    if not profile:
+        return None, (400, {"ok": False, "code": "MALFORMED",
+                            "detail": "Paused creation requires a profile."})
+    return profile, None
+
+
+def _paused_target_failure(exc: Exception) -> Tuple[int, Dict[str, Any]]:
+    from fastapi import HTTPException
+
+    if isinstance(exc, HTTPException):
+        status = int(exc.status_code or 400)
+        detail = str(exc.detail)
+        code = ("CRON_PROFILE_INVALID" if status in (400, 404)
+                else "CRON_INSTALL_UNVERIFIED")
+        return status, {"ok": False, "code": code,
+                        "detail": _redact(detail)[:300]}
+    return _cron_failure(exc)
+
+
+def h_cron_paused_target(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                         p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/cron/jobs/paused/{draft_id} -> resolved target profile + install id."""
+    from uuid import UUID
+
+    raw_draft = str(p.get("draft_id") or "")
+    try:
+        UUID(raw_draft)
+    except (TypeError, ValueError):
+        return 422, {"ok": False, "code": "MALFORMED",
+                     "detail": "draft_id must be a UUID"}
+    profile, err = _paused_profile_query(q)
+    if err is not None:
+        return err
+    try:
+        _vendored_runtime(cfg)
+        target = _cron_paused_target(profile or "")
+    except Exception as exc:  # noqa: BLE001 - typed failure, never a trace
+        return _paused_target_failure(exc)
+    return 200, target
+
+
+def cron_create_paused(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                       p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/cron/jobs/paused/{draft_id} -> idempotent paused draft create.
+
+    The draft id is a durable idempotency key: repeated saves of the same body
+    return the same paused job; an edited body or a previously-deleted draft is
+    a typed 409 conflict, never a duplicate or an armed job. Creation is
+    confirm-gated on the shared journal and targets the requested profile after
+    checking expected_profile/expected_install when provided.
+    """
+    from uuid import UUID
+
+    from fastapi import HTTPException
+    from pydantic import ValidationError
+
+    raw_draft = str(p.get("draft_id") or "")
+    try:
+        draft_uuid = UUID(raw_draft)
+    except (TypeError, ValueError):
+        return 422, {"ok": False, "code": "MALFORMED",
+                     "detail": "draft_id must be a UUID"}
+    profile, err = _paused_profile_query(q)
+    if err is not None:
+        return err
+    profile = profile or ""
+    try:
+        _vendored_runtime(cfg)
+        from qubit_cli.web_models import CronJobCreate
+
+        body_fields = {k: v for k, v in (b or {}).items()
+                       if k not in ("confirm", "confirmed", "confirmation_id")}
+        body = CronJobCreate.model_validate(body_fields)
+    except ValidationError as exc:
+        return 422, {"ok": False, "code": "MALFORMED",
+                     "detail": _redact(str(exc))[:400]}
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc)
+    if not body.paused:
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "Paused creation requires a profile and "
+                               "paused=true."}
+    expected_profile = q.get("expected_profile")
+    expected_install = q.get("expected_install")
+    try:
+        target = _cron_paused_target(profile)
+    except Exception as exc:  # noqa: BLE001
+        return _paused_target_failure(exc)
+    if expected_profile is not None or expected_install is not None:
+        if target != {"profile": expected_profile,
+                      "install_id": expected_install}:
+            return 409, {"ok": False, "code": "CRON_DRAFT_TARGET_CHANGED",
+                         "detail": "The target machine or profile has changed."}
+    staged_payload = {
+        **body.model_dump(),
+        "draft_id": str(draft_uuid),
+        "profile": profile,
+        "expected_profile": expected_profile,
+        "expected_install": expected_install,
+    }
+    guard = _compat_confirm(
+        cfg, "cron.create_paused",
+        "Scheduling a paused routine requires explicit confirmation.",
+        q, b, payload=staged_payload, match_payload=True)
+    if guard is not None:
+        return guard
+    try:
+        from qubit_cli.web_server_cron import _create_cron_job_sync
+
+        job = _create_cron_job_sync(body, profile, str(draft_uuid))
+    except HTTPException as exc:
+        status = int(exc.status_code or 400)
+        detail = str(exc.detail)
+        code = ("CRON_DRAFT_CONFLICT" if status == 409
+                else "CRON_PROFILE_INVALID" if status in (400, 404)
+                else "MALFORMED")
+        return status, {"ok": False, "code": code,
+                        "detail": _redact(detail)[:300]}
+    except Exception as exc:  # noqa: BLE001
+        return _cron_failure(exc)
+    from . import cron_bridge as CB
+
+    selected = str(job.get("profile") or job.get("profile_name") or profile)
+    try:
+        shaped = CB.shape_job(job, profile=selected)
+    except Exception as exc:  # noqa: BLE001
+        return _cron_failure(exc)
+    return _ok(**shaped)
+
+
+def cron_cancel(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/cron/jobs/{id}/cancel -> stop the job's live run.
+
+    Writes the execution's cancel marker in the owning profile's home (the same
+    seam ``qubit cron cancel`` uses); with nothing in flight it answers
+    ``cancelled: false`` and leaves the schedule untouched. e-stop-gated.
+    """
+    from . import cron_bridge as CB
+
+    job_id = str(p.get("id") or "").strip()
+    if not job_id:
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "cron job id required"}
+    if _estop(cfg):
+        return 403, {"ok": False, "code": "EMERGENCY_STOP",
+                     "detail": "emergency stop latched; cron cancel refused"}
+    profile = str(q.get("profile") or "").strip()
+    try:
+        with CB.profile_scope(cfg, profile):
+            job = CB.get_job(cfg, job_id)
+            if job is None:
+                return 404, {"ok": False, "code": "CRON_NOT_FOUND",
+                             "detail": f"cron job {job_id!r} not found"}
+            canonical = str(job.get("id") or job_id)
+            result = CB.cancel(cfg, canonical)
+    except Exception as exc:  # noqa: BLE001
+        return _cron_failure(exc)
+    return _ok(job_id=canonical, **result)
+
+
 def h_logs(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
            p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """Read the selected profile's log snapshot with the native filter engine."""
@@ -20636,6 +20820,9 @@ _EXTRA_HANDLERS: Dict[str, Handler] = {
     "cron_pause": lambda cfg, q, b, p: _cron_mutate("pause", cfg, q, b, p),
     "cron_resume": lambda cfg, q, b, p: _cron_mutate("resume", cfg, q, b, p),
     "cron_trigger": lambda cfg, q, b, p: _cron_mutate("run_due", cfg, q, b, p),
+    "h_cron_paused_target": h_cron_paused_target,
+    "cron_create_paused": cron_create_paused,
+    "cron_cancel": cron_cancel,
     "pairing_create": lambda cfg, q, b, p: h_pairing_mutate("create", cfg, q, b),
     "pairing_approve": lambda cfg, q, b, p: h_pairing_mutate("approve", cfg, q, b),
     "pairing_revoke": lambda cfg, q, b, p: h_pairing_mutate("revoke", cfg, q, b),
