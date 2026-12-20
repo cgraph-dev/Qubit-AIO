@@ -103,6 +103,12 @@ interface ChatSidebarProps {
   /** Notified with the session's new model after a per-session pick succeeds. */
   onSessionModelChange?: (selection: ChatModelSelection) => void;
   terminalSession?: boolean;
+  /** `/chat` fresh-session fallback: emit the pick through the live `/model` command. */
+  onTerminalModelCommand?: (selection: {
+    confirmExpensiveModel?: boolean;
+    model: string;
+    provider: string;
+  }) => boolean;
   /**
    * The terminal session's settled model. `null` means a queued dashboard pick
    * was settled WITHOUT switching (confirmation required, context refused, or
@@ -139,6 +145,7 @@ export function ChatSidebar({
   onSessionModelChange,
   onReloadTerminal,
   terminalSession = false,
+  onTerminalModelCommand,
   onTerminalModelApplied,
   className,
   onDashboardNewSessionRequest,
@@ -754,8 +761,8 @@ export function ChatSidebar({
         <ModelPickerDialog
           key={`${profile ?? ""}/${sessionId ?? ""}`}
           loader={(options) => api.getModelOptions({ profile, ...options })}
-          alwaysGlobal={!sessionId}
-          sessionOnly={!!sessionId}
+          alwaysGlobal={!sessionId && !(terminalSession && onTerminalModelCommand)}
+          sessionOnly={!!sessionId || !!(terminalSession && onTerminalModelCommand)}
           // Header shows what this terminal session actually runs (the PTY
           // grant), not the global picker context — otherwise the dialog
           // disagrees with the MODEL card above it.
@@ -769,6 +776,20 @@ export function ChatSidebar({
           }
           onApply={async ({ provider, model, confirmExpensiveModel }) => {
             setModelNotice(null);
+            if (terminalSession && onTerminalModelCommand) {
+              const sent = onTerminalModelCommand({
+                model, provider, confirmExpensiveModel,
+              });
+              if (sent) {
+                setRuntimeModel(null);
+                onSessionModelChange?.({ model, provider });
+                setModelNotice(`Switching this chat to ${model.split("/").slice(-1)[0]}.`);
+                return undefined;
+              }
+              if (!sessionId) {
+                throw new Error("The chat terminal is reconnecting. Try again in a moment.");
+              }
+            }
             // PER-SESSION pick when this panel is bound to a session (the
             // /qubit-chat sidebar always is). Write THIS session's stored
             // model through the canonical store — never the global

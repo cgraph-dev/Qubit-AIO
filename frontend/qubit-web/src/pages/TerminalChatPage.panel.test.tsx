@@ -485,6 +485,46 @@ describe("Qubit TerminalChatPage right-side panel", () => {
     c2.remove();
   });
 
+  it("sends an unbound /chat model pick through the live terminal command", async () => {
+    apiMocks.wsTicket.mockImplementation(async () => ({ ticket: "model-ticket" }));
+    await renderTerminal();
+    await vi.waitFor(() => expect(FakeWebSocket.instances.length).toBeGreaterThan(0));
+    const last = sidebarMount.mock.calls.at(-1)?.[0] as {
+      onSessionModelChange?: (selection: { provider: string; model: string }) => void;
+      onTerminalModelCommand?: (selection: { provider: string; model: string }) => boolean;
+    };
+    expect(typeof last.onTerminalModelCommand).toBe("function");
+    const ws = FakeWebSocket.instances.at(-1)!;
+    await act(async () => {
+      ws.readyState = 1;
+      ws.onopen?.({});
+    });
+    let sent = false;
+    await act(async () => {
+      sent = last.onTerminalModelCommand!({
+        provider: "strata",
+        model: "qwen4-35b-a3b-abliterated-iq2_m",
+      });
+    });
+    expect(sent).toBe(true);
+    expect(ws.sent).toContain(
+      "/model qwen4-35b-a3b-abliterated-iq2_m --provider strata\r",
+    );
+    await act(async () => {
+      last.onSessionModelChange?.({
+        provider: "strata",
+        model: "qwen4-35b-a3b-abliterated-iq2_m",
+      });
+    });
+    await vi.waitFor(() => {
+      const props = sidebarMount.mock.calls.at(-1)?.[0] as {
+        terminalModel?: { model?: string; provider?: string };
+      };
+      expect(props.terminalModel?.model).toBe("qwen4-35b-a3b-abliterated-iq2_m");
+      expect(props.terminalModel?.provider).toBe("strata");
+    });
+  });
+
   it("reconnects a fresh terminal when the new default is confirmed", async () => {
     apiMocks.wsTicket.mockImplementation(async () => ({ ticket: "tkt", expires_in: 60, scope: "pty", profile_id: "qubit-go", provider: "opencode-go", model: "deepseek", context_tokens: 65536, context_verified: true }));
     await renderTerminal();

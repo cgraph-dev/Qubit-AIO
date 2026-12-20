@@ -257,6 +257,20 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
   }, []);
   const fitRef = useRef<FitAddon | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
+  const onTerminalModelCommand = useCallback((selection: {
+    confirmExpensiveModel?: boolean;
+    model: string;
+    provider: string;
+  }): boolean => {
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    try {
+      ws.send(`/model ${selection.model} --provider ${selection.provider}\r`);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
   const disposedRef = useRef(false);
   const isActiveRef = useRef(isActive);
   useEffect(() => {
@@ -1806,11 +1820,12 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
                   // models. Null on a fresh chat (no session yet): the
                   // global branch applies, as before.
                   sessionId={resumeTarget ?? undefined}
+                  onTerminalModelCommand={onTerminalModelCommand}
                   onSessionModelChange={(selection) => {
                     // A queued terminal pick (or a per-session PATCH) is shown
                     // immediately as the optimistic pick until the server
                     // settles it.
-                    if (resumeTarget) setSessionModelPick({ id: resumeTarget, ...selection, pending: true });
+                    setSessionModelPick({ id: resumeTarget ?? "", ...selection, pending: true });
                   }}
                   onTerminalModelApplied={(selection) => {
                     // `null` = the queued request settled WITHOUT switching

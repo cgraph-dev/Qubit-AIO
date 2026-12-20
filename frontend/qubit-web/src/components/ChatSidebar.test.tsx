@@ -55,6 +55,8 @@ vi.mock("@/lib/dashboard-auth-reload", () => ({
 }));
 const pickerMocks = vi.hoisted(() => ({
   lastProps: null as null | {
+    alwaysGlobal?: boolean;
+    sessionOnly?: boolean;
     onApply?: (a: {
       provider: string;
       model: string;
@@ -655,6 +657,51 @@ describe("ChatSidebar SSE event feed", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("applies an unbound /chat terminal pick through the live /model command", async () => {
+    const onTerminalModelCommand = vi.fn(() => true);
+    const onSessionModelChange = vi.fn();
+    const { ChatSidebar } = await import("./ChatSidebar");
+
+    await render(
+      <ChatSidebar
+        channel="chat-1"
+        terminalSession
+        onTerminalModelCommand={onTerminalModelCommand}
+        onSessionModelChange={onSessionModelChange}
+      />,
+    );
+    await flushMicrotasks();
+
+    const pickerButton = container.querySelector("sakuga-button[title]");
+    await act(async () => {
+      pickerButton?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await flushMicrotasks();
+    expect(pickerMocks.lastProps?.alwaysGlobal).toBe(false);
+    expect(pickerMocks.lastProps?.sessionOnly).toBe(true);
+
+    const onApply = pickerMocks.lastProps?.onApply;
+    await act(async () => {
+      await onApply!({
+        provider: "strata",
+        model: "qwen4-35b-a3b-abliterated-iq2_m",
+      });
+    });
+
+    expect(onTerminalModelCommand).toHaveBeenCalledWith({
+      provider: "strata",
+      model: "qwen4-35b-a3b-abliterated-iq2_m",
+      confirmExpensiveModel: undefined,
+    });
+    expect(apiMocks.setModelAssignment).not.toHaveBeenCalled();
+    expect(apiMocks.patchChatSession).not.toHaveBeenCalled();
+    expect(onSessionModelChange).toHaveBeenCalledWith({
+      provider: "strata",
+      model: "qwen4-35b-a3b-abliterated-iq2_m",
+    });
+    expect(container.textContent).toContain("Switching this chat to qwen4-35b-a3b-abliterated-iq2_m");
   });
 
   it("keeps the GLOBAL set path when no session is bound (/chat)", async () => {
