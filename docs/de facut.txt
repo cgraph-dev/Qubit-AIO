@@ -115,7 +115,7 @@ Military base	Security Chief	Secrets, access rights, abuse and fraud monitoring	
 Prison	Quarantine Warden	Holds failed, looping or misbehaving tasks and agents until reviewed	Security
 Dungeon	Red Team	Tries to break products, prompts, flows and plans before launch	Security
 Hospital	QA and Reliability Lead	Reviews every deliverable, monitors health, fixes failures	COO
-School	Training Lead	Onboards new agents, improves charters from past mistakes	COO
+School	Training Lead	Onboards new agents, improves charters frocm past mistakes	COO
 Library / Homes / Suburbs	Knowledge Keeper	Shared memory: brand, customers, decisions, playbooks	COO
 Cemetery	Archivist	Closed projects, retired agents, post-mortems	Knowledge Keeper
 3. Business layer (templates, spawn per business)
@@ -285,22 +285,20 @@ Zone	Where on the map	Buildings	Teams
 
     Move buildings last, and only the ones that still feel wrong.
 
-10. First-week checklist
 
-Day 1: Write the 10 charters. Fill the business brief for your first idea.
-Day 2: Run a test goal through the whole workflow with fake data.
-Day 3: Add the approval rules and cost caps per agent.
-Day 4: Run the Red Team and QA on the test output; improve the charters.
-Day 5: Launch the first small real task. Review metrics and the cost report.
-Weekend: Archive lessons, decide which departments to switch on next.
-11. Common mistakes to avoid
 
-    Too many agents working at once: cost grows and quality drops. Idle wandering is fine; limit simultaneous work.
+##################################################
+https://github.com/OpenCognit/opencognit
+ https://github.com/erkamyaman/sleepytoken
+ https://github.com/clipy-recorder/clipy
+ https://github.com/HKUDS/Vibe-Trading
+ https://github.com/THU-MAIC/OpenMAIC for example this we can integrate this to support qubit and create thier dashboard as panels that match qubit office design and agents and workflow
 
-    Vague missions: agents duplicate each other's work.
-
-    No review step: errors reach customers.
-
-    Unlimited spending or posting rights.
-
-    No shared memory: every business restarts from zero.
+and all this https://github.com/androoAGI/starnet 
+https://github.com/maxmiksa/autonomous-company 
+https://github.com/1mancompany/OneManCompany 
+https://github.com/agruai/multiagent-business-automation 
+https://github.com/paperclipai/paperclip  by combining this repos and obsidian and openviking. 
+https://github.com/obsidianmd/obsidian-skills
+ https://github.com/obsidianmd/obsidian-releases
+ https://github.com/obsidianmd/obsidian-skills and integrate al this repos in qubit or something so qubit office can use them

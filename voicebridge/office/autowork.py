@@ -171,6 +171,15 @@ SKIP_PROPOSAL_CAP = "proposal_cap"
 SKIP_ORGAN_ASSIGNED = "assigned_to_the_org"
 SKIP_TURN_LIMIT = "seat_already_used_this_tick"
 
+#: Refusals that cannot change by trying again: the proposal's premise is gone
+#: (its target task closed), so every later tick would be refused in exactly the
+#: same words. Those are recorded *on the proposal* as a rejection with the
+#: reason — the rule ``work.review`` already sets — instead of being reported as
+#: a decline forever. A decline that is only held in a return value is a retry
+#: loop with extra steps: the row stays ``proposed``, occupies the seat's cap,
+#: and is re-judged every cadence until the end of time.
+PERMANENT_DECLINE_CODES = ("OFFICE_PROPOSAL_STALE_TARGET",)
+
 #: The postures that may act unattended (C5, runner.py:180). ``supervised``
 #: stages a confirmation and ``frozen`` refuses — neither is a wake.
 ACTING_POSTURES = ("unattended_full", "unattended_readonly")
@@ -372,13 +381,21 @@ def _live_seats(cfg: Any) -> List[Dict[str, Any]]:
 
 
 def _assigned_task(cfg: Any, *, agent_id: int) -> Optional[Dict[str, Any]]:
-    """The seat's own in-flight task, if it has one — its standing goal."""
+    """The seat's own in-flight task, if it has one — its standing goal.
+
+    ``review`` is deliberately **not** in this set. A task in review belongs to
+    the reviewer: the assignee's turn is over, and getting woken to "advance" it
+    can only reproduce the work already handed up. Including it was not
+    cosmetic — it is how one finished task (#2) kept being handed back to its
+    author as a standing goal, each wake filing an "Advance task #2" proposal
+    that was approved later, after the target had been accepted.
+    """
     conn = store.connect(cfg)
     try:
         store.migrate(conn)
         row = conn.execute(
             "SELECT id, title FROM office_task WHERE assignee_id=?"
-            " AND status IN ('open','running','fixing','review')"
+            " AND status IN ('open','running','fixing')"
             " ORDER BY id LIMIT 1", (int(agent_id),)).fetchone()
     finally:
         conn.close()
@@ -598,6 +615,16 @@ def _approve_pending(cfg: Any, *, limit: int,
                          "reason": "the seat above the CEO is the owner, who is "
                                    "not an agent (D2)"})
             continue
+        # An expired premise is not a funding question: it stays expired whether
+        # or not the approver can pay, so it is settled before the envelope.
+        expired = mod.premise_expired(cfg, pid)
+        if expired:
+            declined.append({
+                "proposal_id": pid, "code": "OFFICE_PROPOSAL_STALE_TARGET",
+                "detail": expired[:200],
+                "closed": _record_expiry(cfg, mod, pid, expired,
+                                         approver_id=int(approver_id))})
+            continue
         # the approver must be able to afford the work one level down, or the
         # approval would mint a task its pool cannot action.
         covers = _envelope_covers(cfg, agent_id=int(approver_id), cents=1)
@@ -612,9 +639,30 @@ def _approve_pending(cfg: Any, *, limit: int,
             approved.append({"proposal_id": pid, "task_id": out["task_id"],
                              "approver_id": int(approver_id)})
         except OfficeError as err:
-            declined.append({"proposal_id": pid, "code": err.code,
-                             "detail": err.detail[:200]})
+            entry = {"proposal_id": pid, "code": err.code,
+                     "detail": err.detail[:200]}
+            if err.code in PERMANENT_DECLINE_CODES:
+                entry["closed"] = _record_expiry(
+                    cfg, mod, pid, err.detail, approver_id=int(approver_id))
+            declined.append(entry)
     return {"approved": approved, "left": left, "declined": declined}
+
+
+def _record_expiry(cfg: Any, mod: Any, proposal_id: int, reason: str,
+                   *, approver_id: int) -> bool:
+    """Close a proposal whose premise is gone, with the refusal as its reason.
+
+    Never raises: a tick that cannot record the rejection still reports it, and
+    the next tick re-reads the same expired proposal and tries again. The
+    failure mode of this helper is the old behaviour, never a lost tick.
+    """
+    try:
+        mod.reject(cfg, int(proposal_id), approver_id=int(approver_id),
+                   reason=f"expired before it could be approved: {reason}",
+                   confirmed=True, requested_by="office:autowork")
+        return True
+    except Exception:                                   # noqa: BLE001
+        return False
 
 
 def _dispatch_queue(cfg: Any, *, executor: Optional[Callable],

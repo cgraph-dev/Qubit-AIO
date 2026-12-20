@@ -49,6 +49,7 @@ not change — only the storage underneath it.
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Optional
 
 from . import store
@@ -77,6 +78,22 @@ SELF_APPROVAL_CODE = "OFFICE_PROPOSAL_SELF_APPROVAL"
 WRONG_LEVEL_CODE = "OFFICE_PROPOSAL_WRONG_LEVEL"
 CAP_CODE = "OFFICE_PROPOSAL_CAP"
 NEEDS_REASON_CODE = "OFFICE_PROPOSAL_NEEDS_REASON"
+#: A proposal is a **claim about the state of the world** — "task #7 is still in
+#: flight, let me continue it" — and the level above may act on it hours later.
+#: When the claim has expired by then, approving it mints a task that advances
+#: nothing. That is not a hypothetical: one finished task (#2) collected 982
+#: open rows titled "Advance task #2" this way, each one filed and then worked
+#: before anyone noticed the target had been accepted for hours. So the premise
+#: is re-read at approval, not trusted from proposal time.
+STALE_TARGET_CODE = "OFFICE_PROPOSAL_STALE_TARGET"
+
+#: The shape ``autowork._title_for`` gives a proposal that stands on a task.
+_ADVANCE_RE = re.compile(r"^\s*advance\s+task\s*#(\d+)\b", re.IGNORECASE)
+
+#: The states in which a task is still somebody's to move forward. Anything
+#: else — ``review`` (the reviewer's), ``accepted``, ``rejected``,
+#: ``abandoned`` — is no longer the assignee's to advance.
+_ADVANCEABLE = ("open", "running", "fixing")
 #: The proposer cannot be a terminated seat, and neither can the approver.
 BAD_STATE = BAD_STATE_CODE
 
@@ -124,6 +141,59 @@ def _proposal(conn, proposal_id: int) -> Dict[str, Any]:
     if row is None:
         raise OfficeError(NOT_FOUND_CODE, f"no proposal #{proposal_id}")
     return dict(row)
+
+
+def advance_target(title: str) -> Optional[int]:
+    """The task id a proposal claims to be advancing, if it claims one."""
+    match = _ADVANCE_RE.match(str(title or ""))
+    return int(match.group(1)) if match else None
+
+
+def premise_expired(cfg: Any, proposal_id: int) -> Optional[str]:
+    """Why this proposal can no longer become work, or ``None`` if it still can.
+
+    Public because the premise is independent of money: the tick checks it
+    *before* the envelope gate, so a proposal whose target has closed is put out
+    of its misery even when nobody can afford a turn. Ordering it after the
+    funding check stranded expired proposals indefinitely — the tick reported
+    "the approver's envelope cannot cover a turn" every cadence, the row stayed
+    ``proposed``, and the proposer sat at its pending cap unable to float
+    anything else.
+    """
+    conn = store.connect(cfg)
+    try:
+        store.migrate(conn)
+        prop = _proposal(conn, int(proposal_id))
+        return _stale_advance_reason(conn, prop["title"])
+    finally:
+        conn.close()
+
+
+def _stale_advance_reason(conn, title: str) -> Optional[str]:
+    """Why approving this proposal would advance nothing, or ``None``.
+
+    Only proposals that stand on a named task are checked; an idea with no
+    target ("Self-directed: wren") has no premise to expire. The read is one
+    primary-key lookup against the same store the approval is about to write
+    to, so it cannot disagree with the row ``work.create`` is called against.
+    """
+    target = advance_target(title)
+    if target is None:
+        return None
+    row = conn.execute("SELECT status FROM office_task WHERE id=?",
+                       (int(target),)).fetchone()
+    if row is None:
+        return (f"refused: this proposal advances task #{target}, which does "
+                f"not exist. A proposal is a claim about the state of the "
+                f"world, and the claim has to still hold when the level above "
+                f"acts on it (C31).")
+    status = str(row["status"])
+    if status in _ADVANCEABLE:
+        return None
+    return (f"refused: this proposal advances task #{target}, which is already "
+            f"{status}. Approving it would mint a task that advances nothing — "
+            f"in '{status}' the row is no longer the assignee's to move, so the "
+            f"turn it bought could only re-report the same state.")
 
 
 def _pending_count(conn, *, proposer_id: Optional[int] = None) -> int:
@@ -349,6 +419,15 @@ def approve(cfg: Any, proposal_id: int, *, approver_id: Optional[int],
                 f"level immediately above may approve (C31).")
 
         exit_check = str(prop["exit_check"] or "").strip()
+
+        # ---- the premise must still hold at approval ------------------------
+        # The level above may act hours after the idea was raised, and the queue
+        # that idea described can be closed by then. Re-read it here: one
+        # primary-key SELECT, and it is the difference between "advance the work
+        # in flight" and minting a fresh row about work that already landed.
+        stale = _stale_advance_reason(conn, prop["title"])
+        if stale:
+            raise OfficeError(STALE_TARGET_CODE, stale)
     finally:
         conn.close()
 
