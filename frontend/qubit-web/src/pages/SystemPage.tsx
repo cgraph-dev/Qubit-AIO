@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import {
   Activity,
   Brain,
@@ -32,7 +32,6 @@ import { ConfirmDialog } from "@nous-research/ui/ui/components/confirm-dialog";
 import { ConfirmDialog as DashboardConfirmDialog } from "@/components/ConfirmDialog";
 import { useModalBehavior } from "@/hooks/useModalBehavior";
 import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
-import { QubitConsoleModal } from "@/components/QubitConsoleModal";
 import { PageErrorBoundary } from "@/components/PageErrorBoundary";
 import { cn, themedBody } from "@/lib/utils";
 import { formatEpochTimestamp, formatProductVersion } from "@/lib/format";
@@ -72,13 +71,11 @@ function formatDuration(seconds: number): string {
   return `${m}m`;
 }
 
-type BackupImportTarget =
-  | { kind: "upload"; file: File }
-  | { kind: "path"; path: string };
+type BackupImportTarget = { kind: "path"; path: string };
 
 function backupImportLabel(target: BackupImportTarget | null): string {
   if (!target) return "the archive";
-  return target.kind === "upload" ? target.file.name : target.path;
+  return target.path;
 }
 
 function backupFileName(path: string | null): string {
@@ -229,6 +226,7 @@ function ProfileSystemPage({ profile }: { profile: string }) {
   const [confirmGlobalDisable, setConfirmGlobalDisable] = useState(false);
   const [loading, setLoading] = useState(true);
   const { hash } = useLocation();
+  const navigate = useNavigate();
   const gatewaySection = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!loading && hash === "#gateway") gatewaySection.current?.scrollIntoView();
@@ -236,7 +234,6 @@ function ProfileSystemPage({ profile }: { profile: string }) {
 
   const [activeAction, setActiveAction] = useState<string | null>(null);
   const [gatewayActionAttempt, setGatewayActionAttempt] = useState(0);
-  const [consoleOpen, setConsoleOpen] = useState(false);
 
   // Add-credential form.
   const [credProvider, setCredProvider] = useState("openrouter");
@@ -247,15 +244,9 @@ function ProfileSystemPage({ profile }: { profile: string }) {
   const [pendingBackupArchive, setPendingBackupArchive] = useState<string | null>(
     null,
   );
-  const [downloadableBackupArchive, setDownloadableBackupArchive] = useState<
-    string | null
-  >(null);
-  const [downloadingBackup, setDownloadingBackup] = useState(false);
   // B-08: portable backups are passphrase-encrypted; the operator supplies it
   // here and it is sent as a secret arg (never journaled or echoed back).
   const [backupPassphrase, setBackupPassphrase] = useState("");
-  const importUploadInputRef = useRef<HTMLInputElement | null>(null);
-  const [importFile, setImportFile] = useState<File | null>(null);
   const [importPath, setImportPath] = useState("");
   // Restore-from-backup is destructive (overwrites the live config) and the
   // spawned `qubit import` runs non-interactively (stdin is /dev/null), so
@@ -583,8 +574,7 @@ function ProfileSystemPage({ profile }: { profile: string }) {
       }
       setActiveAction(res.name);
       setPendingBackupArchive(path);
-      setDownloadableBackupArchive(path);
-      showToast("Backup ready to download", "success");
+      showToast("Backup created on the server", "success");
     } catch (e) {
       showToast(refusalOrError(e, `Backup failed: ${e}`), "error");
     }
@@ -592,10 +582,9 @@ function ProfileSystemPage({ profile }: { profile: string }) {
 
   const handleActionComplete = useCallback(
     (action: string, exitCode: number | null) => {
-      if (action === "backup" && pendingBackupArchive) {
+      if ((action === "backup" || action === "backup_create") && pendingBackupArchive) {
         if (exitCode === 0) {
-          setDownloadableBackupArchive(pendingBackupArchive);
-          showToast("Backup ready to download", "success");
+          showToast("Backup created on the server", "success");
         } else {
           setPendingBackupArchive(null);
         }
@@ -603,34 +592,6 @@ function ProfileSystemPage({ profile }: { profile: string }) {
     },
     [pendingBackupArchive, showToast],
   );
-
-  const downloadBackup = async () => {
-    const archive = downloadableBackupArchive;
-    if (!archive) return;
-    setDownloadingBackup(true);
-    try {
-      const res = await api.downloadBackup(archive);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = backupFileName(archive);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch (e) {
-      showToast(refusalOrError(e, `Download failed: ${e}`), "error");
-    } finally {
-      setDownloadingBackup(false);
-    }
-  };
-
-  const clearImportFile = () => {
-    setImportFile(null);
-    if (importUploadInputRef.current) importUploadInputRef.current.value = "";
-  };
 
   const runBackupImport = async (target: BackupImportTarget) => {
     // B-08: restore needs the same passphrase; without it the backend returns
@@ -641,17 +602,13 @@ function ProfileSystemPage({ profile }: { profile: string }) {
     }
     setImportingBackup(true);
     try {
-      const res =
-        target.kind === "upload"
-          ? await api.runImportUpload(target.file, true)
-          : await api.runImport(target.path, true, backupPassphrase);
+      const res = await api.runImport(target.path, true, backupPassphrase);
       if (!res.ok) {
         showToast(res.detail || res.code || "Import failed", "error");
         return;
       }
       setActiveAction(res.name);
       showToast("Import complete", "success");
-      if (target.kind === "upload") clearImportFile();
     } catch (e) {
       showToast(refusalOrError(e, `Import failed: ${e}`), "error");
     } finally {
@@ -956,11 +913,6 @@ function ProfileSystemPage({ profile }: { profile: string }) {
         description="Remove this hook from config and revoke its consent? It stops firing on the next restart."
         loading={hookDelete.isDeleting}
       />
-      <QubitConsoleModal
-        open={consoleOpen}
-        onClose={() => setConsoleOpen(false)}
-      />
-
       {/* Create-hook modal */}
       {hookModalOpen && (
         <div
@@ -1095,7 +1047,11 @@ function ProfileSystemPage({ profile }: { profile: string }) {
                   <span>{formatProductVersion(stats?.qubit_version)}</span>
                   {canUpdateQubit &&
                     updateInfo &&
-                    (updateInfo.update_available ? (
+                    (updateInfo.state && updateInfo.state !== "OK" ? (
+                      <Badge tone="warning">
+                        {updateInfo.state.toLowerCase()}
+                      </Badge>
+                    ) : updateInfo.update_available ? (
                       <Badge tone="warning">
                         {updateInfo.behind && updateInfo.behind > 0
                           ? `${updateInfo.behind} behind`
@@ -1188,8 +1144,13 @@ function ProfileSystemPage({ profile }: { profile: string }) {
                       <span className="font-mono">{updateInfo.update_command}</span>
                     </span>
                   )}
-                {updateInfo?.message && !updateInfo.update_available && (
-                  <span className="text-xs text-muted-foreground">
+                {updateInfo?.message &&
+                  (!updateInfo.update_available ||
+                    (updateInfo.state && updateInfo.state !== "OK")) && (
+                  <span
+                    className="text-xs text-muted-foreground"
+                    data-update-state={updateInfo.state ?? ""}
+                  >
                     {updateInfo.message}
                   </span>
                 )}
@@ -1540,7 +1501,7 @@ function ProfileSystemPage({ profile }: { profile: string }) {
         </H2>
         <Card>
           <CardContent className="flex flex-wrap gap-2 py-4">
-            <Button  onClick={() => setConsoleOpen(true)}>
+            <Button onClick={() => navigate("/operations")}>
               Open console
             </Button>
             <Button  onClick={() => runOp(api.runDoctor, "Doctor")}>
@@ -1579,17 +1540,9 @@ function ProfileSystemPage({ profile }: { profile: string }) {
                 />
                 <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
                   <Button
-                    
                     onClick={() => void runDashboardBackup()}
                   >
                     Create backup
-                  </Button>
-                  <Button
-                    disabled={!downloadableBackupArchive || downloadingBackup}
-                    
-                    onClick={() => void downloadBackup()}
-                  >
-                    Download backup
                   </Button>
                   <span
                     className="min-w-0 truncate text-xs text-muted-foreground"
@@ -1598,43 +1551,25 @@ function ProfileSystemPage({ profile }: { profile: string }) {
                     {backupFileName(pendingBackupArchive)}
                   </span>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  Backups are passphrase-encrypted and written to a private
+                  server-side <span className="font-mono">.vbp</span> file.
+                  They are never exposed for browser download; restore the
+                  saved path below with the same passphrase.
+                </p>
               </div>
             </div>
 
-            <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-end">
-              <div className="grid min-w-0 flex-1 gap-2">
-                <Label>Restore from backup upload</Label>
-                <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
-                  <FileField
-                    ref={importUploadInputRef}
-                    label=""
-                    buttonLabel="Choose restore zip"
-                    accept=".zip,application/zip,application/x-zip-compressed"
-                    showList={false}
-                    disabled={importingBackup}
-                    inputProps={{ "data-testid": "system-restore-input" } as Record<string, unknown>}
-                    onFiles={(files) => setImportFile(files[0] ?? null)}
-                  >
-                    Choose restore zip
-                  </FileField>
-                  <span
-                    className="min-w-0 truncate text-xs text-muted-foreground"
-                    title={importFile?.name ?? "No backup archive selected"}
-                  >
-                    {importFile?.name ?? "No backup archive selected"}
-                  </span>
-                </div>
-              </div>
-              <Button
-                disabled={!importFile || importingBackup}
-                
-                onClick={() => {
-                  if (!importFile) return;
-                  setImportConfirmTarget({ kind: "upload", file: importFile });
-                }}
-              >
-                Restore upload
-              </Button>
+            <div className="flex flex-col gap-2 border-t border-border pt-4">
+              <Label>Restore from backup</Label>
+              <p className="text-xs text-muted-foreground">
+                Uploaded archives are not accepted here: uploads enter
+                quarantine for review (<span className="font-mono">IMPORT_REVIEW_REQUIRED</span>)
+                and reviewed artifacts install from the CLI with{" "}
+                <span className="font-mono">qubit import-agent inspect</span>.
+                Portable backups created on this server restore from their
+                saved path:
+              </p>
             </div>
 
             <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-end">
@@ -1650,7 +1585,6 @@ function ProfileSystemPage({ profile }: { profile: string }) {
               </div>
               <Button
                 disabled={!importPath.trim() || importingBackup}
-                
                 onClick={() => {
                   const path = importPath.trim();
                   if (!path) return;

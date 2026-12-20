@@ -385,6 +385,26 @@ def _remote_head(exec_: Runner, repo: Path, remote: str,
 _TAG_SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)")
 
 
+def _remote_default_branch(exec_: Runner, repo: Path, remote: str) -> Optional[str]:
+    """The remote HEAD branch advertised by ``ls-remote --symref``, or None.
+
+    Used only when ``update.branch`` is unset and the default branch is
+    absent from the remote (e.g. a legacy Qubit-AIO checkout whose default is
+    ``main`` while the canonical Qubit repo's is ``production``). Read-only.
+    """
+    rc, out, _err = exec_(
+        _git_argv(repo, ["ls-remote", "--symref", remote, "HEAD"]), TIMEOUT_S)
+    if rc != 0:
+        return None
+    for line in (out or "").splitlines():
+        parts = line.split()
+        if (len(parts) >= 3 and parts[0] == "ref:"
+                and parts[1].startswith("refs/heads/") and parts[2] == "HEAD"):
+            branch = parts[1][len("refs/heads/"):].strip()
+            return branch or None
+    return None
+
+
 def _effective_ref(exec_: Runner, repo: Path, remote: str, branch: str,
                    channel: Optional[str], tag: Optional[str]
                    ) -> Tuple[str, str, Optional[str]]:
@@ -633,6 +653,18 @@ def check(cfg: Any, *, runner: Optional[Runner] = None,
         out["tag"] = sel_tag
     ref_label = ref if ref_kind == "tag" else branch
     remote_sha, rkind, rerr = _remote_head(exec_, repo, remote, ref, ref_kind)
+    branch_configured = bool(str(_get(cfg, "update", "branch", default="") or "").strip())
+    if (remote_sha is None and rkind == "branch_missing"
+            and not branch_configured and ref_kind == "branch"):
+        fallback_branch = _remote_default_branch(exec_, repo, remote)
+        if fallback_branch and fallback_branch != branch:
+            branch = fallback_branch
+            ref = fallback_branch
+            out["branch"] = branch
+            out["ref"] = ref
+            ref_label = ref
+            remote_sha, rkind, rerr = _remote_head(
+                exec_, repo, remote, ref, ref_kind)
     if remote_sha is None:
         out["state"] = "DEGRADED"
         out["remote_reachable"] = rkind != "unreachable"
