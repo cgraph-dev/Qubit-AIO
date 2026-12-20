@@ -2,6 +2,10 @@
 
 Updated 2026-12-20. Replace stale entries here each session. Store long run logs with their evidence.
 
+## Cloud routes parity lane — BE-CLOUD closed in code (2026-12-20)
+
+Branch `parity2/cloud-routes` (base `3bdaea3a9`) ports latest-Hermes `web_routers/cloud.py` and `cloud_agents/*` (plus `hosting`, `gateway_connections`, `gateway_connections_normalize`, `profile_transfer`, `profile_transfer_receive`) into `qubit_runtime/qubit_cli`, adapting imports to Qubit auth/portal/profile state and adding the six `/api/cloud/*` routes to the canonical compat table/OpenAPI. `voicebridge.qubit_compat` handlers serve the real snapshot/refresh, agents discovery, start/connect and cached machine-pass flows under the default profile's install login; signed-out calls return upstream `409 portal_signin_required`, portal/network/malformed-id failures stay typed, and the token route's successful machine pass is returned no-store (redaction bypass only on that 2xx path). `voicebridge.webui` marks `/api/cloud` read-authoritative and serves both `/agent/api/cloud/*` and classic `/api/cloud/*`. Focused evidence: `PYTHONPATH=qubit_runtime:. .venv/bin/python -m pytest -q tests/test_cloud_routes_parity.py` → `10 passed`; related auth/profile/redaction/closure tests `39 passed` plus runtime auth-nous slice `55 passed, 1 skipped`. Live `:8890` was not mutated or restarted; not a release verdict.
+
 ## Latest-Hermes gap closure — deployed and verified (2026-12-20 16:55 EET)
 
 Merged six parity workstreams (`parity/chat-system`, `parity/skills-mcp-plugins`, `parity/channels-webhooks`, `parity/profiles-config-metrics`, `parity/models-cron-sessions-files`, `parity/closure-e2e`) into `fix/release-installed-import-contract`. Added the gap closure ledger `docs/HERMES_LATEST_GAP_CLOSURE.md`, safe live verifier `scripts/hermes_latest_parity_e2e.py`, and hermetic/live tests `tests/test_hermes_latest_gap_closure_e2e.py`. Built `frontend/qubit-dist` (`npm run build`, build-info head `3cb11dd6c`, dirty) and restarted `qubit-voicebridge.service` at 16:48:27 EET (`READY`).

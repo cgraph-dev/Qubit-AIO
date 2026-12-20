@@ -256,6 +256,12 @@ def _openapi_paths(closed: bool) -> List[tuple]:
             ("GET", "/api/gateway/migrate/backends/plan", False),
             ("GET", "/api/gateway/migrate/backends/status", False),
             ("GET", "/api/config/issues", False),
+            ("GET", "/api/cloud/machines", False),
+            ("POST", "/api/cloud/machines/refresh", False),
+            ("GET", "/api/cloud/agents", False),
+            ("POST", "/api/cloud/agents/{agent_id}/start", False),
+            ("POST", "/api/cloud/agents/{agent_id}/connect", False),
+            ("POST", "/api/cloud/agents/{agent_id}/token", False),
         ]
     return sorted(set(paths))
 
@@ -409,7 +415,7 @@ def test_closed_fake_report_with_post_pin_has_no_failures():
     assert report["summary"]["counts"]["FAIL"] == 0, report["summary"]["fail_ids"]
     for cid in ("CHAT-2", "CHAT-3", "SKILLS-1", "MCP-1", "PLUGINS-1",
                 "CHANNELS-1", "WEBHOOKS-1", "PROFILES-1", "SHARED-1",
-                "CRON-1", "SESSIONS-1", "FILES-1", "MODELS-1"):
+                "CRON-1", "SESSIONS-1", "FILES-1", "MODELS-1", "BE-CLOUD"):
         assert by[cid]["status"] == "PASS", (cid, by[cid])
     assert by["CONFIG-1"]["status"] == "OWNER"
     assert by["ENV-1"]["status"] == "OWNER"

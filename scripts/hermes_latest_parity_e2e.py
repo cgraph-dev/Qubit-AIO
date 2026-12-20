@@ -658,7 +658,7 @@ CHECK_CATALOG: Tuple[CheckMeta, ...] = (
     CheckMeta("BE-AUDIO", "Backend group: audio stream/lease/live", "OWNER_POLICY"),
     CheckMeta("BE-UPLOADS", "Backend group: chat file/media uploads", "OUT_OF_SCOPE",
               out_of_scope_permanent=True),
-    CheckMeta("BE-CLOUD", "Backend group: cloud agents/machines", "OUT_OF_SCOPE", post_pin=True),
+    CheckMeta("BE-CLOUD", "Backend group: cloud agents/machines", "CLOSE", post_pin=True),
     CheckMeta("BE-GATEWAY-CONNECTIONS", "Backend group: gateway-connections/ssh/oauth",
               "OUT_OF_SCOPE", post_pin=True),
     CheckMeta("BE-TRANSFER", "Backend group: ops transfer/backup chunk", "OUT_OF_SCOPE", post_pin=True),
