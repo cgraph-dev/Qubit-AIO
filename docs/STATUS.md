@@ -1,5 +1,9 @@
 # Qubit Office — session status (2026-10-24)
 
+**Office rendering and local replies · 20 December 2026**
+
+Qubit-Office build `747f0621` is serving the updated client and server on port 4747. Its focused suite passed 364 tests. The wall probe found no window conflicts in 16,986 comparisons across 738 configurations. The owner approved lighting and windows for HQ and 49 venue captures from `420bfbec`. Activity rooms now use native Office characters. OpenCode and Claude Code returned Strata replies, and isolated Terminal and VS Code editors returned saved text. A disposable vault test preserved divergent edits on withdrawal. These checks cover one-turn delivery and local file handling. Existing external sessions, live vault interoperability and individually authored replacements for all sprites remain open. No Qubit release verdict changed.
+
 **City operations · 19 December 2026**
 
 Qubit-Office build 315e2339 passed type checks, build and 247 focused tests. Browser checks reached 46 public floors and reopened desks and CEO dispatch on port 4747. Three restricted interiors remain outside the browser sweep. A private team on 4748 produced a hotel checklist awaiting review via five separate Qubit sessions on one local Strata model. Local Paperclip retry/conflict handling and accepted-source access checks have receipts in ~/Projects/Qubit-City-Review. Independent provider parity, new visual approval and overnight results remain open. The original pilot failed review and the revised pilot passed its initial check.
