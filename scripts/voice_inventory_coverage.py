@@ -24,6 +24,15 @@ dead backends) so a new entry that resolves nowhere fails loudly.
 Output is deterministic: ``sort_keys=True``, rows sorted by ``(surface, id)``,
 no timestamps. Re-running produces byte-identical bytes.
 
+When the gitignored default inventory is absent (a fresh worktree, or a host
+without the read-only reference install) the generator falls back to the live
+Qubit control catalog via ``scripts.parity_inventory.build_controls()`` and
+reports ``source_present: false``.  ``--check`` with neither the default
+inventory nor the output artifact present renders this Qubit-controls report in
+memory and exits 0 only when it contains rows and has no dead backends; it
+never writes the repository.  An explicit ``--inventory PATH`` is always read
+as-is and a missing path is an error.
+
 Usage::
 
     python scripts/voice_inventory_coverage.py
@@ -102,6 +111,20 @@ def load_inventory(path: Path) -> Dict[str, Any]:
         return json.load(fh)
 
 
+def _fallback_inventory() -> Dict[str, Any]:
+    """Build the Qubit-side control rows when the reference inventory is absent.
+
+    ``scripts/parity_inventory.py`` needs the read-only reference install to
+    enumerate reference routes/CLI/tools and writes a gitignored artifact.  The
+    Qubit control catalog (``dashboard_ops.catalog()``) is local production
+    state and needs no reference install; render it in memory so voice coverage
+    is measurable in a fresh worktree without fabricating reference rows.
+    """
+    from scripts import parity_inventory as pi
+
+    return {"schema": pi.SCHEMA, "rows": pi.build_controls()}
+
+
 def _classify(VC: Any, intent: str) -> Tuple[str, Optional[str], str]:
     """Classify one intent -> ``(resolution, entry_id, resolve_kind)``.
 
@@ -135,7 +158,8 @@ def _pct(part: int, total: int) -> float:
     return round(100.0 * part / total, 2) if total else 0.0
 
 
-def build_report(inventory: Dict[str, Any]) -> Dict[str, Any]:
+def build_report(inventory: Dict[str, Any], *,
+                 source_present: bool = True) -> Dict[str, Any]:
     """Build the deterministic coverage report from an inventory mapping."""
     from voicebridge import voice_commands as VC
 
@@ -187,6 +211,7 @@ def build_report(inventory: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "schema": SCHEMA,
         "source": DEFAULT_INVENTORY,
+        "source_present": bool(source_present),
         "source_schema": inventory.get("schema"),
         "classification": {
             "real": ("resolves to an entry with a bound _BACKENDS backend that "
@@ -223,28 +248,59 @@ def dumps(report: Dict[str, Any]) -> str:
 
 def render(inventory_path: Optional[Path] = None) -> Dict[str, Any]:
     """Render the report in memory (defaults to the repo's parity inventory)."""
-    path = (Path(inventory_path) if inventory_path
-            else REPO_ROOT / DEFAULT_INVENTORY)
-    return build_report(load_inventory(path))
+    if inventory_path is not None:
+        return build_report(load_inventory(Path(inventory_path)))
+    path = REPO_ROOT / DEFAULT_INVENTORY
+    if path.is_file():
+        return build_report(load_inventory(path))
+    return build_report(_fallback_inventory(), source_present=False)
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(
         description="Regenerate the W7 voice-coverage report.")
-    ap.add_argument("--inventory", default=str(REPO_ROOT / DEFAULT_INVENTORY),
-                    help="parity inventory to read (read-only)")
+    ap.add_argument("--inventory", default=None,
+                    help="parity inventory to read (read-only; defaults to "
+                         f"{DEFAULT_INVENTORY}, falling back to the live "
+                         "Qubit control catalog when absent)")
     ap.add_argument("--out", default=None,
                     help=f"output path (default: {DEFAULT_OUT})")
     ap.add_argument("--check", action="store_true",
                     help="render in memory, compare with --out, write nothing")
     args = ap.parse_args(argv)
 
-    report = build_report(load_inventory(Path(args.inventory)))
+    explicit_inventory = args.inventory is not None
+    if explicit_inventory:
+        inv_path = Path(args.inventory)
+        if not inv_path.is_file():
+            print(f"voice coverage inventory missing: {inv_path}",
+                  file=sys.stderr)
+            return 1
+        report = build_report(load_inventory(inv_path))
+        fallback = False
+    else:
+        default_inv = REPO_ROOT / DEFAULT_INVENTORY
+        if default_inv.is_file():
+            report = build_report(load_inventory(default_inv))
+            fallback = False
+        else:
+            report = build_report(_fallback_inventory(), source_present=False)
+            fallback = True
     payload = dumps(report)
     out = Path(args.out) if args.out else (REPO_ROOT / DEFAULT_OUT)
 
     if args.check:
         if not out.is_file():
+            s = report["summary"]
+            if (fallback and not explicit_inventory and s["rows"] > 0
+                    and report["registry"]["dead_backends"] == 0):
+                print(
+                    "voice coverage artifact not present (gitignored); "
+                    "rendered in memory from Qubit controls: "
+                    f"rows={s['rows']} real={s['real']} guard={s['guard']} "
+                    f"unresolved={s['unresolved']} "
+                    f"dead_backends={report['registry']['dead_backends']}")
+                return 0
             print(f"voice coverage artifact missing: {out}", file=sys.stderr)
             return 1
         if out.read_text(encoding="utf-8") != payload:
