@@ -153,20 +153,35 @@ def _builtin_route_keys() -> set[str]:
     return set(re.findall(r'"(/[a-zA-Z0-9/\-]*)"\s*:', block.group(1)))
 
 
-def test_every_frontend_page_component_is_lazy_imported_and_mounted():
+def test_every_frontend_page_component_is_imported_and_mounted():
     disk = {p.name for p in PAGES.glob("*.tsx")
             if not p.name.endswith(".test.tsx")}
     assert disk, "no page components found"
     text = APP_TSX.read_text(encoding="utf-8")
-    imported = {name + ".tsx"
-                for name in re.findall(r'import\("@/pages/([^"]+)"\)', text)}
-    unmounted = sorted(disk - imported)
-    dangling = sorted(imported - disk)
-    assert not unmounted, f"page components never imported/mounted: {unmounted}"
+    lazy = set(re.findall(r'import\("@/pages/([^"]+)"\)', text))
+    static = set(re.findall(r'from "@/pages/([^"]+)"', text))
+    imported = lazy | static
+    dangling = sorted(imported - {name[:-4] for name in disk})
     assert not dangling, f"route imports with no component on disk: {dangling}"
-    # Every mounted component identifier is referenced in the route map.
-    for name in disk:
-        assert name[:-4] in text, f"{name} not referenced in App.tsx"
+    # Colocated helper components live beside their route pages and are imported
+    # by a page/component rather than mounted directly in App.tsx.
+    source_text = "\n".join(
+        p.read_text(encoding="utf-8")
+        for p in (REPO / "frontend/qubit-web/src").rglob("*.tsx")
+        if not p.name.endswith(".test.tsx") and p.resolve() != APP_TSX)
+    unmounted = []
+    for name in sorted(disk):
+        stem = name[:-4]
+        if stem in imported:
+            continue
+        if re.search(rf'from ["\'](?:@/pages/|\./){re.escape(stem)}["\']',
+                     source_text):
+            continue
+        unmounted.append(name)
+    assert not unmounted, f"page components never imported/mounted: {unmounted}"
+    # Every component App.tsx imports is referenced in the route map or layout.
+    for stem in sorted(imported):
+        assert stem in text, f"{stem}.tsx not referenced in App.tsx"
 
 
 def test_every_webui_route_alias_resolves_to_a_real_route():

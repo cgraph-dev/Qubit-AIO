@@ -29,11 +29,12 @@ def test_docs_page_is_qubit_branded_not_upstream():
         "the upstream docs URL must not be rendered on a product surface"
     assert "Nous Research" not in text, \
         "upstream company name must not be rendered as product branding"
-    assert 'export const UPSTREAM_DOCS_URL = ' in text, text
+    assert 'export const UPSTREAM_DOCS_URL = "/agent/openapi.json"' in text, text
     assert "UPSTREAM_DOCS_LABEL" in text, text
     # the URL is rendered as a link in at least two places: the page-header
-    # action and the inline attribution paragraph.
-    assert text.count("href={UPSTREAM_DOCS_URL}") >= 2, text
+    # action (via the live docsUrl) and the inline attribution paragraph.
+    assert "href={docsUrl}" in text, text
+    assert text.count("href={docsUrl}") >= 2, text
     assert text.count("{UPSTREAM_DOCS_LABEL}") >= 2, text
     assert "title={UPSTREAM_DOCS_LABEL}" in text, text
     assert "aria-label={UPSTREAM_DOCS_LABEL}" in text, text

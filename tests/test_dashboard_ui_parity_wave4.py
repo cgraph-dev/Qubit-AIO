@@ -188,6 +188,11 @@ def test_every_overlay_backend_literal_is_real_or_known():
                     f"{name}: office bridge target unmapped {bridged}"
                 seen.add(lit)
                 continue
+            if any(p.startswith(lit + "/") for p in known_patterns):
+                # A base-path constant (e.g. /api/office/business) is a prefix
+                # for concrete routed children, never a bare fetch target.
+                seen.add(lit)
+                continue
             assert any(re.fullmatch(p, lit) for p in known_patterns), \
                 f"{name}: unmapped endpoint {lit}"
             seen.add(lit)
@@ -323,15 +328,20 @@ def test_vendored_dashboard_has_no_tiny_placeholder_page():
     """
     pages = sorted((WEB_SRC / "pages").glob("*.tsx"))
     real = [p for p in pages if not p.name.endswith(".test.tsx")]
-    # The route inventory grew from the original 21 to 55 real pages as the
-    # ported surfaces landed (computer, agent workspace, canvas, agents, …).
-    # 55 -> 54 in e4a9e6861, which deleted QubitBotWorkspacePage.tsx: it was
-    # never imported into App.tsx (the /qubit-workbench page was retired and
-    # /qubit-bot renders QubitBotPage), so the reachability audit flagged it.
+    app_text = (WEB_SRC / "App.tsx").read_text(encoding="utf-8")
+    route_stems = set(re.findall(r'import\("@/pages/([^"]+)"\)', app_text)) | set(
+        re.findall(r'from "@/pages/([^"]+)"', app_text))
+    route_pages = [p for p in real if p.stem in route_stems]
+    companions = [p for p in real if p.stem not in route_stems]
+    # The route inventory grew from the original 21 to 56 route pages as the
+    # ported surfaces landed (computer, agent workspace, canvas, agents, …);
+    # four colocated helper components also live in pages/ (catalog, approval
+    # banner, creation receipt, profile notices).
     # The pinned count is a fence against a silent deletion, not a target: it
     # is asserted exactly so adding or dropping a page is a deliberate edit.
-    assert len(real) == 54, [p.name for p in real]
-    for p in real:
+    assert len(route_pages) == 56, [p.name for p in route_pages]
+    assert len(companions) == 4, [p.name for p in companions]
+    for p in route_pages:
         # A page may be a thin route shell that composes one component (e.g.
         # ComputerWorkspacePage -> components/om-computer-workspace.tsx), so
         # measure the code it actually renders, not only its own file.
@@ -342,6 +352,14 @@ def test_vendored_dashboard_has_no_tiny_placeholder_page():
             if comp.is_file():
                 size += len(comp.read_text(encoding="utf-8").splitlines())
         assert size >= 100, (p.name, size)
+    source_text = "\n".join(
+        p.read_text(encoding="utf-8")
+        for p in WEB_SRC.rglob("*.tsx")
+        if not p.name.endswith(".test.tsx"))
+    for p in companions:
+        assert re.search(
+            rf'from ["\'](?:@/pages/|\./){re.escape(p.stem)}["\']',
+            source_text), f"colocated page component never imported: {p.name}"
     docs = (WEB_SRC / "pages" / "DocsPage.tsx").read_text(encoding="utf-8")
     # a real OAS reference, not a wrapper: canonical doc fetch + parser
     for needle in (

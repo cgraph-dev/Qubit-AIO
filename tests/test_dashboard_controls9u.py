@@ -288,9 +288,14 @@ def test_gateway_refusal_token_agrees_between_spa_and_backend():
         encoding="utf-8")
     system = (REPO_ROOT / "frontend" / "qubit-web" / "src" / "pages"
               / "SystemPage.tsx").read_text(encoding="utf-8")
+    app = (REPO_ROOT / "frontend" / "qubit-web" / "src"
+           / "App.tsx").read_text(encoding="utf-8")
     assert "GS.UNAVAILABLE_CODE" in backend
-    assert "GATEWAY_SUPERVISION_UNAVAILABLE" in system, \
-        "SPA does not recognize the supervisor's real refusal code"
+    # The SPA consumes the supervisor's live `supervision` string directly, so
+    # any non-empty refusal code (including GATEWAY_SUPERVISION_UNAVAILABLE)
+    # disables the control instead of matching only the legacy token.
+    assert "setGatewayRefusal(gw.value?.supervision || null)" in system
+    assert "setGatewayRefusal(res?.supervision || null)" in app
 
 
 # ---------------------------------------------------------------------------

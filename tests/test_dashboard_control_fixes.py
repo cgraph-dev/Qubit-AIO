@@ -85,9 +85,9 @@ def test_d13_hidden_routes_have_real_titles_not_mangled_paths():
     # the map is consulted before the naive capitalize fallback can run
     text = RESOLVE.read_text(encoding="utf-8")
     assert text.index("ROUTE_TITLES[normalized]") < \
-        text.index("const segment = normalized.slice(1)")
+        text.index("const segment = normalized.split")
     # the fallback still exists for genuinely unknown routes
-    assert 'segment.charAt(0).toUpperCase() + segment.slice(1)' in text
+    assert "word.charAt(0).toUpperCase() + word.slice(1)" in text
 
 
 def test_d8_d9_d10_duplicate_routes_have_distinct_identities():
@@ -105,8 +105,8 @@ def test_d8_d9_d10_duplicate_routes_have_distinct_identities():
     app = APP.read_text(encoding="utf-8")
     # sidebar labels resolve through the same map, so nav and header agree
     assert "ROUTE_TITLES[manifest.tab.path]" in app
-    assert "ROUTE_TITLES[path]" in app
-    # hidden tabs stay in the title metadata so their header is not mangled
+    # hidden tabs stay mounted so their header resolves through ROUTE_TITLES
+    assert "for (const hidden of [false, true])" in app
     assert ".filter((m) => !m.tab.hidden)" not in app
 
 
@@ -163,7 +163,8 @@ def test_d15_sidebar_disables_the_refused_update_with_a_reason():
     assert "policyRefusalMessage" in app
     # an honestly-disabled action carries its operator-facing reason
     assert "disabledReason" in app
-    assert "title={item.disabledReason || undefined}" in app
+    assert "active={Boolean(item.disabledReason)}" in app
+    assert "detail={item.disabledReason}" in app
     # a refusal must never open the confirm dialog
     assert "updateConfirmOpen && !updateRefusal" in app
 
@@ -195,14 +196,17 @@ def test_d17_autofield_fields_get_accessible_names():
     assert "const fieldId = `cfg-" in text
     assert text.count("htmlFor={fieldId}") >= 5
     assert text.count("id={fieldId}") >= 5
-    # the boolean switch keeps an explicit aria-label
-    assert "aria-label={label}" in text
+    # the boolean switch passes its label to the Sakuga toggle (aria-label)
+    assert "label={label}" in text
+    # nested controls still carry an explicit aria-label
+    assert "aria-label={fieldKey}" in text
 
 
 def test_d17_plugin_install_switches_are_labelled():
     text = PLUGINS_PAGE.read_text(encoding="utf-8")
-    assert "aria-label={t.pluginsPage.forceReinstall}" in text
-    assert "aria-label={t.pluginsPage.enableAfterInstall}" in text
+    # Sakuga Toggle maps its `label` prop to aria-label on the switch.
+    assert "label={t.pluginsPage.forceReinstall}" in text
+    assert "label={t.pluginsPage.enableAfterInstall}" in text
 
 
 def test_d17_sessions_search_input_is_labelled():
