@@ -44,6 +44,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 # Overlay (theme + plugins) resolution: package data first (clean wheel
 # install), then the checkout. Keeps an isolated install self-contained.
 from . import resources as _resources  # noqa: E402
+from . import chat_uploads as _chat_uploads  # noqa: E402
+from . import compat_report_export as _compat_report_export  # noqa: E402
+from . import linear_issue_preview as _linear_issue_preview  # noqa: E402
 from . import qubit_plugins as _qubit_plugins  # noqa: E402
 from . import qubit_desktop_plugins as _qubit_desktop_plugins  # noqa: E402
 from . import read_cache as _rc  # noqa: E402
@@ -20534,6 +20537,184 @@ def h_chat_image_upload(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                mime_type=mime, qubit_counterpart="`/image` in the Qubit chat")
 
 
+# Chat upload caps (reference web_upload_limit.py). Kept as module globals so
+# focused tests can patch the effective ceiling while the helper module owns
+# the body limits used by webui when reading a request before parsing.
+_DEFAULT_FILE_UPLOAD_MAX_BYTES = 16 * 1024 * 1024
+_DEFAULT_CHAT_MEDIA_MAX_BYTES = 64 * 1024 * 1024
+WEBAPP_ATTACHMENT_MAX_BYTES = _DEFAULT_FILE_UPLOAD_MAX_BYTES
+CHAT_FILE_UPLOAD_MAX_BYTES = _chat_uploads.WEBAPP_ATTACHMENT_MAX_BYTES
+CHAT_MEDIA_MAX_BYTES = _chat_uploads.CHAT_MEDIA_MAX_BYTES
+
+
+def _chat_upload_ceiling(current: int, literal_default: int, attr: str,
+                         runtime_value: Any = None) -> int:
+    """Effective cap; a focused test patch on this module/helper wins."""
+    if current != literal_default:
+        return int(current)
+    module_value = getattr(_chat_uploads, attr, literal_default)
+    try:
+        module_int = int(module_value)
+    except (TypeError, ValueError):
+        module_int = literal_default
+    if module_int != literal_default:
+        return module_int
+    if runtime_value is not None:
+        try:
+            runtime_int = int(runtime_value)
+        except (TypeError, ValueError):
+            return literal_default
+        if runtime_int != literal_default:
+            return runtime_int
+    return literal_default
+
+
+def _chat_upload_profile(q: Dict[str, str], b: Dict[str, Any]) -> str:
+    from . import compat_profile_scope as CPS
+
+    return CPS.profile_name(q, b)
+
+
+def _chat_upload_error(exc: Any) -> Tuple[int, Dict[str, Any]]:
+    status = int(getattr(exc, "status", 0) or 500)
+    code = str(getattr(exc, "code", "") or "UPLOAD_FAILED")
+    detail = _redact(str(getattr(exc, "detail", "") or exc))[:300]
+    return status, {"ok": False, "state": "FAILED", "code": code,
+                    "detail": detail}
+
+
+def h_chat_file_upload(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                       p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/chat/file-upload -> staged multipart chat attachment.
+
+    The browser sends multipart/form-data with a ``file`` field; the listener
+    parses it into the compat body (``file`` bytes + ``_files`` metadata). The
+    client never names a server path: the vendored staged-upload helper writes
+    a unique 0600 file under ``<profile home>/uploads`` after the real size cap
+    check and returns the path/size plus the install-bound descriptor.
+    """
+    import qubit_constants as _QC
+
+    profile = _chat_upload_profile(q, b)
+    cap = _chat_upload_ceiling(
+        CHAT_FILE_UPLOAD_MAX_BYTES, _DEFAULT_FILE_UPLOAD_MAX_BYTES,
+        "WEBAPP_ATTACHMENT_MAX_BYTES",
+        getattr(_QC, "WEBAPP_ATTACHMENT_MAX_BYTES", None),
+    )
+    if cap == _DEFAULT_FILE_UPLOAD_MAX_BYTES:
+        cap = _chat_upload_ceiling(
+            WEBAPP_ATTACHMENT_MAX_BYTES, _DEFAULT_FILE_UPLOAD_MAX_BYTES,
+            "WEBAPP_ATTACHMENT_MAX_BYTES",
+            getattr(_QC, "WEBAPP_ATTACHMENT_MAX_BYTES", None),
+        )
+    try:
+        result = _chat_uploads.stage_chat_file(b, profile, max_bytes=cap)
+    except _chat_uploads.ChatUploadError as exc:
+        return _chat_upload_error(exc)
+    except Exception as exc:  # noqa: BLE001 - typed compat failure
+        return _fail(exc)
+    _audit("chat.file_upload", "dashboard:user",
+           {"size": result.get("size", 0), "profile": profile or "current"})
+    return _ok(**result)
+
+
+def h_chat_media_upload(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                        p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/chat/media-upload -> JSON base64 audio/video attachment.
+
+    Validates the data URL, size cap, and audio/video extension, sanitizes the
+    client filename, writes under ``<profile home>/images`` and returns the
+    gateway-readable path, name, bytes and MIME type.
+    """
+    profile = _chat_upload_profile(q, b)
+    cap = _chat_upload_ceiling(
+        CHAT_MEDIA_MAX_BYTES, _DEFAULT_CHAT_MEDIA_MAX_BYTES,
+        "CHAT_MEDIA_MAX_BYTES",
+    )
+    try:
+        result = _chat_uploads.store_chat_media(b, profile, max_bytes=cap)
+    except _chat_uploads.ChatUploadError as exc:
+        return _chat_upload_error(exc)
+    except Exception as exc:  # noqa: BLE001 - typed compat failure
+        return _fail(exc)
+    _audit("chat.media_upload", "dashboard:user",
+           {"bytes": result.get("bytes", 0), "profile": profile or "current"})
+    return _ok(**result)
+
+
+def h_export_report_preflight(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                              p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/fs/export-report/preflight -> helper availability by format."""
+    return _compat_report_export.h_export_report_preflight(cfg, q, b, p)
+
+
+def h_export_report(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                    p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/fs/export-report -> export the approved report snapshot."""
+    if _estop(cfg):
+        return 403, {"ok": False, "state": "UNAVAILABLE",
+                     "code": "EMERGENCY_STOP",
+                     "detail": "emergency stop latched; report export refused",
+                     "owner": "qubit-policy",
+                     "rollback": "nothing written; nothing to roll back"}
+    return _compat_report_export.h_export_report(cfg, q, b, p)
+
+
+LINEAR_ISSUE_MAX_CONCURRENT = 4
+_LINEAR_ISSUE_SLOTS = threading.BoundedSemaphore(LINEAR_ISSUE_MAX_CONCURRENT)
+
+
+def _linear_error_response(exc: Any) -> Tuple[int, Dict[str, Any]]:
+    status = int(getattr(exc, "status", 502) or 502)
+    detail = str(getattr(exc, "detail", "") or "")
+    if status == 400:
+        code = "LINEAR_BAD_REQUEST"
+    elif status == 404:
+        code = ("LINEAR_NOT_CONNECTED"
+                if detail == _linear_issue_preview.NOT_CONNECTED_DETAIL
+                else "LINEAR_NOT_FOUND")
+    elif status == 429:
+        code = "LINEAR_RATE_LIMITED"
+    else:
+        code = "LINEAR_UNAVAILABLE"
+    return status, {"ok": False, "code": code, "detail": detail}
+
+
+def h_linear_issue(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                   p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/linear/issue -> cached/coalesced live Linear issue preview.
+
+    Validates ``workspace``/``identifier`` (400), runs inside the requesting
+    profile's home + secret scope (``LINEAR_API_KEY`` or hosted connector), and
+    maps upstream failures to typed 404/429/502 answers. Tokens only travel in
+    the outbound Authorization header and never appear in payloads or errors.
+    """
+    from . import compat_profile_scope as CPS
+
+    LP = _linear_issue_preview
+    workspace = str(q.get("workspace") or b.get("workspace") or "").strip()
+    identifier = str(q.get("identifier") or b.get("identifier") or "").strip()
+    profile = CPS.profile_name(q, b)
+    try:
+        workspace, identifier = LP.validate_issue_ref(workspace, identifier)
+    except LP.LinearPreviewError as exc:
+        return _linear_error_response(exc)
+    err, home = CPS.scope_for(cfg, profile)
+    if err is not None:
+        return err.status, {"ok": False, "code": err.code,
+                            "detail": err.detail}
+    try:
+        with _LINEAR_ISSUE_SLOTS:
+            with CPS.profile_scope(home):
+                payload = LP.get_issue_preview(workspace, identifier)
+        return _ok(**payload)
+    except LP.LinearPreviewError as exc:
+        return _linear_error_response(exc)
+    except Exception:  # noqa: BLE001 - never leak an unhandled 500 detail
+        return 502, {"ok": False, "code": "LINEAR_UNAVAILABLE",
+                     "detail": LP.UNAVAILABLE_DETAIL}
+
+
 def h_files_mkdir(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                   p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """POST /api/files/mkdir -> confined, brokered directory creation.
@@ -23203,6 +23384,11 @@ def _family_mutation(cfg: Any, family: str, action: str,
 # Defined below the HANDLERS literal (image-upload port lives next to the other
 # file handlers), so it is registered explicitly like the family handlers.
 HANDLERS["h_chat_image_upload"] = h_chat_image_upload
+HANDLERS["h_chat_file_upload"] = h_chat_file_upload
+HANDLERS["h_chat_media_upload"] = h_chat_media_upload
+HANDLERS["h_export_report_preflight"] = h_export_report_preflight
+HANDLERS["h_export_report"] = h_export_report
+HANDLERS["h_linear_issue"] = h_linear_issue
 
 for _qfb_family in sorted({e["family"] for e in _QUBIT_FAMILY_BRIDGE}):
     _qfb_methods = sorted({m for e in _QUBIT_FAMILY_BRIDGE

@@ -1097,6 +1097,11 @@ _r("POST", r"/api/files/ticket", "h_files_ticket")
 # this as a real handler with no gate; the compat surface owns POSTs, so the
 # port lives here and writes to QUBIT_HOME/images/ for the TUI's /image.
 _r("POST", r"/api/chat/image-upload", "h_chat_image_upload")
+_r("POST", r"/api/chat/file-upload", "h_chat_file_upload")
+_r("POST", r"/api/chat/media-upload", "h_chat_media_upload")
+_r("GET", r"/api/fs/export-report/preflight", "h_export_report_preflight")
+_r("POST", r"/api/fs/export-report", "h_export_report")
+_r("GET", r"/api/linear/issue", "h_linear_issue")
 _r("POST", r"/api/git/review/stage", "h_git_stage")
 _r("POST", r"/api/git/review/unstage", "h_git_unstage")
 _r("POST", r"/api/git/review/revert", "h_git_revert")
