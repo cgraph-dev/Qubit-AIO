@@ -2,6 +2,56 @@
 
 Updated 2026-12-21. Replace stale entries here each session. Store long run logs with their evidence.
 
+## Voice-command coverage + reference-oracle harness (2026-12-21, branch `verify/voice-oracle`) — NOT VERIFIED
+
+Worked only in `/tmp/opencode/wt-agent-voice-oracle` based on `b93f27f86`.
+Read-only oracle probe: `curl http://127.0.0.1:9119/?profile=default` failed
+with connection refused (exit 7 / HTTP 000); only `127.0.0.1:8890` is
+listening and `~/.hermes` is absent. The live `:9119` comparison therefore
+remains **BLOCKED — ORACLE_UNAVAILABLE**, not a parity pass and not release
+`VERIFIED`.
+
+Changes:
+- `scripts/parity_inventory.py` now builds each Qubit catalog control's
+  `voice_intent` from its declared production entry example (Tier-1 id,
+  Tier-2 `voice_guard`, or guard entry) instead of a heuristic word-order
+  phrase, removing 40 false `unresolved` rows.
+- `scripts/voice_inventory_coverage.py` falls back to the live Qubit control
+  catalog via `parity_inventory.build_controls()` when the gitignored
+  `docs/generated/parity_inventory.json` is absent, records
+  `source_present: false`, rejects a missing explicit `--inventory` path, and
+  lets `--check` validate the in-memory render without writing when neither
+  generated artifact exists. Added `tests/test_voice_commandability_coverage.py`.
+- Added read-only reference-oracle comparison harness
+  `scripts/parity_oracle_e2e.py` and hermetic tests
+  `tests/test_parity_oracle_e2e.py`: loopback GET-only, refuses non-loopback
+  targets and off-loopback redirects, never reads/writes `~/.hermes`, never
+  records tokens, compares shared pages + core APIs (+ optional inventory GET
+  routes), and reports `BLOCKED`/`ORACLE_UNAVAILABLE` (exit 3) with exact
+  commands when the oracle is absent. Documented in `docs/PARITY.md` and
+  `docs/OPEN_THREADS.md`.
+
+Evidence (focused, this worktree):
+- `PYTHONPATH=qubit_runtime:. .venv/bin/python -m pytest -q tests/test_voice_coverage_report.py tests/test_voice_inventory_guide9u.py tests/test_voice_commandability_coverage.py tests/test_parity_oracle_e2e.py tests/test_voice_commands8tf.py::test_cli_families_all_mapped_with_voice_or_reason tests/test_voice_coverage_wave3.py::test_every_cli_family_has_a_voice_surface_or_typed_reason tests/test_voice_coverage_wave4.py::test_every_cli_family_has_a_voice_surface_or_typed_reason tests/test_voice_parity_gap8u.py::test_tier2_voice_claims_have_registry_entries` → `30 passed`.
+- `.venv/bin/python -m pytest -q tests/test_rebase_gate_runner.py` → `10 passed`;
+  `bash scripts/rebase_gate.sh --dry-run --only artifacts` → PASS (including
+  `voice_inventory_coverage.py --check`).
+- `PYTHONPATH=qubit_runtime:. .venv/bin/python scripts/voice_inventory_coverage.py --check` → exit 0, in-memory fallback render: `rows=613 real=557 guard=56 unresolved=0 dead_backends=0` (Qubit controls only, `source_present=False`).
+- `PYTHONPATH=qubit_runtime:. .venv/bin/python scripts/parity_oracle_e2e.py --json` → exit 3, `verdict=BLOCKED`, `oracle.code=ORACLE_UNAVAILABLE`, blocker `<urlopen error [Errno 111] Connection refused>`; no probes fabricated.
+- `python3 scripts/verify_doc_citations.py` → OK.
+
+Remaining voice/oracle blockers:
+- Restore/start the operator-owned read-only reference dashboard at
+  `http://127.0.0.1:9119/?profile=default` (the harness never starts it), then
+  run `PYTHONPATH=qubit_runtime:. .venv/bin/python scripts/parity_oracle_e2e.py --json`
+  and resolve any `MISSING`/`GATED`/`DIVERGED` probes. Oracle source/install
+  absence also prevents generating a full reference-row
+  `docs/generated/parity_inventory.json`; the measured voice coverage above is
+  Qubit-control coverage, not reference-row coverage.
+- Full voice-commandability through the live voice/STT/TTS path remains
+  unverified beyond the focused registry/resolution tests; no live reference
+  capability set could be compared in this session.
+
 ## Release-gate verification at `280ad7ef0` — NOT VERIFIED (2026-12-21 00:15 EET)
 
 Verified commit `280ad7ef0a4667a9be62be8b1609a4e96d71f4b9` on a clean worktree. Merged the gate repairs (`fix/gate-deps` `b5520e069`, `fix/dedupe-defs` `6822101a9`) and isolated import probes from installed dependency state (`a5f950df9`). Preserved the concurrent `/chat` model-picker work (`f225d5906`, external `fbf45358d` and docs commits) separately. Fixed full-frontend/CI baseline failures (clipboard helper use, Manga plugin-heading ornaments, stale send-button test expectation, CSS `var(--lag, 0s)` fallback, i18n wait) and pinned `desktop-upstreams.yml` actions; fixed release packaging checks (sanitized packaged doc home paths, Pillow/PIL alias, bundled `report_md`/optional `docx` allowlists) and Office scale verifiers/routes so the 100-floor scale fixture stays explicit while product remains 5 floors.
