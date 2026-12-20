@@ -26,6 +26,6 @@ The December 17 review left dashboard actions, physical pairing and service owne
 
 ## Office
 
-Office `b39d28a1` updated venue framing and furniture (132 tests, 49 destinations in three themes). Solar lighting `716a117a` used simulated Bucharest weather (79 tests). Owner approvals cover only `420bfbec` lighting and windows and the December 20 title. New artwork awaits review. Personal vault file merge and withdrawal preserved a test annotation. Obsidian app editing was tested separately in an isolated vault. Shared inbox refresh works in Terminal and VS Code. Existing conversation sync remains partial. Follow [open threads](OPEN_THREADS.md) for separate integration checks.
+Office `e59f7aac` adds room-level work desks and HQ shared-room aliases. `46d0a326` keeps unlit shadows off corridor walls and door lintels. Focused checks pass (289 tests, 49 destinations). Solar lighting `716a117a` used simulated Bucharest weather (79 tests). Owner approvals cover only `420bfbec` lighting and windows and the December 20 title. New artwork awaits review. Personal vault file merge and withdrawal preserved a test annotation. Obsidian app editing was tested separately in an isolated vault. Shared inbox refresh works in Terminal and VS Code. Existing conversation sync remains partial. Follow [open threads](OPEN_THREADS.md) for separate integration checks.
 
 For the full prior log run `git show 1a9ab9583:docs/STATUS.md`.
