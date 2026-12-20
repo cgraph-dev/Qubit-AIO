@@ -410,11 +410,6 @@ def is_local_desktop_backend() -> bool:
 _SERVING_LOCAL_DESKTOP: ContextVar[bool] = ContextVar("hermes_serving_local_desktop", default=False)
 
 
-
-def is_local_desktop_backend() -> bool:
-    """True when this process is the local Desktop-owned backend (alias of ``is_desktop_owned_backend``)."""
-    return is_desktop_owned_backend()
-
 @contextmanager
 def serving_local_desktop(active: bool) -> Iterator[None]:
     """Mark the enclosed activity (and threads it hands its context to) as work for the local Desktop."""
@@ -427,15 +422,6 @@ def serving_local_desktop(active: bool) -> Iterator[None]:
 
 def serves_local_desktop_now() -> bool:
     return _SERVING_LOCAL_DESKTOP.get()
-
-
-def is_local_desktop_backend() -> bool:
-    """Whether this process is the backend the desktop app spawned on this machine.
-
-    Alias kept for the sign-in gate's process-level check; the activity-level check is
-    ``serves_local_desktop_now``.
-    """
-    return is_desktop_owned_backend()
 
 
 def local_desktop_client(identity: Optional[dict], declared: object) -> bool:

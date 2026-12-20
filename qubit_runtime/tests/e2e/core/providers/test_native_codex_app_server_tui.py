@@ -16,7 +16,6 @@ from __future__ import annotations
 import os
 import shutil
 import sqlite3
-import sys
 from pathlib import Path
 
 import pytest
@@ -24,12 +23,6 @@ import pytest
 from tests.e2e.core.providers._native_helpers import latest_session, make_home, messages
 from tests.e2e.core.terminal._pty import REPO_ROOT, PtyHermes, poll
 from tests.fakes.providers.codex_app_server import FakeCodex
-
-pytestmark = [
-    pytest.mark.skipif(not sys.platform.startswith("linux"), reason="real PTY + /proc session scan"),
-    # Cleanup SIGKILLs the PTY session's tree (TUI, gateway daemon, app-server) by session id.
-    pytest.mark.live_system_guard_bypass,
-]
 
 COMMENTARY, FINAL = "CODEX-COMMENTARY-ALPHA", "CODEX-FINAL-OMEGA"
 

@@ -1422,7 +1422,6 @@ def _moa_caches_isolated():
 # The real root is captured at conftest import (pre-sandbox), honoring a
 # genuinely-custom pre-set QUBIT_HOME exactly like the kanban deny-list
 # (_qubit_home_points_at_production governs which values count).
-_REAL_QUBIT_ROOT_CANDIDATES: list[Path] = []
 
 
 def _capture_real_qubit_root() -> list[Path]:
