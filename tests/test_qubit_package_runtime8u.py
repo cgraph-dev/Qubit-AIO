@@ -52,7 +52,10 @@ RUNTIME_DIRS = [
 ]
 
 NON_RUNTIME_DIRS = ["tests", "apps", "website", "contributors"]
-NON_RUNTIME_FILES = ["package-lock.json", "uv.lock"]
+# ``qubit_runtime/uv.lock`` is intentionally shipped: PM rebuilds the dependency
+# tree from it at runtime and raises without it (a39e06711). Only the website /
+# JS lockfile remains non-runtime.
+NON_RUNTIME_FILES = ["package-lock.json"]
 
 
 def _targets():
@@ -86,6 +89,7 @@ def test_wheel_ships_every_top_level_module_license_and_pyproject():
         assert force.get(source) == f"{WHEEL_PREFIX}/{name}", source
     assert force.get("qubit_runtime/LICENSE") == f"{WHEEL_PREFIX}/LICENSE"
     assert force.get("qubit_runtime/pyproject.toml") == f"{WHEEL_PREFIX}/pyproject.toml"
+    assert force.get("qubit_runtime/uv.lock") == f"{WHEEL_PREFIX}/uv.lock"
 
 
 def test_wheel_does_not_ship_non_runtime_material():
