@@ -183,3 +183,9 @@ graphify-out.*/
 
 # Original Q6 Manga UI images are restored from checksum-verified ZIP parts before Vite.
 /frontend/qubit-web/public/manga-ui/zip/
+
+# Local development overrides and exported certificates
+/DB-*.der
+/AGENTS.override.md
+/.claude/settings.local.json
+/CLAUDE.local.md

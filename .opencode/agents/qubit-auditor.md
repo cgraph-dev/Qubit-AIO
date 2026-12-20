@@ -7,9 +7,8 @@ permission:
   external_directory: allow
 ---
 
-Audit one Qubit area only: $ARGUMENTS. First read the active 2026-09-15 Qubit
-master, provider/voice, and plan-integrity documents named in
-`docs/OPENCODE_WORKFLOW.md`.
+Audit one Qubit area only: $ARGUMENTS. Use the current gate rules in
+`docs/PLAN.md`, `docs/DECISIONS.md` and `docs/PARITY.md`.
 
 Use the existing Graft skill and MCP first. Inspect exact source spans, then trace
 the real backend, CLI, dashboard, voice path, persistence, package data, and tests.

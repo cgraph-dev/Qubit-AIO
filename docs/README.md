@@ -1,15 +1,8 @@
-# Qubit docs — the index
-[Desktop assistants](DESKTOP-ASSISTANTS.md) covers installation, voice launch and local commands.
+# Qubit documentation
 
-
-**Status:** index only. This file makes no status or completion claim; the evidence lives in the
-documents it points at.
-
-This is the entry point for `docs/`. Read it before any Qubit task, then follow the pointers that
-match the work. It lists **every top-level** markdown file in `docs/`, generated from the tree —
-if a doc is missing from this table it does not exist, and if a path in `AGENTS.md` is missing
-from the tree, the pointer is broken (fix the pointer; do not re-create the doc from memory).
-Subdirectories are listed at the end.
+Start with the table below. Use the directory listing for newly added files.
+For agent setup, run `python3 scripts/check_agent_context.py`.
+[Desktop assistants](DESKTOP-ASSISTANTS.md) covers installation and voice launch.
 
 ## Read these first
 
@@ -24,7 +17,7 @@ Subdirectories are listed at the end.
 | `FROZEN_TARGET_WORKLIST.md` | production symbols still missing at that pin |
 | `PLAN.md` / `EXECUTION_PLAN.md` / `CHECKLIST.md` | where the plan, sequencing and tick-list actually live |
 | `PARITY.md` / `MIGRATION.md` | parity axes and their instruments; the three kinds of migration |
-| `OPEN_THREADS.md` | durable "what was in flight" ledger |
+| `OPEN_THREADS.md` | active follow-ups and evidence needed |
 
 ## Review checklist (for any change to these docs)
 

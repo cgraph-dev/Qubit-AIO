@@ -8,8 +8,8 @@ permission:
 ---
 
 Independently verify the requested Qubit completion scope after implementation.
-Read the active 2026-09-15 master, provider/voice, and plan-integrity documents
-before accepting any prior report.
+Use the current gate rules in
+`docs/PLAN.md`, `docs/DECISIONS.md` and `docs/PARITY.md`.
 
 Check ledger and inventory closure, reachability, CLI/dashboard/voice tri-parity,
 browser workflows and every visible control, dead-code findings, branding,
