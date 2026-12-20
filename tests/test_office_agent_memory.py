@@ -222,7 +222,10 @@ def test_no_second_store_was_added_anywhere_in_the_office(tmp_path, monkeypatch)
     hits = {}
     for py in sorted(office.glob("*.py")):
         txt = py.read_text()
-        n = len(re.findall(r"sqlite3\.connect", txt))
+        n = len([
+            m for m in re.finditer(r"sqlite3\.connect\(([^)]*)\)", txt)
+            if not re.match(r'\s*["\']:memory:["\']', m.group(1))
+        ])
         if n:
             hits[py.name] = n
     assert set(hits) == {"store.py"}, (

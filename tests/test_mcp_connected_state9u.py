@@ -25,8 +25,8 @@ sys.path.insert(0, str(REPO_ROOT))
 #: The served row's exact key set — the fix must not add/remove any field.
 EXPECTED_ROW_KEYS = {
     "name", "transport", "auth", "command", "args", "url", "env",
-    "capabilities", "enabled", "connected", "invocable", "invocation_code",
-    "status", "source", "error",
+    "capabilities", "tools", "enabled", "connected", "invocable",
+    "invocation_code", "status", "source", "error",
     # Whether the row's enable/disable control can act: a qubit-config row is
     # read-only inventory (set_enabled writes the registry store only).
     "editable",

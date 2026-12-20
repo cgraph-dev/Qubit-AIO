@@ -2,8 +2,17 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
+import pytest
+
 from voicebridge import office_bridge, office_launcher
 from voicebridge.config import Config
+
+
+@pytest.fixture(autouse=True)
+def _isolate_xdg(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg-state"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg-data"))
 
 
 def test_private_office_bridge_binds_connection_to_listener_profile(tmp_path, monkeypatch):
@@ -424,12 +433,11 @@ def test_office_chat_model_approval_targets_one_interactive_session(tmp_path, mo
 
 def test_office_discovery_publishes_private_profile_socket(tmp_path, monkeypatch):
     import os
+    import shutil
     import socket
     import stat
     import tempfile
     from pathlib import Path
-
-    import pytest
 
     from voicebridge import office_discovery
 
@@ -441,7 +449,8 @@ def test_office_discovery_publishes_private_profile_socket(tmp_path, monkeypatch
     monkeypatch.delenv("QUBIT_OFFICE_DISCOVERY", raising=False)
     monkeypatch.delenv("QUBIT_OFFICE_BRIDGE_TOKEN", raising=False)
     cfg = Config(data={"logging": {"jsonl": False}})
-    with tempfile.TemporaryDirectory(prefix="qod-") as directory:
+    directory = tempfile.mkdtemp(prefix="q-", dir="/tmp")
+    try:
         monkeypatch.setenv("XDG_RUNTIME_DIR", directory)
         listener = office_discovery.publish(cfg, "127.0.0.1", 8890)
         assert listener is not None
@@ -475,6 +484,8 @@ def test_office_discovery_publishes_private_profile_socket(tmp_path, monkeypatch
         assert list(Path(directory).joinpath("qubit-office-bridge").iterdir()) == []
         monkeypatch.setenv("QUBIT_OFFICE_DISCOVERY", "0")
         assert office_discovery.publish(cfg, "127.0.0.1", 8890) is None
+    finally:
+        shutil.rmtree(directory, ignore_errors=True)
 
 
 def test_office_charge_settlement_binds_exact_receipt_and_amount(tmp_path, monkeypatch):

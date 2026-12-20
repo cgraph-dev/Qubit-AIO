@@ -8,8 +8,10 @@ Team Gateway/Portal call is made from tests.
 from __future__ import annotations
 
 import json
+import shutil
 import socket
 import sys
+import tempfile
 import threading
 from pathlib import Path
 
@@ -24,6 +26,15 @@ for _p in (str(REPO_ROOT), _RUNTIME_ROOT):
         sys.path.remove(_p)
 sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, _RUNTIME_ROOT)
+
+
+@pytest.fixture()
+def short_home():
+    root = Path(tempfile.mkdtemp(prefix="qr-", dir="/tmp"))
+    try:
+        yield root / "qhome"
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
 
 
 def _cfg(tmp_path, monkeypatch, home=None):
@@ -150,10 +161,10 @@ def test_gateway_not_answering_is_typed_503_on_every_relay_route(
 
 
 def test_provisioned_link_state_and_unlink_roundtrip_fake_control_socket(
-        tmp_path, monkeypatch):
+        tmp_path, monkeypatch, short_home):
     from voicebridge import qubit_compat as HC
 
-    home = tmp_path / "qhome"
+    home = short_home
     cfg = _cfg(tmp_path, monkeypatch, home)
 
     def answer_for(params):
@@ -216,10 +227,10 @@ def test_provisioned_link_state_and_unlink_roundtrip_fake_control_socket(
     ("relay_not_authorized", 409),
 ])
 def test_control_socket_refusals_map_to_upstream_statuses(
-        tmp_path, monkeypatch, error, expected_status):
+        tmp_path, monkeypatch, short_home, error, expected_status):
     from voicebridge import qubit_compat as HC
 
-    home = tmp_path / "qhome"
+    home = short_home
     cfg = _cfg(tmp_path, monkeypatch, home)
 
     def answer_for(params):
