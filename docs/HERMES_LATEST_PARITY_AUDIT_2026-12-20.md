@@ -2,13 +2,23 @@
 
 Status: **OPEN — audit only; no fixes applied.**
 
+Reverified: **2026-12-20 14:47–14:55 EET** against latest upstream
+`89d051cef4283d8006fb52186e751282c05f9d42`. See
+[Reverification pass](#reverification-pass-2026-12-20-14471455-eet).
+
 ## Scope and method
 
 - **Live target:** `http://127.0.0.1:8890` (`voicebridge run`, pid 2945, service started 2026-12-18 09:57:10 EET).
-- **Upstream source:** fresh clone of `github.com/NousResearch/hermes-agent` at
-  `fba50117bf94b0a9cb5c77c3fa485d998829fb64` (2026-12-19 22:14:05 -0800).
-- **Browser checks:** all 18 shared dashboard routes opened in Playwright, collecting
-  console errors, failed requests, response statuses, and `/agent/api/*` JSON failures.
+- **Upstream source (initial pass):** `fba50117bf94b0a9cb5c77c3fa485d998829fb64`
+  (2026-12-19 22:14:05 -0800).
+- **Upstream source (reverify):** `89d051cef4283d8006fb52186e751282c05f9d42`
+  (2026-12-20 18:09:43 +0530). Between these pins, no `hermes_cli/web_routers` file
+  changed; under `web/src` only `web/src/components/SharedMetricsConsentBanner.tsx`
+  (copy edit) and `web/src/i18n/en.ts` changed, so shared-page/route parity counts are
+  unchanged.
+- **Browser checks:** all 19 shared dashboard routes (including `/profiles/new`) opened in
+  Playwright across two passes, collecting console errors, failed requests, response
+  statuses, and `/agent/api/*` JSON failures.
 - **API checks:** direct token-authenticated probes against the live compat listener.
 - **Static comparison:** latest `web/src` pages/components/libs vs
   `frontend/qubit-web/src`; latest `hermes_cli/web_routers` vs
@@ -20,13 +30,19 @@ below are interaction, state, UX-parity, or backend-parity failures.
 
 ## Live bugs and breaks
 
-### 1. `/chat` leaks PTY sessions and then refuses new connections
+### 1. `/chat` leaks PTY sessions and can refuse new connections
 
-- Live: 5 orphaned `ui-tui/dist/entry.js` children under pid 2945 (oldest ~1h22m).
-- Repro: open `/chat`, navigate away, return/reload `/chat`; page repeatedly shows:
+- Initial pass (08:33 EET): 5 orphaned `ui-tui/dist/entry.js` children under pid 2945;
+  after navigating away and returning/reloading `/chat`, the page repeated:
   `Qubit chat could not start: this chat is already open in another connection; close that tab or press New chat`
-- Live event feed shows a continuous `webui.pty.spawn_failed` loop.
-- Code path: refusal check at `voicebridge/pty_ws.py:1091-1098`; detach/reattach logic at
+  and the live event feed showed a continuous `webui.pty.spawn_failed` loop.
+- Reverification pass (14:47–14:55 EET): `/chat` loaded and reattached successfully across
+  navigate + reload, but **4–5** `ui-tui` children remained live, oldest **7h42m**, far
+  beyond `IDLE_TIMEOUT_S = 30 * 60` (`voicebridge/pty_ws.py:65`). The reaper only sweeps
+  `_detached` / `_detached_keyless` (`voicebridge/pty_ws.py:1291-1318`), and `_pump`'s
+  idle-timeout only runs while a client is connected (`voicebridge/pty_ws.py:1220`), so
+  sessions outside those sets or failing teardown persist for hours.
+- Code path for refusal: `voicebridge/pty_ws.py:1091-1098`; detach/reattach logic at
   `voicebridge/pty_ws.py:1373`.
 - Note: some leaked children were created by this audit's `/chat` probes; the oldest
   predates the audit.
@@ -35,24 +51,39 @@ below are interaction, state, UX-parity, or backend-parity failures.
 
 - **Open console:** `frontend/qubit-web/src/pages/SystemPage.tsx:1544` opens
   `QubitConsoleModal`, which probes `/api/console` (`QubitConsoleModal.tsx:406`).
-  Live returns `403 PTY_NO_SHELL`; the modal then recommends `/operations`, which is not
-  a Qubit `App.tsx` route.
+  Live returns `403 PTY_NO_SHELL`. The modal recommends `/operations`; reverify confirmed
+  `/operations` is a real route and renders the Qubit Operations page cleanly — the dead
+  part is the console connection itself, not the fallback link. (Initial pass incorrectly
+  said `/operations` did not exist.)
 - **Download backup:** button at `frontend/qubit-web/src/pages/SystemPage.tsx:1590` calls
   `GET /agent/api/ops/backup/download`. Live always returns:
   `403 BACKUP_PASSPHRASE — Backup bundles are passphrase-encrypted on creation and never stored server-side; there is no archive to download.`
   (gate at `voicebridge/qubit_compat_routes.py:1153-1157`). The card still renders
   Create/Download backup controls.
+- **Restore upload:** `SystemPage.tsx:646` calls `POST /api/ops/import-upload`; live
+  returns `403 IMPORT_REVIEW_REQUIRED` (gate at `qubit_compat_routes.py:677`). The
+  “Restore upload” control still renders.
+- **Restore from path:** `SystemPage.tsx:647` → `POST /api/ops/import`. Compat maps
+  `archive`→`bundle` and `force`→`apply` (`qubit_compat_operations.py:224-227`); a
+  UI-shaped probe reached `backup_restore` and failed on the nonexistent test path, not
+  on arg names, so this path is wired (not exercised with a real archive).
 - **Update check is degraded:** live `/agent/api/qubit/update/check` reports
   `state: DEGRADED`, `remote_branch_found: false`, `detail: origin/production has no head`,
   message `the update source has no branch origin/production`. The System page displays it.
 
-### 3. Skills “Learn a skill” handoff is broken
+### 3. Skills “Learn a skill” handoff is broken on live `/chat`
 
 - `frontend/qubit-web/src/pages/SkillsPage.tsx:259` navigates to `/chat?learn=<text>`.
-- Nothing in Qubit reads `?learn` (`TerminalChatPage`, `ChatPage`, `ChatSidebar`,
-  `lib/chat*` have no reference).
+- Live `/chat` maps to `TerminalChatPage` (`frontend/qubit-web/src/App.tsx:865`), which
+  reads only `?resume=` / `?profile=` and has no `?learn` handling.
+  `frontend/qubit-web/src/pages/ChatPage.tsx` (used for `/qubit-chat`) also has no
+  `learn` reader; neither do `ChatSidebar` or `lib/chat*`.
+- Correction from reverify: a legacy vendored web tree still reads it at
+  `qubit_runtime/web/src/pages/ChatPage.tsx:1346-1355` (`searchParams.get("learn")`),
+  so the initial “nothing anywhere reads `?learn`” was too broad — but that tree is not
+  the live dashboard route.
 - Latest Hermes uses `web/src/lib/learn-handoff.ts` + `web/src/lib/use-learn-handoff.ts`
-  to push the seed into the live PTY/WebSocket; Qubit lacks that handoff.
+  (router state + PTY handoff); Qubit’s live dashboard lacks that.
 
 ### 4. MCP UI exposes internal refusal code
 
@@ -78,18 +109,22 @@ below are interaction, state, UX-parity, or backend-parity failures.
 
 ### 7. Runtime freshness note
 
-- `frontend/qubit-dist/build-info.json` says `source_head: 6e01aeb5c`, `source_dirty: true`.
-- Service started Dec 18, while later commits changed `voicebridge/office/*` and
-  `voicebridge/cli.py`. Dashboard Python (`webui.py`/`qubit_compat.py`) appears current for
-  shared pages, but Office/CLI code loaded in-process is stale relative to the checkout.
+- `frontend/qubit-dist/build-info.json` says `source_head: 6e01aeb5c`, `source_dirty: true`
+  (built 2026-12-20 06:36 UTC).
+- Reverified: checkout HEAD had moved to `6a5f4a536`, but
+  `git diff --name-only 6e01aeb5c..HEAD -- voicebridge frontend/qubit-web frontend/qubit-dist`
+  is empty; dashboard code/build are current with the checkout.
+- Service pid 2945 is still the Dec 18 09:57 process. Commits after that start changed
+  `voicebridge/office/*` and `voicebridge/cli.py`, so Office/CLI code loaded in-process may
+  be stale relative to the checkout.
 
 ## Shared-page verification
 
 | Page | Verdict | Break / gap vs latest Hermes |
 |---|---|---|
-| `/chat` | **Broken interaction** | PTY leak/lock refusal; missing latest `learn-handoff`, `chunk-load-recovery`, terminal touch-scroll, SGR mouse report, panel-collapse behavior |
+| `/chat` | **Leak / earlier lock refusal** | 4–5 `ui-tui` children persist up to 7h42m (past 30m idle timeout); initial pass saw `spawn_failed` lock loop, reverify reattached OK; missing latest `learn-handoff`, `chunk-load-recovery`, terminal touch-scroll, SGR mouse report, panel-collapse behavior |
 | `/sessions` | OK | Backend lacks `GET /api/sessions/{id}/messages/{message_id}`; live shows WhatsApp logged-out error + gateway degraded |
-| `/files` | OK | Latest Hermes backend adds `files/ticket`, `files/download`, `files/stream`, `fs/rename`; all 404 in Qubit |
+| `/files` | OK | Text, SVG, and PNG downloads via `GET /api/files/read` verified returning data URLs; latest Hermes backend adds `files/ticket`, `files/download`, `files/stream`, `fs/rename` (all 404 in Qubit) |
 | `/analytics` | OK | Hidden-by-config explanation displays instead of figures; backend analytics routes work |
 | `/models` | OK | MoA is read-only (`/agent/api/model/moa` returns `read_only: true`); latest Hermes lets you edit presets from the dashboard |
 | `/logs` | OK | No functional break found |
@@ -101,22 +136,27 @@ below are interaction, state, UX-parity, or backend-parity failures.
 | `/webhooks` | Gap | Has rotate/test/deliveries/retry, but no signature scheme field and backend ignores it |
 | `/pairing` | OK | Page is effectively identical; backend works |
 | `/profiles` | Minor gap | Missing latest `UnfinishedDeletesNotice` / `ProfileCreationReceipt`; `/api/profiles/{name}/export/download` 404; import/open-terminal/desktop-overlay typed gates remain |
-| `/config` | Divergence | Qubit structured form only; latest Hermes has Raw YAML editor (`getConfigRaw`/`saveConfigRaw`). Qubit intentionally gates `/api/config/raw` (`SECRET_NEVER_SERVED`); `/api/config/issues` 404 |
-| `/env` | Divergence | Qubit intentionally removes reveal (`EnvPage.tsx:134`); latest Hermes has reveal button and `/api/providers/oauth/{id}/accounts*` (missing in Qubit) |
-| `/system` | **Broken actions** | Open console → 403; Download backup → 403; update check DEGRADED; latest `BackendMigrationCard`/`MultiplexMigrateOffer` backend `/api/gateway/migrate/backends/*` all 404; latest ShellNotices/shared-metrics PUT 404 |
+| `/profiles/new` | OK | Profile builder loads step 1 cleanly (no console/API errors); latest `ProfileCreationReceipt` / notices UX absent |
+| `/config` | Divergence | Qubit structured form only; latest Hermes has Raw YAML editor (`getConfigRaw`/`saveConfigRaw`). Qubit intentionally gates `/api/config/raw` (`SECRET_NEVER_SERVED`, live 403); `/api/config/issues` 404 |
+| `/env` | Divergence | Qubit intentionally removes reveal (`EnvPage.tsx:134`); latest Hermes has reveal button and `/api/providers/oauth/{id}/accounts*` (missing in Qubit); live reveal 403 `SECRET_NEVER_SERVED` |
+| `/system` | **Broken actions** | Open console → 403 (modal `/operations` fallback works); Download backup → 403 `BACKUP_PASSPHRASE`; Restore upload → 403 `IMPORT_REVIEW_REQUIRED`; Restore path wired; update check DEGRADED; latest `BackendMigrationCard`/`MultiplexMigrateOffer` backend `/api/gateway/migrate/backends/*` all 404; latest ShellNotices/shared-metrics PUT 404 |
 | `/docs` | OK | Qubit renders its own OpenAPI surface instead of latest Hermes docs iframe; works |
 
 ## Backend parity summary
 
-Against latest Hermes `hermes_cli/web_routers` declarations (374 routes):
+Against latest Hermes `hermes_cli/web_routers` declarations (374 routes; reverified unchanged
+at `89d051cef4`):
 
-- **254** matched as implemented in `voicebridge/qubit_compat_routes.py` (582 Qubit routes).
-- **32** matched as typed gates (`PTY_NO_SHELL`, `WS_SINGLE_PATH`, `SECRET_NEVER_SERVED`,
-  `BLOCKED_REMOTE_SOURCE`, `GATEWAY_MIGRATE_OPERATOR_OWNED`, etc.).
+- **253** matched as implemented in `voicebridge/qubit_compat_routes.py` (582 Qubit routes),
+  using first-match dispatch order.
+- **33** matched as typed gates (`PTY_NO_SHELL`, `WS_SINGLE_PATH`, `SECRET_NEVER_SERVED`,
+  `BLOCKED_REMOTE_SOURCE`, `GATEWAY_MIGRATE_OPERATOR_OWNED`, `IMPORT_REVIEW_REQUIRED`, etc.).
 - **88** missing (81 HTTP + 7 WebSocket declarations).
 - Nuance: `GET /api/shared-metrics/consent` is served live via the fork/proxy path despite
   not being in the compat table; `PUT` is 404. Websocket routes overlap Qubit's own
-  single-path WS surface and typed gates.
+  single-path WS surface and typed gates. Reverification corrected the prior 254/32 split
+  because `POST /api/ops/import-upload` is gated ahead of the generic `/api/ops/{name}`
+  pattern (confirmed live 403 `IMPORT_REVIEW_REQUIRED`).
 
 Notable missing groups:
 
@@ -139,6 +179,90 @@ Notable missing groups:
 
 - Gateway reports `degraded`: WhatsApp is `fatal` / `whatsapp_logged_out`;
   Telegram/Discord/api_server are connected. This explains the `/sessions` platform error.
+- Reverified at 14:55 EET: gateway still `degraded` for the same logged-out WhatsApp state.
+
+## Reverification pass (2026-12-20 14:47–14:55 EET)
+
+Method: re-ran browser probes over all 19 shared routes (including `/profiles/new`) plus
+`/operations`; re-probed every previously reported missing/gated live endpoint; re-ran the
+Hermes route comparison at the new upstream HEAD; re-read the source paths behind earlier
+claims. No product code, config, or data changed.
+
+### Upstream refresh
+
+- Latest upstream HEAD is now `89d051cef4283d8006fb52186e751282c05f9d42`
+  (2026-12-20 18:09:43 +0530, `perf(skills): skip unchanged index downloads (#171018)`).
+- Delta from the initial audit pin `fba50117...` touches 103 files overall, but under
+  `hermes_cli/web_routers` and `web/src` only two files change:
+  `web/src/components/SharedMetricsConsentBanner.tsx` (copy update) and `web/src/i18n/en.ts`.
+  No shared route/page code changed; counts and findings below hold.
+- Checkout HEAD at reverify was `6a5f4a536`; `frontend/qubit-dist/build-info.json` is
+  unchanged (`source_head: 6e01aeb5c`, dirty, built 06:36 UTC); no dashboard files changed
+  between `6e01aeb5c` and HEAD. Service pid 2945 is still the Dec 18 process.
+
+### Confirmed still true at reverify time
+
+- All 19 shared routes load without console errors, failed requests, or non-2xx page-load
+  API responses. `/profiles/new` loads the 5-step profile builder; `/operations` renders
+  the Qubit Operations page cleanly.
+- Live statuses unchanged: `GET /ops/backup/download` 403 `BACKUP_PASSPHRASE`,
+  `POST /ops/import-upload` 403 `IMPORT_REVIEW_REQUIRED`, `GET /console` 403 `PTY_NO_SHELL`,
+  `PUT /shared-metrics/consent` 404, `GET /config/raw` 403, `GET /env/reveal` 403,
+  messaging signature/catalog/relay 404, plugin auto-update 404, gateway migrate backends
+  404, `GET /skills/hub/updates` 403, `PUT /skills/lock` 404, cron paused 404,
+  profile export 404, oauth accounts 404, fs export-report preflight 404, git github-pr 404.
+- `GET /shared-metrics/consent` 200; `GET /api/qubit/update/check` still `DEGRADED`
+  (`origin/production` absent).
+- Files download verified for text, SVG, and a PNG via `GET /files/read` → data URL; no
+  binary-download break found.
+- Restore-from-path is wired: `api.runImport` sends `archive/force/passphrase`, compat maps
+  `archive`→`bundle` and `force`→`apply` (`qubit_compat_operations.py:224-227`), and a
+  UI-shaped probe reached `backup_restore` and failed on the missing path (not arg names).
+- Live System page still contains the `Open console`, `Download backup`, `Restore upload`,
+  and `Restore path` controls.
+
+### Corrections and additions to the initial pass
+
+- **`/operations` exists.** Initial pass claimed the console modal pointed at a nonexistent
+  route. Reverified: `/operations` loads the Qubit Operations page with no errors. The dead
+  part is the console connection itself (`/api/console` → 403 `PTY_NO_SHELL`).
+- **`/chat` leak is real; refusal is not currently persistent.** At reverify 4–5 `ui-tui`
+  children were live, oldest **7h42m** (past `IDLE_TIMEOUT_S = 30m`); `/chat` loaded and
+  reattached across navigate + reload this pass. The initial pass's repeated
+  `webui.pty.spawn_failed` loop remains a valid observed failure mode when orphan sessions
+  hold the lease; the durable finding is the unreaped children.
+- **Learn handoff correction.** `qubit_runtime/web/src/pages/ChatPage.tsx:1346-1355` does
+  read `?learn` (legacy vendored web tree), so “nothing in Qubit reads it” was too broad.
+  The live `/chat` route (`frontend/qubit-web/src/App.tsx:865` → `TerminalChatPage`) and
+  `frontend/qubit-web/src/pages/ChatPage.tsx` (`/qubit-chat`) do not read it; the live
+  dashboard flow is broken. Latest Hermes uses router state + `use-learn-handoff`/PTY.
+- **New dead System action:** “Restore upload” (`SystemPage.tsx:646` →
+  `POST /api/ops/import-upload`) is refused by `IMPORT_REVIEW_REQUIRED`; “Restore path”
+  remains wired via `/api/ops/import`.
+- **Route counts corrected:** first-match dispatch order (`/api/ops/import-upload` is gated
+  before the generic `/api/ops/{name}`) gives **253 implemented / 33 gated / 88 missing**
+  (initial doc said 254 / 32). Appendix B now lists 33 gates including
+  `POST /api/ops/import-upload`.
+- **Additional upstream-only web files reviewed:** `AllowlistInput` (used by latest
+  ChannelsPage), `CockpitSidebarSlot`, `DashboardDeprecatedBanner`, `DashboardMovingModal`,
+  `LaunchLinkRequired`, `auth-widget-visibility`, `chat-channel-id`, `chat-panel-collapsed`,
+  `launch-session`, `pty-mouse-report`, `terminal-appearance`, `terminal-touch-scroll`,
+  `xterm-webgl-gating`, `chunk-load-recovery`, `session-mutations`, `plugin-update`,
+  `skill-hub-installed`, `usePlatformsSignaturePoll`, `learn-handoff`/`use-learn-handoff`,
+  and the newer `api-*` split files. Qubit has inline equivalents for some
+  (`SessionsPage_sources` source chips, live “copy last response”, `QubitConsoleModal`);
+  Hermes-only product notices (`DashboardMoving/Deprecated`, `LaunchLinkRequired`,
+  `CockpitSidebarSlot`) are deliberate divergences; the rest map to the page gaps above.
+
+### Reverification checklist (completed)
+
+- [x] Fetch latest upstream HEAD and diff against initial pin.
+- [x] Probe all 19 shared pages plus `/profiles/new` and `/operations`.
+- [x] Re-probe every previously reported missing/gated endpoint.
+- [x] Re-check `/chat` leak/navigation behavior and live child count.
+- [x] Re-check Files binary download path.
+- [x] Re-check System restore-path argument mapping.
+- [x] Correct prior inaccurate claims and recount routes using first-match order.
 
 ## Checklist
 
@@ -146,11 +270,14 @@ Notable missing groups:
 
 - [ ] Fix `/chat` PTY session ownership so reload/navigation reattaches or releases the
       terminal without `already open in another connection` loops.
-- [ ] Reap or bound leaked `ui-tui` children and verify the 5 orphan processes clear.
-- [ ] Make System “Open console” either connect on this listener or point to a real route
-      (current `/operations` counterpart does not exist in `App.tsx`).
+- [ ] Reap or bound leaked `ui-tui` children and verify the long-lived orphan processes
+      (observed 7h42m, >30m idle timeout) clear.
+- [ ] Make System “Open console” either connect on this listener or point at the working
+      `/operations` page directly (modal `/operations` recommendation itself is valid).
 - [ ] Reconcile System “Download backup” with the `BACKUP_PASSPHRASE` refusal policy
       (remove/hide the action or implement the promised flow).
+- [ ] Reconcile System “Restore upload” with `IMPORT_REVIEW_REQUIRED` (currently a dead
+      control); verify “Restore path” end-to-end with a real archive.
 - [ ] Resolve update-check `DEGRADED` state (`origin/production` missing) or explain it
       accurately in the UI.
 - [ ] Restart/redeploy `qubit-voicebridge` after Office/CLI commits if stale in-process
@@ -158,8 +285,9 @@ Notable missing groups:
 
 ### Shared-page parity
 
-- [ ] `/skills`: repair “Learn a skill” handoff (`/chat?learn=` currently has no reader);
-      port or implement latest `learn-handoff`/`use-learn-handoff` behavior.
+- [ ] `/skills`: repair “Learn a skill” handoff (live `/chat` = `TerminalChatPage` has no
+      `?learn` reader; only legacy `qubit_runtime/web/.../ChatPage.tsx` reads it); port
+      latest `learn-handoff`/`use-learn-handoff` behavior.
 - [ ] `/skills`: add latest hub update/installed-state UX and decide policy for
       `GET /api/skills/hub/updates` + `PUT /api/skills/lock`.
 - [ ] `/plugins`: add “Update all” and auto-update switch, or surface clear typed-refusal
@@ -172,6 +300,7 @@ Notable missing groups:
       (`generic`/`github`/`gitlab`/`linear`).
 - [ ] `/profiles`: add latest unfinished-delete notice / creation receipt, and decide
       export/download parity.
+- [ ] `/profiles/new`: keep the step flow covered; add latest receipt/notice parity if desired.
 - [ ] `/models`: decide whether dashboard MoA editing is required (Qubit currently
       read-only); latest Hermes edits presets.
 - [ ] `/system`: port latest `BackendMigrationCard`/`MultiplexMigrateOffer` and
@@ -187,7 +316,7 @@ Notable missing groups:
 
 - [ ] Review the 88 missing upstream route declarations in the appendix; classify each as
       port, intentional Qubit policy divergence, or Hermes-only (cloud/webapp/desktop).
-- [ ] Review the 32 typed gates; ensure each page that links to a gated action renders the
+- [ ] Review the 33 typed gates; ensure each page that links to a gated action renders the
       refusal honestly instead of a dead button.
 - [ ] Preserve the intentional `/api/hermes/update*` removal (renamed
       `/api/qubit/update*`), and ensure no Qubit page calls the removed path.
@@ -293,7 +422,7 @@ GET       /webapp/window (webapp.py)
 POST      /webapp/window-session (webapp.py)
 ```
 
-## Appendix B — typed-gated upstream route declarations (32)
+## Appendix B — typed-gated upstream route declarations (33)
 
 ```text
 GET       /api/audio/elevenlabs/voices                                 PROVIDER_EXTERNAL
@@ -319,6 +448,7 @@ GET       /api/git/review/ship-info                                    GIT_SHIP_
 POST      /api/health/retirement                                       RETIREMENT_OPERATOR_OWNED
 GET       /api/media                                                   MEDIA_NOT_SERVED
 GET       /api/ops/backup/download                                     BACKUP_PASSPHRASE
+POST      /api/ops/import-upload                                       IMPORT_REVIEW_REQUIRED
 POST      /api/profiles/import                                         PROFILE_IMPORT_REVIEW
 POST      /api/profiles/sessions/pull-requests                         GH_PR_EXTERNAL
 GET       /api/profiles/{name}/desktop-overlay                         DESKTOP_OVERLAY_ONLY
