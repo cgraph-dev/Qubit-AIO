@@ -634,6 +634,26 @@ so the dashboard can validate before staging confirmation.
 
 MIT License text requirement: see the retained MIT notice below:
 
+## Hermes agent — Team Gateway relay link helpers (MIT)
+
+`qubit_runtime/gateway/relay/link.py` and
+`qubit_runtime/gateway/relay/http_diagnostics.py` are adapted from
+NousResearch/hermes-agent (MIT © 2025 Nous Research), reviewed at pinned
+commit `89d051cef4283d8006fb52186e751282c05f9d42`:
+
+- `gateway/relay/link.py` → `qubit_runtime/gateway/relay/link.py`
+- `gateway/relay/http_diagnostics.py` → `qubit_runtime/gateway/relay/http_diagnostics.py`
+
+Local adaptation: module/import names use Qubit's rebranded runtime
+(`qubit_cli`, `qubit_constants`), the bearer-bearing HTTP client uses Qubit's
+`open_credentialed_url` with an explicit TLS-or-loopback guard before any
+credential leaves the process, and the dashboard routes live in Qubit's
+canonical compat table (`voicebridge/qubit_compat.py`) calling the gateway's
+`relay-link` control verb (wired in `qubit_runtime/gateway/run_bootstrap.py`).
+External Team Gateway responses are never fabricated: a missing gateway or
+unprovisioned relay returns typed 503/409 refusals.
+
+MIT License text requirement (retained provenance record):
 > Copyright (c) 2025 Nous Research
 >
 > Permission is hereby granted, free of charge, to any person obtaining a copy
