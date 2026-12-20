@@ -214,6 +214,11 @@ def _runtime_entry(record: Dict[str, Any], enabled: bool) -> Dict[str, Any]:
             entry["args"] = [str(arg) for arg in record["args"]]
     from .env_store import valid_name
 
+    tools = record.get("tools")
+    if isinstance(tools, dict):
+        normalized_tools = normalize_tools_filter(tools)
+        if normalized_tools:
+            entry["tools"] = normalized_tools
     env = {key: "${env:" + ref[4:] + "}" for key, ref in (record.get("env") or {}).items()
            if isinstance(ref, str) and ref.startswith("env:") and valid_name(ref[4:])}
     if env and "url" not in entry:
@@ -243,6 +248,11 @@ def _sync_runtime_upsert(cfg: Any, name: str, record: Dict[str, Any],
         else:
             merged = {**existing, "enabled": mirror["enabled"]}
             changed = changed or set()
+            if "tools" in changed:
+                if "tools" in mirror:
+                    merged["tools"] = mirror["tools"]
+                else:
+                    merged.pop("tools", None)
             if "transport" in changed and bool(existing.get("url")) != ("url" in mirror):
                 obsolete = ("command", "args") if "url" in mirror else ("url", "auth", "oauth", "headers")
                 for key in obsolete:
@@ -369,6 +379,48 @@ def _check_name(name: str) -> str:
     return clean
 
 
+def normalize_tools_filter(raw: object) -> Optional[Dict[str, List[str]]]:
+    """Validate/normalize an upstream ``tools`` filter (``include``/``exclude``).
+
+    ``include`` is a whitelist (an explicit ``[]`` is a real block-all filter);
+    when ``include`` is present it wins over ``exclude`` — the same contract the
+    vendored runtime's ``mcp_tool_registration`` reader implements. ``exclude:
+    []`` clears the filter (``None``).
+    """
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise McpServerError(
+            "MCP_BAD_INPUT",
+            "tools filter must be an object with optional 'include' or 'exclude' lists")
+    out: Dict[str, List[str]] = {}
+    for key in ("include", "exclude"):
+        if key not in raw or raw[key] is None:
+            continue
+        items = raw[key]
+        if not isinstance(items, (list, tuple)):
+            raise McpServerError("MCP_BAD_INPUT", f"tools.{key} must be a list of tool names")
+        if len(items) > MAX_CAPABILITIES:
+            raise McpServerError("MCP_BAD_INPUT",
+                                 f"tools.{key} may list at most {MAX_CAPABILITIES} names")
+        cleaned: List[str] = []
+        for item in items:
+            if not isinstance(item, str) or not item.strip():
+                raise McpServerError("MCP_BAD_INPUT",
+                                     f"tools.{key} entries must be non-empty strings")
+            name = item.strip()
+            if len(name) > 128 or any(ord(ch) < 32 for ch in name):
+                raise McpServerError("MCP_BAD_INPUT",
+                                     f"tools.{key} entries must be bounded tool names")
+            cleaned.append(name)
+        cleaned = list(dict.fromkeys(cleaned))
+        if key == "include" or cleaned:
+            out[key] = cleaned
+    if "include" in out:
+        out.pop("exclude", None)
+    return out or None
+
+
 def _validate(record: Dict[str, Any]) -> Dict[str, Any]:
     transport = _bounded(record.get("transport", "stdio"), 16).lower()
     if transport not in _TRANSPORTS:
@@ -445,6 +497,12 @@ def _validate(record: Dict[str, Any]) -> Dict[str, Any]:
                     "^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,127}$")
             clean_caps.append(name)
         out["capabilities"] = clean_caps
+    if "tools" in record:
+        raw_tools = record.get("tools")
+        if raw_tools is not None:
+            clean_tools = normalize_tools_filter(raw_tools)
+            if clean_tools is not None:
+                out["tools"] = clean_tools
     # ``enabled`` is part of the persisted record, not a transient request
     # field: carry it through validation so a create-with-enabled persists and
     # an edit never silently disables an enabled server (D-2).
@@ -518,6 +576,7 @@ def _public(rec: Dict[str, Any],
         "url": rec.get("url"),
         "env": dict(rec.get("env") or {}),
         "capabilities": list(rec.get("capabilities") or []),
+        "tools": rec.get("tools"),
         "enabled": bool(rec.get("enabled", False)),
         "connected": bool(connected),
         "invocable": ready,
@@ -589,6 +648,12 @@ def _runtime_config_servers(cfg: Any) -> Dict[str, Dict[str, Any]]:
         command = str(entry.get("command") or "").strip()
         args = entry.get("args")
         auth = str(entry.get("auth") or "none").strip().lower()
+        tools = None
+        if isinstance(entry.get("tools"), dict):
+            try:
+                tools = normalize_tools_filter(entry.get("tools"))
+            except McpServerError:
+                tools = None
         out[name] = {
             "name": name,
             "transport": "http" if url else "stdio",
@@ -600,6 +665,7 @@ def _runtime_config_servers(cfg: Any) -> Dict[str, Dict[str, Any]]:
             # Raw env values stay unread by the served surface.
             "env": {},
             "capabilities": [],
+            "tools": tools,
             "source": "qubit-config",
         }
     return out
@@ -609,7 +675,7 @@ def _runtime_changed(record: Dict[str, Any], native: Optional[Dict[str, Any]]) -
     """Detect transport or enabled-state drift without adopting a new endpoint."""
     if native is None:
         return bool(record.get("runtime_mirrored"))
-    fields = ("transport", "command", "url", "args", "enabled")
+    fields = ("transport", "command", "url", "args", "enabled", "tools")
     return any((record.get(key) or None) != (native.get(key) or None)
                for key in fields)
 
@@ -675,6 +741,7 @@ def config_server_records(cfg: Any, *,
                 "enabled": False,
                 "env": {},
                 "capabilities": [],
+                "tools": None,
                 "source": "qubit-config",
             }
     elif isinstance(legacy, list):
@@ -687,7 +754,7 @@ def config_server_records(cfg: Any, *,
                     "name": name, "transport": "stdio", "auth": "none",
                     "command": None, "args": [], "url": None,
                     "enabled": False, "env": {}, "capabilities": [],
-                    "source": "qubit-config",
+                    "tools": None, "source": "qubit-config",
                 }
     return records
 
@@ -1019,6 +1086,63 @@ def set_enabled(cfg: Any, name: str, enabled: bool) -> Dict[str, Any]:
         rec["updated_at"] = time.time()
         _commit(cfg, data, lambda: _sync_runtime_upsert(cfg, clean, rec))
         return {"state": "OK", "server": _public(rec)}
+
+
+def set_tools_filter(cfg: Any, name: str, *, include: Any = None,
+                     exclude: Any = None) -> Optional[Dict[str, List[str]]]:
+    """Persist an upstream-shaped ``tools`` include/exclude filter for a server.
+
+    Registry-owned rows update ``<state_dir>/mcp_servers.json`` and mirror the
+    filter into the runtime config ``mcp_servers.<name>.tools``; config-only
+    rows update their own runtime config entry in place. Invalid filters raise
+    ``MCP_BAD_INPUT`` before any write; managed installs raise
+    ``MCP_CONFIG_MANAGED``. Returns the normalized filter (``None`` = cleared).
+    """
+    clean = _check_name(name)
+    raw: Dict[str, Any] = {}
+    if include is not None:
+        raw["include"] = include
+    if exclude is not None:
+        raw["exclude"] = exclude
+    normalized = normalize_tools_filter(raw if raw else None)
+    with registry_write(cfg):
+        data = _load(cfg)
+        rec = data["servers"].get(clean)
+        if isinstance(rec, dict):
+            if _runtime_changed(rec, _runtime_config_servers(cfg).get(clean)):
+                raise McpServerError(CONFIG_CHANGED, _CONFIG_CHANGED_DETAIL)
+            updated = {**rec, "runtime_mirrored": True, "updated_at": time.time()}
+            if normalized is None:
+                updated.pop("tools", None)
+            else:
+                updated["tools"] = normalized
+            data["servers"][clean] = updated
+            _commit(cfg, data,
+                    lambda: _sync_runtime_upsert(cfg, clean, updated, {"tools"}, rec))
+            return normalized
+        records = config_server_records(cfg)
+        if clean not in records:
+            raise McpServerError("MCP_NOT_FOUND", f"no configured server {clean!r}")
+        from qubit_cli.config import _CONFIG_LOCK
+        from qubit_cli.web_server_profiles import _qubit_home_scope
+
+        with _qubit_home_scope(runtime_home(cfg)), _CONFIG_LOCK:
+            config = _load_runtime_config(cfg)
+            servers = config.get("mcp_servers")
+            if not isinstance(servers, dict) or not isinstance(servers.get(clean), dict):
+                raise McpServerError(
+                    "MCP_CONFIG_READ_ONLY",
+                    "Edit the server in its runtime configuration.")
+            entry = dict(servers[clean])
+            if normalized is None:
+                entry.pop("tools", None)
+            else:
+                entry["tools"] = normalized
+            servers[clean] = entry
+            config["mcp_servers"] = servers
+            _save_runtime_config(config)
+    RC.invalidate("mcp_servers")
+    return normalized
 
 
 def _redact_probe(text: object) -> str:

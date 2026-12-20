@@ -322,6 +322,7 @@ _r("POST", r"/api/skills", "skill_create")
 _r("PUT", r"/api/skills/content", "skill_update")
 _r("DELETE", r"/api/skills", "skill_delete")
 _r("PUT", r"/api/skills/toggle", "h_skills_toggle")
+_r("PUT", r"/api/skills/lock", "h_skills_lock")
 _r("GET", r"/api/terminal/profiles", "h_terminal_profiles")
 _r("PUT", r"/api/terminal/profile", "terminal_profile_set")
 _r("GET", r"/api/tools/toolsets", "h_toolsets")
@@ -355,6 +356,7 @@ _r("DELETE", r"/api/mcp/servers/(?P<id>[^/]+)", "mcp_delete")
 # of the retired MCP_NO_MOUNT blanket gate.
 _r("POST", r"/api/mcp/servers/(?P<id>[^/]+)/enabled", "mcp_set_enabled")
 _r("PUT", r"/api/mcp/servers/(?P<id>[^/]+)/enabled", "mcp_set_enabled")
+_r("PUT", r"/api/mcp/servers/(?P<name>[^/]+)/tools", "mcp_set_tools")
 _r("GET", r"/api/mcp/servers/(?P<id>[^/]+)/auth", "mcp_auth_status")
 _r("POST", r"/api/mcp/servers/(?P<id>[^/]+)/auth", "mcp_auth")
 # Qubit MCP OAuth family (dashboard login, parity with the reference
@@ -830,6 +832,11 @@ _r("GET", r"/api/dashboard/plugins", "h_plugins")
 _r("GET", r"/api/dashboard/plugins/catalog", "plugins_catalog")
 _r("GET", r"/api/dashboard/plugins/catalog/(?P<id>.+)", "plugin_catalog_detail")
 _r("POST", r"/api/dashboard/plugins/reload", "plugins_reload")
+# Plugin auto-update state (plugins.auto_apply + gateway check cadence). Real
+# persisted settings read/write; the update-all action itself stays under the
+# remote-source gate because it fetches plugin code.
+_r("GET", r"/api/dashboard/plugins/auto-update", "h_plugins_auto_update_get")
+_r("PUT", r"/api/dashboard/plugins/auto-update", "h_plugins_auto_update_set")
 _r("GET", r"/api/dashboard/themes", "h_themes")
 _r("GET", r"/api/dashboard/theme", "h_theme_get")
 _r("PUT", r"/api/dashboard/theme", "h_theme_set")

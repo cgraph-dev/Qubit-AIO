@@ -24,6 +24,9 @@ unless the process genuinely has no Qubit home.
 from __future__ import annotations
 
 import hashlib
+import json
+import os
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -342,7 +345,94 @@ def _catalog_entries_uncached(cfg: Any) -> List[Dict[str, Any]]:
             }
     except Exception:  # noqa: BLE001 - fork catalog unavailable: serve the store set
         pass
+    try:
+        locked_dirs = locked_skill_directory_names(cfg)
+    except Exception:  # noqa: BLE001 - a damaged sidecar reads as unlocked here
+        locked_dirs = set()
+    for name, item in items.items():
+        try:
+            resolved = resolve_skill(cfg, name, index=index)
+        except Exception:  # noqa: BLE001 - never let a lock annotation hide a row
+            resolved = None
+        item["locked"] = bool(
+            resolved is not None and resolved["skill_dir"].name in locked_dirs
+        )
     return list(items.values())
+
+
+def _skills_usage_path(cfg: Any) -> Path:
+    """Canonical ``<runtime home>/skills/.usage.json`` sidecar path."""
+    _fork_scope(cfg)
+    from qubit_constants import get_qubit_home  # type: ignore
+
+    return Path(get_qubit_home()) / "skills" / ".usage.json"
+
+
+def _load_usage_strict(path: Path) -> Dict[str, Dict[str, Any]]:
+    """Load the usage sidecar, raising on damage instead of erasing locks.
+
+    Mirrors the reference ``tools/skill_usage.py::_load_usage_strict``: a
+    missing file is ``{}``; unreadable JSON or a non-object top level is an
+    error, so a lock write never overwrites a damaged file.
+    """
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} holds a JSON {type(data).__name__}, not an object")
+    return {str(k): v for k, v in data.items() if isinstance(v, dict)}
+
+
+def locked_skill_directory_names(cfg: Any) -> set:
+    """Skill directory names carrying ``locked: true`` (best-effort read)."""
+    try:
+        data = _load_usage_strict(_skills_usage_path(cfg))
+    except Exception:  # noqa: BLE001 - listings must not break on a bad sidecar
+        return set()
+    return {name for name, rec in data.items() if rec.get("locked")}
+
+
+def set_skill_locked(cfg: Any, key: str, locked: bool) -> bool:
+    """Persist the curator-lock flag under the sidecar's cross-process lock.
+
+    The lock is keyed by the skill DIRECTORY name (matching the reference
+    ``PUT /api/skills/lock`` and the write guards), stored in the same
+    ``.usage.json`` map the runtime's usage/curator code reads. Refuses to
+    overwrite a damaged sidecar; ``False`` means the write did not land.
+    """
+    clean = str(key or "").strip()
+    if not clean:
+        return False
+    try:
+        path = _skills_usage_path(cfg)
+        _fork_scope(cfg)
+        from tools.skill_usage import skill_file_lock  # type: ignore
+
+        with skill_file_lock(path.with_suffix(".json.lock")):
+            data = _load_usage_strict(path)
+            rec = dict(data.get(clean) or {})
+            rec["locked"] = bool(locked)
+            data[clean] = rec
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp_name = tempfile.mkstemp(
+                prefix=".usage_", dir=str(path.parent), text=True
+            )
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    json.dump(data, fh, indent=2, sort_keys=True, ensure_ascii=False)
+                os.replace(tmp_name, path)
+            except BaseException:
+                try:
+                    os.unlink(tmp_name)
+                except OSError:
+                    pass
+                raise
+        RC.invalidate("skills")
+        _audit("lock", "dashboard:user",
+               {"skill_dir": clean, "locked": bool(locked)})
+        return True
+    except Exception:  # noqa: BLE001 - handler maps False to a typed 500
+        return False
 
 
 def catalog_entries(cfg: Any) -> List[Dict[str, Any]]:
