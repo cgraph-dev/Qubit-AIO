@@ -140,6 +140,10 @@ CLI_PENDING: Dict[str, str] = {
     "webchat_list": _NO_VBV_CLI,
     "webchat_resume": _NO_VBV_CLI,
     "webchat_show": _NO_VBV_CLI,
+    # workspaces: ordered workspace reads/moves are voice+dashboard only; the
+    # `qubit project` family has no equivalent subcommand.
+    "workspaces_list_order": _NO_VBV_CLI,
+    "workspaces_move": _NO_VBV_CLI,
 }
 
 
