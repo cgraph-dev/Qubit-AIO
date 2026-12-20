@@ -2,8 +2,11 @@
 
 Status: **OPEN — audit only; no fixes applied.**
 
-Reverified: **2026-12-20 14:47–14:55 EET** against latest upstream
+Latest atomic reverification: **2026-12-20 15:25 EET** against upstream
 `89d051cef4283d8006fb52186e751282c05f9d42`. See
+[Atomic reverification pass](#atomic-reverification-pass-2026-12-20-1525-eet).
+
+Earlier reverification: **2026-12-20 14:47–14:55 EET**; see
 [Reverification pass](#reverification-pass-2026-12-20-14471455-eet).
 
 ## Scope and method
@@ -124,7 +127,7 @@ below are interaction, state, UX-parity, or backend-parity failures.
 |---|---|---|
 | `/chat` | **Leak / earlier lock refusal** | 4–5 `ui-tui` children persist up to 7h42m (past 30m idle timeout); initial pass saw `spawn_failed` lock loop, reverify reattached OK; missing latest `learn-handoff`, `chunk-load-recovery`, terminal touch-scroll, SGR mouse report, panel-collapse behavior |
 | `/sessions` | OK | Backend lacks `GET /api/sessions/{id}/messages/{message_id}`; live shows WhatsApp logged-out error + gateway degraded |
-| `/files` | OK | Text, SVG, and PNG downloads via `GET /api/files/read` verified returning data URLs; latest Hermes backend adds `files/ticket`, `files/download`, `files/stream`, `fs/rename` (all 404 in Qubit) |
+| `/files` | OK | Text/SVG/PNG reads via `GET /api/files/read` and base64 JSON downloads via `GET /api/files/download`, `/api/files/stream`, `/api/fs/download` verified 200; missing latest `POST /api/files/ticket` + `POST /api/fs/rename` (both 404) |
 | `/analytics` | OK | Hidden-by-config explanation displays instead of figures; backend analytics routes work |
 | `/models` | OK | MoA is read-only (`/agent/api/model/moa` returns `read_only: true`); latest Hermes lets you edit presets from the dashboard |
 | `/logs` | OK | No functional break found |
@@ -137,7 +140,7 @@ below are interaction, state, UX-parity, or backend-parity failures.
 | `/pairing` | OK | Page is effectively identical; backend works |
 | `/profiles` | Minor gap | Missing latest `UnfinishedDeletesNotice` / `ProfileCreationReceipt`; `/api/profiles/{name}/export/download` 404; import/open-terminal/desktop-overlay typed gates remain |
 | `/profiles/new` | OK | Profile builder loads step 1 cleanly (no console/API errors); latest `ProfileCreationReceipt` / notices UX absent |
-| `/config` | Divergence | Qubit structured form only; latest Hermes has Raw YAML editor (`getConfigRaw`/`saveConfigRaw`). Qubit intentionally gates `/api/config/raw` (`SECRET_NEVER_SERVED`, live 403); `/api/config/issues` 404 |
+| `/config` | Divergence | Qubit structured form only; latest Hermes has Raw YAML editor (`getConfigRaw`/`saveConfigRaw`). Live `/api/config/raw`: GET 403 `SECRET_NEVER_SERVED`, PUT 403 `WRITE_BROKERED`; `/api/config/issues` 404 |
 | `/env` | Divergence | Qubit intentionally removes reveal (`EnvPage.tsx:134`); latest Hermes has reveal button and `/api/providers/oauth/{id}/accounts*` (missing in Qubit); live reveal 403 `SECRET_NEVER_SERVED` |
 | `/system` | **Broken actions** | Open console → 403 (modal `/operations` fallback works); Download backup → 403 `BACKUP_PASSPHRASE`; Restore upload → 403 `IMPORT_REVIEW_REQUIRED`; Restore path wired; update check DEGRADED; latest `BackendMigrationCard`/`MultiplexMigrateOffer` backend `/api/gateway/migrate/backends/*` all 404; latest ShellNotices/shared-metrics PUT 404 |
 | `/docs` | OK | Qubit renders its own OpenAPI surface instead of latest Hermes docs iframe; works |
@@ -180,6 +183,9 @@ Notable missing groups:
 - Gateway reports `degraded`: WhatsApp is `fatal` / `whatsapp_logged_out`;
   Telegram/Discord/api_server are connected. This explains the `/sessions` platform error.
 - Reverified at 14:55 EET: gateway still `degraded` for the same logged-out WhatsApp state.
+- Cron state: live `/cron` loads; 3 jobs report `delivery_failed` (Horizon news briefing (3h),
+  Reminders (2-hourly), Daily watch video (12-video rotation)). The `Error:` text on the page
+  is job state, not a page-load error.
 
 ## Reverification pass (2026-12-20 14:47–14:55 EET)
 
@@ -264,6 +270,91 @@ claims. No product code, config, or data changed.
 - [x] Re-check System restore-path argument mapping.
 - [x] Correct prior inaccurate claims and recount routes using first-match order.
 
+## Atomic reverification pass (2026-12-20 15:25 EET)
+
+Baseline: live pid 2945 (service start 2026-12-18 09:57:10 EET) healthy `READY`;
+upstream remote HEAD still `89d051cef4283d8006fb52186e751282c05f9d42`; checkout HEAD
+`a80d72337`; `frontend/qubit-dist/build-info.json` unchanged
+(`source_head: 6e01aeb5c`, dirty, built 06:36 UTC); dashboard files unchanged from
+`6e01aeb5c` to HEAD. Four `ui-tui/dist/entry.js` children were live at 15:28 EET
+(oldest 8h14m, youngest 34m), all past the 30m `IDLE_TIMEOUT_S` except the newest.
+
+### Working / verified PASS
+
+| Item | Atomic evidence |
+|---|---|
+| 19 shared routes + `/operations` | Fresh Playwright sweep of all pages: final URL matched, body rendered, zero console errors, zero failed page API requests, zero non-2xx page-load API responses, no page-level error strings. `/chat` rendered 9543 chars of terminal content with no error hits; `/profiles/new` rendered 5-step builder; `/operations` rendered H1 `OPERATIONS` (20 KB). |
+| Core page-load reads | All 200: `/api/status`, `/api/sessions`, `/api/files`, `/api/logs`, `/api/cron/jobs?profile=all`, `/api/skills`, `/api/dashboard/plugins`, `/api/mcp/servers`, `/api/messaging/platforms`, `/api/webhooks`, `/api/pairing`, `/api/profiles`, `/api/config`, `/api/env`, `/api/system/stats`, `/api/memory`, `/api/model/moa`, `/api/gateway`, `/api/analytics`, `/api/analytics/usage`, `/api/analytics/models`. |
+| File read/download routes | `GET /api/files/read` 200 data URL for text/SVG/PNG; `GET /api/files/download`, `GET /api/files/stream`, `GET /api/fs/download` all 200 with base64 JSON envelope for README.md. |
+| System fallback route | `/operations` exists and renders cleanly; the console modal's `/operations` recommendation is valid. |
+| System restore-path wiring | UI-shaped `POST /api/ops/import` reached `backup_restore` and returned `400 PortableError` for a nonexistent path (arg mapping `archive`→`bundle`, `force`→`apply` works; not applied). |
+| System backup-create guard | `POST /api/ops/backup` with empty passphrase returns expected `400 BAD_ARGS`; UI blocks empty passphrase before sending (not tested with a real passphrase). |
+| Intentional hidden/read-only surfaces | `/analytics` hidden explanation renders while analytics APIs 200; `/api/model/moa` returns `read_only: true`; pairing page 200; `/api/hermes/update/check` 404 (intentional `/api/qubit/update*` rename). |
+| Shared metrics read | `GET /api/shared-metrics/consent` 200. |
+
+### Broken / dead actions and live failures
+
+| Item | Atomic evidence |
+|---|---|
+| `/chat` PTY leak / earlier lock refusal | 4 live `ui-tui` children; oldest 8h14m, >30m `IDLE_TIMEOUT_S`; `/chat` loaded and reattached this pass without error, while initial pass observed repeated `webui.pty.spawn_failed` lock refusal. Reaper only sweeps `_detached`/`_detached_keyless` (`pty_ws.py:1291-1318`). |
+| System “Open console” | Live `GET /api/console` 403 `PTY_NO_SHELL`; System page still renders the control. Fallback `/operations` works. |
+| System “Download backup” | Live `GET /api/ops/backup/download?archive=x` 403 `BACKUP_PASSPHRASE`; System page still renders the control. |
+| System “Restore upload” | Live `POST /api/ops/import-upload` 403 `IMPORT_REVIEW_REQUIRED`; System page still renders the control. |
+| Skills “Learn a skill” | `SkillsPage.tsx:259` navigates `/chat?learn=...`; live `/chat` is `TerminalChatPage` (`App.tsx:865`) and does not read `?learn`; frontend `/qubit-chat` `ChatPage.tsx` also has no reader. Legacy `qubit_runtime/web/src/pages/ChatPage.tsx:1350` is not the live route. |
+| MCP raw refusal code | Live `/mcp` renders `MCP_CLIENT_INVOCATION_OPERATOR_REQUIRED` in card text; render at `McpPage.tsx:934-935,1059`. |
+| Shared metrics write/banner | `PUT /api/shared-metrics/consent` 404; `SharedMetricsConsentBanner` exists but has no mount outside its own file in `frontend/qubit-web/src`. |
+| Update check state | `GET /api/qubit/update/check` 200 but `state: DEGRADED`, `remote_branch_found: false`, message `origin/production` missing; System page shows it. |
+
+### Parity gaps still open (current page loads OK; latest feature absent)
+
+| Page/area | Atomic live/static status |
+|---|---|
+| `/sessions` | `GET /api/sessions/x/messages/1` 404; live shows WhatsApp logged-out error + gateway degraded. |
+| `/files` | `POST /api/files/ticket` 404, `POST /api/fs/rename` 404; download/stream/read routes verified working. |
+| `/models` | MoA read-only (`read_only: true`); latest Hermes edits presets. |
+| `/cron` | `GET /api/cron/jobs/paused/x` 404, `POST /api/cron/jobs/x/cancel` 404; 3 jobs `delivery_failed`. |
+| `/skills` | `GET /api/skills/hub/updates` 403 `BLOCKED_REMOTE_SOURCE`, `PUT /api/skills/lock` 404; Learn handoff broken; no latest update-all UX. |
+| `/plugins` | `GET/PUT /api/dashboard/plugins/auto-update` 404; `POST /api/dashboard/agent-plugins/update-all` 403 `BLOCKED_REMOTE_SOURCE`. |
+| `/mcp` | `PUT /api/mcp/servers/airtable/tools` 404; raw invocation code exposed. |
+| `/channels` | `GET /api/messaging/platforms/signature`, `/messaging/catalog`, `/messaging/relay` 404; `POST /messaging/catalog/x/install`, `/messaging/relay/x/link` 404; live older layout (`3 of 32 channels configured`); latest `AllowlistInput` also absent. |
+| `/webhooks` | Live list has no `signature` field; backend create reads `secret_ref` only; latest signature selector absent. |
+| `/profiles` + `/profiles/new` | `POST /api/profiles/default/export/download` 404; `POST /api/profiles/import` 403 `PROFILE_IMPORT_REVIEW`, `POST /open-terminal` 403 `PTY_NO_SHELL`, `GET /desktop-overlay` 403 `DESKTOP_OVERLAY_ONLY`; unfinished-delete notice / creation receipt absent. |
+| `/config` | `GET /api/config/raw` 403 `SECRET_NEVER_SERVED`, `PUT /api/config/raw` 403 `WRITE_BROKERED`, `GET /api/config/issues` 404; Raw YAML editor absent. |
+| `/env` | `POST /api/env/reveal` 403 `SECRET_NEVER_SERVED`; `GET /api/providers/oauth/qubit/accounts` 404; reveal/accounts UI absent. |
+| `/system` | `GET /api/gateway/migrate/backends/plan|status` 404; latest backend-migration card / ShellNotices absent; shared-metrics PUT 404; dead console/backup/restore-upload actions above. |
+| `/docs` | Works as Qubit OpenAPI page (intentional divergence from latest Hermes docs iframe). |
+
+### Atomic corrections to earlier doc
+
+- **Files table corrected:** `/api/files/download`, `/api/files/stream`, and `/api/fs/download`
+  are implemented (`voicebridge/qubit_compat_routes.py:1223-1226`) and live 200 returning
+  base64 JSON; only `POST /api/files/ticket` and `POST /api/fs/rename` are 404. Earlier doc
+  wrongly listed download/stream as 404.
+- **Config raw codes clarified:** `GET /api/config/raw` is 403 `SECRET_NEVER_SERVED`;
+  `PUT /api/config/raw` is 403 `WRITE_BROKERED` (not the same code).
+- **Profiles export/download method:** the missing route is `POST
+  /api/profiles/{name}/export/download`, confirmed 404 with a POST probe.
+- **Route counts reconfirmed at latest HEAD:** route files unchanged between the previous
+  reverify and `89d051cef4`; first-match counts remain **253 implemented / 33 gated /
+  88 missing** out of 374 upstream declarations. `GET /api/shared-metrics/consent` remains
+  the one missing declaration that still answers 200 via the proxy path.
+- **Baseline refresh:** checkout HEAD is now `a80d72337`; dashboard diff from build source
+  `6e01aeb5c` remains empty, so the live dashboard code/build assumptions still hold.
+
+### Atomic reverification checklist (completed)
+
+- [x] Recheck live service pid/start/health and build-info.
+- [x] Recheck upstream remote HEAD and web/router delta from prior pin.
+- [x] Sweep all 19 shared pages plus `/operations` for console/API/page errors.
+- [x] Probe all core page-load APIs.
+- [x] Probe file read, download, and stream routes on text/binary files.
+- [x] Probe every System action endpoint (console, backup, restore upload/path, update).
+- [x] Re-probe every reported parity-gap endpoint with exact HTTP method.
+- [x] Recheck chat TUI child count/age and current navigate/reload behavior.
+- [x] Recheck Learn handoff, MCP raw code, shared-metrics mount, and webhook signature source.
+- [x] Correct Files/config/profiles-method inaccuracies and re-confirm route counts.
+- [x] Verify no product code/config changed during this audit.
+
 ## Checklist
 
 ### Live runtime / interaction bugs
@@ -271,7 +362,7 @@ claims. No product code, config, or data changed.
 - [ ] Fix `/chat` PTY session ownership so reload/navigation reattaches or releases the
       terminal without `already open in another connection` loops.
 - [ ] Reap or bound leaked `ui-tui` children and verify the long-lived orphan processes
-      (observed 7h42m, >30m idle timeout) clear.
+      (observed >8h, far past the 30m idle timeout) clear.
 - [ ] Make System “Open console” either connect on this listener or point at the working
       `/operations` page directly (modal `/operations` recommendation itself is valid).
 - [ ] Reconcile System “Download backup” with the `BACKUP_PASSPHRASE` refusal policy
@@ -301,6 +392,9 @@ claims. No product code, config, or data changed.
 - [ ] `/profiles`: add latest unfinished-delete notice / creation receipt, and decide
       export/download parity.
 - [ ] `/profiles/new`: keep the step flow covered; add latest receipt/notice parity if desired.
+- [ ] `/sessions` `/files` `/cron`: decide backend-only parity for missing single-message,
+      `files/ticket`, `fs/rename`, and cron paused/cancel routes (currently 404; no live
+      page-load break).
 - [ ] `/models`: decide whether dashboard MoA editing is required (Qubit currently
       read-only); latest Hermes edits presets.
 - [ ] `/system`: port latest `BackendMigrationCard`/`MultiplexMigrateOffer` and
