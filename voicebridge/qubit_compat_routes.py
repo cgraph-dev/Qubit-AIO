@@ -692,6 +692,17 @@ _r("POST", r"/api/ops/cancel", "h_ops_cancel")
 # real operation / typed gate.
 _r("POST", r"/api/ops/debug-share", "debug_share")
 _r("POST", r"/api/ops/import-upload", "__gate__", "gated", _GATE_IMPORT_REVIEW)
+# BE-TRANSFER: backup chunk + transfer upload/profile/restore routes (real
+# confined Qubit portable/profile stores; typed refusals and confirm gates).
+_r("GET", r"/api/ops/backup/chunk", "h_backup_chunk")
+_r("POST", r"/api/ops/transfer/chunk", "h_transfer_chunk")
+_r("POST", r"/api/ops/transfer/pack", "h_transfer_pack")
+_r("POST", r"/api/ops/transfer/pack/discard", "h_transfer_pack_discard")
+_r("GET", r"/api/ops/transfer/profiles", "h_transfer_profiles")
+_r("POST", r"/api/ops/transfer/profiles", "h_transfer_profiles_receive")
+_r("GET", r"/api/ops/transfer/profiles/status", "h_transfer_profiles_status")
+_r("POST", r"/api/ops/transfer/profiles/undo", "h_transfer_profiles_undo")
+_r("POST", r"/api/ops/transfer/restore", "h_transfer_restore")
 _r("GET", r"/api/ops/(?P<name>[a-z-]+)", "h_ops")
 _r("POST", r"/api/ops/(?P<name>[a-z-]+)", "h_ops")
 _r("DELETE", r"/api/ops/hooks", "hooks_delete")
