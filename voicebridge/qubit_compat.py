@@ -69,6 +69,17 @@ from .qubit_compat_responses import (  # noqa: E402
 )
 from .qubit_compat_routes import GATED as GATED, ROUTES as ROUTES, Route as Route  # noqa: E402
 from .qubit_compat_routes import BOT_TASK_CONTROLS, HARNESS_WORKSPACE_MUTATIONS, _QUBIT_FAMILY_BRIDGE, _r  # noqa: E402
+from .qubit_transfer import (  # noqa: E402
+    h_backup_chunk,
+    h_transfer_chunk,
+    h_transfer_pack,
+    h_transfer_pack_discard,
+    h_transfer_profiles,
+    h_transfer_profiles_receive,
+    h_transfer_profiles_status,
+    h_transfer_profiles_undo,
+    h_transfer_restore,
+)
 OVERLAY_DIR = _resources.resource_path("frontend/qubit-app")
 
 Handler = Callable[..., Tuple[int, Dict[str, Any]]]
@@ -22439,6 +22450,15 @@ HANDLERS: Dict[str, Handler] = {
     "h_hooks_update": h_hooks_update,
     "h_approvals_list": h_approvals_list,
     "h_ops_confirm": h_ops_confirm, "h_ops_cancel": h_ops_cancel,
+    "h_backup_chunk": h_backup_chunk,
+    "h_transfer_chunk": h_transfer_chunk,
+    "h_transfer_pack": h_transfer_pack,
+    "h_transfer_pack_discard": h_transfer_pack_discard,
+    "h_transfer_profiles": h_transfer_profiles,
+    "h_transfer_profiles_receive": h_transfer_profiles_receive,
+    "h_transfer_profiles_status": h_transfer_profiles_status,
+    "h_transfer_profiles_undo": h_transfer_profiles_undo,
+    "h_transfer_restore": h_transfer_restore,
     "h_git_status": h_git_status, "h_git_log": h_git_log,
     "h_git_diff": h_git_diff, "h_git_show": h_git_show,
     "h_git_file_diff": h_git_file_diff,
