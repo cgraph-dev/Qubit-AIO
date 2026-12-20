@@ -508,8 +508,12 @@ describe("Qubit TerminalChatPage right-side panel", () => {
     });
     expect(sent).toBe(true);
     expect(ws.sent).toContain(
-      "/model qwen4-35b-a3b-abliterated-iq2_m --provider strata\r",
+      "/model qwen4-35b-a3b-abliterated-iq2_m --provider strata",
     );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    expect(ws.sent).toContain("\r");
     await act(async () => {
       last.onSessionModelChange?.({
         provider: "strata",

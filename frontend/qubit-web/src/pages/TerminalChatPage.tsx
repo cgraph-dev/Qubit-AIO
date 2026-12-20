@@ -265,7 +265,15 @@ export default function TerminalChatPage({ isActive = true }: { isActive?: boole
     const ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) return false;
     try {
-      ws.send(`/model ${selection.model} --provider ${selection.provider}\r`);
+      ws.send(`/model ${selection.model} --provider ${selection.provider}`);
+      window.setTimeout(() => {
+        if (ws.readyState !== WebSocket.OPEN) return;
+        try {
+          ws.send("\r");
+        } catch {
+          /* socket closed after the command text */
+        }
+      }, 80);
       return true;
     } catch {
       return false;
