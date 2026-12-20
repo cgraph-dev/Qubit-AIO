@@ -3504,7 +3504,16 @@ class WebUIHandler(BaseHTTPRequestHandler):
         if bridge_path.startswith("/api/office/v1/"):
             self._serve_office_bridge(method, bridge_path, bridge_query)
             return
-        if not self._qubit_token_ok():
+        ticket_authed = False
+        if method in ("GET", "HEAD") and "ticket=" in self.path:
+            raw_for_ticket = self.path
+            api_for_ticket = raw_for_ticket.split("?", 1)[0]
+            if api_for_ticket.startswith("/agent/"):
+                api_for_ticket = api_for_ticket[len("/agent"):]
+            from . import qubit_compat as _HC_ticket
+            ticket_authed = _HC_ticket.redeem_file_ticket(
+                method, api_for_ticket, raw_for_ticket)
+        if not ticket_authed and not self._qubit_token_ok():
             self._send(401, b"unauthorized")
             return
         raw = self.path

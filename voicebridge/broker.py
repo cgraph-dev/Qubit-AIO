@@ -1178,6 +1178,22 @@ def register_file_patch(broker: CapabilityBroker, cfg: Any = None) -> tuple:
             return json.dumps({"ok": False, "code": exc.code,
                                "detail": exc.detail}, default=str)
 
+    def _rename(args: Dict[str, Any]) -> str:
+        try:
+            receipt = _fp.rename_path(
+                cfg, str(args.get("target_path", "")),
+                str(args.get("new_name", "")),
+                requested_by=str(args.get("requested_by", "cli:user")),
+                confirmed=True,
+                project_root=str(args.get("project_root", "") or ""))
+            return json.dumps({"ok": True, "receipt": receipt}, default=str)
+        except _fp.AtomicRenameUnsupportedError as exc:
+            return json.dumps({"ok": False, "code": _fp.RENAME_UNSUPPORTED_CODE,
+                               "detail": str(exc)}, default=str)
+        except _fp.FilePatchError as exc:
+            return json.dumps({"ok": False, "code": exc.code,
+                               "detail": exc.detail}, default=str)
+
     def _download(args: Dict[str, Any]) -> str:
         """Confined, bounded read for the binary download/stream transport.
 
@@ -1216,6 +1232,11 @@ def register_file_patch(broker: CapabilityBroker, cfg: Any = None) -> tuple:
                     "requested_by", "project_root"}),
          "confined reversible binary file upload; bounded, backed up, and "
          "atomic"),
+        (_fp.rename_capability_name(), _rename,
+         frozenset({"target_path", "new_name", "requested_by",
+                    "project_root"}),
+         "confined atomic file/folder rename inside an approved project "
+         "folder; existing targets are never overwritten"),
     )
     registered = []
     for name, fn, allowed, effects in specs:

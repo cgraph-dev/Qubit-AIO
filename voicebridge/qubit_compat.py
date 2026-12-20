@@ -15743,6 +15743,151 @@ _FILES_HTTP = {
 }
 
 
+def h_files_ticket(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                   p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/files/ticket -> short-lived path-bound download/stream ticket.
+
+    Ports the reference browser-file ticket flow onto the vendored
+    ``web_server_file_tickets`` store: validates the requested route/path,
+    confines the target to the Qubit read roots, captures the resolved file and
+    owning profile home, and mints a ticket bound to that exact query string.
+    """ 
+    from pathlib import Path as _Path
+
+    from . import files as FI
+
+    route = str(b.get("route") or "").strip().lower()
+    if route not in ("download", "stream"):
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "route must be 'download' or 'stream'"}
+    path = str(b.get("path") or "").strip()
+    if not path:
+        return 400, {"ok": False, "code": "MALFORMED", "detail": "path required"}
+    profile = b.get("profile")
+    if profile is not None and not isinstance(profile, str):
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "profile must be a string"}
+    session_id = b.get("session_id")
+    if session_id is not None and not isinstance(session_id, str):
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "session_id must be a string"}
+    if session_id is not None and not session_id.strip():
+        return 404, {"ok": False, "code": "FILES_NOT_FOUND",
+                     "detail": "Session not found"}
+    counterpart = "GET /api/files/read + CLI `qubit files read`"
+    if _estop(cfg):
+        return 403, {"ok": False, "state": "UNAVAILABLE",
+                     "code": "EMERGENCY_STOP",
+                     "detail": "emergency stop latched; file ticket refused",
+                     "owner": "qubit-policy",
+                     "rollback": "nothing read; nothing to roll back",
+                     "qubit_counterpart": counterpart}
+    try:
+        target = FI._resolve_inside(cfg, path)
+        FI._refuse_special(target)
+        if target.is_dir():
+            raise FI.FilesError(FI.BAD_INPUT_CODE,
+                                "not a file; use `files list`")
+        size = target.stat().st_size
+        if size > FI.MAX_FILE_BYTES:
+            raise FI.FilesError(
+                FI.TOO_LARGE_CODE,
+                f"file is {size} bytes (limit {FI.MAX_FILE_BYTES})")
+    except FI.FilesError as exc:
+        return _FILES_HTTP.get(exc.code, 400), {
+            "ok": False, "code": _redact(exc.code)[:80],
+            "detail": _redact(exc.detail)[:300], "owner": "qubit-policy",
+            "rollback": "nothing read; nothing to roll back",
+            "qubit_counterpart": counterpart}
+    except OSError as exc:
+        return 500, {"ok": False, "code": "FILES_IO",
+                     "detail": _redact(str(exc))[:300], "owner": "qubit-policy",
+                     "rollback": "nothing read; nothing to roll back",
+                     "qubit_counterpart": counterpart}
+    try:
+        from . import qubit_runtime as QR
+
+        profile_name = str(profile or "").strip()
+        if profile_name and profile_name.lower() != "current":
+            home = settings_profile_home(cfg, {"profile": profile_name})
+            owner = _Path(home) if home is not None else _Path(
+                QR.runtime_home_for_cfg(cfg))
+        else:
+            owner = _Path(QR.runtime_home_for_cfg(cfg))
+        _vendored_runtime(cfg)
+        from qubit_cli import web_server_file_tickets as ft
+        from qubit_constants import named_profile_home
+
+        homes = [owner]
+        target_home = named_profile_home(target)
+        if target_home is not None and target_home not in homes:
+            homes.append(target_home)
+        authority = ft.FileAuthority(target, tuple(homes))
+        try:
+            authority.check_live()
+        except FileNotFoundError as exc:
+            return 404, {"ok": False, "code": "FILES_NOT_FOUND",
+                         "detail": _redact(str(exc))[:300],
+                         "qubit_counterpart": counterpart}
+        query = {"path": path}
+        if profile is not None:
+            query["profile"] = profile
+        if session_id is not None:
+            query["session_id"] = session_id
+        ticket = ft.mint(route, query, authority=authority, session_token=None)
+    except Exception as exc:  # noqa: BLE001 - typed compat failure
+        return _settings_profile_error(exc)
+    return _ok(ticket=ticket, route=route, path=path)
+
+
+class _TicketQueryParams:
+    """Minimal Starlette-shaped query params for vendored file-ticket redeem."""
+
+    def __init__(self, items: List[Tuple[str, str]]) -> None:
+        self._items = list(items)
+        self._map = {k: v for k, v in self._items}
+
+    def get(self, key: str, default: str = "") -> str:
+        return self._map.get(key, default)
+
+    def multi_items(self) -> List[Tuple[str, str]]:
+        return list(self._items)
+
+
+def redeem_file_ticket(method: str, api_path: str, raw_path: str) -> bool:
+    """Redeem ``?ticket=`` for a Qubit compat GET/HEAD file download URL."""
+    try:
+        from types import SimpleNamespace
+        from urllib.parse import parse_qsl
+
+        from . import qubit_runtime as QR
+
+        QR.ensure_path()
+        query_string = raw_path.partition("?")[2]
+        params = _TicketQueryParams(parse_qsl(query_string,
+                                              keep_blank_values=True))
+        state = SimpleNamespace()
+        request = SimpleNamespace(
+            method=str(method).upper(),
+            query_params=params,
+            url=SimpleNamespace(path=api_path),
+            state=state,
+        )
+        from qubit_cli import web_server_file_tickets as ft
+
+        if not ft.redeem(request):
+            return False
+        authority = getattr(state, "file_ticket_authority", None)
+        if authority is not None:
+            try:
+                authority.check_live()
+            except FileNotFoundError:
+                return False
+        return True
+    except Exception:  # noqa: BLE001 - any failure refuses the ticket
+        return False
+
+
 def h_files_download(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                      p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """GET /api/files/download|stream, GET/HEAD /api/fs/download -> real bytes.
@@ -19022,7 +19167,8 @@ def _file_patch_http(code: str) -> int:
             FP.CONFINEMENT_CODE: 503, FP.CONFLICT_CODE: 409,
             FP.NOT_FOUND_CODE: 400, FP.PARSE_CODE: 400,
             FP.TOO_LARGE_CODE: 400, FP.TOO_MANY_LINES_CODE: 400,
-            FP.IO_CODE: 400, FP.ROLLBACK_CODE: 400}.get(code, 400)
+            FP.IO_CODE: 400, FP.ROLLBACK_CODE: 400,
+            FP.RENAME_UNSUPPORTED_CODE: 501}.get(code, 400)
 
 
 def _file_patch_refusal(code: str, detail: str, counterpart: str,
@@ -19162,6 +19308,59 @@ def h_fs_write_text(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return _ok(ok=True, path=str(target), state=receipt.get("state"),
                receipt=receipt,
                qubit_counterpart="CLI `qubit patch rollback` (undo available)")
+
+
+def h_fs_rename(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/fs/rename -> confined, brokered, audited in-place rename.
+
+    Uses the same ``local.files_rename`` broker capability as the confined file
+    writes: e-stop/global-disable checked first, a durable ``confirmation_id``
+    required (a client boolean is never authority), source/destination resolved
+    inside an approved project root (symlinks and traversal refused), and an
+    atomic no-replace rename (existing target is a typed conflict). The receipt
+    records old/new paths; renaming back undoes it.
+    """
+    import os as _os
+
+    from . import file_patch as FP
+
+    counterpart = "CLI `qubit files rename` (or manual rename back)"
+    path = str(b.get("path", q.get("path", "")) or "").strip()
+    name = b.get("name", q.get("name", ""))
+    if not path:
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "path required",
+                     "qubit_counterpart": counterpart}
+    try:
+        clean_name = FP.validate_rename_name(name)
+        target = FP.resolve_target(cfg, path, allow_directory=True)
+    except FP.FilePatchError as exc:
+        return _file_patch_refusal(
+            exc.code, exc.detail, counterpart,
+            rollback="nothing renamed; target unchanged")
+    if not _os.path.lexists(target):
+        return _file_patch_refusal(
+            FP.NOT_FOUND_CODE, "path not found", counterpart,
+            rollback="nothing renamed; target unchanged")
+    args = {"target_path": path, "new_name": clean_name,
+            "requested_by": "dashboard:user", "project_root": ""}
+    resp, receipt = _brokered_file_mutation(
+        cfg, FP.rename_capability_name(), args, q=q, b=b, target=str(target),
+        detail=(f"renaming {path!r} to {clean_name!r} is a brokered, "
+                "confirmed, confined atomic rename; re-POST with the "
+                "confirmation_id to apply"),
+        counterpart=counterpart)
+    if resp is not None:
+        return resp
+    receipt = receipt or {}
+    new_path = str(receipt.get("renamed_to")
+                   or (target.parent / clean_name))
+    _audit("files.rename", "dashboard:user",
+           {"path": str(target), "to": new_path})
+    return _ok(ok=True, path=new_path, state=receipt.get("state"),
+               receipt=receipt,
+               qubit_counterpart="rename the path back to undo")
 
 
 def h_files_upload(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -20894,6 +21093,7 @@ _EXTRA_HANDLERS: Dict[str, Handler] = {
     "msg_update": msg_update,
     "h_analytics_models": h_analytics_models,
     "h_files_read": h_files_read,
+    "h_files_ticket": h_files_ticket,
     "h_files_download": h_files_download,
     "files_delete": files_delete,
     "hooks_delete": hooks_delete,
@@ -21035,6 +21235,7 @@ _EXTRA_HANDLERS: Dict[str, Handler] = {
     "h_skills_hub_uninstall": h_skills_hub_uninstall,
     "h_skills_hub_update": h_skills_hub_update,
     "h_fs_write_text": h_fs_write_text,
+    "h_fs_rename": h_fs_rename,
     "h_files_upload": h_files_upload,
     "h_files_mkdir": h_files_mkdir,
     "h_git_stage": h_git_write("stage"),

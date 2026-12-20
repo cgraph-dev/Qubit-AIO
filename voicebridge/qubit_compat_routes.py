@@ -1066,9 +1066,11 @@ _r("PUT", r"/api/dashboard/plugin-providers", "plugin_providers_write")
 # Wave 4 real brokered writes (staged -> confirm -> apply): confined file
 # patches, brokered git-write authorizations, and blueprint instantiation.
 _r("POST", r"/api/fs/write-text", "h_fs_write_text")
+_r("POST", r"/api/fs/rename", "h_fs_rename")
 _r("POST", r"/api/files/upload", "h_files_upload")
 _r("POST", r"/api/files/upload-stream", "h_files_upload")
 _r("POST", r"/api/files/mkdir", "h_files_mkdir")
+_r("POST", r"/api/files/ticket", "h_files_ticket")
 # Browser clipboard image paste (dashboard -> embedded chat). Hermes serves
 # this as a real handler with no gate; the compat surface owns POSTs, so the
 # port lives here and writes to QUBIT_HOME/images/ for the TUI's /image.
