@@ -90,6 +90,9 @@ Closed since the freeze: **2,623 symbols (100% of the gap)**. The B1 exclusion w
 2026-10-24 by adding the pin's inert literal; the short-port column is empty. The verdict is driven by
 PRODUCTION only — tests cannot block retiring hermes. There is no remaining production symbol; the audit prints `AT TARGET`.
 
+Latest re-measurement (2026-12-21, `280ad7ef0`): absent `0`; short-port `4` files / `12` symbols,
+all test-only; behind-head `0`; production missing `0`; verdict `AT TARGET`.
+
 Read it in one command:
 
 ```bash

@@ -1,6 +1,22 @@
 # Qubit status
 
-Updated 2026-12-20. Replace stale entries here each session. Store long run logs with their evidence.
+Updated 2026-12-21. Replace stale entries here each session. Store long run logs with their evidence.
+
+## Release-gate verification at `280ad7ef0` — NOT VERIFIED (2026-12-21 00:15 EET)
+
+Verified commit `280ad7ef0a4667a9be62be8b1609a4e96d71f4b9` on a clean worktree. Merged the gate repairs (`fix/gate-deps` `b5520e069`, `fix/dedupe-defs` `6822101a9`) and isolated import probes from installed dependency state (`a5f950df9`). Preserved the concurrent `/chat` model-picker work (`f225d5906`, external `fbf45358d` and docs commits) separately. Fixed full-frontend/CI baseline failures (clipboard helper use, Manga plugin-heading ornaments, stale send-button test expectation, CSS `var(--lag, 0s)` fallback, i18n wait) and pinned `desktop-upstreams.yml` actions; fixed release packaging checks (sanitized packaged doc home paths, Pillow/PIL alias, bundled `report_md`/optional `docx` allowlists) and Office scale verifiers/routes so the 100-floor scale fixture stays explicit while product remains 5 floors.
+
+Evidence:
+- `scripts/gate_all.py --fast`: PASS — import gate 29/0, entry-point HARD 0, lazy imports clean, shadowed defs 17 known / 0 new (`/tmp/gate_all_280.json`).
+- Full local CI in isolated clean worktree at `280ad7ef0`: all jobs pass — workflow-lint, runtime-smoke, frontend (typecheck/tests/build, 1724 Vitest passed), bootstrap-tests, release-qualification (18/18 checks, byte-identical rebuild), install-e2e. Overall verdict `DEGRADED` only because local `lockfiles` skips `qubit_runtime/website` dry-run: npm 10.9.8 vs `>=11.17.0` requirement (`/tmp/local_ci_final.json`).
+- Bounded Office final matrix: PASS, `1418 passed`, 0 failed, clean tree, commit `280ad7ef0`, tree `423ecd5b6555d54c7b069ca09d66f7b7647ede89`; explicitly Office scope, not repo-wide (`/tmp/final_matrix_280.json`).
+- Frozen target: `AT TARGET` — 0 production missing; 12 test-only short-port symbols in 4 files (`/tmp/frozen_target_280.txt`).
+- Doc citations: `python3 scripts/verify_doc_citations.py` OK.
+- Dashboard rebuilt at `280ad7ef0` (`source_dirty: false`); `qubit-voicebridge.service` restarted `00:06:15 EET` (`READY`), `qubit-gateway.service` restarted `00:08:39 EET`; no stale `ui-tui` children.
+- Live verifier (`scripts/hermes_latest_parity_e2e.py --base http://127.0.0.1:8890 --browser auto --inspect-processes --include-post-pin --json`): PASS 48 / FAIL 0 / OWNER 0 / SKIP 0 / ENV 2 over 50 IDs; all 20 pages PASS; `ENV-SERVICE` and `ENV-TUI` PASS. ENV only: `ENV-GATEWAY` WhatsApp logged out/degraded; `ENV-CRON` two delivery_failed jobs (`Horizon news briefing (3h)`, `Daily watch video (12-video rotation)`) depending on that bridge (`/tmp/parity_final_280b.json`).
+- Independent final verifier (`qubit-final-verifier`): **NOT VERIFIED** for release. Confirmed parity/static/Office/live evidence, but blockers remain: no owner-signed `evidence/phase-8/owner-release-decision.json`; historical Phase 8 manifest `BLOCKED` / release `FAIL` on older frozen commit; no green repo-wide matrix at this commit; 18-gate release checks, `:9119` parity oracle, voice-command coverage, fresh full control E2E, and `docs/OPEN_THREADS.md` items remain open; local CI is degraded toolchain and release artifacts are unsigned-policy approved (`--unsigned-ok`).
+
+Next owner/operator actions: author the owner release decision and refresh frozen release evidence, close the repo-wide/18-gate/voice/`:9119` parity checks, re-pair WhatsApp or disable its cron targets (`ENV-GATEWAY`/`ENV-CRON`), and complete physical pairing/OAuth/native-platform acceptance. Do not claim release `VERIFIED` until those pass.
 
 ## /chat Model Provider panel fix (2026-12-20 22:50 EET)
 
