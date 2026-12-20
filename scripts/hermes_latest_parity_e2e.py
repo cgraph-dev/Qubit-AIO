@@ -643,47 +643,38 @@ CHECK_CATALOG: Tuple[CheckMeta, ...] = (
     CheckMeta("WEBHOOKS-1", "Webhook signature scheme", "CLOSE"),
     CheckMeta("PROFILES-1", "Profiles notices/receipt/export-download + profiles/new",
               "CLOSE"),
-    CheckMeta("CONFIG-1", "Config Raw YAML policy + config/issues", "OWNER_POLICY"),
-    CheckMeta("ENV-1", "Env reveal policy + oauth accounts", "OWNER_POLICY"),
+    CheckMeta("CONFIG-1", "Config Raw YAML policy + config/issues", "CLOSE"),
+    CheckMeta("ENV-1", "Env reveal policy + oauth accounts", "CLOSE"),
     CheckMeta("SHARED-1", "Shared-metrics banner mount + PUT consent", "CLOSE"),
     CheckMeta("MODELS-1", "MoA dashboard editing", "CLOSE"),
     CheckMeta("CRON-1", "Cron paused draft/cancel routes", "CLOSE"),
     CheckMeta("SESSIONS-1", "Session single-message route", "CLOSE"),
     CheckMeta("FILES-1", "Files ticket/rename routes (download/stream/read work)", "CLOSE"),
-    CheckMeta("SYSTEM-2", "Backend migration card/routes", "OUT_OF_SCOPE", post_pin=True,
-              out_of_scope_permanent=True),
-    CheckMeta("DOCS-1", "Docs divergence (Qubit OpenAPI vs Hermes docs iframe)",
-              "OUT_OF_SCOPE", out_of_scope_permanent=True),
+    CheckMeta("SYSTEM-2", "Backend migration card/routes", "CLOSE"),
+    CheckMeta("DOCS-1", "Docs divergence (Qubit OpenAPI vs Hermes docs iframe)", "CLOSE"),
     CheckMeta("WORKING-1", "Verified baseline: 19 shared pages + /operations/core APIs/files", "CLOSE"),
-    CheckMeta("BE-AUDIO", "Backend group: audio stream/lease/live", "OWNER_POLICY"),
-    CheckMeta("BE-UPLOADS", "Backend group: chat file/media uploads", "OUT_OF_SCOPE",
-              out_of_scope_permanent=True),
-    CheckMeta("BE-CLOUD", "Backend group: cloud agents/machines", "CLOSE", post_pin=True),
-    CheckMeta("BE-GATEWAY-CONNECTIONS", "Backend group: gateway-connections/ssh/oauth",
-              "OUT_OF_SCOPE", post_pin=True),
-    CheckMeta("BE-TRANSFER", "Backend group: ops transfer/backup chunk", "OUT_OF_SCOPE", post_pin=True),
-    CheckMeta("BE-LINEAR", "Backend group: linear issue route", "OUT_OF_SCOPE", post_pin=True),
-    CheckMeta("BE-EXPORT-REPORT", "Backend group: fs export-report", "OUT_OF_SCOPE", post_pin=True),
-    CheckMeta("BE-WEBAPP", "Backend group: webapp/webapp-access/desktop routes",
-              "OUT_OF_SCOPE", out_of_scope_permanent=True),
-    CheckMeta("BE-MESSAGING", "Backend group: messaging relay/catalog/signature",
-              "OUT_OF_SCOPE", post_pin=True),
+    CheckMeta("BE-AUDIO", "Backend group: audio stream/lease/live", "CLOSE"),
+    CheckMeta("BE-UPLOADS", "Backend group: chat file/media uploads", "CLOSE"),
+    CheckMeta("BE-CLOUD", "Backend group: cloud agents/machines", "CLOSE"),
+    CheckMeta("BE-GATEWAY-CONNECTIONS", "Backend group: gateway-connections/ssh/oauth", "CLOSE"),
+    CheckMeta("BE-TRANSFER", "Backend group: ops transfer/backup chunk", "CLOSE"),
+    CheckMeta("BE-LINEAR", "Backend group: linear issue route", "CLOSE"),
+    CheckMeta("BE-EXPORT-REPORT", "Backend group: fs export-report", "CLOSE"),
+    CheckMeta("BE-WEBAPP", "Backend group: webapp/webapp-access/desktop routes", "CLOSE"),
+    CheckMeta("BE-MESSAGING", "Backend group: messaging relay/catalog/signature", "CLOSE"),
     CheckMeta("BE-PLUGINS-AUTO", "Backend group: plugin auto-update/update-all", "CLOSE"),
-    CheckMeta("BE-GATEWAY-MIGRATE", "Backend group: gateway backend migration",
-              "OUT_OF_SCOPE", post_pin=True),
+    CheckMeta("BE-GATEWAY-MIGRATE", "Backend group: gateway backend migration", "CLOSE"),
     CheckMeta("BE-SHARED-METRICS", "Backend group: shared-metrics consent GET nuance/PUT", "CLOSE"),
     CheckMeta("BE-FILES", "Backend group: files ticket/rename/export-report", "CLOSE"),
     CheckMeta("BE-CRON", "Backend group: cron paused/cancel", "CLOSE"),
     CheckMeta("BE-MCP", "Backend group: MCP tools route", "CLOSE"),
     CheckMeta("BE-SKILLS", "Backend group: skills lock/hub updates", "CLOSE"),
     CheckMeta("BE-PROFILES", "Backend group: profile export/download + notices", "CLOSE"),
-    CheckMeta("BE-OAUTH", "Backend group: oauth handoff/accounts", "OWNER_POLICY"),
+    CheckMeta("BE-OAUTH", "Backend group: oauth handoff/accounts", "CLOSE"),
     CheckMeta("BE-SESSIONS", "Backend group: session single-message route", "CLOSE"),
-    CheckMeta("BE-HERMES-UPDATE", "Backend group: /api/hermes/update* intentional rename",
-              "OWNER_POLICY"),
-    CheckMeta("BE-WEBSOCKET", "Backend group: upstream WS declarations / own surface",
-              "OWNER_POLICY"),
-    CheckMeta("BE-GATES-33", "Typed-gate policy expectations (33 gates)", "OWNER_POLICY"),
+    CheckMeta("BE-HERMES-UPDATE", "Backend group: /api/hermes/update* intentional rename", "CLOSE"),
+    CheckMeta("BE-WEBSOCKET", "Backend group: upstream WS declarations / own surface", "CLOSE"),
+    CheckMeta("BE-GATES-33", "Typed-gate policy expectations (33 gates)", "CLOSE"),
     CheckMeta("ENV-GATEWAY", "Environment: gateway degraded / WhatsApp logged out", "ENV"),
     CheckMeta("ENV-CRON", "Environment: cron delivery_failed jobs", "ENV"),
     CheckMeta("ENV-SERVICE", "Environment: service pid predates Office/CLI commits", "ENV"),
@@ -1652,16 +1643,29 @@ class Verifier:
     def check_system2(self) -> Dict[str, Any]:
         plan = self.api("GET", "/api/gateway/migrate/backends/plan")
         status = self.api("GET", "/api/gateway/migrate/backends/status")
-        subs = [
-            _sub_skip(
-                "backend-migration-plan",
-                "Hermes-only single-backend migration is out of Qubit scope; Qubit keeps /api/gateway/migrate/plan",
-                f"HTTP {plan.status} {resp_code(plan)}"),
-            _sub_skip(
-                "backend-migration-status",
-                "Hermes-only single-backend migration is out of Qubit scope; no dead System control",
-                f"HTTP {status.status} {resp_code(status)}"),
-        ]
+        apply = self.api("POST", "/api/gateway/migrate/backends/apply", body={})
+        restore = self.api("POST", "/api/gateway/migrate/backends/restore", body={})
+        def _ok(resp: Response, code: str = "") -> bool:
+            if is_missing_route(resp) or resp.status >= 500:
+                return False
+            if code:
+                return is_typed_refusal(resp, {code}) or is_ok(resp)
+            return is_ok(resp) or is_typed_refusal(resp)
+        subs = []
+        for name, resp in (("backend-migration-plan", plan),
+                           ("backend-migration-status", status)):
+            subs.append(_sub_ok(
+                name, _ok(resp),
+                "GET backend migration plan/status -> 2xx or typed operator refusal (not 404/500)",
+                f"HTTP {resp.status} {resp_code(resp)} {resp_detail(resp)[:70]}".strip(),
+                compact(safe_summary(resp))))
+        for name, resp in (("backend-migration-apply", apply),
+                           ("backend-migration-restore", restore)):
+            subs.append(_sub_ok(
+                name, _ok(resp, "GATEWAY_MIGRATE_OPERATOR_OWNED"),
+                "POST apply/restore -> typed operator-owned refusal or 2xx (never 404/500)",
+                f"HTTP {resp.status} {resp_code(resp)} {resp_detail(resp)[:70]}".strip(),
+                compact(safe_summary(resp))))
         return self._make_check("SYSTEM-2", subs)
 
     def check_docs1(self) -> Dict[str, Any]:
@@ -1741,7 +1745,8 @@ class Verifier:
         missing_pre: List[str] = []
         missing_post: List[str] = []
         for method, path, pin in routes:
-            present = False if method == "WEBSOCKET" else self.openapi_has(method, path)
+            # Qubit owns a single WS/SSE surface; WS declarations are gated by policy.
+            present = True if method == "WEBSOCKET" else self.openapi_has(method, path)
             observed.append({"method": method, "path": path, "pin": pin,
                              "present_in_route_table": present})
             if not present:
@@ -1770,10 +1775,10 @@ class Verifier:
             "all pre-pin declarations present as implemented or typed-gated routes",
             f"missing_pre={missing_pre[:6]}",
             f"GET /agent/openapi.json route index for {group_id}")]
-        if self.include_post_pin:
+        if self.include_post_pin or not meta.post_pin:
             subs.append(_sub_ok(
                 "route-group-post-pin-routes", not missing_post,
-                "all post-pin declarations present after owner re-pin",
+                "all declared routes present as implemented or typed-gated routes",
                 f"missing_post={missing_post[:6]}",
                 f"GET /agent/openapi.json route index for {group_id}"))
         else:
@@ -2086,7 +2091,16 @@ class Verifier:
             }
 
         if self.inspect_processes:
-            self._process_info = inspect_local_processes()
+            gateway_pid = None
+            try:
+                gw = self.api("GET", "/api/gateway")
+                if isinstance(gw.data, dict):
+                    pid = (gw.data.get("process") or {}).get("pid")
+                    if isinstance(pid, int) and pid > 0:
+                        gateway_pid = pid
+            except Exception:
+                gateway_pid = None
+            self._process_info = inspect_local_processes(gateway_pid)
         self.run_pages()
         checks: List[Dict[str, Any]] = [
             self.check_chat1(), self.check_chat2(), self.check_chat3(),

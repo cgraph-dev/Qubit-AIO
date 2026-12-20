@@ -2,6 +2,18 @@
 
 Updated 2026-12-20. Replace stale entries here each session. Store long run logs with their evidence.
 
+## Remaining latest-Hermes parity items — closed (2026-12-20 21:30 EET)
+
+Merged the six follow-up parity lanes (`parity2/uploads-report-linear`, `parity2/transfer-routes`, `parity2/webapp-access`, `parity2/gateway-connections`, `parity2/cloud-routes`, `parity2/relay-migrate`) and closed every remaining checklist item: chat file/media uploads, report export, Linear preview, transfer/backup-chunk routes, Webapp access/tickets, saved gateway connections, cloud agents/machines, messaging relay control verb, and backend-migration plan/status/apply/restore. Residual policy items (`CONFIG-1`, `ENV-1`, `BE-AUDIO`, `BE-OAUTH`, `BE-HERMES-UPDATE`, `BE-WEBSOCKET`, `BE-GATES-33`, `DOCS-1`) are verified as intentional gates/own surfaces with no dead controls; security gates were not weakened. Process inspection now resolves the gateway pid automatically, so `ENV-SERVICE` and `ENV-TUI` pass after deploy.
+
+Evidence:
+- Integrated focused backend suites: `166 passed, 1 deselected` across 12 new/affected files; hermetic closure tests `12 passed`.
+- Frontend unchanged since verified build: `187 passed` across 26 files; `tsc -b --noEmit` 0; `npm run build` succeeded (build-info head `7b8683b2f1c2`, dirty).
+- `qubit-voicebridge.service` restarted at 21:28:31 EET (`READY`); no stale `ui-tui` children.
+- Live read-only E2E verifier (`scripts/hermes_latest_parity_e2e.py --base http://127.0.0.1:8890 --browser auto --inspect-processes --include-post-pin --json`): **PASS 48 / FAIL 0 / OWNER 0 / SKIP 0 / ENV 2** over 50 IDs; all 20 pages (19 shared + `/operations`) PASS; `ENV-SERVICE` PASS; `ENV-TUI` PASS.
+- Remaining ENV operator observations (not code gaps): `ENV-GATEWAY` — WhatsApp bridge session logged out (`bridge.log`: `Logged out. Pair WhatsApp again before restarting.`, exit 77), gateway degraded; `ENV-CRON` — `Horizon news briefing (3h)` and `Daily watch video` `delivery_failed` because their delivery includes WhatsApp and local bridge `localhost:3000` is down. Operator action: re-pair `qubit whatsapp` or disable WhatsApp and remove WhatsApp targets from those jobs. Messaging config was not altered by this session.
+- Not a release `VERIFIED` verdict; release matrix not run.
+
 ## BE-TRANSFER parity lane (branch `parity2/transfer-routes`)
 
 Implemented all nine BE-TRANSFER routes in the isolated worktree: `GET /api/ops/backup/chunk` slices confined real backup archives (traversal refused), `POST /api/ops/transfer/chunk` appends bounded base64 chunks idempotently without corrupting existing bytes, `POST /api/ops/transfer/pack` packs real Qubit profiles (confirm/e-stop gated; credential files excluded) or finalizes an uploaded backup, `POST /api/ops/transfer/pack/discard` deletes only confined transfer archives, `GET /api/ops/transfer/profiles` lists real profile metadata and taken names without secrets, `POST /api/ops/transfer/profiles` imports a packed upload as new profiles with replay/ownership markers, `GET /api/ops/transfer/profiles/status` reports the run, `POST /api/ops/transfer/profiles/undo` removes only transfer-owned profiles behind confirmation, and `POST /api/ops/transfer/restore` runs the real passphrase-sealed `backup_restore` contract (e-stop, confirmation, secret resupply, enrollment gate). All routes are in the canonical compat table/openapi. Focused new tests: `11 passed` in `tests/test_qubit_transfer_routes_parity.py`; related existing suites (portable backup, profiles, closure E2E, routes wiring/parity, migration, files) passed except the pre-existing unrelated `test_gates_never_touch_filesystem_or_network` `.lock` expectation. No live service was touched or restarted.

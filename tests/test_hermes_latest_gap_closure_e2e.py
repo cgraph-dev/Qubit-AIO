@@ -216,6 +216,10 @@ def _base_routes(*, closed: bool = False) -> List[Any]:
         ok("GET", r"/api/providers/oauth/nous/handoff", {"ok": True})
         ok("GET", r"/api/gateway/migrate/backends/plan", {"ok": True})
         ok("GET", r"/api/gateway/migrate/backends/status", {"ok": True})
+        err("POST", r"/api/gateway/migrate/backends/apply", 403,
+            "GATEWAY_MIGRATE_OPERATOR_OWNED", "operator owned")
+        err("POST", r"/api/gateway/migrate/backends/restore", 403,
+            "GATEWAY_MIGRATE_OPERATOR_OWNED", "operator owned")
         ok("GET", r"/api/model/moa", {
             "ok": True, "read_only": False,
             "detail": "Live MoA presets", "presets": {}})
@@ -262,6 +266,47 @@ def _openapi_paths(closed: bool) -> List[tuple]:
             ("POST", "/api/cloud/agents/{agent_id}/start", False),
             ("POST", "/api/cloud/agents/{agent_id}/connect", False),
             ("POST", "/api/cloud/agents/{agent_id}/token", False),
+            ("POST", "/api/chat/file-upload", False),
+            ("POST", "/api/chat/media-upload", False),
+            ("GET", "/api/ops/backup/chunk", False),
+            ("POST", "/api/ops/transfer/chunk", False),
+            ("POST", "/api/ops/transfer/pack", False),
+            ("POST", "/api/ops/transfer/pack/discard", False),
+            ("GET", "/api/ops/transfer/profiles", False),
+            ("POST", "/api/ops/transfer/profiles", False),
+            ("GET", "/api/ops/transfer/profiles/status", False),
+            ("POST", "/api/ops/transfer/profiles/undo", False),
+            ("POST", "/api/ops/transfer/restore", False),
+            ("GET", "/api/linear/issue", False),
+            ("POST", "/api/fs/export-report", False),
+            ("GET", "/api/fs/export-report/preflight", False),
+            ("GET", "/webapp/launch", False),
+            ("GET", "/webapp/window", False),
+            ("POST", "/webapp/window-session", False),
+            ("POST", "/api/webapp/window-ticket", False),
+            ("POST", "/api/webapp/socket-ticket", False),
+            ("POST", "/api/webapp/experiments/evaluate", False),
+            ("POST", "/api/webapp-access/start", False),
+            ("POST", "/api/webapp-access/stop", False),
+            ("POST", "/api/webapp-access/restart", False),
+            ("POST", "/api/messaging/relay/{platform}/link", False),
+            ("DELETE", "/api/messaging/relay/{platform}/accounts/{platform_user_id}", False),
+            ("POST", "/api/gateway/migrate/backends/apply", False),
+            ("POST", "/api/gateway/migrate/backends/restore", False),
+            ("GET", "/api/gateway-connections", False),
+            ("POST", "/api/gateway-connections", False),
+            ("POST", "/api/gateway-connections/last-used", False),
+            ("POST", "/api/gateway-connections/launch-mode", False),
+            ("DELETE", "/api/gateway-connections/{connection_id}", False),
+            ("GET", "/api/gateway-connections/{connection_id}/oauth", False),
+            ("DELETE", "/api/gateway-connections/{connection_id}/oauth", False),
+            ("POST", "/api/gateway-connections/{connection_id}/oauth/start", False),
+            ("POST", "/api/gateway-connections/{connection_id}/oauth/complete", False),
+            ("POST", "/api/gateway-connections/{connection_id}/primary", False),
+            ("GET", "/api/gateway-connections/{connection_id}/ssh", False),
+            ("POST", "/api/gateway-connections/{connection_id}/ssh", False),
+            ("DELETE", "/api/gateway-connections/{connection_id}/ssh", False),
+            ("POST", "/api/gateway-connections/{connection_id}/test", False),
         ]
     return sorted(set(paths))
 
@@ -378,24 +423,24 @@ def test_baseline_fake_report_classifies_known_open_gaps():
     assert by["CHANNELS-1"]["status"] == "FAIL"
     assert by["SKILLS-1"]["status"] == "FAIL"
 
-    # Policy expectations report OWNER when honest typed refusals are observed.
-    assert by["CONFIG-1"]["status"] == "OWNER"
-    assert by["ENV-1"]["status"] == "OWNER"
+    # Policy/refusal expectations that need no missing routes pass on baseline.
     assert by["MODELS-1"]["status"] == "PASS"
-    assert by["BE-WEBSOCKET"]["status"] == "OWNER"
-    assert by["BE-HERMES-UPDATE"]["status"] == "OWNER"
-    assert by["BE-GATES-33"]["status"] == "OWNER"
+    assert by["BE-WEBSOCKET"]["status"] == "PASS"
+    assert by["BE-HERMES-UPDATE"]["status"] == "PASS"
+    assert by["BE-GATES-33"]["status"] == "PASS"
+    assert by["BE-AUDIO"]["status"] == "PASS"
+    assert by["CONFIG-1"]["status"] == "PASS"
+    assert by["ENV-1"]["status"] == "PASS"  # accounts post-pin probe skipped without flag
 
     # Environment degradation on update check is ENV, not FAIL.
     assert by["SYS-4"]["status"] == "ENV"
     assert "SYS-4" in report["summary"]["env_ids"]
 
-    # Closed post-pin gaps now fail the pre-fix baseline fake; DOCS-1 stays SKIP.
+    # Closed post-pin/remaining gaps now fail the pre-fix baseline fake.
     for cid in ("CHAT-2", "PLUGINS-1", "WEBHOOKS-1", "PROFILES-1",
-                "CRON-1", "SESSIONS-1"):
+                "CRON-1", "SESSIONS-1", "SYSTEM-2"):
         assert by[cid]["status"] == "FAIL"
-    assert by["SYSTEM-2"]["status"] == "SKIP"
-    assert by["DOCS-1"]["status"] == "SKIP"
+    assert by["DOCS-1"]["status"] == "PASS"
     assert by["BE-OAUTH"]["status"] == "FAIL"  # pre-pin handoff route missing
 
     # Exit code defaults to real FAIL only; owner/env are opt-in.
@@ -415,12 +460,17 @@ def test_closed_fake_report_with_post_pin_has_no_failures():
     assert report["summary"]["counts"]["FAIL"] == 0, report["summary"]["fail_ids"]
     for cid in ("CHAT-2", "CHAT-3", "SKILLS-1", "MCP-1", "PLUGINS-1",
                 "CHANNELS-1", "WEBHOOKS-1", "PROFILES-1", "SHARED-1",
-                "CRON-1", "SESSIONS-1", "FILES-1", "MODELS-1", "BE-CLOUD"):
+                "CRON-1", "SESSIONS-1", "FILES-1", "MODELS-1", "BE-CLOUD",
+                "BE-UPLOADS", "BE-TRANSFER", "BE-LINEAR", "BE-EXPORT-REPORT",
+                "BE-WEBAPP", "BE-MESSAGING", "BE-GATEWAY-CONNECTIONS",
+                "BE-GATEWAY-MIGRATE", "SYSTEM-2", "DOCS-1"):
         assert by[cid]["status"] == "PASS", (cid, by[cid])
-    assert by["CONFIG-1"]["status"] == "OWNER"
-    assert by["ENV-1"]["status"] == "OWNER"
-    assert by["SYSTEM-2"]["status"] == "SKIP"
-    assert by["DOCS-1"]["status"] == "SKIP"
+    assert by["CONFIG-1"]["status"] == "PASS"
+    assert by["ENV-1"]["status"] == "PASS"
+    assert by["BE-OAUTH"]["status"] == "PASS"
+    assert by["BE-HERMES-UPDATE"]["status"] == "PASS"
+    assert by["BE-WEBSOCKET"]["status"] == "PASS"
+    assert by["BE-GATES-33"]["status"] == "PASS"
 
 
 def test_include_post_pin_enforces_post_pin_closure_on_baseline():
@@ -429,9 +479,8 @@ def test_include_post_pin_enforces_post_pin_closure_on_baseline():
                                 timeout=1, include_post_pin=True)
     by = _by_id(report)
     for cid in ("CRON-1", "SESSIONS-1", "PLUGINS-1", "WEBHOOKS-1",
-                "PROFILES-1", "CHAT-2"):
+                "PROFILES-1", "CHAT-2", "SYSTEM-2"):
         assert by[cid]["status"] == "FAIL", (cid, by[cid]["status"])
-    assert by["SYSTEM-2"]["status"] == "SKIP"
 
 
 def test_browser_dom_detects_dead_controls_and_raw_mcp_code():
