@@ -1876,6 +1876,504 @@ def h_shared_metrics_consent_put(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     return 200, state
 
 
+# ---------------------------------------------------------------------------
+# Saved gateway connections (/api/gateway-connections): local registry, OAuth
+# sign-in and SSH reach. Port of the latest-Hermes ``gateway_connections*``
+# modules onto the Qubit runtime home. Mutations go through the one shared
+# confirm + e-stop contract; read routes and the OAuth login handshake keep the
+# upstream IPC shapes; token/header values never leave the server.
+# ---------------------------------------------------------------------------
+
+
+def _gc_error(code: str, detail: Any, http: int = 400, **extra: Any
+              ) -> Tuple[int, Dict[str, Any]]:
+    out: Dict[str, Any] = {"ok": False, "code": code,
+                           "detail": _redact(str(detail))[:300]}
+    out.update(extra)
+    return http, out
+
+
+def _gc_estop(cfg: Any) -> Optional[Tuple[int, Dict[str, Any]]]:
+    if _estop(cfg):
+        return _gc_error("EMERGENCY_STOP", "emergency stop latched; mutation refused",
+                         403, state="UNAVAILABLE", owner="qubit-policy",
+                         rollback="nothing changed; nothing to roll back")
+    return None
+
+
+def _gc_modules(cfg: Any):
+    _vendored_runtime(cfg)
+    from qubit_cli import gateway_connections as store
+    from qubit_cli import gateway_connections_oauth as oauth
+    from qubit_cli import gateway_connections_probe as probe
+    from qubit_cli import gateway_connections_ssh as ssh
+    return store, oauth, ssh, probe
+
+
+def _gc_fail(exc: Exception, store: Any, oauth: Any, ssh: Any
+             ) -> Tuple[int, Dict[str, Any]]:
+    if isinstance(exc, oauth.OAuthCallbackUrlError):
+        return _gc_error("GATEWAY_CONNECTION_INVALID", str(exc), 400)
+    if isinstance(exc, store.NoSuchConnection):
+        return _gc_error("GATEWAY_CONNECTION_NOT_FOUND", str(exc), 404)
+    if isinstance(exc, store.ConnectionStoreBusy):
+        return _gc_error("GATEWAY_CONNECTION_BUSY", str(exc), 503)
+    if isinstance(exc, store.ConnectionStoreError):
+        return _gc_error("GATEWAY_CONNECTION_INVALID", str(exc), 400)
+    if isinstance(exc, oauth.NotSignedIn):
+        return _gc_error("GATEWAY_CONNECTION_NOT_SIGNED_IN", str(exc), 401)
+    if isinstance(exc, oauth.OAuthSignInError):
+        return _gc_error("GATEWAY_CONNECTION_OAUTH_FAILED", str(exc), 502)
+    if isinstance(exc, ssh.SshReachError):
+        return _gc_error("GATEWAY_CONNECTION_SSH_FAILED", str(exc), 502,
+                         kind=str(getattr(exc, "kind", "unknown")))
+    return _fail(exc)
+
+
+def _gc_entry(store: Any, connection_id: str, *, ssh_only: bool = False
+              ) -> Tuple[Optional[Dict[str, Any]],
+                         Optional[Tuple[int, Dict[str, Any]]]]:
+    entry = store.find_connection(connection_id)
+    if entry is None:
+        return None, _gc_error("GATEWAY_CONNECTION_NOT_FOUND",
+                               f'No connection with id "{connection_id}".', 404)
+    if ssh_only and entry.get("kind") != "ssh":
+        return None, _gc_error(
+            "GATEWAY_CONNECTION_INVALID",
+            f'"{entry.get("label")}" is not an SSH connection.', 400)
+    return entry, None
+
+
+def _gc_answer(store: Any, registry: Dict[str, Any], **extra: Any
+               ) -> Tuple[int, Dict[str, Any]]:
+    out: Dict[str, Any] = {"ok": True, **extra,
+                           "registry": store.public_registry(registry)}
+    return 200, out
+
+
+def _gc_run_coroutine(coro: Any) -> Any:
+    """Run an async upstream helper from the sync compat dispatcher."""
+    import asyncio
+    import threading
+
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    box: Dict[str, Any] = {}
+
+    def _target() -> None:
+        try:
+            box["value"] = asyncio.run(coro)
+        except BaseException as exc:  # noqa: BLE001 - re-raised in the caller thread
+            box["error"] = exc
+
+    worker = threading.Thread(target=_target, daemon=True)
+    worker.start()
+    worker.join()
+    if "error" in box:
+        raise box["error"]
+    return box.get("value")
+
+
+def h_gateway_connections_list(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                               p: Dict[str, str]) -> Tuple[int, Any]:
+    """GET /api/gateway-connections -> the redacted connection registry."""
+    try:
+        store, _oauth, _ssh, _probe = _gc_modules(cfg)
+        registry = store.read_registry()
+    except Exception as exc:
+        try:
+            store, oauth, ssh, _probe = _gc_modules(cfg)
+            return _gc_fail(exc, store, oauth, ssh)
+        except Exception as inner:
+            return _fail(inner)
+    return 200, store.public_registry(registry)
+
+
+def h_gateway_connections_save(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                               p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/gateway-connections -> create or edit a saved connection."""
+    try:
+        store, oauth, ssh, _probe = _gc_modules(cfg)
+    except Exception as exc:
+        return _fail(exc)
+    if not isinstance(b, dict):
+        return _gc_error("MALFORMED", "A connection save needs a JSON object.", 400)
+    try:
+        store.validate_connection(b)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    guard = _compat_confirm(
+        cfg, "gateway_connections.save",
+        "saving a gateway connection changes the local connection registry and "
+        "stored credentials; re-POST with {\"confirm\": true}",
+        q, b)
+    if guard is not None:
+        return guard
+    try:
+        connection, registry = store.save_connection(b)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    _audit("gateway_connections.save", "dashboard:user",
+           {"id": str(connection.get("id", ""))[:80],
+            "kind": str(connection.get("kind", ""))[:32]})
+    return _gc_answer(store, registry, connection=connection)
+
+
+def h_gateway_connections_delete(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                 p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """DELETE /api/gateway-connections/{connection_id} -> remove one connection."""
+    connection_id = str(p.get("connection_id") or "")
+    try:
+        store, oauth, ssh, _probe = _gc_modules(cfg)
+    except Exception as exc:
+        return _fail(exc)
+    try:
+        entry, err = _gc_entry(store, connection_id)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    if err is not None:
+        return err
+    if entry is not None and entry.get("kind") == "local":
+        return _gc_error("GATEWAY_CONNECTION_INVALID",
+                         "The local connection cannot be removed.", 400)
+    guard = _compat_confirm(
+        cfg, "gateway_connections.delete",
+        f"removing saved gateway connection {connection_id!r} and its stored "
+        "sign-in; re-DELETE with {\"confirm\": true}",
+        q, b)
+    if guard is not None:
+        return guard
+    try:
+        registry = store.remove_connection(connection_id)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    try:
+        ssh.disconnect(connection_id)
+    except Exception:
+        pass
+    try:
+        oauth.cancel_sign_in(connection_id)
+    except Exception:
+        pass
+    _audit("gateway_connections.delete", "dashboard:user",
+           {"id": connection_id[:80]})
+    return _gc_answer(store, registry)
+
+
+def h_gateway_connections_primary(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                  p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/gateway-connections/{connection_id}/primary -> set primary."""
+    connection_id = str(p.get("connection_id") or "")
+    try:
+        store, oauth, ssh, _probe = _gc_modules(cfg)
+    except Exception as exc:
+        return _fail(exc)
+    try:
+        _entry, err = _gc_entry(store, connection_id)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    if err is not None:
+        return err
+    guard = _compat_confirm(
+        cfg, "gateway_connections.primary",
+        f"setting gateway connection {connection_id!r} as primary; "
+        "re-POST with {\"confirm\": true}",
+        q, b)
+    if guard is not None:
+        return guard
+    try:
+        registry = store.set_primary(connection_id)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    _audit("gateway_connections.primary", "dashboard:user",
+           {"id": connection_id[:80]})
+    return _gc_answer(store, registry)
+
+
+def h_gateway_connections_launch_mode(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                      p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/gateway-connections/launch-mode -> set the launch mode."""
+    try:
+        store, oauth, ssh, _probe = _gc_modules(cfg)
+    except Exception as exc:
+        return _fail(exc)
+    if not isinstance(b, dict):
+        return _gc_error("MALFORMED", "launch-mode needs a JSON object.", 400)
+    mode = str(b.get("mode") or "")
+    if mode not in ("last-used", "primary"):
+        return _gc_error("GATEWAY_CONNECTION_INVALID",
+                         f'Unknown connection launch mode "{mode}".', 400)
+    guard = _compat_confirm(
+        cfg, "gateway_connections.launch_mode",
+        f"setting gateway connection launch mode to {mode!r}; "
+        "re-POST with {\"confirm\": true}",
+        q, b)
+    if guard is not None:
+        return guard
+    try:
+        registry = store.set_launch_mode(mode)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    _audit("gateway_connections.launch_mode", "dashboard:user", {"mode": mode})
+    return _gc_answer(store, registry)
+
+
+def h_gateway_connections_last_used(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                    p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/gateway-connections/last-used -> remember the last used entry."""
+    try:
+        store, oauth, ssh, _probe = _gc_modules(cfg)
+    except Exception as exc:
+        return _fail(exc)
+    if not isinstance(b, dict):
+        return _gc_error("MALFORMED", "last-used needs a JSON object.", 400)
+    connection_id = str(b.get("id") or "")
+    try:
+        _entry, err = _gc_entry(store, connection_id)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    if err is not None:
+        return err
+    guard = _compat_confirm(
+        cfg, "gateway_connections.last_used",
+        f"recording gateway connection {connection_id!r} as last used; "
+        "re-POST with {\"confirm\": true}",
+        q, b)
+    if guard is not None:
+        return guard
+    try:
+        registry = store.set_last_used(connection_id)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    _audit("gateway_connections.last_used", "dashboard:user",
+           {"id": connection_id[:80]})
+    return _gc_answer(store, registry)
+
+
+def h_gateway_connections_test(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                               p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/gateway-connections/{connection_id}/test -> reachability probe."""
+    connection_id = str(p.get("connection_id") or "")
+    try:
+        store, oauth, ssh, probe = _gc_modules(cfg)
+    except Exception as exc:
+        return _fail(exc)
+    try:
+        _entry, err = _gc_entry(store, connection_id)
+        if err is not None:
+            return err
+        result = _gc_run_coroutine(probe.probe_connection(connection_id))
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    _audit("gateway_connections.test", "dashboard:user",
+           {"id": connection_id[:80], "ok": bool(result.get("ok"))})
+    return 200, result
+
+
+def h_gateway_connections_oauth_status(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                       p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/gateway-connections/{connection_id}/oauth -> sign-in status."""
+    connection_id = str(p.get("connection_id") or "")
+    try:
+        store, oauth, ssh, _probe = _gc_modules(cfg)
+    except Exception as exc:
+        return _fail(exc)
+    try:
+        status = oauth.sign_in_status(connection_id)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    return 200, {"ok": True, **status}
+
+
+def h_gateway_connections_oauth_start(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                      p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/gateway-connections/{connection_id}/oauth/start -> begin sign-in."""
+    connection_id = str(p.get("connection_id") or "")
+    try:
+        store, oauth, ssh, _probe = _gc_modules(cfg)
+    except Exception as exc:
+        return _fail(exc)
+    if not isinstance(b, dict):
+        return _gc_error("MALFORMED", "oauth start needs a JSON object.", 400)
+    estop = _gc_estop(cfg)
+    if estop is not None:
+        return estop
+    try:
+        _entry, err = _gc_entry(store, connection_id)
+        if err is not None:
+            return err
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    webui = cfg.get("webui", default={}) if callable(getattr(cfg, "get", None)) else {}
+    if not isinstance(webui, dict):
+        webui = {}
+    try:
+        port = int(webui.get("port", 8890) or 0)
+    except (TypeError, ValueError):
+        port = 0
+    if port <= 0 or port > 65535:
+        return _gc_error("GATEWAY_CONNECTION_LISTENER_UNBOUND",
+                         "This gateway's listener has not bound a port yet.", 503)
+    try:
+        bound_host = cfg.webui_bind_host()
+    except Exception:
+        bound_host = str(webui.get("host") or "127.0.0.1")
+    provider = str(b.get("provider") or "")
+    try:
+        started = oauth.start_sign_in(
+            connection_id, bound_host=bound_host, bound_port=port,
+            provider=provider)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    _audit("gateway_connections.oauth_start", "dashboard:user",
+           {"id": connection_id[:80]})
+    return 200, {"ok": True, **started}
+
+
+def h_gateway_connections_oauth_complete(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                         p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/gateway-connections/{connection_id}/oauth/complete -> finish sign-in."""
+    connection_id = str(p.get("connection_id") or "")
+    try:
+        store, oauth, ssh, _probe = _gc_modules(cfg)
+    except Exception as exc:
+        return _fail(exc)
+    if not isinstance(b, dict):
+        return _gc_error("MALFORMED", "oauth complete needs a JSON object.", 400)
+    estop = _gc_estop(cfg)
+    if estop is not None:
+        return estop
+    try:
+        _entry, err = _gc_entry(store, connection_id)
+        if err is not None:
+            return err
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    url = str(b.get("url") or "")
+    try:
+        result = oauth.complete_from_url(url, connection_id=connection_id)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    _audit("gateway_connections.oauth_complete", "dashboard:user",
+           {"id": connection_id[:80]})
+    return 200, {"ok": True, **result}
+
+
+def h_gateway_connections_oauth_signout(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                        p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """DELETE /api/gateway-connections/{connection_id}/oauth -> sign out."""
+    connection_id = str(p.get("connection_id") or "")
+    try:
+        store, oauth, ssh, _probe = _gc_modules(cfg)
+    except Exception as exc:
+        return _fail(exc)
+    try:
+        _entry, err = _gc_entry(store, connection_id)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    if err is not None:
+        return err
+    guard = _compat_confirm(
+        cfg, "gateway_connections.oauth_signout",
+        f"signing out gateway connection {connection_id!r} removes its stored "
+        "OAuth tokens; re-DELETE with {\"confirm\": true}",
+        q, b)
+    if guard is not None:
+        return guard
+    try:
+        oauth.sign_out(connection_id)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    _audit("gateway_connections.oauth_signout", "dashboard:user",
+           {"id": connection_id[:80]})
+    return 200, {"ok": True}
+
+
+def _gc_tunnel_view(ssh: Any, connection_id: str) -> Dict[str, Any]:
+    status = ssh.tunnel_status(connection_id)
+    return {"ok": True, "connected": status is not None, **(status or {})}
+
+
+def h_gateway_connections_ssh_status(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                     p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/gateway-connections/{connection_id}/ssh -> tunnel status."""
+    connection_id = str(p.get("connection_id") or "")
+    try:
+        store, oauth, ssh, _probe = _gc_modules(cfg)
+    except Exception as exc:
+        return _fail(exc)
+    try:
+        _entry, err = _gc_entry(store, connection_id, ssh_only=True)
+        if err is not None:
+            return err
+        return 200, _gc_tunnel_view(ssh, connection_id)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+
+
+def h_gateway_connections_ssh_connect(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                      p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/gateway-connections/{connection_id}/ssh -> bring up a tunnel."""
+    connection_id = str(p.get("connection_id") or "")
+    try:
+        store, oauth, ssh, _probe = _gc_modules(cfg)
+    except Exception as exc:
+        return _fail(exc)
+    try:
+        entry, err = _gc_entry(store, connection_id, ssh_only=True)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    if err is not None:
+        return err
+    guard = _compat_confirm(
+        cfg, "gateway_connections.ssh_connect",
+        f"opening an SSH tunnel to saved connection {connection_id!r} starts or "
+        "attaches a remote gateway serve; re-POST with {\"confirm\": true}",
+        q, b)
+    if guard is not None:
+        return guard
+    try:
+        ssh.ensure_tunnel(entry)
+        view = _gc_tunnel_view(ssh, connection_id)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    _audit("gateway_connections.ssh_connect", "dashboard:user",
+           {"id": connection_id[:80]})
+    return 200, view
+
+
+def h_gateway_connections_ssh_disconnect(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                         p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """DELETE /api/gateway-connections/{connection_id}/ssh -> tear down a tunnel."""
+    connection_id = str(p.get("connection_id") or "")
+    try:
+        store, oauth, ssh, _probe = _gc_modules(cfg)
+    except Exception as exc:
+        return _fail(exc)
+    try:
+        _entry, err = _gc_entry(store, connection_id, ssh_only=True)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    if err is not None:
+        return err
+    guard = _compat_confirm(
+        cfg, "gateway_connections.ssh_disconnect",
+        f"tearing down the SSH tunnel for {connection_id!r} stops its owned "
+        "remote serve; re-DELETE with {\"confirm\": true}",
+        q, b)
+    if guard is not None:
+        return guard
+    try:
+        disconnected = ssh.disconnect(connection_id)
+    except Exception as exc:
+        return _gc_fail(exc, store, oauth, ssh)
+    _audit("gateway_connections.ssh_disconnect", "dashboard:user",
+           {"id": connection_id[:80]})
+    return 200, {"ok": True, "disconnected": bool(disconnected)}
+
+
 def h_config_defaults(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                       p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """GET /api/config/defaults -> the live Qubit default record."""
@@ -22884,6 +23382,20 @@ _EXTRA_HANDLERS: Dict[str, Handler] = {
     "h_config_issues": h_config_issues,
     "h_shared_metrics_consent_get": h_shared_metrics_consent_get,
     "h_shared_metrics_consent_put": h_shared_metrics_consent_put,
+    "h_gateway_connections_list": h_gateway_connections_list,
+    "h_gateway_connections_save": h_gateway_connections_save,
+    "h_gateway_connections_delete": h_gateway_connections_delete,
+    "h_gateway_connections_primary": h_gateway_connections_primary,
+    "h_gateway_connections_launch_mode": h_gateway_connections_launch_mode,
+    "h_gateway_connections_last_used": h_gateway_connections_last_used,
+    "h_gateway_connections_test": h_gateway_connections_test,
+    "h_gateway_connections_oauth_status": h_gateway_connections_oauth_status,
+    "h_gateway_connections_oauth_start": h_gateway_connections_oauth_start,
+    "h_gateway_connections_oauth_complete": h_gateway_connections_oauth_complete,
+    "h_gateway_connections_oauth_signout": h_gateway_connections_oauth_signout,
+    "h_gateway_connections_ssh_status": h_gateway_connections_ssh_status,
+    "h_gateway_connections_ssh_connect": h_gateway_connections_ssh_connect,
+    "h_gateway_connections_ssh_disconnect": h_gateway_connections_ssh_disconnect,
     "h_oauth_accounts": h_oauth_accounts,
     "h_oauth_account_delete": h_oauth_account_delete,
     "h_portal": h_portal,

@@ -286,6 +286,34 @@ _r("GET", r"/api/config", "h_config")
 _r("GET", r"/api/config/issues", "h_config_issues")
 _r("GET", r"/api/shared-metrics/consent", "h_shared_metrics_consent_get")
 _r("PUT", r"/api/shared-metrics/consent", "h_shared_metrics_consent_put")
+# Saved gateway connections (local registry, OAuth sign-in and SSH reach).
+# The exact collection/action rows precede the parameterized id routes.
+_r("GET", r"/api/gateway-connections", "h_gateway_connections_list")
+_r("POST", r"/api/gateway-connections", "h_gateway_connections_save")
+_r("POST", r"/api/gateway-connections/last-used",
+   "h_gateway_connections_last_used")
+_r("POST", r"/api/gateway-connections/launch-mode",
+   "h_gateway_connections_launch_mode")
+_r("DELETE", r"/api/gateway-connections/(?P<connection_id>[^/]+)",
+   "h_gateway_connections_delete")
+_r("POST", r"/api/gateway-connections/(?P<connection_id>[^/]+)/primary",
+   "h_gateway_connections_primary")
+_r("POST", r"/api/gateway-connections/(?P<connection_id>[^/]+)/test",
+   "h_gateway_connections_test")
+_r("GET", r"/api/gateway-connections/(?P<connection_id>[^/]+)/oauth",
+   "h_gateway_connections_oauth_status")
+_r("DELETE", r"/api/gateway-connections/(?P<connection_id>[^/]+)/oauth",
+   "h_gateway_connections_oauth_signout")
+_r("POST", r"/api/gateway-connections/(?P<connection_id>[^/]+)/oauth/start",
+   "h_gateway_connections_oauth_start")
+_r("POST", r"/api/gateway-connections/(?P<connection_id>[^/]+)/oauth/complete",
+   "h_gateway_connections_oauth_complete")
+_r("GET", r"/api/gateway-connections/(?P<connection_id>[^/]+)/ssh",
+   "h_gateway_connections_ssh_status")
+_r("POST", r"/api/gateway-connections/(?P<connection_id>[^/]+)/ssh",
+   "h_gateway_connections_ssh_connect")
+_r("DELETE", r"/api/gateway-connections/(?P<connection_id>[^/]+)/ssh",
+   "h_gateway_connections_ssh_disconnect")
 _r("GET", r"/api/config/schema", "h_config_schema")
 _r("GET", r"/api/config/defaults", "h_config_defaults")
 _r("GET", r"/api/config/effective", "h_config_effective")
