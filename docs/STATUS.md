@@ -2,6 +2,10 @@
 
 Updated 2026-12-20. Replace stale entries here each session. Store long run logs with their evidence.
 
+## Relay linking + backend-migration route surface (branch `parity2/relay-migrate`)
+
+Closed the remaining latest-Hermes backend route groups in Qubit's compat authority table. Added the four `/api/messaging/relay*` routes backed by the gateway's `relay-link` control-socket verb; ported `gateway/relay/link.py` and `http_diagnostics.py` into the vendored runtime, wired the verb in `run_bootstrap.py`, and added `voicebridge/qubit_messaging_relay.py` for typed gateway/connector refusals (503 `gateway_not_answering`/not-ready, 409 refusals, 200 provisioned state/link/unlink; no fabricated external answers). Added `/api/gateway/migrate/backends/{plan,status,apply,restore}`: Qubit has no legacy dashboard/serve backend source, so plan/status return honest read-only 2xx `nothing_to_do`/`state:none` answers (`supported:false`, `reason_code:QUBIT_NATIVE_BACKEND`) and apply/restore are typed 403 `GATEWAY_MIGRATE_OPERATOR_OWNED` refusals (emergency-stop checked first; never stop services, rewrite units, or spawn migrations). Responses scrub dashboard env values and URL userinfo. Focused tests passed: `tests/test_hermes_latest_relay_routes.py` + `tests/test_gateway_migrate_backends_parity.py` (19 passed).
+
 ## Latest-Hermes gap closure — deployed and verified (2026-12-20 16:55 EET)
 
 Merged six parity workstreams (`parity/chat-system`, `parity/skills-mcp-plugins`, `parity/channels-webhooks`, `parity/profiles-config-metrics`, `parity/models-cron-sessions-files`, `parity/closure-e2e`) into `fix/release-installed-import-contract`. Added the gap closure ledger `docs/HERMES_LATEST_GAP_CLOSURE.md`, safe live verifier `scripts/hermes_latest_parity_e2e.py`, and hermetic/live tests `tests/test_hermes_latest_gap_closure_e2e.py`. Built `frontend/qubit-dist` (`npm run build`, build-info head `3cb11dd6c`, dirty) and restarted `qubit-voicebridge.service` at 16:48:27 EET (`READY`).

@@ -585,6 +585,47 @@ MIT License text requirement (vendored dashboard provenance record):
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
+## Hermes agent — Team Gateway relay link helpers (MIT)
+
+`qubit_runtime/gateway/relay/link.py` and
+`qubit_runtime/gateway/relay/http_diagnostics.py` are adapted from
+NousResearch/hermes-agent (MIT © 2025 Nous Research), reviewed at pinned
+commit `89d051cef4283d8006fb52186e751282c05f9d42`:
+
+- `gateway/relay/link.py` → `qubit_runtime/gateway/relay/link.py`
+- `gateway/relay/http_diagnostics.py` → `qubit_runtime/gateway/relay/http_diagnostics.py`
+
+Local adaptation: module/import names use Qubit's rebranded runtime
+(`qubit_cli`, `qubit_constants`), the bearer-bearing HTTP client uses Qubit's
+`open_credentialed_url` with an explicit TLS-or-loopback guard before any
+credential leaves the process, and the dashboard routes live in Qubit's
+canonical compat table (`voicebridge/qubit_compat.py`) calling the gateway's
+`relay-link` control verb (wired in `qubit_runtime/gateway/run_bootstrap.py`).
+External Team Gateway responses are never fabricated: a missing gateway or
+unprovisioned relay returns typed 503/409 refusals.
+
+MIT License text requirement (retained provenance record):
+
+> Copyright (c) 2025 Nous Research
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
 ## OpenJarvis skill source resolvers — Apache-2.0
 
 Adapted from [open-jarvis/OpenJarvis](https://github.com/open-jarvis/OpenJarvis)

@@ -415,6 +415,16 @@ _r("GET", r"/api/messaging/platforms/signature", "h_platforms_signature")
 _r("GET", r"/api/messaging/catalog", "h_messaging_catalog_list")
 _r("POST", r"/api/messaging/catalog/(?P<name>[^/]+)/install",
    "h_messaging_catalog_install")
+# Team Gateway shared-bot account linking: the dashboard asks the running
+# gateway's relay-link control verb (the per-gateway secret lives only there).
+_r("GET", r"/api/messaging/relay", "h_messaging_relay_status")
+_r("POST", r"/api/messaging/relay/(?P<platform>[^/]+)/link",
+   "h_messaging_relay_request")
+_r("GET", r"/api/messaging/relay/link/(?P<code>[^/]+)",
+   "h_messaging_relay_state")
+_r("DELETE",
+   r"/api/messaging/relay/(?P<platform>[^/]+)/accounts/(?P<platform_user_id>[^/]+)",
+   "h_messaging_relay_unlink")
 _r("PUT", r"/api/messaging/platforms/(?P<id>[^/]+)", "msg_update")
 _r("POST", r"/api/messaging/whatsapp/onboarding/start", "h_wa_ob_start")
 _r("GET", r"/api/messaging/whatsapp/onboarding/(?P<pairing_id>[^/]+)", "h_wa_ob_status")
@@ -453,6 +463,17 @@ _r("POST", r"/api/gateway/drain", "h_gateway_drain")
 # ``POST /api/gateway/migrate`` stays an operator-owned typed refusal (GATED
 # below), so a read never fabricates a migration.
 _r("GET", r"/api/gateway/migrate/plan", "h_gateway_migrate_plan")
+# Upstream backend migration (legacy Hermes dashboard -> gateway Webapp). Qubit
+# has no legacy Hermes backend source; plan/status are honest read-only no-op
+# answers and apply/restore are typed operator-owned refusals.
+_r("GET", r"/api/gateway/migrate/backends/plan",
+   "h_gateway_migrate_backends_plan")
+_r("POST", r"/api/gateway/migrate/backends/apply",
+   "h_gateway_migrate_backends_apply")
+_r("POST", r"/api/gateway/migrate/backends/restore",
+   "h_gateway_migrate_backends_restore")
+_r("GET", r"/api/gateway/migrate/backends/status",
+   "h_gateway_migrate_backends_status")
 # Reference ``GET /api/host/identity`` (web_routers/status.py:122): proves WHO
 # owns this port. Served on the session-token-gated ``/agent`` compat surface
 # (``webui._qubit_api`` enforces ``X-Qubit-Session-Token`` before dispatch), so

@@ -6085,6 +6085,72 @@ def h_messaging_catalog_install(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                revision=out.get("revision"), state=out.get("state"))
 
 
+def _relay_link_call(cfg: Any, q: Dict[str, str], params: Dict[str, Any],
+                     action: str) -> Tuple[int, Dict[str, Any]]:
+    """Relay one dashboard relay-link action through the gateway control socket."""
+    from .qubit_messaging_relay import call_gateway_relay
+
+    try:
+        _vendored_runtime(cfg)
+        home = settings_profile_home(cfg, q)
+        if home is None:
+            from qubit_constants import get_process_qubit_home  # type: ignore
+            home = get_process_qubit_home()
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    code, out = call_gateway_relay(home, params)
+    _audit("messaging_relay", "dashboard:user",
+           {"action": action, "status": code, "code": str(out.get("code") or "")})
+    return code, out
+
+
+def h_messaging_relay_status(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                             p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/messaging/relay -> linked accounts + shared-bot DM links."""
+    return _relay_link_call(cfg, q, {"action": "status"}, "status")
+
+
+def h_messaging_relay_request(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                              p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/messaging/relay/{platform}/link -> mint one one-time link code."""
+    from urllib.parse import unquote
+
+    platform = unquote(str(p.get("platform") or "")).strip()
+    if not platform:
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "platform required"}
+    return _relay_link_call(cfg, q,
+                            {"action": "request", "platform": platform},
+                            "request")
+
+
+def h_messaging_relay_state(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                            p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/messaging/relay/link/{code} -> pending/inactive state for a link code."""
+    from urllib.parse import unquote
+
+    code = unquote(str(p.get("code") or "")).strip()
+    if not code:
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "link code required"}
+    return _relay_link_call(cfg, q, {"action": "state", "code": code}, "state")
+
+
+def h_messaging_relay_unlink(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                             p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """DELETE /api/messaging/relay/{platform}/accounts/{platform_user_id} -> unlink."""
+    from urllib.parse import unquote
+
+    platform = unquote(str(p.get("platform") or "")).strip()
+    platform_user_id = unquote(str(p.get("platform_user_id") or "")).strip()
+    if not platform or not platform_user_id:
+        return 400, {"ok": False, "code": "MALFORMED",
+                     "detail": "platform and platform_user_id required"}
+    return _relay_link_call(cfg, q, {"action": "unlink", "platform": platform,
+                                     "platform_user_id": platform_user_id},
+                            "unlink")
+
+
 def h_platforms(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                 p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
     """GET /api/messaging/platforms -> the real connectable platform catalog.
@@ -13755,6 +13821,82 @@ def h_gateway_migrate_plan(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     except Exception as exc:
         return _fail(exc)
     return _ok(**out)
+
+
+def _backend_migration_context(cfg: Any, q: Dict[str, str]) -> Tuple[Path, Optional[str]]:
+    """Target home + profile name for the backend-migration read routes."""
+    _vendored_runtime(cfg)
+    home = settings_profile_home(cfg, q)
+    from qubit_constants import (  # type: ignore
+        get_process_qubit_home, profile_name_for_home)
+    target = home or get_process_qubit_home()
+    profile = profile_name_for_home(target)
+    if profile is None:
+        requested = str(q.get("profile") or "").strip()
+        profile = requested if requested and requested.lower() != "current" else "default"
+    return target, profile
+
+
+def h_gateway_migrate_backends_plan(cfg: Any, q: Dict[str, str],
+                                    b: Dict[str, Any],
+                                    p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/gateway/migrate/backends/plan -> honest read-only no-op plan.
+
+    Qubit has no legacy Hermes dashboard/serve backend source to migrate. The
+    answer keeps the upstream response shape but reports nothing found,
+    supported=false and Qubit's own convergence command; it never scans or
+    touches host services.
+    """
+    from . import qubit_backend_migration as BM
+
+    try:
+        target, profile = _backend_migration_context(cfg, q)
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    out = BM.plan_payload(target, profile)
+    return 200, {"ok": True, **out}
+
+
+def h_gateway_migrate_backends_status(cfg: Any, q: Dict[str, str],
+                                      b: Dict[str, Any],
+                                      p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/gateway/migrate/backends/status -> no recorded run (read-only)."""
+    from . import qubit_backend_migration as BM
+
+    try:
+        target, profile = _backend_migration_context(cfg, q)
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    out = BM.status_payload(target, profile)
+    return 200, {"ok": True, **out}
+
+
+def _backend_migration_refuse(cfg: Any, action: str) -> Tuple[int, Dict[str, Any]]:
+    from . import qubit_backend_migration as BM
+
+    if _estop(cfg):
+        return 403, {"ok": False, "state": "UNAVAILABLE",
+                     "code": "EMERGENCY_STOP",
+                     "detail": "emergency stop latched; mutation refused",
+                     "owner": "qubit-policy",
+                     "rollback": "nothing changed; nothing to roll back"}
+    _audit("gateway_migrate_backends_refused", "dashboard:user",
+           {"action": action})
+    return 403, BM.refusal_payload(action)
+
+
+def h_gateway_migrate_backends_apply(cfg: Any, q: Dict[str, str],
+                                     b: Dict[str, Any],
+                                     p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/gateway/migrate/backends/apply -> operator-owned refusal."""
+    return _backend_migration_refuse(cfg, "apply")
+
+
+def h_gateway_migrate_backends_restore(cfg: Any, q: Dict[str, str],
+                                       b: Dict[str, Any],
+                                       p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/gateway/migrate/backends/restore -> operator-owned refusal."""
+    return _backend_migration_refuse(cfg, "restore")
 
 
 def h_host_identity(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -22365,6 +22507,10 @@ HANDLERS: Dict[str, Handler] = {
     "h_platforms_signature": h_platforms_signature,
     "h_messaging_catalog_list": h_messaging_catalog_list,
     "h_messaging_catalog_install": h_messaging_catalog_install,
+    "h_messaging_relay_status": h_messaging_relay_status,
+    "h_messaging_relay_request": h_messaging_relay_request,
+    "h_messaging_relay_state": h_messaging_relay_state,
+    "h_messaging_relay_unlink": h_messaging_relay_unlink,
     "h_wa_ob_start": h_wa_ob_start, "h_wa_ob_status": h_wa_ob_status,
     "h_wa_ob_apply": h_wa_ob_apply, "h_wa_ob_cancel": h_wa_ob_cancel,
     "h_tg_ob_start": h_tg_ob_start, "h_tg_ob_status": h_tg_ob_status,
@@ -22373,6 +22519,10 @@ HANDLERS: Dict[str, Handler] = {
     "h_memory_providers": h_memory_providers,
     "h_analytics": h_analytics, "h_files": h_files, "h_gateway": h_gateway,
     "h_gateway_migrate_plan": h_gateway_migrate_plan,
+    "h_gateway_migrate_backends_plan": h_gateway_migrate_backends_plan,
+    "h_gateway_migrate_backends_status": h_gateway_migrate_backends_status,
+    "h_gateway_migrate_backends_apply": h_gateway_migrate_backends_apply,
+    "h_gateway_migrate_backends_restore": h_gateway_migrate_backends_restore,
     "h_host_identity": h_host_identity,
     "h_providers_oauth": h_providers_oauth,
     "h_oauth_start": h_oauth_start, "h_oauth_submit": h_oauth_submit,
