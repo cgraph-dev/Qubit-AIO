@@ -59,6 +59,7 @@ import { useI18n } from "@/i18n";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { PluginSlot } from "@/plugins";
 import { ConfirmRequiredError } from "@/lib/api";
+import { installedHubEntry } from "@/lib/skill-hub-installed";
 
 /* ------------------------------------------------------------------ */
 /*  Types & helpers                                                    */
@@ -936,7 +937,7 @@ function HubBrowser({
 
   /* ---- Poll a spawned action's log until it exits ---- */
   useEffect(() => {
-    if (!action) return;
+    if (!action || !actionRunning) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const poll = async () => {
@@ -963,7 +964,7 @@ function HubBrowser({
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [action, profile]);
+  }, [action, actionRunning, profile]);
 
   // Installs stage on the shared approval journal and settle via
   // POST /api/ops/confirm (api.installSkillFromHub runs that round-trip after
@@ -980,6 +981,13 @@ function HubBrowser({
           setAction(res.name);
         } else {
           showToast(`Installed ${identifier}`, "success");
+          setAction(`skills-install ${identifier}`);
+          setActionRunning(false);
+          setActionLog([`Installed ${identifier}`]);
+          api
+            .getSkillHubSources(profile)
+            .then((r) => setInstalled(r.installed))
+            .catch(() => {});
         }
         setDetail(null);
       } catch (e) {
@@ -998,7 +1006,39 @@ function HubBrowser({
         setActionRunning(true);
         setAction(res.name);
       } else {
-        showToast("Installed skills updated", "success");
+        const results = res.results ?? [];
+        const updated = results.filter((r) => r.status === "updated").length;
+        const needsReview = results.filter((r) => r.status === "needs_review").length;
+        const failed = results.filter((r) => r.status === "failed").length;
+        const resultLines = res.action_log?.length
+          ? res.action_log
+          : results.length
+            ? results.map(
+                (r) =>
+                  `  ${r.status === "updated" ? "✓ updated" : r.status === "failed" ? "✗ failed" : r.status === "needs_review" ? "! needs review" : "= already current"}  ${r.name}${r.detail ? `  (${r.detail})` : ""}`,
+              )
+            : [];
+        const lines =
+          res.detail && !resultLines.includes(res.detail)
+            ? [...resultLines, res.detail]
+            : resultLines.length
+              ? resultLines
+              : ["No installed skills to update."];
+        setAction("skills-update");
+        setActionRunning(false);
+        setActionLog(lines);
+        const detail =
+          res.detail ??
+          (updated
+            ? `Updated ${updated} skill${updated === 1 ? "" : "s"}`
+            : needsReview || failed
+              ? `Updated ${updated}, needs review ${needsReview}, failed ${failed}`
+              : "All installed skills are current");
+        showToast(detail, failed > 0 ? "error" : "success");
+        api
+          .getSkillHubSources(profile)
+          .then((r) => setInstalled(r.installed))
+          .catch(() => {});
       }
     } catch (e) {
       showToast(`Update failed: ${e}`, "error");
@@ -1006,7 +1046,7 @@ function HubBrowser({
   }, [showToast, profile]);
 
   const isInstalled = useCallback(
-    (identifier: string) => Boolean(installed[identifier]),
+    (hit: SkillHubResult) => Boolean(installedHubEntry(installed, hit)),
     [installed],
   );
 
@@ -1045,7 +1085,7 @@ function HubBrowser({
 
       {/* ── Install/update action log ── */}
       {action && (
-        <Card className="qm-skills-card rounded-none">
+        <Card className="qm-skills-card rounded-none" data-testid="skill-action-log">
           <CardContent className="py-3">
             <div className="flex items-center gap-2 mb-2">
               <Download className="h-3.5 w-3.5 text-muted-foreground" />
@@ -1095,7 +1135,7 @@ function HubBrowser({
                 <HubResultCard
                   key={r.identifier}
                   result={r}
-                  installed={isInstalled(r.identifier)}
+                  installed={isInstalled(r)}
                   onOpen={() => setDetail(r)}
                   onInstall={() => void install(r.identifier)}
                 />
@@ -1139,7 +1179,7 @@ function HubBrowser({
               <HubResultCard
                 key={r.identifier}
                 result={r}
-                installed={isInstalled(r.identifier)}
+                installed={isInstalled(r)}
                 onOpen={() => setDetail(r)}
                 onInstall={() => void install(r.identifier)}
               />
@@ -1152,7 +1192,7 @@ function HubBrowser({
       {detail && (
         <SkillDetailDialog
           result={detail}
-          installed={isInstalled(detail.identifier)}
+          installed={isInstalled(detail)}
           onClose={() => setDetail(null)}
           onInstall={() => void install(detail.identifier)}
           showToast={showToast}

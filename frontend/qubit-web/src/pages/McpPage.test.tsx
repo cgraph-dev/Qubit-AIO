@@ -241,6 +241,51 @@ describe("McpPage tool invocation", () => {
     );
     expect(container.textContent).toContain("MCP_READ_FAILED");
   });
+  it("shows a user-facing invocation label instead of the raw refusal code", async () => {
+    apiMocks.getMcpServers.mockResolvedValue({
+      servers: [
+        {
+          name: "airtable",
+          transport: "http",
+          url: "https://mcp.airtable.test/mcp",
+          command: null,
+          args: [],
+          env: {},
+          auth: "oauth",
+          enabled: true,
+          tools: null,
+          capabilities: [],
+          invocable: false,
+          invocation_code: "MCP_CLIENT_INVOCATION_OPERATOR_REQUIRED",
+        },
+      ],
+    });
+
+    await renderPage();
+    await waitFor(() => container.textContent?.includes("airtable") === true);
+    expect(container.textContent).toContain("operator approval required");
+    expect(container.textContent).not.toContain(
+      "MCP_CLIENT_INVOCATION_OPERATOR_REQUIRED",
+    );
+    const badge = Array.from(container.querySelectorAll<HTMLElement>("[title]")).find(
+      (node) => node.getAttribute("title") === "MCP_CLIENT_INVOCATION_OPERATOR_REQUIRED",
+    );
+    expect(badge).toBeTruthy();
+
+    const capabilities = container.querySelector<HTMLElement>(
+      '[aria-label="Capabilities for airtable"]',
+    );
+    expect(capabilities).toBeTruthy();
+    await act(async () => capabilities?.click());
+    await waitFor(
+      () => container.textContent?.includes("No tools declared") === true,
+    );
+    expect(container.textContent).toContain("operator approval required");
+    expect(container.textContent).not.toContain(
+      "MCP_CLIENT_INVOCATION_OPERATOR_REQUIRED",
+    );
+  });
+
   it("shows a config edit and disables controls that cannot operate on the row", async () => {
     apiMocks.getMcpServers.mockResolvedValue({
       servers: [{

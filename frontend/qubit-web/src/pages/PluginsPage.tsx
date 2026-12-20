@@ -10,6 +10,7 @@ import type {
   MemoryProviderField,
   MemoryProviderInfo,
   MemoryProviderSetupResult,
+  PluginAutoUpdateState,
   PluginCatalogDetail,
   PluginCatalogEntry,
   PluginPinnedIndex,
@@ -302,6 +303,78 @@ function MemoryProviderSetupHint({
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function PluginAutoUpdateSwitch({
+  profile,
+  showToast,
+}: {
+  profile: string;
+  showToast: (msg: string, variant: "error" | "success") => void;
+}) {
+  const { t } = useI18n();
+  const [state, setState] = useState<PluginAutoUpdateState | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve()
+      .then(() => api.getPluginAutoUpdate(profile))
+      .then((next) => {
+        if (!cancelled) setState(next);
+      })
+      .catch(() => {
+        if (!cancelled) setState(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile]);
+
+  const onChange = async (enabled: boolean) => {
+    setBusy(true);
+    try {
+      const next = await api.setPluginAutoUpdate(enabled, profile);
+      setState(next);
+      showToast(
+        `${t.pluginsPage.autoUpdate ?? "Auto-update"} ${next.auto_apply ? "enabled" : "disabled"}`,
+        "success",
+      );
+    } catch (e) {
+      showToast(
+        refusalOrError(e, e instanceof Error ? e.message : "Save failed"),
+        "error",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!state) return null;
+  const hours = Number.isFinite(state.check_hours) ? state.check_hours : 24;
+  const label = t.pluginsPage.autoUpdate ?? "Auto-update";
+  const desc =
+    t.pluginsPage.autoUpdateDesc?.(hours) ??
+    (hours > 0
+      ? `Apply plugin updates automatically when the gateway checks (every ${hours} h). Updated code loads in new sessions.`
+      : "Automatic plugin updates are paused because the check interval is 0 h.");
+  return (
+    <div
+      className="flex items-start gap-3"
+      data-testid="plugin-auto-update"
+    >
+      <Toggle
+        label={label}
+        checked={state.auto_apply}
+        disabled={busy}
+        onChange={(value) => void onChange(value)}
+      />
+      <div className="flex flex-col gap-1">
+        <Label>{label}</Label>
+        <p className="text-xs text-text-tertiary">{desc}</p>
+      </div>
     </div>
   );
 }
@@ -1303,9 +1376,33 @@ export default function PluginsPage() {
 
         <div className="flex flex-col gap-3">
 
-          <h3 className="font-mondwest text-display text-xs tracking-[0.12em] text-text-secondary">
-            {t.pluginsPage.pluginListHeading}{profile ? ` · ${profile}` : ""}
-          </h3>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h3 className="font-mondwest text-display text-xs tracking-[0.12em] text-text-secondary">
+              {t.pluginsPage.pluginListHeading}{profile ? ` · ${profile}` : ""}
+            </h3>
+            <div className="flex flex-wrap items-start justify-end gap-3">
+              <Button
+                variant="secondary"
+                disabled
+                title="Remote plugin updates are refused by source policy (BLOCKED_REMOTE_SOURCE)."
+                aria-describedby="plugin-update-all-policy"
+                data-testid="plugin-update-all"
+              >
+                <RefreshCw className="h-3 w-3" aria-hidden />{" "}
+                {t.pluginsPage.updateAll ?? "Update all"}
+              </Button>
+              <p
+                id="plugin-update-all-policy"
+                data-testid="plugin-update-all-policy"
+                className="max-w-xs text-[0.6875rem] tracking-[0.06em] text-text-tertiary"
+              >
+                {t.pluginsPage.updateAllBlocked ??
+                  "Remote plugin updates are refused by source policy (BLOCKED_REMOTE_SOURCE); update individual local plugins or use the CLI."}
+              </p>
+            </div>
+          </div>
+
+          <PluginAutoUpdateSwitch profile={profile} showToast={showToast} />
 
           {scopedHub?.error ? (
             <p className="text-xs text-destructive">{scopedHub.error}</p>

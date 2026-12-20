@@ -38,6 +38,20 @@ import {
 import { useProfileScope } from "@/contexts/useProfileScope";
 import { completeMcpDashboardOAuth } from "@/lib/mcp-dashboard-oauth";
 
+/** Human-facing label for a server's typed invocation disposition. The raw
+ *  refusal code stays available as a tooltip/title for debugging, never as the
+ *  card's primary copy. */
+function invocationStatusLabel(code: string | null | undefined): string {
+  switch (code) {
+    case "MCP_CLIENT_INVOCATION_OPERATOR_REQUIRED":
+      return "operator approval required";
+    case "MCP_CONFIG_CHANGED":
+      return "configuration changed";
+    default:
+      return "not invocable";
+  }
+}
+
 function isHttpUrl(value: string): boolean {
   return /^https?:\/\//i.test(value.trim());
 }
@@ -929,12 +943,13 @@ function ProfileMcpPage({ profile }: { profile: string }) {
 
             <div className="p-5 grid gap-4 overflow-y-auto">
               {!invokeFor.invocable && (
-                <p className="text-xs text-warning">
-                  This server is not currently invocable
-                  {invokeFor.invocation_code
-                    ? ` (${invokeFor.invocation_code})`
-                    : ""}
-                  . A call may be refused by policy.
+                <p
+                  className="text-xs text-warning"
+                  title={invokeFor.invocation_code ?? undefined}
+                >
+                  This server is not currently invocable (
+                  {invocationStatusLabel(invokeFor.invocation_code)}). A call
+                  may be refused by policy.
                 </p>
               )}
 
@@ -1060,8 +1075,9 @@ function ProfileMcpPage({ profile }: { profile: string }) {
                         <Badge
                           tone="warning"
                           className="max-w-full whitespace-normal break-all"
+                          title={server.invocation_code}
                         >
-                          {server.invocation_code}
+                          {invocationStatusLabel(server.invocation_code)}
                         </Badge>
                       )
                     )}
@@ -1233,7 +1249,7 @@ function ProfileMcpPage({ profile }: { profile: string }) {
                       <p className="mt-1 text-xs text-muted-foreground">
                         No tools declared on the registry row
                         {server.invocation_code
-                          ? ` (${server.invocation_code})`
+                          ? ` (${invocationStatusLabel(server.invocation_code)})`
                           : ""}
                         . Run Test to probe the live transport.
                       </p>

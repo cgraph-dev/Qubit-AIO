@@ -410,6 +410,11 @@ export interface Translations {
     catalogConfiguration?: string;
     catalogRemoteRefused?: string;
     catalogInstall?: string;
+    updateAll?: string;
+    updatingAll?: string;
+    updateAllBlocked?: string;
+    autoUpdate?: string;
+    autoUpdateDesc?: (hours: number) => string;
   };
 
   // ── Profiles page ──
