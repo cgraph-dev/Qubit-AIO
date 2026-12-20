@@ -1129,6 +1129,8 @@ def _compat_runner(action: str) -> Optional[Callable[[Any, Dict[str, Any]], Any]
                         "url": str(staged.get("url", "") or ""),
                         "events": list(staged.get("events", []) or []),
                         "secret_ref": str(staged.get("secret_ref", "") or "")}
+                if "signature" in staged:
+                    body["signature"] = staged.get("signature")
                 return HC.h_webhooks_mutate("add", cfg, {}, body, {})
             if action == "webhook_update":
                 body = {**staged["changes"], "confirm": True,

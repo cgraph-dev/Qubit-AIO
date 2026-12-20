@@ -4685,6 +4685,7 @@ def h_webhooks_list(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
             "created_at": s.get("created_at"),
             "url": str(s.get("url", "")),
             "secret_set": bool(s.get("secret_ref") or s.get("secret")),
+            "signature": s.get("signature"),
             "enabled": bool(s.get("enabled", True)),
         })
     # WebhooksResponse wire shape; secret values never leave the vault.
@@ -4720,6 +4721,7 @@ def _webhook_route(sub: Dict[str, Any]) -> Dict[str, Any]:
         "created_at": sub.get("created_at"),
         "url": str(sub.get("url", "")),
         "secret_set": bool(sub.get("secret")),
+        "signature": sub.get("signature"),
         "enabled": bool(sub.get("enabled", True)),
         # ``secret`` here is the redacted reference KIND (``env:<reference>``),
         # never a secret value; the SPA renders it as the stored reference.
@@ -4769,15 +4771,20 @@ def h_webhooks_mutate(fn_name: str, cfg: Any, q: Dict[str, str],
                 sub_id, str(b.get("url") or b.get("deliver_url") or ""),
                 list(b.get("events", []) or []), str(b.get("secret_ref") or b.get("secret") or ""),
             )
+            signature = W.validate_signature(b.get("signature"))
+            staged_payload = {"id": sub_id, "url": url, "events": events,
+                              "secret_ref": secret_ref}
+            if signature is not None:
+                staged_payload["signature"] = signature
             guard = _compat_confirm(
                 cfg, "webhook_create",
                 f"creating webhook subscription {_redact(sub_id)!r} requires explicit confirmation",
-                q, b, payload={"id": sub_id, "url": url, "events": events, "secret_ref": secret_ref},
-                match_payload=True,
+                q, b, payload=staged_payload, match_payload=True,
             )
             if guard is not None:
                 return guard
-            res = W.add(cfg, sub_id, url, events, secret_ref, requested_by="dashboard:user",
+            res = W.add(cfg, sub_id, url, events, secret_ref,
+                        signature=signature, requested_by="dashboard:user",
                         confirmed=True)
         elif fn_name == "remove":
             sub_id = str(p.get("id") or b.get("id") or "")
@@ -4898,17 +4905,26 @@ def _platform_public_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+# Allowlists (``*_ALLOWED_USERS``, ``LINE_ALLOWED_GROUPS``, ``SIMPLEX_GROUP_ALLOWED``) are
+# comma-separated IDs, not secrets: the dashboard renders them one editable entry per ID from the
+# saved value instead of a redacted preview (same rule as the reference messaging router).
+_ALLOWLIST_KEY_RE = re.compile(r"_ALLOWED(?:_[A-Z]+)?$")
+
+
 def _platform_env_info(key: str) -> Dict[str, Any]:
     from .qubit_plugins import _rebrand_product
     info = _optional_env_vars().get(key) or {}
     if not isinstance(info, dict):
         info = {}
+    is_password = bool(info.get("password", False))
     return {
         "description": _rebrand_product(info.get("description", "")),
         "prompt": _rebrand_product(info.get("prompt", key)),
         "help": _rebrand_product(info.get("help", "")),
         "url": _debrand_platform_url(info.get("url")) or None,
-        "is_password": bool(info.get("password", False)),
+        "is_password": is_password,
+        "is_list": (not is_password
+                    and bool(_ALLOWLIST_KEY_RE.search(str(key or "")))),
         "advanced": bool(info.get("advanced", False)),
     }
 
@@ -5052,16 +5068,53 @@ def _platform_state(enabled: bool, configured: bool, link: Dict[str, Any]
          or "no Qubit transport adapter for this channel")
 
 
+def _saved_allowlist_values() -> Dict[str, str]:
+    """Saved non-secret allowlist values from the daemon's runtime ``.env``.
+
+    Only ``*_ALLOWED*`` keys that are not credential-shaped are returned; secret
+    values are never read into the caller or served.
+    """
+    try:
+        from .gateway_supervisor import _daemon_home
+        env_path = _daemon_home(None) / ".env"
+        text = env_path.read_text(encoding="utf-8", errors="replace")
+    except Exception:
+        return {}
+    out: Dict[str, str] = {}
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        if stripped.startswith("export "):
+            stripped = stripped[len("export "):].strip()
+        found, _, value = stripped.partition("=")
+        name = found.strip()
+        if not name or not _ALLOWLIST_KEY_RE.search(name) \
+                or _platform_env_is_secret(name):
+            continue
+        cleaned = value.strip().strip("\"'").strip()
+        if cleaned:
+            out[name] = cleaned
+    return out
+
+
 def _platform_env_payload(entry: Dict[str, Any], refs: Dict[str, str],
-                          required: Tuple[str, ...], account_ok: bool
+                          required: Tuple[str, ...], account_ok: bool,
+                          saved_lists: Optional[Dict[str, str]] = None
                           ) -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = []
+    saved_lists = saved_lists or {}
     for key in entry.get("env_vars", ()) or ():
         is_required = key in required
+        info = _platform_env_info(key)
         rows.append({
             "key": key, "required": is_required,
             "is_set": bool(refs.get(key)) or (account_ok and is_required),
-            "redacted_value": None, **_platform_env_info(key),
+            "redacted_value": None,
+            # Allowlists are IDs, not secrets: prefill the saved comma-separated value.
+            "value": (refs.get(key) or saved_lists.get(key))
+            if info.get("is_list") else None,
+            **info,
         })
     return rows
 
@@ -5136,7 +5189,8 @@ def _gateway_env_keys() -> set:
 def _platform_payload(cfg: Any, entry: Dict[str, Any], rec: Dict[str, Any],
                       accounts: List[Dict[Any, Any]], gateway_running: bool,
                       live_platform: Optional[Dict[str, Any]] = None,
-                      gateway_env_keys: Optional[set] = None
+                      gateway_env_keys: Optional[set] = None,
+                      saved_lists: Optional[Dict[str, str]] = None
                       ) -> Dict[str, Any]:
     pub = _platform_public_entry(entry)
     pid = pub["id"]
@@ -5196,7 +5250,8 @@ def _platform_payload(cfg: Any, entry: Dict[str, Any], rec: Dict[str, Any],
         # retained record is history, not a current ingress.
         "ingress_url": (live_platform or {}).get("ingress_url")
         if gateway_running else None,
-        "env_vars": _platform_env_payload(entry, refs, required, account_ok),
+        "env_vars": _platform_env_payload(entry, refs, required, account_ok,
+                                          saved_lists),
     }
     if pid == "whatsapp":
         saved_allowed = _saved_whatsapp_allowed_users()
@@ -5311,13 +5366,14 @@ def _platform_rows(cfg: Any) -> List[Dict[str, Any]]:
         gateway_running = False
     live_platforms = _live_gateway_platforms() if gateway_running else {}
     gateway_env_keys = _gateway_env_keys()
+    saved_lists = _saved_allowlist_values()
     rows = [
         _platform_payload(cfg, entry,
                           _platform_record(store, str(entry.get("id", ""))),
                           by_platform.get(str(entry.get("id", "")), []),
                           gateway_running,
                           live_platforms.get(str(entry.get("id", ""))),
-                          gateway_env_keys)
+                          gateway_env_keys, saved_lists)
         for entry in entries
     ]
     for account in extra:
@@ -5325,6 +5381,291 @@ def _platform_rows(cfg: Any) -> List[Dict[str, Any]]:
         rows.append(_account_platform_payload(
             cfg, account, _platform_record(store, aid), gateway_running))
     return rows
+
+
+def _platform_list_home(cfg: Any, q: Dict[str, str]) -> Path:
+    """The runtime home whose channel files the list signature digests."""
+    try:
+        home = settings_profile_home(cfg, q or {})
+        if home is not None:
+            return Path(home)
+    except Exception:
+        pass
+    from . import qubit_runtime as HR
+    return Path(HR.runtime_home_for_cfg(cfg))
+
+
+def _mtime_ns(path: Path) -> Optional[int]:
+    try:
+        return path.stat().st_mtime_ns
+    except OSError:
+        return None
+
+
+def _platform_list_signature(cfg: Any, q: Dict[str, str]) -> str:
+    """Digest of what the Channels list shows for this home.
+
+    Mirrors the reference ``catalog_platform_listing.platform_list_signature``:
+    stat-cheap mtimes of ``gateway_state.json`` / ``config.yaml`` plus the
+    user-platform manifest stamp, sha256-truncated to 16 hex chars. No plugin
+    discovery or catalog read happens here.
+    """
+    home = _platform_list_home(cfg, q)
+    stamp: Any = ()
+    try:
+        from . import qubit_runtime as HR
+        HR.ensure_path()
+        from qubit_cli.config import platform_manifest_stamp  # type: ignore
+        stamp = platform_manifest_stamp(home)
+    except Exception:
+        stamp = ()
+    parts = (_mtime_ns(home / "gateway_state.json"),
+             _mtime_ns(home / "config.yaml"), stamp)
+    return hashlib.sha256(repr(parts).encode()).hexdigest()[:16]
+
+
+def h_platforms_signature(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                          p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/messaging/platforms/signature -> the digest the list returns."""
+    try:
+        return _ok(signature=_platform_list_signature(cfg, q))
+    except Exception as exc:
+        return _fail(exc)
+
+
+_CATALOG_PLATFORM_TIERS = ("official", "verified")
+_CATALOG_LAZY_OFF = "lazy_installs_off"
+_CATALOG_BLOCKED_SENTENCES = {
+    _CATALOG_LAZY_OFF: ("Automatic plugin installs are off "
+                        "(security.allow_lazy_installs)."),
+}
+
+
+def _catalog_first_sentence(text: Any) -> str:
+    text = " ".join(str(text or "").split())
+    head, dot, _rest = text.partition(". ")
+    return f"{head}." if dot else text
+
+
+def _catalog_disclosure(text: Any) -> str:
+    match = re.search(r"\bDisclosure\s*[:\u2014]\s*(.+)",
+                      " ".join(str(text or "").split()))
+    return _catalog_first_sentence(match.group(1)) if match else ""
+
+
+def _messaging_install_command(name: str, profile: str = "") -> str:
+    prof = str(profile or "").strip()
+    if prof and prof.lower() not in ("default", "current"):
+        return f"qubit -p {prof} plugins install {name}"
+    return f"qubit plugins install {name}"
+
+
+def _platform_ids_for_plugin(plugin_name: str) -> List[str]:
+    """Platform ids *plugin_name* registered in this process after an install."""
+    try:
+        from . import qubit_runtime as HR
+        HR.ensure_path()
+        try:
+            from qubit_cli.plugins import discover_plugins  # type: ignore
+            discover_plugins()
+        except Exception:
+            pass
+        from gateway.platform_registry import platform_registry  # type: ignore
+        return sorted({
+            str(entry.name) for entry in platform_registry.plugin_entries()
+            if str(getattr(entry, "plugin_name", "") or "") == plugin_name
+            or str(entry.name) == plugin_name
+        })
+    except Exception:
+        return []
+
+
+def _available_messaging_platforms(cfg: Any, q: Dict[str, str],
+                                   profile: str = "") -> List[Dict[str, Any]]:
+    """Curated messaging platforms this home can add (``available`` rows).
+
+    Read-only and local: the pinned catalog YAML/index + the registry's loaded
+    platform ids. Only ``official``/``verified`` tiers are offered (same rule as
+    the reference listing), already-provided/installed rows and removed entries
+    are omitted, and an off ``security.allow_lazy_installs`` reports the row as
+    blocked with the exact terminal command instead of an Install control.
+    """
+    try:
+        from . import qubit_runtime as HR
+        HR.ensure_path()
+        from . import plugin_catalog as PC
+        provided = {str(e.get("id", "")) for e in _platform_catalog()}
+        try:
+            from gateway.platform_registry import platform_registry  # type: ignore
+            for entry in platform_registry.plugin_entries():
+                provided.add(str(entry.name))
+                if getattr(entry, "plugin_name", ""):
+                    provided.add(str(entry.plugin_name))
+        except Exception:
+            pass
+        try:
+            installed = PC._installed_catalog_map()
+        except Exception:
+            installed = {}
+        try:
+            from pm.install import lazy_installs_allowed  # type: ignore
+            allowed = bool(lazy_installs_allowed())
+        except Exception:
+            allowed = False
+        blocked = "" if allowed else _CATALOG_LAZY_OFF
+        try:
+            from qubit_cli import plugin_catalog as _VC  # type: ignore
+            from qubit_cli.plugins_cmd_catalog import normalized_platforms  # type: ignore
+            from qubit_platform.host.facts import os_family  # type: ignore
+            removed = _VC.resolved_removed_entries()
+            here_os = os_family()
+        except Exception:
+            _VC = None
+            normalized_platforms = None
+            removed = []
+            here_os = ""
+        rows: List[Dict[str, Any]] = []
+        for entry in PC.pinned_index_entries():
+            if str(entry.get("category") or "") != "platform":
+                continue
+            tier = str(entry.get("tier") or "")
+            if tier not in _CATALOG_PLATFORM_TIERS:
+                continue
+            name = str(entry.get("name") or "").strip()
+            if not name:
+                continue
+            prov = entry.get("provenance") if isinstance(entry.get("provenance"), dict) else {}
+            source_name = str(prov.get("source_name") or prov.get("upstream_name") or name)
+            keys = {name.lower(), source_name.lower(), str(entry.get("id") or "").lower()}
+            keys.discard("")
+            if keys & provided or any(key in installed for key in keys):
+                continue
+            repo = str(entry.get("repo") or prov.get("upstream_repo")
+                       or prov.get("source_repo_url") or "")
+            if _VC is not None and removed:
+                try:
+                    if _VC.match_removed(name, removed) or (
+                            repo and _VC.match_removed(repo, removed)):
+                        continue
+                except Exception:
+                    pass
+            # OS / version compatibility from the local catalog entry, when present.
+            if _VC is not None:
+                try:
+                    cat = _VC.get_catalog_entry(source_name) or _VC.get_catalog_entry(name)
+                    if cat is not None:
+                        plats = list(getattr(cat, "platforms", []) or [])
+                        if plats and normalized_platforms and here_os                                 and here_os not in normalized_platforms(plats):
+                            continue
+                        from qubit_cli.plugins_cmd_catalog import catalog_qubit_error  # type: ignore
+                        if catalog_qubit_error(cat) is not None:
+                            continue
+                except Exception:
+                    pass
+            desc = str(entry.get("description") or "")
+            rows.append({
+                "name": name,
+                "title": str(entry.get("label") or name),
+                "badge": tier,
+                "summary": _catalog_first_sentence(desc),
+                "disclosure": _catalog_disclosure(desc),
+                "blocked": blocked,
+                "blocked_reason": _CATALOG_BLOCKED_SENTENCES.get(blocked, ""),
+                "install_command": _messaging_install_command(name, profile),
+            })
+        return sorted(rows, key=lambda row: row["title"].lower())
+    except Exception:
+        return []
+
+
+def h_messaging_catalog_list(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                             p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/messaging/catalog -> curated platform rows this home can add."""
+    rows = _available_messaging_platforms(cfg, q)
+    return _ok(available=rows, count=len(rows))
+
+
+def h_messaging_catalog_install(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/messaging/catalog/{name}/install -> pinned catalog install.
+
+    Reuses the canonical pinned plugin installer (``plugin_catalog.install_from_index``:
+    kill-list, OS/version check, exact-SHA fetch, pre-publish scan, admission-gated
+    enable) with its e-stop -> confirmation -> audit gate. Only rows the Channels
+    catalog offers install; an off ``security.allow_lazy_installs`` or a missing
+    confirmation stays an honest refusal, never a bypass.
+    """
+    from . import plugin_catalog as PC
+    from . import plugin_runtime as PR
+    name = str(p.get("name", "") or "").strip()
+    if not name:
+        return 400, {"ok": False, "code": "MSG_BAD_INPUT",
+                     "detail": "catalog platform name required",
+                     "install_command": ""}
+    query_profile = str(q.get("profile") or "").strip()
+    body_profile = b.get("profile", "")
+    if not isinstance(body_profile, str):
+        return 400, {"ok": False, "code": "SETTINGS_PROFILE_INVALID",
+                     "detail": "The profile must be a name."}
+    body_profile = body_profile.strip()
+    if body_profile and query_profile and body_profile != query_profile:
+        return 400, {"ok": False, "code": "PROFILE_MISMATCH",
+                     "detail": "The body and query specify different profiles."}
+    profile = body_profile or query_profile
+    confirm = _truthy(b.get("confirm"))
+    confirmation_id = str(b.get("confirmation_id", "") or "").strip()
+    ctx = nullcontext()
+    try:
+        if profile and profile.lower() != "current":
+            from qubit_cli.web_server_profiles import _config_profile_scope  # type: ignore
+            ctx = _config_profile_scope(profile)
+        with ctx:
+            if profile and confirmation_id:
+                return 409, {"ok": False, "code": PR.CONFIRM_CODE,
+                             "detail": "Confirm the install directly for the requested profile."}
+            rows = _available_messaging_platforms(cfg, q, profile=profile)
+            row = next((r for r in rows if r["name"] == name), None)
+            if row is None:
+                return 404, {"ok": False, "code": "MSG_CATALOG_NOT_FOUND",
+                             "detail": f"'{name}' is not a catalog platform this home can add.",
+                             "install_command": ""}
+            if row.get("blocked"):
+                return 200, {"ok": False, "code": "MSG_CATALOG_BLOCKED",
+                             "error": (row.get("blocked_reason")
+                                       or "This platform cannot be installed right now."),
+                             "install_command": row.get("install_command", "")}
+            out = PC.install_from_index(
+                cfg, name, confirmed=confirm, confirmation_id=confirmation_id,
+                enable=True, requested_by="dashboard:user")
+    except PR.PluginRuntimeError as exc:
+        http = 403 if exc.code in (PR.ESTOP_CODE, PR.REFUSED_CODE,
+                                   PC.INDEX_REF_MISMATCH_CODE)             else 409 if exc.code == PR.CONFIRM_CODE             else 404 if exc.code == PC.INDEX_NOT_FOUND_CODE             else 400
+        command = _messaging_install_command(name, profile)
+        _audit("messaging_catalog_install_refused", "dashboard:user",
+               {"code": exc.code, "name": name[:120]})
+        return http, {"ok": False, "code": exc.code,
+                      "detail": _redact(exc.detail)[:300],
+                      "error": _redact(exc.detail)[:300],
+                      "install_command": command}
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    plugin_name = str(out.get("plugin_name") or name)
+    platforms = _platform_ids_for_plugin(plugin_name)
+    warnings: List[str] = []
+    raw_warning = out.get("warning") or out.get("warnings")
+    if isinstance(raw_warning, list):
+        warnings.extend(str(w) for w in raw_warning if w)
+    elif raw_warning:
+        warnings.append(str(raw_warning))
+    if not platforms:
+        warnings.append(f"{plugin_name} is installed; restart Qubit or reload "
+                        "plugins to load its platform.")
+    _audit("messaging_catalog_install", "dashboard:user",
+           {"name": name[:120], "plugin_name": plugin_name[:120],
+            "platforms": platforms[:16]})
+    return _ok(ok=True, plugin_name=plugin_name, platforms=platforms,
+               warnings=warnings, pinned_ref=out.get("pinned_ref"),
+               revision=out.get("revision"), state=out.get("state"))
 
 
 def h_platforms(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
@@ -5347,8 +5688,15 @@ def h_platforms(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
         env_path = str(HR.runtime_home_for_cfg(cfg) / ".env")
     except Exception:
         env_path = ""
+    try:
+        signature = _platform_list_signature(cfg, q)
+    except Exception:
+        signature = ""
+    available = _available_messaging_platforms(cfg, q)
     return _ok(env_path=env_path,
                gateway_start_command="qubit gateway start",
+               signature=signature,
+               available=available,
                platforms=rows)
 
 
@@ -15233,14 +15581,14 @@ def webhooks_update(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
     """PATCH /api/webhooks/{id} -> confirm and apply only the submitted fields."""
     from . import webhooks as W
 
-    allowed = frozenset({"url", "events", "secret_ref", "confirm", "confirmation_id",
-                         "expected_created_at"})
+    allowed = frozenset({"url", "events", "secret_ref", "signature", "confirm",
+                         "confirmation_id", "expected_created_at"})
     invalid = _unsupported_fields(b, allowed)
     if invalid[0] != 200:
         return invalid
     try:
         current = W.show(cfg, str(p.get("id") or ""))["subscription"]
-        changes = W.validate_edit({key: b[key] for key in ("url", "events", "secret_ref") if key in b})
+        changes = W.validate_edit({key: b[key] for key in ("url", "events", "secret_ref", "signature") if key in b})
         created_at = b.get("expected_created_at", current["created_at"])
         if created_at != current["created_at"]:
             raise W.WebhookError("WEBHOOK_EDIT_CONFLICT",
@@ -21052,6 +21400,9 @@ HANDLERS: Dict[str, Handler] = {
     "h_mcp_catalog_install": h_mcp_catalog_install,
     "h_pairing_list": h_pairing_list, "h_webhooks_list": h_webhooks_list,
     "h_platforms": h_platforms,
+    "h_platforms_signature": h_platforms_signature,
+    "h_messaging_catalog_list": h_messaging_catalog_list,
+    "h_messaging_catalog_install": h_messaging_catalog_install,
     "h_wa_ob_start": h_wa_ob_start, "h_wa_ob_status": h_wa_ob_status,
     "h_wa_ob_apply": h_wa_ob_apply, "h_wa_ob_cancel": h_wa_ob_cancel,
     "h_tg_ob_start": h_tg_ob_start, "h_tg_ob_status": h_tg_ob_status,

@@ -28,6 +28,7 @@ import { useToast } from "@nous-research/ui/hooks/use-toast";
 import { Button, HoverTooltip, Input, Toggle, SakugaLoading, emitFx } from "@/sakuga/ui";
 import { api, ConfirmRequiredError } from "@/lib/api";
 import type {
+  CatalogMessagingPlatform,
   MessagingPlatform,
   MessagingPlatformEnvVar,
   MessagingPlatformUpdate,
@@ -35,6 +36,9 @@ import type {
   WhatsAppOnboardingStartResponse,
 } from "@/lib/api";
 import { useModalBehavior } from "@/hooks/useModalBehavior";
+import { usePlatformsSignaturePoll } from "@/hooks/usePlatformsSignaturePoll";
+import { AllowlistInput } from "@/components/AllowlistInput";
+import { AvailablePlatforms } from "./ChannelsCatalog";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { rebrand } from "@/lib/rebrand";
 import { refusalOrError } from "@/lib/policy-refusal";
@@ -126,6 +130,8 @@ function platformDescription(platform: MessagingPlatform): string {
 
 export default function ChannelsPage() {
   const [platforms, setPlatforms] = useState<MessagingPlatform[]>([]);
+  const [available, setAvailable] = useState<CatalogMessagingPlatform[]>([]);
+  const [listSignature, setListSignature] = useState<string | null>(null);
   const [envPath, setEnvPath] = useState("~/.qubit/.env");
   const [gatewayStartCommand, setGatewayStartCommand] = useState(
     "qubit gateway start",
@@ -136,6 +142,11 @@ export default function ChannelsPage() {
 
   // Config modal state
   const [editing, setEditing] = useState<MessagingPlatform | null>(null);
+  // Read after an await (a catalog install), where the render's `editing` is stale.
+  const editingRef = useRef<MessagingPlatform | null>(null);
+  useEffect(() => {
+    editingRef.current = editing;
+  }, [editing]);
   const [draftEnv, setDraftEnv] = useState<Record<string, string>>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -178,12 +189,17 @@ export default function ChannelsPage() {
   }, []);
 
   const gatewayRunning = platforms.length > 0 && platforms[0].gateway_running;
+  const platformsRef = useRef<MessagingPlatform[]>([]);
 
   const load = useCallback(() => {
     return api
       .getMessagingPlatforms()
       .then((res) => {
-        setPlatforms(res?.platforms ?? []);
+        const next = res?.platforms ?? [];
+        platformsRef.current = next;
+        setPlatforms(next);
+        setAvailable(res?.available ?? []);
+        setListSignature(res?.signature ?? null);
         setEnvPath(res?.env_path || "~/.qubit/.env");
         setGatewayStartCommand(res?.gateway_start_command || "qubit gateway start");
       })
@@ -193,15 +209,26 @@ export default function ChannelsPage() {
   useEffect(() => {
     load().finally(() => setLoading(false));
   }, [load]);
+  usePlatformsSignaturePoll(listSignature, load);
 
   const openConfig = (platform: MessagingPlatform) => {
     const initial: Record<string, string> = {};
     platform.env_vars.forEach((v) => {
-      initial[v.key] = "";
+      // Allowlists open with their saved entries (they are IDs, not secrets).
+      initial[v.key] = v.is_list ? v.value || "" : "";
     });
     setDraftEnv(initial);
     setFieldErrors({});
     setEditing(platform);
+  };
+
+  // A catalog install registered these platform ids: open the first one's credential form,
+  // unless the user opened another form while it ran (its unsaved input wins; the new card is
+  // listed either way).
+  const handleCatalogInstalled = async (platformIds: string[]) => {
+    await load();
+    const added = platformsRef.current.find((p) => p.id === platformIds[0]);
+    if (added && !editingRef.current) openConfig(added);
   };
 
   const handleSave = async () => {
@@ -209,10 +236,19 @@ export default function ChannelsPage() {
     // Only send fields the user actually filled in — leaving a field blank
     // preserves the existing value rather than clobbering it.
     const env: Record<string, string> = {};
-    Object.entries(draftEnv).forEach(([k, v]) => {
-      if (v.trim()) env[k] = v.trim();
+    const clearEnv: string[] = [];
+    editing.env_vars.forEach((field) => {
+      const v = (draftEnv[field.key] || "").trim();
+      if (field.is_list) {
+        // Allowlists are prefilled, so an unchanged one is not an edit and an emptied one is a clear.
+        if (v === (field.value || "")) return;
+        if (v) env[field.key] = v;
+        else if (field.is_set) clearEnv.push(field.key);
+      } else if (v) {
+        env[field.key] = v;
+      }
     });
-    if (Object.keys(env).length === 0) {
+    if (Object.keys(env).length === 0 && clearEnv.length === 0) {
       showToast("Nothing to save — fill in at least one field.", "error");
       return;
     }
@@ -225,6 +261,7 @@ export default function ChannelsPage() {
     }
     const nextFieldErrors: Record<string, string> = {};
     editing.env_vars.forEach((field) => {
+      if (field.is_list) return;
       const message = validateChannelRef(draftEnv[field.key] || "");
       if (message) nextFieldErrors[field.key] = message;
     });
@@ -235,7 +272,11 @@ export default function ChannelsPage() {
     }
     setSaving(true);
     try {
-      const body: MessagingPlatformUpdate = { env, enabled: true };
+      const body: MessagingPlatformUpdate = {
+        env,
+        enabled: true,
+        ...(clearEnv.length ? { clear_env: clearEnv } : {}),
+      };
       const result = await api.updateMessagingPlatform(
         editing.id,
         body,
@@ -550,27 +591,45 @@ export default function ChannelsPage() {
                       {rebrand(field.description)}
                     </span>
                   )}
-                  <Input
-                    label={`${rebrand(field.prompt || field.key)}${field.required ? " *" : ""}`}
-                    id={`field-${field.key}`}
-                    type={field.is_password ? "password" : "text"}
-                    placeholder={
-                      field.is_set
-                        ? "reference stored — leave blank to keep"
-                        : "env:NAME, vault:NAME, or file:/path"
-                    }
-                    value={draftEnv[field.key] ?? ""}
-                    aria-invalid={fieldErrors[field.key] ? "true" : undefined}
-                    onChange={(nextValue) => {
-                      setDraftEnv((prev) => ({ ...prev, [field.key]: nextValue }));
-                      setFieldErrors((prev) => {
-                        if (!prev[field.key]) return prev;
-                        const next = { ...prev };
-                        delete next[field.key];
-                        return next;
-                      });
-                    }}
-                  />
+                  {field.is_list ? (
+                    <AllowlistInput
+                      id={`field-${field.key}`}
+                      label={rebrand(field.prompt || field.key)}
+                      value={draftEnv[field.key] ?? ""}
+                      invalid={Boolean(fieldErrors[field.key])}
+                      onChange={(nextValue) => {
+                        setDraftEnv((prev) => ({ ...prev, [field.key]: nextValue }));
+                        setFieldErrors((prev) => {
+                          if (!prev[field.key]) return prev;
+                          const next = { ...prev };
+                          delete next[field.key];
+                          return next;
+                        });
+                      }}
+                    />
+                  ) : (
+                    <Input
+                      label={`${rebrand(field.prompt || field.key)}${field.required ? " *" : ""}`}
+                      id={`field-${field.key}`}
+                      type={field.is_password ? "password" : "text"}
+                      placeholder={
+                        field.is_set
+                          ? "reference stored — leave blank to keep"
+                          : "env:NAME, vault:NAME, or file:/path"
+                      }
+                      value={draftEnv[field.key] ?? ""}
+                      aria-invalid={fieldErrors[field.key] ? "true" : undefined}
+                      onChange={(nextValue) => {
+                        setDraftEnv((prev) => ({ ...prev, [field.key]: nextValue }));
+                        setFieldErrors((prev) => {
+                          if (!prev[field.key]) return prev;
+                          const next = { ...prev };
+                          delete next[field.key];
+                          return next;
+                        });
+                      }}
+                    />
+                  )}
                   {fieldErrors[field.key] && (
                     <span className="text-xs text-destructive">
                       {fieldErrors[field.key]}
@@ -704,6 +763,12 @@ export default function ChannelsPage() {
           );
         })}
       </div>
+
+      <AvailablePlatforms
+        rows={available}
+        onInstalled={handleCatalogInstalled}
+        showToast={showToast}
+      />
 
       <ConfirmDialog
         open={brokerConfirm !== null}
