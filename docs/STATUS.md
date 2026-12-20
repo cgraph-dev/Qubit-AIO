@@ -12,6 +12,14 @@ HERMES_PYTHON="$PWD/.venv/bin/python" qubit_runtime/scripts/run_tests.sh qubit_r
 
 OpenCode loads this summary with repository rules. Claude reads the same rules through its root import. The project memory skill describes where to look next.
 
+## Chat
+
+Commit `6e01aeb5c` keeps the `/chat` MODEL card on the live terminal pick instead of a stale session row, and keeps the terminal host box fixed while resume banners show and clear (no PTY refit). Verified on the live :8890 `/chat` build: the card stayed on the resumed session's grant (`opencode-zen/deepseek-v4.1-flash-free`, `selected`) while a stubbed stale `terminal-model` row returned `mimo-v2.6-flash`; the host stayed 599×778 across the checking/loading overlay removal with one initial `RESIZE`. Focused Frontend run passed 62 tests:
+
+```sh
+cd frontend/qubit-web && node_modules/.bin/vitest run src/lib/runtimeModelFromSessionInfo.test.ts src/components/ChatSidebar.test.tsx src/pages/TerminalChatPage.panel.test.tsx
+```
+
 ## Release evidence
 
 The December 17 review left dashboard actions, physical pairing and service ownership, plugin authorization and native upgrades open. Regenerate the relevant ledgers before changing a verdict. No release matrix ran in this session.
