@@ -2,6 +2,10 @@
 
 Updated 2026-12-20. Replace stale entries here each session. Store long run logs with their evidence.
 
+## Webapp / Web Access parity (2026-12-20)
+
+Closed the `BE-WEBAPP` backend gaps in `voicebridge/webapp_compat.py`, `voicebridge/qubit_compat.py`, `voicebridge/qubit_compat_routes.py` and `voicebridge/webui.py` (branch `parity2/webapp-access`). `GET /api/webapp-access/status` now reports the real runtime `config.yaml` `webapp:` state and gateway state; `start`/`stop`/`restart` are confirmed, e-stop-aware, owner-local (loopback + loopback Host) mutations over the vendored runtime config. `POST /api/webapp/window-ticket` and `/api/webapp/socket-ticket` mint opaque single-use expiring tickets bound to the dashboard token generation; `/webapp/launch`, `/webapp/window` and `/webapp/window-session` serve credential-free handoff pages and redeem tickets without putting the session token in a URL or log. `POST /api/webapp/experiments/evaluate` validates input and returns a typed refusal (`WEBAPP_EXPERIMENTS_UNAVAILABLE`), and `WEBSOCKET /api/host-terminal` (plus plain GET) is a typed `PTY_NO_SHELL` refusal. Focused tests: `tests/test_webapp_access_handoff_parity_2026_12_20.py`, `tests/test_ui_preferences_webapp_parity9u.py`, `tests/test_webui_ws_gate8u.py` (47 passed). Live service was not restarted or mutated.
+
 ## Latest-Hermes gap closure — deployed and verified (2026-12-20 16:55 EET)
 
 Merged six parity workstreams (`parity/chat-system`, `parity/skills-mcp-plugins`, `parity/channels-webhooks`, `parity/profiles-config-metrics`, `parity/models-cron-sessions-files`, `parity/closure-e2e`) into `fix/release-installed-import-contract`. Added the gap closure ledger `docs/HERMES_LATEST_GAP_CLOSURE.md`, safe live verifier `scripts/hermes_latest_parity_e2e.py`, and hermetic/live tests `tests/test_hermes_latest_gap_closure_e2e.py`. Built `frontend/qubit-dist` (`npm run build`, build-info head `3cb11dd6c`, dirty) and restarted `qubit-voicebridge.service` at 16:48:27 EET (`READY`).
