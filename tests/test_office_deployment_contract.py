@@ -349,43 +349,44 @@ def _first_sprite_url(manifest: object, base_url: str = BASE_URL) -> str | None:
 # 3. THE ROUTE PREDICATE — full-height, NOT chat
 # --------------------------------------------------------------------------- #
 @pytest.mark.contract
-def test_the_office_route_is_full_height_and_not_a_chat_route():
-    """``/qubit-office`` must be in ``FULL_HEIGHT_ROUTE_PATHS`` and out of ``CHAT_ROUTE_PATHS``.
+def test_the_office_route_is_a_launcher_and_not_a_chat_or_full_height_route():
+    """``/qubit-office`` is the standalone Office launcher page.
 
-    They answer different questions (see the file's own comment): full-height
-    only controls the layout chain in ``App.tsx``; chat routes own the terminal
-    surface. A page with a fixed footer (the office's ``height: 100%`` iframe)
-    that is NOT full-height expands to its content height — the documented
-    104,305px bug. Merging the two predicates silently restyles the game.
+    It is neither a chat route nor a full-height iframe surface: the launcher
+    links out to the standalone Office app, so it must stay out of both
+    ``CHAT_ROUTE_PATHS`` and ``FULL_HEIGHT_ROUTE_PATHS``.
     """
     text = CHAT_ROUTES_TS.read_text(encoding="utf-8")
+    app = (REPO / "frontend/qubit-web/src/App.tsx").read_text(encoding="utf-8")
 
     full = re.search(r"FULL_HEIGHT_ROUTE_PATHS\s*=\s*\[([^\]]*)\]", text, re.S)
     assert full, "FULL_HEIGHT_ROUTE_PATHS is not defined as this contract expects"
-    assert '"/qubit-office"' in full.group(1), (
-        "/qubit-office is not in FULL_HEIGHT_ROUTE_PATHS; the office's "
-        "height:100% iframe resolves against an auto-height ancestor and "
-        "expands to its content instead of filling the viewport"
+    assert "/qubit-office" not in full.group(1), (
+        "/qubit-office is a launcher page, not a full-height iframe surface; "
+        "listing it here applies the embedded full-bleed layout to a launcher"
     )
 
     chat = re.search(r"CHAT_ROUTE_PATHS\s*=\s*\[([^\]]*)\]", text, re.S)
     assert chat, "CHAT_ROUTE_PATHS is not defined as this contract expects"
     assert "/qubit-office" not in chat.group(1), (
         "/qubit-office was added to CHAT_ROUTE_PATHS — full-height and chat "
-        "parse different questions; merging them restyles the office as a chat "
-        "surface"
+        "parse different questions; the office is a launcher, not chat"
     )
+    assert '"/qubit-office": OfficeLauncherPage' in app, (
+        "App.tsx no longer mounts OfficeLauncherPage for /qubit-office"
+    )
+    launcher = REPO / "frontend/qubit-web/src/pages/OfficeLauncherPage.tsx"
+    assert launcher.is_file(), "OfficeLauncherPage.tsx is missing"
 
 
 @pytest.mark.contract
 @requires_dashboard
-def test_the_SERVED_bundle_still_carries_the_office_in_the_full_height_list():
+def test_the_SERVED_bundle_keeps_office_out_of_full_height_and_chat_routes():
     """The predicate is a BUILT artifact — assert the SERVED bytes, not the source.
 
-    A source edit to ``chat-routes.ts`` does nothing until the dashboard is
-    rebuilt. The source test above can be green while the served bundle still
-    omits ``/qubit-office``. This reads the actual served index bundle and
-    requires the office to be in the full-height array literal.
+    ``/qubit-office`` is the launcher page, so the served bundle must keep it
+    out of both the full-height and chat route literals. This reads the actual
+    served index bundle instead of trusting a source edit that was never built.
     """
     # The served index HTML names the built entry chunk.
     html_status, _h, html = http(f"{BASE_URL}/qubit-office")
@@ -400,28 +401,22 @@ def test_the_SERVED_bundle_still_carries_the_office_in_the_full_height_list():
     text = body.decode("utf-8", "replace")
 
     # The minifier emits the full-height array as the concatenation of the chat
-    # list plus the literal full-height routes:
-    #   `var jt=[...Dt,`/webchat`,`/qubit-bot`,`/qubit-office`]`
-    # and the chat list is built from VARIABLES (`Tt=/chat`,`Et=/qubit-chat`),
-    # so pin the full-height literal and require `/qubit-office` to be one of
-    # its members. It is NOT required to be the LAST member: the page family
-    # grows, so a "last member" assertion goes red for a legitimate addition and
-    # reports a deployment break that does not exist.
+    # list plus the literal full-height routes. Pin that literal and require
+    # /qubit-office to be absent from it: the launcher is not a full-bleed page.
     m = re.search(
-        r"\[\.\.\.[A-Za-z_$][\w$]*,\s*`/webchat`\s*,\s*`/qubit-bot`\s*,"
-        r"([^\]]*)\]",
+        r"\[\.\.\.[A-Za-z_$][\w$]*,\s*`/webchat`\s*,\s*`/qubit-bot`"
+        r"(?:,([^\]]*))?\]",
         text)
     assert m, (
         "the SERVED dashboard bundle does not carry the `/webchat`,`/qubit-bot` "
         "full-height route literal at all; the full-height predicate it should "
         "extend is gone from the served bytes"
     )
-    members = re.findall(r"`(/qubit-[\w-]+|/webchat)`", m.group(1))
-    assert "/qubit-office" in members, (
-        "the SERVED dashboard bundle does not carry /qubit-office in the "
-        f"full-height route list (saw {members}); a source edit landed but the "
-        "dashboard was never rebuilt, so the live page still has the auto-height "
-        "bug"
+    members = re.findall(r"`(/qubit-[\w-]+|/webchat)`", m.group(1) or "")
+    assert "/qubit-office" not in members, (
+        "the SERVED dashboard bundle still carries /qubit-office in the "
+        f"full-height route list (saw {members}); the launcher page was built "
+        "with the embedded full-bleed layout"
     )
     # And the chat list must NOT have gained the office (the two predicates are
     # separate); the served chat literal is `/chat`,`/qubit-chat` via variables,

@@ -8,7 +8,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 
 
-def test_qubit_office_is_listed_and_full_height_without_being_a_plugin_route():
+def test_qubit_office_is_listed_as_launcher_without_being_a_plugin_route():
     app = (REPO / "frontend/qubit-web/src/App.tsx").read_text()
     # The nav row is a real object literal; it has since gained labelKey/icon/
     # exactEnd fields (a11y + i18n), so match the path and label rather than one
@@ -16,9 +16,12 @@ def test_qubit_office_is_listed_and_full_height_without_being_a_plugin_route():
     entry = re.search(r"\{[^{}]*path:\s*\"/qubit-office\"[^{}]*\}", app)
     assert entry, "no nav entry for /qubit-office"
     assert 'label: "Qubit Office"' in entry.group(0), entry.group(0)
+    assert '"/qubit-office": OfficeLauncherPage' in app, (
+        "App.tsx does not mount the standalone Office launcher page")
     routes = (REPO / "frontend/qubit-web/src/lib/chat-routes.ts").read_text()
     match = re.search(r"FULL_HEIGHT_ROUTE_PATHS = \[([^\]]*)\]", routes, re.S)
-    assert match and '"/qubit-office"' in match.group(1)
+    assert match and "/qubit-office" not in match.group(1), (
+        "/qubit-office is a launcher page, not an embedded full-height route")
     chat = re.search(r"CHAT_ROUTE_PATHS = \[([^\]]*)\]", routes, re.S)
     assert chat and "/qubit-office" not in chat.group(1)
 

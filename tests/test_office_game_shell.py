@@ -519,23 +519,25 @@ def test_focus_is_never_removed():
         "a focus ring is removed; that is never acceptable here")
 
 
-def test_the_route_is_full_height_and_not_a_chat_route():
-    """A game needs a BOUNDED ancestor. Without the flag, `height: 100%`
-    resolves against an auto-height block and the world expands past the
-    viewport — the documented 104,305px bug."""
+def test_the_route_is_a_launcher_and_not_a_chat_or_full_height_route():
+    """``/qubit-office`` is the standalone Office launcher page, not the
+    embedded game iframe, so it belongs in neither route predicate."""
     routes = (WEB / "src" / "lib" / "chat-routes.ts").read_text()
     m = re.search(r"FULL_HEIGHT_ROUTE_PATHS = \[([^\]]*)\]", routes, re.S)
     assert m, "FULL_HEIGHT_ROUTE_PATHS is not defined as expected"
     body = m.group(1)
-    assert "/qubit-office" in body, (
-        "the office route is not full-height; the world will expand instead of "
-        "being bounded")
+    assert "/qubit-office" not in body, (
+        "the office launcher route was listed as full-height; it is not the "
+        "embedded game iframe")
     # and it must NOT have been added to the CHAT routes, which are a different
     # question (the file says so explicitly)
     chat = re.search(r"CHAT_ROUTE_PATHS = \[([^\]]*)\]", routes, re.S)
     assert chat and "/qubit-office" not in chat.group(1), (
         "the office route was added to CHAT_ROUTE_PATHS; full-height and chat "
         "are different predicates and must not be merged")
+    app = (WEB / "src" / "App.tsx").read_text()
+    assert '"/qubit-office": OfficeLauncherPage' in app, (
+        "App.tsx no longer mounts the standalone office launcher")
 
 
 def test_the_game_css_exists_and_is_scoped_to_the_shell():
