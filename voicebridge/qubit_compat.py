@@ -1293,6 +1293,99 @@ def h_session_messages(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                       "(agent.turn)")
 
 
+def _redact_message_text(text: str) -> str:
+    """Mask credential shapes in a served message without truncating it."""
+    try:
+        from . import redaction as R
+        out = str(text)
+        out = R._BEARER.sub(lambda m: f"{m.group(1)} {R.MASK}", out)
+        out = R._JWT.sub(R.MASK, out)
+        out = R._SK_KEY.sub(R.MASK, out)
+        out = R._URL_USERINFO.sub(
+            lambda m: f"{m.group(1)}{R.MASK}:{R.MASK}@", out)
+        out = R._URL_SECRET_QUERY.sub(
+            lambda m: f"{m.group(1)}{R.MASK}", out)
+        out = R._SECRET_KEY.sub(
+            lambda m: f"{m.group(1)}{m.group(2)}{R.MASK}", out)
+        return out
+    except Exception:
+        return _redact(text)
+
+
+@_session_history_profiled
+def h_session_message_show(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                           p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/sessions/{id}/messages/{message_id} -> one full display message.
+
+    Ported from the reference ``web_routers/sessions.py::get_session_message``:
+    resolves the session (following a compression lineage to its live tip),
+    reads one display-visible row by durable id across that lineage, and
+    returns ``{session_id, profile, message}`` with the full untruncated
+    content. Missing session/message/row ids are a typed 404. Read-only.
+    """
+    try:
+        message_id = int(str(p.get("message_id", "") or ""))
+    except (TypeError, ValueError):
+        return 404, {"ok": False, "code": "MESSAGE_NOT_FOUND",
+                     "detail": "Message not found"}
+    if message_id < 1:
+        return 404, {"ok": False, "code": "MESSAGE_NOT_FOUND",
+                     "detail": "Message not found"}
+    cs, db, _sessions_dir = _chat_session_db(cfg)
+    if db is None:
+        return _fail(RuntimeError("canonical session store unavailable"))
+    sid = _resolve_timeline_session(db, p.get("id", ""))
+    if not sid:
+        return 404, {"ok": False, "code": "MESSAGE_NOT_FOUND",
+                     "detail": "Message not found"}
+    try:
+        _vendored_runtime(cfg)
+        from qubit_state_messages import (
+            _DISPLAY_ACTIVE_CLAUSE, DISPLAY_VISIBLE_SQL,
+        )
+
+        try:
+            lineage = db._resume_lineage_ids(sid) or [sid]
+        except Exception:
+            lineage = [sid]
+        placeholders = ", ".join("?" for _ in lineage)
+        row = db._read_one(
+            f"SELECT * FROM messages WHERE id = ? AND session_id IN ({placeholders})"
+            f"{_DISPLAY_ACTIVE_CLAUSE}{DISPLAY_VISIBLE_SQL}",
+            [message_id, *lineage])
+    except Exception as exc:  # noqa: BLE001 - typed compat failure, never 500 raw
+        return _fail(exc)
+    if row is None:
+        return 404, {"ok": False, "code": "MESSAGE_NOT_FOUND",
+                     "detail": "Message not found"}
+    try:
+        raw_msg = db._row_to_message_dict(
+            row, warn_context="get_display_message", summary_flag=True)
+        base = cs._msg(raw_msg) if cs is not None else {}
+    except Exception as exc:  # noqa: BLE001
+        return _fail(exc)
+    wire: Dict[str, Any] = {**raw_msg, **base}
+    wire["id"] = int(raw_msg.get("id") or message_id)
+    wire["session_id"] = str(raw_msg.get("session_id") or sid)
+    for key in ("observed", "active", "compacted"):
+        if key in raw_msg:
+            wire[key] = raw_msg[key]
+    projected = _rebrand_chat_message(wire)
+    if isinstance(projected.get("content"), str):
+        projected["content"] = _redact_message_text(projected["content"])
+    for key in ("reasoning", "reasoning_content"):
+        if isinstance(projected.get(key), str):
+            projected[key] = _redact_message_text(projected[key])
+    meta = projected.get("meta")
+    if isinstance(meta, dict):
+        for key in ("reasoning", "reasoning_content"):
+            if isinstance(meta.get(key), str):
+                meta[key] = _redact_message_text(meta[key])
+    profile = str(q.get("profile") or "").strip() or "default"
+    return _ok(session_id=sid, profile=profile, message=projected,
+               store_authority=CHAT_SESSION_AUTHORITY)
+
+
 @_session_history_profiled
 def h_session_export(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                      p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
@@ -20835,6 +20928,7 @@ HANDLERS: Dict[str, Handler] = {
     "h_health": h_health, "h_egress_status": h_egress_status,
     "h_sessions_list": h_sessions_list, "h_sessions_stats": h_sessions_stats,
     "h_session_show": h_session_show, "h_session_messages": h_session_messages,
+    "h_session_message_show": h_session_message_show,
     "h_session_export": h_session_export,
     "h_session_mutation_snapshot": h_session_mutation_snapshot,
     "h_session_latest_descendant": h_session_latest_descendant,

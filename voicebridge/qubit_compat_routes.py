@@ -254,6 +254,8 @@ _r("GET", r"/api/sessions/(?P<id>[^/]+)/export", "h_session_export")
 _r("GET", r"/api/sessions/(?P<id>[^/]+)/mutation-snapshot", "h_session_mutation_snapshot")
 _r("GET", r"/api/sessions/(?P<id>[^/]+)/latest-descendant", "h_session_latest_descendant")
 _r("GET", r"/api/sessions/(?P<id>[^/]+)/messages", "h_session_messages")
+_r("GET", r"/api/sessions/(?P<id>[^/]+)/messages/(?P<message_id>[0-9]+)",
+   "h_session_message_show")
 # Durable timeline jump surface (reference sessions.py:619/641), served over
 # the canonical Qubit session DB by the W9 slice-0 ``qubit_state_timeline``.
 _r("GET", r"/api/sessions/(?P<id>[^/]+)/timeline", "h_session_timeline")
