@@ -113,6 +113,7 @@ const PROFILE_SCOPED_PREFIXES = [
   "/api/env",
   "/api/mcp",
   "/api/messaging/platforms",
+  "/api/messaging/catalog",
   "/api/messaging/telegram/onboarding",
   "/api/messaging/whatsapp/onboarding",
   // OAuth/account state is profile-owned too: status, login sessions, polling,
@@ -2155,6 +2156,21 @@ export const api = {
   // Messaging platforms (gateway channels)
   getMessagingPlatforms: () =>
     fetchJSON<MessagingPlatformsResponse>("/api/messaging/platforms"),
+  // Stat-cheap digest of the list above, polled to notice installs made outside this page.
+  getMessagingPlatformsSignature: () =>
+    fetchJSON<{ signature: string }>("/api/messaging/platforms/signature"),
+  // Catalog platform install: can take minutes; a refusal is `ok: false` with the command to run.
+  installMessagingCatalogPlatform: (name: string) =>
+    fetchJSON<MessagingCatalogInstallResult>(
+      `/api/messaging/catalog/${encodeURIComponent(name)}/install`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        // The user pressed this row's Install control; the backend still checks e-stop,
+        // shared confirmation journal, kill list, pin and OS compatibility.
+        body: JSON.stringify({ confirm: true }),
+      },
+    ),
   // `msg_update` stages a typed 409 CONFIRM_REQUIRED (shared approval journal)
   // without an explicit confirm. The shared round-trip re-issues the SAME PUT
   // with the staged `confirmation_id` (or settles it on the journal) once the
@@ -2655,6 +2671,7 @@ export const api = {
             url: body.url,
             events: body.events,
             secret_ref: body.secret_ref,
+            ...(body.signature ? { signature: body.signature } : {}),
           }),
         }),
       confirm,
@@ -3368,6 +3385,10 @@ export interface MessagingPlatformEnvVar {
   help: string;
   url: string | null;
   is_password: boolean;
+  /** Comma-separated allowlist rendered one entry per ID (absent on older backends). */
+  is_list?: boolean;
+  /** Plain saved value, sent only for allowlists (they are IDs, not secrets). */
+  value?: string | null;
   advanced: boolean;
 }
 
@@ -3397,11 +3418,35 @@ export interface MessagingPlatform {
   env_vars: MessagingPlatformEnvVar[];
 }
 
+/** A curated-catalog messaging platform the profile does not have yet. */
+export interface CatalogMessagingPlatform {
+  name: string;
+  title: string;
+  badge: "official" | "verified";
+  summary: string;
+  /** The catalog's "Disclosure" sentence, "" when it has none. */
+  disclosure: string;
+  /** "" when a pick can install it, else a reason code ("lazy_installs_off"). */
+  blocked: string;
+  /** English sentence for ``blocked``, "" when not blocked. */
+  blocked_reason: string;
+  /** The one command that installs it into this profile. */
+  install_command: string;
+}
+
 export interface MessagingPlatformsResponse {
+  /** Digest of what this list shows; `GET /api/messaging/platforms/signature` moves with it. Absent on older backends. */
+  signature?: string;
   env_path: string;
   gateway_start_command: string;
   platforms: MessagingPlatform[];
+  /** Absent on older backends. */
+  available?: CatalogMessagingPlatform[];
 }
+
+export type MessagingCatalogInstallResult =
+  | { ok: true; plugin_name: string; platforms: string[]; warnings: string[] }
+  | { ok: false; error: string; install_command: string };
 
 export interface ConfigDraft {
   config: Record<string, unknown>;
@@ -3445,6 +3490,8 @@ export interface PairingResponse {
   approved: PairingUser[];
 }
 
+export type WebhookSignature = "generic" | "github" | "gitlab" | "linear";
+
 export interface WebhookRoute {
   name: string;
   description: string;
@@ -3457,6 +3504,8 @@ export interface WebhookRoute {
   url: string;
   secret_set: boolean;
   enabled: boolean;
+  /** Signature scheme the route accepts; null on legacy unpinned records. */
+  signature?: WebhookSignature | null;
 }
 
 export interface WebhooksResponse {
@@ -3485,6 +3534,8 @@ export interface WebhookCreate {
   events: string[];
   /** Signing-secret reference: ``env:VAR`` or ``file:PATH`` (never a value). */
   secret_ref: string;
+  /** Signature scheme pin (new routes default to timestamp-bound generic). */
+  signature?: WebhookSignature;
 }
 
 /** Redacted delivery receipt (``webhooks.deliveries``). The payload is never

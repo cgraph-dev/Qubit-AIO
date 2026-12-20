@@ -20,6 +20,7 @@ import { api } from "@/lib/api";
 import type {
   WebhookDelivery,
   WebhookRoute,
+  WebhookSignature,
   WebhooksResponse,
 } from "@/lib/api";
 import { copyTextToClipboard } from "@/lib/clipboard";
@@ -27,7 +28,7 @@ import { DeleteConfirmDialog } from "@/components/DeleteConfirmDialog";
 import { useConfirmDelete } from "@nous-research/ui/hooks/use-confirm-delete";
 import { useModalBehavior } from "@/hooks/useModalBehavior";
 import { Card, CardContent } from "@nous-research/ui/ui/components/card";
-import { Button, Input, SakugaLoading, emitFx, showSakugaToast } from "@/sakuga/ui";
+import { Button, Input, Select, SakugaLoading, emitFx, showSakugaToast } from "@/sakuga/ui";
 import { Label } from "@nous-research/ui/ui/components/label";
 import { usePageHeader } from "@/contexts/usePageHeader";
 import { cn, themedBody } from "@/lib/utils";
@@ -39,6 +40,49 @@ interface CreatedWebhook {
 }
 
 /** Derive the canonical subscription id (``^[a-z0-9][a-z0-9_.-]{0,63}$``). */
+const SIGNATURE_OPTIONS: ReadonlyArray<readonly [WebhookSignature, string]> = [
+  ["generic", "Generic (timestamped)"],
+  ["github", "GitHub"],
+  ["gitlab", "GitLab"],
+  ["linear", "Linear"],
+];
+
+const SIGNATURE_LABELS: Record<WebhookSignature, string> = {
+  generic: "Generic",
+  github: "GitHub",
+  gitlab: "GitLab",
+  linear: "Linear",
+};
+
+function signatureLabel(signature: WebhookSignature | null | undefined): string {
+  return signature ? SIGNATURE_LABELS[signature] ?? signature : "Any scheme";
+}
+
+function SignatureField({
+  value,
+  onChange,
+}: {
+  value: WebhookSignature;
+  onChange: (value: WebhookSignature) => void;
+}) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor="webhook-signature">Signature</Label>
+      <Select
+        id="webhook-signature"
+        label="Signature"
+        value={value}
+        options={SIGNATURE_OPTIONS.map(([scheme, label]) => ({ value: scheme, label }))}
+        onChange={(next) => onChange(next as WebhookSignature)}
+      />
+      <p className="text-xs text-muted-foreground">
+        The only signature scheme this route accepts. GitHub, GitLab and Linear
+        deliveries need their own pin.
+      </p>
+    </div>
+  );
+}
+
 function webhookSlug(text: string): string {
   return text
     .trim()
@@ -102,6 +146,8 @@ export default function WebhooksPage() {
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState("");
   const [secretRef, setSecretRef] = useState("");
+  const [signature, setSignature] = useState<WebhookSignature>("generic");
+  const [signatureTouched, setSignatureTouched] = useState(false);
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<CreatedWebhook | null>(null);
   // Inline validation for the create dialog. A validation failure must be
@@ -266,6 +312,8 @@ export default function WebhooksPage() {
     setUrl("");
     setEvents("");
     setSecretRef("");
+    setSignature("generic");
+    setSignatureTouched(false);
     setFormErrors({});
     setSubmitError(null);
   }, []);
@@ -275,6 +323,7 @@ export default function WebhooksPage() {
     setCreated(null);
     setEditing(subscription);
     setEvents(subscription.events.join(", "));
+    setSignature(subscription.signature ?? "generic");
     setCreateModalOpen(true);
   };
 
@@ -329,6 +378,7 @@ export default function WebhooksPage() {
           ...(deliveryUrl && { url: deliveryUrl }),
           ...(updatedEvents !== originalEvents && { events: eventsList }),
           ...(secretReference && { secret_ref: secretReference }),
+          ...(signatureTouched && { signature }),
         };
         if (Object.keys(changes).length === 0) {
           closeCreateModal();
@@ -339,7 +389,13 @@ export default function WebhooksPage() {
         closeCreateModal();
       } else {
         const res = await api.createWebhook(
-          { name: subId, url: deliveryUrl, events: eventsList, secret_ref: secretReference },
+          {
+            name: subId,
+            url: deliveryUrl,
+            events: eventsList,
+            secret_ref: secretReference,
+            signature,
+          },
           () => true,
         );
         showToast("Created ✓", "success");
@@ -658,6 +714,14 @@ export default function WebhooksPage() {
                   />
                 </div>
 
+                <SignatureField
+                  value={signature}
+                  onChange={(next) => {
+                    setSignature(next);
+                    setSignatureTouched(true);
+                  }}
+                />
+
                 <div className="grid gap-2">
                   <Label htmlFor="webhook-secret-ref">Signing secret reference</Label>
                   <Input
@@ -906,6 +970,9 @@ export default function WebhooksPage() {
                       deliver only
                     </Badge>
                   )}
+                  <Badge className="qm-webhook-badge" tone="outline">
+                    signature: {signatureLabel(sub.signature)}
+                  </Badge>
                   {!sub.enabled && (
                     <Badge className="qm-webhook-badge" tone="warning">
                       disabled
