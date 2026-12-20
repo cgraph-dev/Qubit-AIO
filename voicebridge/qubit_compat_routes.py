@@ -42,6 +42,12 @@ _NO_CONSOLE = _g("PTY_NO_SHELL",
                  "console; the curated console WebSocket is not mounted here. "
                  "No raw shell/PTY is exposed.",
                  "overlay Operations tab (/operations) + CLI `qubit console`")
+_NO_HOST_TERMINAL = _g(
+    "PTY_NO_SHELL",
+    "Qubit forbids raw host shell/PTY spawn; the Webapp host terminal is not "
+    "served on this listener. Use Qubit Chat (streaming agent turns) or the "
+    "Qubit Operations console.",
+    "overlay Qubit Chat tab (POST /api/qubit/chat) + CLI `qubit tui`")
 _NO_WRITE = _g("WRITE_BROKERED",
                "Direct file writes are refused; writes run only as brokered, "
                "confirmed argv actions with audit receipts.",
@@ -290,8 +296,20 @@ _r("PUT", r"/api/delegation/backends/(?P<block>model_map|profile_routes)", "h_de
 _r("GET", r"/api/ui-preferences", "h_ui_preferences")
 _r("PUT", r"/api/ui-preferences", "h_ui_preferences_write")
 _r("PATCH", r"/api/ui-preferences", "h_ui_preferences_write")
-# Remote Webapp access is not shipped: report honest local/token state.
+# Latest upstream Webapp/Web Access surface: runtime config status/control,
+# one-use window/socket handoff tickets, credential-free launch/window pages
+# and the experiments endpoint (typed refusal: no external portal call).
 _r("GET", r"/api/webapp-access/status", "h_webapp_access_status")
+_r("POST", r"/api/webapp-access/start", "h_webapp_access_start")
+_r("POST", r"/api/webapp-access/stop", "h_webapp_access_stop")
+_r("POST", r"/api/webapp-access/restart", "h_webapp_access_restart")
+_r("POST", r"/api/webapp/window-ticket", "h_webapp_window_ticket")
+_r("POST", r"/api/webapp/socket-ticket", "h_webapp_socket_ticket")
+_r("POST", r"/api/webapp/experiments/evaluate", "h_webapp_experiments_evaluate")
+_r("GET", r"/webapp/launch", "h_webapp_launch_page")
+_r("GET", r"/webapp/window", "h_webapp_window_page")
+_r("POST", r"/webapp/window-session", "h_webapp_window_session")
+_r("GET", r"/api/host-terminal", "__gate__", "gated", _NO_HOST_TERMINAL)
 # Desktop-plugin READ surface (the browser loader's three reads). The vendored
 # routes exist but the dashboard surface's policy keeps them off, so the fork
 # proxy answers 404; these handlers call the same audited vendored helpers over

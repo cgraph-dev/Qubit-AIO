@@ -73,6 +73,48 @@ OVERLAY_DIR = _resources.resource_path("frontend/qubit-app")
 
 Handler = Callable[..., Tuple[int, Dict[str, Any]]]
 
+_REQUEST_CONTEXT = threading.local()
+
+
+def current_request_context() -> Optional[Dict[str, Any]]:
+    """The HTTP request facts for the compat handler currently running, if any."""
+    return getattr(_REQUEST_CONTEXT, "value", None)
+
+
+def _context_from_fake_request(request: Any) -> Optional[Dict[str, Any]]:
+    if request is None:
+        return None
+    headers = getattr(request, "headers", None)
+    client = getattr(request, "client", None)
+    client_host = ""
+    if isinstance(client, (tuple, list)) and client:
+        client_host = str(client[0] or "")
+    elif client is not None:
+        client_host = str(getattr(client, "host", "") or "")
+    url = getattr(request, "url", None)
+    scheme = getattr(url, "scheme", "") if url is not None else getattr(request, "scheme", "")
+    host_header = ""
+    if headers is not None:
+        getter = getattr(headers, "get", None)
+        if callable(getter):
+            host_header = str(getter("Host", getter("host", "")) or "")
+    if not host_header and url is not None:
+        host_header = str(getattr(url, "netloc", "") or "")
+    origin_values = None
+    if headers is not None and hasattr(headers, "get_all"):
+        try:
+            origin_values = list(headers.get_all("Origin") or [])
+        except Exception:
+            origin_values = None
+    return {
+        "client_host": client_host,
+        "headers": headers,
+        "origin_values": origin_values,
+        "host_header": host_header,
+        "scheme": str(scheme or "http"),
+        "peer_is_loopback": getattr(request, "peer_is_loopback", None),
+    }
+
 
 def _audit(op: str, actor: str, detail: Dict[str, Any]) -> None:
     try:
@@ -2044,59 +2086,466 @@ def _nous_signed_in() -> bool:
         return False
 
 
-def h_webapp_access_status(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
-                           p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
-    """GET /api/webapp-access/status -> honest local/token state.
+def _webapp_target_home(cfg: Any, q: Dict[str, str], b: Dict[str, Any]) -> Path:
+    from . import qubit_runtime as QR
 
-    Qubit serves its dashboard locally and does not ship the reference's
-    remote Webapp launch, LAN exposure, or Portal sign-in. The status is a
-    typed UNAVAILABLE with the local token/bind facts, never a fake enabled
-    state.
-    """
+    _vendored_runtime(cfg)
+    base = Path(QR.runtime_home_for_cfg(cfg))
+    profile = str((q or {}).get("profile") or (b or {}).get("profile") or "").strip()
+    if profile and profile.lower() not in ("current", "default"):
+        target = settings_profile_home(cfg, {"profile": profile})
+        if target is not None:
+            return Path(target)
+        return base
+    return base
+
+
+def _webapp_local_guard() -> Optional[Tuple[int, Dict[str, Any]]]:
+    from . import webapp_compat as WC
+
+    context = current_request_context()
+    if context is None:
+        return None
+    if not WC.context_is_loopback(context):
+        return 403, {"ok": False, "state": "UNAVAILABLE",
+                     "code": "WEBAPP_OWNER_LOCAL_ONLY",
+                     "detail": "Web Access can only be managed from this computer.",
+                     "owner": "qubit-policy",
+                     "rollback": "nothing changed; nothing to roll back"}
+    host_header = str(WC.context_get(context, "host_header")
+                      or WC.header_first(context, "Host") or "").strip()
+    if host_header and not WC.host_is_loopback(host_header):
+        return 403, {"ok": False, "state": "UNAVAILABLE",
+                     "code": "WEBAPP_HOST_INVALID",
+                     "detail": "Web Access requires a loopback Host.",
+                     "owner": "qubit-policy",
+                     "rollback": "nothing changed; nothing to roll back"}
+    return None
+
+
+def _webapp_access_guard(cfg: Any) -> Optional[Tuple[int, Dict[str, Any]]]:
+    guard = _webapp_local_guard()
+    if guard is not None:
+        return guard
+    if _estop(cfg):
+        return 403, {"ok": False, "state": "UNAVAILABLE",
+                     "code": "EMERGENCY_STOP",
+                     "detail": "emergency stop latched; Web Access change refused",
+                     "owner": "qubit-policy",
+                     "rollback": "nothing changed; nothing to roll back"}
+    return None
+
+
+def _webapp_status_payload(cfg: Any, home: Path) -> Dict[str, Any]:
+    from . import webapp_compat as WC
+
+    base = WC.access_status(home)
     webui = cfg.get("webui", default={})
     if not isinstance(webui, dict):
         webui = {}
     try:
-        port = int(webui.get("port", 8890))
+        webui_port = int(webui.get("port", 8890))
     except (TypeError, ValueError):
-        port = 8890
+        webui_port = 8890
     try:
-        host = cfg.webui_bind_host()
+        webui_host = cfg.webui_bind_host()
     except Exception:
-        host = str(webui.get("host") or "127.0.0.1")
-    loopback = host in ("127.0.0.1", "::1", "localhost")
+        webui_host = str(webui.get("host") or "127.0.0.1")
+    loopback = webui_host in ("127.0.0.1", "::1", "localhost")
     token_configured = bool(str(webui.get("token") or "").strip())
-    enabled = bool(webui.get("enabled", True))
-    return 200, {
-        "ok": False,
-        "state": "UNAVAILABLE",
-        "code": "WEBAPP_ACCESS_NOT_IMPLEMENTED",
-        "detail": "Qubit serves its dashboard locally; remote Webapp launch, "
-                  "LAN exposure and Portal sign-in are not implemented here.",
-        "implemented": False,
-        "available": False,
-        "enabled": False,
-        "mode": None,
+    dashboard_enabled = bool(webui.get("enabled", True))
+    reason = base.get("reason")
+    gateway = base.get("gateway")
+    if not isinstance(gateway, dict):
+        gateway = {"state": "unavailable", "url": None, "reason": reason}
+    try:
+        port = int(base.get("port") or webui_port)
+    except (TypeError, ValueError):
+        port = webui_port
+    payload: Dict[str, Any] = {
+        "ok": reason is None,
+        "state": "OK" if reason is None else "UNAVAILABLE",
+        "code": "OK" if reason is None else "WEBAPP_CONFIG_INVALID",
+        "implemented": True,
+        "available": reason is None,
+        "enabled": bool(base.get("enabled", False)),
+        "mode": base.get("mode"),
         "port": port,
-        "public_url": "",
+        "host": str(base.get("host") or "127.0.0.1"),
+        "public_url": str(base.get("public_url") or ""),
         "lan_address": _lan_address(),
         "nous_signed_in": _nous_signed_in(),
-        "gateway": {
-            "state": "unavailable",
-            "url": None,
-            "reason": "remote Webapp access is not implemented",
-        },
+        "gateway": gateway,
+        "restart_failure": None,
+        "start_progress": None,
         "local": {
-            "dashboard_enabled": enabled,
-            "host": host,
-            "port": port,
+            "dashboard_enabled": dashboard_enabled,
+            "host": webui_host,
+            "port": webui_port,
             "loopback_only": loopback,
             "token_configured": token_configured,
             "token_required": token_configured or not loopback,
         },
-        "qubit_counterpart": f"local dashboard at http://127.0.0.1:{port}/",
+        "qubit_counterpart": f"local dashboard at http://127.0.0.1:{webui_port}/",
+    }
+    if reason is not None:
+        payload["reason"] = reason
+        payload["detail"] = "The Web Access config block is present but unusable; fix it before enabling access."
+    else:
+        payload["detail"] = (
+            "Qubit Web Access is backed by the runtime config.yaml webapp block; "
+            "the local dashboard remains loopback-only.")
+    return payload
+
+
+def h_webapp_access_status(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                           p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /api/webapp-access/status -> real runtime webapp config/gateway state."""
+    try:
+        home = _webapp_target_home(cfg, q, b)
+        return 200, _webapp_status_payload(cfg, home)
+    except Exception as exc:
+        return _settings_profile_error(exc)
+
+
+def h_webapp_access_start(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                          p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/webapp-access/start -> confirmed runtime Web Access enable."""
+    from . import webapp_compat as WC
+
+    try:
+        home = _webapp_target_home(cfg, q, b)
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    guard = _webapp_access_guard(cfg)
+    if guard is not None:
+        return guard
+    body = b if isinstance(b, dict) else {}
+    mode = str((body.get("mode") if body.get("mode") is not None
+                else (q or {}).get("mode", "")) or "").strip().lower()
+    if mode not in ("local", "lan", "public"):
+        return 400, {"ok": False, "state": "INVALID",
+                     "code": "WEBAPP_ACCESS_MODE_INVALID",
+                     "detail": "mode must be local, lan, or public"}
+    public_url = body.get("public_url") if "public_url" in body else (q or {}).get("public_url")
+    if public_url is not None and not isinstance(public_url, str):
+        return 400, {"ok": False, "state": "INVALID",
+                     "code": "WEBAPP_PUBLIC_URL_INVALID",
+                     "detail": "public_url must be a string"}
+    if mode in ("lan", "public") and not _nous_signed_in():
+        return 400, {"ok": False, "state": "UNAVAILABLE",
+                     "code": "WEBAPP_SIGN_IN_REQUIRED",
+                     "detail": "Sign in to your Qubit account under Providers first."}
+    if mode == "lan" and _lan_address() is None:
+        return 400, {"ok": False, "state": "UNAVAILABLE",
+                     "code": "WEBAPP_LAN_UNAVAILABLE",
+                     "detail": "This machine has no network address other devices can reach."}
+    if mode == "public":
+        try:
+            WC.validate_public_url(public_url)
+        except Exception as exc:
+            return 400, {"ok": False, "state": "INVALID",
+                         "code": "WEBAPP_PUBLIC_URL_INVALID",
+                         "detail": _redact(str(exc))[:300]}
+    detail = f"Turn on Qubit Web Access in {mode} mode in the runtime config.yaml."
+    staged = _compat_confirm(cfg, "webapp_access.start", detail, q, b)
+    if staged is not None:
+        return staged
+    try:
+        WC.start_access(home, mode, public_url if mode == "public" else None)
+    except Exception as exc:
+        if type(exc).__name__ == "WebappAccessError":
+            return 400, {"ok": False, "state": "UNAVAILABLE",
+                         "code": "WEBAPP_ACCESS_REFUSED",
+                         "detail": _redact(str(exc))[:300]}
+        return _fail(exc)
+    payload = _webapp_status_payload(cfg, home)
+    payload.update(ok=True, action="started", restart_started=False,
+                   restart_error=None,
+                   restart={"state": "pending_restart", "applied": False,
+                            "reason": "The runtime gateway reads webapp settings when it starts."})
+    _audit("webapp_access.start", "dashboard:user", {"mode": mode})
+    return 200, payload
+
+
+def h_webapp_access_stop(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                         p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/webapp-access/stop -> confirmed runtime Web Access disable."""
+    from . import webapp_compat as WC
+
+    try:
+        home = _webapp_target_home(cfg, q, b)
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    guard = _webapp_access_guard(cfg)
+    if guard is not None:
+        return guard
+    staged = _compat_confirm(cfg, "webapp_access.stop",
+                             "Turn off Qubit Web Access in the runtime config.yaml.", q, b)
+    if staged is not None:
+        return staged
+    try:
+        WC.stop_access(home)
+    except Exception as exc:
+        if type(exc).__name__ == "WebappAccessError":
+            return 400, {"ok": False, "state": "UNAVAILABLE",
+                         "code": "WEBAPP_ACCESS_REFUSED",
+                         "detail": _redact(str(exc))[:300]}
+        return _fail(exc)
+    payload = _webapp_status_payload(cfg, home)
+    payload.update(ok=True, action="stopped", restart_started=False,
+                   restart_error=None,
+                   restart={"state": "pending_restart", "applied": False,
+                            "reason": "The runtime gateway reads webapp settings when it starts."})
+    _audit("webapp_access.stop", "dashboard:user", {})
+    return 200, payload
+
+
+def h_webapp_access_restart(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                            p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/webapp-access/restart -> confirmed reload of saved Web Access config."""
+    try:
+        home = _webapp_target_home(cfg, q, b)
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    guard = _webapp_access_guard(cfg)
+    if guard is not None:
+        return guard
+    staged = _compat_confirm(cfg, "webapp_access.restart",
+                             "Apply the saved Qubit Web Access config.", q, b)
+    if staged is not None:
+        return staged
+    try:
+        payload = _webapp_status_payload(cfg, home)
+    except Exception as exc:
+        return _fail(exc)
+    payload.update(
+        ok=True, action="restarted", restart_started=False, restart_error=None,
+        restart={"state": "config_validated", "applied": False,
+                 "reason": "Qubit serves its dashboard locally; saved Web Access "
+                           "settings apply when the runtime gateway next starts."})
+    _audit("webapp_access.restart", "dashboard:user", {})
+    return 200, payload
+
+
+def h_webapp_window_ticket(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                           p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/webapp/window-ticket -> one-use child-window handoff ticket."""
+    from . import webapp_compat as WC
+
+    guard = _webapp_local_guard()
+    if guard is not None:
+        return guard
+    try:
+        _vendored_runtime(cfg)
+        home = WC.home_for_cfg(cfg)
+        ticket = WC.mint_window_ticket(home, WC.session_token(cfg), launch=False)
+    except WC.WebappTicketError as exc:
+        return exc.status, {"ok": False, "state": "UNAVAILABLE",
+                            "code": exc.code, "detail": exc.detail}
+    except Exception as exc:
+        return _fail(exc)
+    _audit("webapp_window_ticket", "dashboard:user", {})
+    return 200, {"ticket": ticket}
+
+
+_PLUGIN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+
+
+def _webapp_socket_profile_home(cfg: Any, profile: Any) -> Optional[str]:
+    raw = str(profile or "").strip()
+    if not raw or raw.lower() in ("current", "default"):
+        return None
+    target = settings_profile_home(cfg, {"profile": raw})
+    return str(target) if target is not None else None
+
+
+def h_webapp_socket_ticket(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                           p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/webapp/socket-ticket -> single or batched one-use socket tickets."""
+    from . import webapp_compat as WC
+
+    try:
+        _vendored_runtime(cfg)
+        home = WC.home_for_cfg(cfg)
+    except Exception as exc:
+        return _fail(exc)
+    query = q if isinstance(q, dict) else {}
+    body = b if isinstance(b, dict) else {}
+    token = WC.session_token(cfg)
+    plugin = query.get("plugin") if query.get("plugin") is not None else body.get("plugin")
+    connection_id = (query.get("connection_id")
+                     if query.get("connection_id") is not None
+                     else body.get("connection_id"))
+    profile = query.get("profile") if query.get("profile") is not None else body.get("profile")
+
+    batch_names: Optional[List[str]] = None
+    if "sockets" in body or "count" in body:
+        if plugin is not None or connection_id is not None:
+            return 400, {"ok": False, "state": "INVALID",
+                         "code": "WEBAPP_SOCKET_SCOPE_INVALID",
+                         "detail": "Plugin and connection scopes are minted one ticket per request"}
+        if "sockets" in body:
+            raw = body.get("sockets")
+            if (not isinstance(raw, list) or not raw
+                    or len(raw) > WC.MAX_BATCH_SOCKET_TICKETS
+                    or not all(isinstance(item, str) and item for item in raw)):
+                return 400, {"ok": False, "state": "INVALID",
+                             "code": "WEBAPP_SOCKET_BATCH_INVALID",
+                             "detail": "sockets must be a non-empty list of socket names"}
+            batch_names = [str(item) for item in raw]
+        else:
+            count = body.get("count")
+            if isinstance(count, bool) or not isinstance(count, int) \
+                    or count < 1 or count > WC.MAX_BATCH_SOCKET_TICKETS:
+                return 400, {"ok": False, "state": "INVALID",
+                             "code": "WEBAPP_SOCKET_BATCH_INVALID",
+                             "detail": "count must be a positive integer"}
+            name = str(body.get("socket") or query.get("socket") or "").strip()
+            if name not in WC.SOCKET_TICKETS:
+                return 400, {"ok": False, "state": "INVALID",
+                             "code": "WEBAPP_SOCKET_INVALID",
+                             "detail": "Unknown socket"}
+            batch_names = [name] * count
+        for name in batch_names:
+            if name not in WC.SOCKET_TICKETS:
+                return 400, {"ok": False, "state": "INVALID",
+                             "code": "WEBAPP_SOCKET_INVALID",
+                             "detail": "Unknown socket"}
+            if plugin is not None:
+                return 400, {"ok": False, "state": "INVALID",
+                             "code": "WEBAPP_SOCKET_SCOPE_INVALID",
+                             "detail": "Plugin scope is only valid for single tickets"}
+            if connection_id is not None:
+                return 400, {"ok": False, "state": "INVALID",
+                             "code": "WEBAPP_SOCKET_SCOPE_INVALID",
+                             "detail": "Connection scope is only valid for relayed plugin tickets"}
+        try:
+            profile_home = None
+            if profile is not None and str(profile).strip() and \
+                    str(profile).strip().lower() not in ("current", "default") and \
+                    any(WC.SOCKET_TICKETS[name] for name in batch_names):
+                profile_home = _webapp_socket_profile_home(cfg, profile)
+            tickets = [{
+                "socket": name,
+                "ticket": WC.mint_socket_ticket(home, token, name,
+                                                profile_home=profile_home),
+                "ttl_seconds": int(WC.SOCKET_TICKET_TTL_SECONDS),
+            } for name in batch_names]
+        except WC.WebappTicketError as exc:
+            return exc.status, {"ok": False, "state": "UNAVAILABLE",
+                                "code": exc.code, "detail": exc.detail}
+        except Exception as exc:
+            return _settings_profile_error(exc)
+        _audit("webapp_socket_ticket", "dashboard:user",
+               {"count": len(tickets), "batch": True})
+        return 200, {"tickets": tickets,
+                     "ttl_seconds": int(WC.SOCKET_TICKET_TTL_SECONDS)}
+
+    socket_name = str(query.get("socket") or body.get("socket") or "").strip()
+    if socket_name not in WC.SOCKET_TICKETS:
+        return 400, {"ok": False, "state": "INVALID",
+                     "code": "WEBAPP_SOCKET_INVALID",
+                     "detail": "Unknown socket"}
+    if plugin is not None:
+        if socket_name not in ("plugin", "relay"):
+            return 400, {"ok": False, "state": "INVALID",
+                         "code": "WEBAPP_SOCKET_SCOPE_INVALID",
+                         "detail": "Plugin scope is only valid for plugin and relay tickets"}
+        if not isinstance(plugin, str) or not _PLUGIN_ID_RE.fullmatch(plugin.strip()):
+            return 400, {"ok": False, "state": "INVALID",
+                         "code": "WEBAPP_SOCKET_SCOPE_INVALID",
+                         "detail": "Invalid plugin id"}
+    if connection_id is not None:
+        if socket_name != "relay" or plugin is None:
+            return 400, {"ok": False, "state": "INVALID",
+                         "code": "WEBAPP_SOCKET_SCOPE_INVALID",
+                         "detail": "Connection scope is only valid for relayed plugin tickets"}
+        trimmed = str(connection_id).strip()
+        if (not trimmed or trimmed == "local" or len(trimmed) > 128
+                or any(c in trimmed for c in "/\\?#")):
+            return 400, {"ok": False, "state": "INVALID",
+                         "code": "WEBAPP_SOCKET_SCOPE_INVALID",
+                         "detail": "Invalid connection id"}
+    try:
+        profile_home = None
+        if WC.SOCKET_TICKETS[socket_name] and profile is not None:
+            profile_home = _webapp_socket_profile_home(cfg, profile)
+        ticket = WC.mint_socket_ticket(home, token, socket_name,
+                                       profile_home=profile_home)
+    except WC.WebappTicketError as exc:
+        return exc.status, {"ok": False, "state": "UNAVAILABLE",
+                            "code": exc.code, "detail": exc.detail}
+    except Exception as exc:
+        return _settings_profile_error(exc)
+    _audit("webapp_socket_ticket", "dashboard:user", {"socket": socket_name})
+    return 200, {"ticket": ticket,
+                 "ttl_seconds": int(WC.SOCKET_TICKET_TTL_SECONDS)}
+
+
+def h_webapp_window_session(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                            p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /webapp/window-session -> redeem a one-use handoff ticket."""
+    from . import webapp_compat as WC
+
+    context = current_request_context()
+    try:
+        _vendored_runtime(cfg)
+        if context is not None:
+            ticket = (WC.header_first(context, "X-Qubit-Window-Ticket")
+                      or WC.header_first(context, "X-Hermes-Window-Ticket"))
+        else:
+            body = b if isinstance(b, dict) else {}
+            ticket = str(body.get("ticket") or (q or {}).get("ticket") or "")
+        code, out = WC.window_session_response(cfg, context, ticket)
+    except Exception as exc:
+        return _fail(exc)
+    _audit("webapp_window_session", "dashboard:user", {"code": str(code)})
+    return code, out
+
+
+def h_webapp_experiments_evaluate(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                                  p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """POST /api/webapp/experiments/evaluate -> typed refusal (no external portal call)."""
+    body = b if isinstance(b, dict) else {}
+    keys = body.get("experiments") if len(body) == 1 else None
+    valid = (isinstance(keys, list) and 1 <= len(keys) <= 5
+             and all(isinstance(key, str)
+                     and re.fullmatch(r"[a-z][a-z0-9_-]{0,79}", key)
+                     for key in keys))
+    if not valid:
+        return 400, {"ok": False, "state": "INVALID",
+                     "code": "WEBAPP_EXPERIMENTS_INVALID",
+                     "detail": "Invalid experiments"}
+    return 403, {
+        "ok": False, "state": "UNAVAILABLE",
+        "code": "WEBAPP_EXPERIMENTS_UNAVAILABLE",
+        "detail": "Qubit does not send dashboard credentials to an external experiment service; "
+                  "experiment variants stay at the local default.",
+        "owner": "qubit-policy",
+        "rollback": "nothing changed; nothing to roll back",
+        "qubit_counterpart": "local deterministic behavior",
     }
 
+
+def h_webapp_launch_page(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                         p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /webapp/launch -> credential-free handoff page descriptor."""
+    from . import webapp_compat as WC
+
+    html, _nonce = WC.render_launch_page()
+    return 200, {"ok": True, "content_type": "text/html; charset=utf-8",
+                 "html": html}
+
+
+def h_webapp_window_page(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
+                         p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+    """GET /webapp/window -> credential-free child-window handoff page descriptor."""
+    from . import webapp_compat as WC
+
+    html, _nonce = WC.render_window_page()
+    return 200, {"ok": True, "content_type": "text/html; charset=utf-8",
+                 "html": html}
 
 def h_egress_status(cfg: Any, q: Dict[str, str], b: Dict[str, Any],
                     p: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
@@ -22349,6 +22798,15 @@ HANDLERS: Dict[str, Handler] = {
     "h_ui_preferences": h_ui_preferences,
     "h_ui_preferences_write": h_ui_preferences_write,
     "h_webapp_access_status": h_webapp_access_status,
+    "h_webapp_access_start": h_webapp_access_start,
+    "h_webapp_access_stop": h_webapp_access_stop,
+    "h_webapp_access_restart": h_webapp_access_restart,
+    "h_webapp_window_ticket": h_webapp_window_ticket,
+    "h_webapp_socket_ticket": h_webapp_socket_ticket,
+    "h_webapp_window_session": h_webapp_window_session,
+    "h_webapp_experiments_evaluate": h_webapp_experiments_evaluate,
+    "h_webapp_launch_page": h_webapp_launch_page,
+    "h_webapp_window_page": h_webapp_window_page,
     "h_model_recommended_default": h_model_recommended_default,
     "h_model_options": h_model_options, "h_model_moa": h_model_moa,
     "h_model_auxiliary": h_model_auxiliary, "h_model_set": h_model_set,
@@ -22534,7 +22992,9 @@ def match(method: str, path: str) -> Tuple[Optional[Dict[str, Any]], Dict[str, s
 def dispatch(cfg: Any, method: str, path: str,
              query: Optional[Dict[str, str]] = None,
              body: Optional[Dict[str, Any]] = None,
-             actor: str = "dashboard:user") -> Tuple[int, Any]:
+             actor: str = "dashboard:user", *, context: Optional[Dict[str, Any]] = None,
+             request_context: Optional[Dict[str, Any]] = None,
+             request: Any = None) -> Tuple[int, Any]:
     clean = path.split("?")[0]
     if len(clean) > 1:
         clean = clean.rstrip("/")
@@ -22590,11 +23050,18 @@ def dispatch(cfg: Any, method: str, path: str,
             state_dir = new_voice_dirs({"QUBIT_HOME": str(home)})["state"]
             cfg = SimpleNamespace(state_dir=lambda: state_dir)
     profile = str(q.get("profile") or "") if clean.startswith("/api/plugins/kanban/") else ""
+    handler_context = context if context is not None else request_context
+    if handler_context is None and request is not None:
+        handler_context = _context_from_fake_request(request)
+    previous_context = getattr(_REQUEST_CONTEXT, "value", None)
+    _REQUEST_CONTEXT.value = handler_context
     try:
         with (_kanban_profile_scope(cfg, profile) if profile else nullcontext(cfg)) as scoped:
             code, out = handler(scoped, q, body or {}, params)
     except Exception as exc:
         return _settings_profile_error(exc) if profile else _fail(exc)
+    finally:
+        _REQUEST_CONTEXT.value = previous_context
     _audit("served", actor, {"route": f"{method} {path}", "code": str(code)})
     return code, out
 

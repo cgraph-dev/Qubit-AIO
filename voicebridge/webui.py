@@ -1183,10 +1183,12 @@ QUBIT_READ_AUTHORITY: tuple = (
     # served by the Qubit compat handler so the store is the active profile's,
     # never the machine root's (no cross-profile read/write leak).
     "/api/ui-preferences",
-    # Remote Webapp access is not shipped; the compat handler reports the
-    # honest local/token state (typed UNAVAILABLE) instead of a fork proxy
-    # answer that would imply the reference capability exists.
+    # Webapp access/status and one-use handoff ticket routes (latest upstream
+    # parity): served by the Qubit compat handlers over the runtime config and
+    # local ticket store, never fork-proxied.
     "/api/webapp-access/status",
+    "/api/webapp-access",
+    "/api/webapp",
     # Desktop-plugin reads: the vendored routes exist but the dashboard
     # surface's policy keeps them off, so the fork proxy always answers 404.
     # The compat handlers call the same audited vendored helpers over the host
@@ -1327,6 +1329,7 @@ def parse_multipart_form(raw: bytes,
 QUBIT_WS_GATE_CODES: Dict[str, str] = {
     "/api/pty": "PTY_NO_SHELL",
     "/api/console": "PTY_NO_SHELL",
+    "/api/host-terminal": "PTY_NO_SHELL",
     "/api/ws": "WS_SINGLE_PATH",
     # ``/api/events`` is NOT gated: it is served as a real WebSocket
     # (``_maybe_events_upgrade``) because the dashboard sidebar dials it with
@@ -3502,6 +3505,123 @@ class WebUIHandler(BaseHTTPRequestHandler):
             return
         self._json(payload, status)
 
+    def _webapp_request_context(self) -> Dict[str, Any]:
+        headers = self.headers
+        origin_values = None
+        if hasattr(headers, "get_all"):
+            try:
+                origin_values = [str(v) for v in (headers.get_all("Origin") or [])]
+            except Exception:
+                origin_values = None
+        peer = self.client_address[0] if self.client_address else ""
+        return {
+            "client_host": peer,
+            "headers": headers,
+            "origin_values": origin_values,
+            "host_header": str(headers.get("Host", "") or ""),
+            "scheme": "http",
+            "peer_is_loopback": peer in ("127.0.0.1", "::1", "localhost"),
+            "authenticated": True,
+        }
+
+    def _webapp_page_local(self) -> bool:
+        from . import webapp_compat as WC
+
+        ctx = self._webapp_request_context()
+        return (WC.context_is_loopback(ctx)
+                and WC.host_is_loopback(ctx.get("host_header")))
+
+    def _send_webapp_page(self, html: str, nonce: str) -> None:
+        body = html.encode("utf-8")
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header(
+                "Content-Security-Policy",
+                f"default-src 'none'; script-src 'nonce-{nonce}'; connect-src 'self'; "
+                "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+            self.end_headers()
+            if not getattr(self, "_head_only", False):
+                self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+
+    def _serve_webapp_handoff_page(self, route: str) -> None:
+        from . import webapp_compat as WC
+
+        if not self._webapp_page_local():
+            self._send(404, b"not found")
+            return
+        html, nonce = (WC.render_window_page()
+                       if route.rstrip("/") == "/webapp/window"
+                       else WC.render_launch_page())
+        self._send_webapp_page(html, nonce)
+
+    def _webapp_compat_cfg(self) -> Any:
+        orch = getattr(getattr(self, "app", None), "orch", None)
+        return (getattr(self.server, "wb_cfg", None)
+                or (getattr(orch, "cfg", None) if orch is not None else None))
+
+    def _serve_webapp_window_session(self) -> None:
+        from . import qubit_compat as HC
+        from . import webapp_compat as WC
+
+        self.close_connection = True
+        context = self._webapp_request_context()
+        cfg = self._webapp_compat_cfg()
+        if cfg is None:
+            self._json({"ok": False, "state": "UNAVAILABLE",
+                        "code": "WEBAPP_CONFIG_UNAVAILABLE",
+                        "detail": "Dashboard configuration is unavailable."}, 503)
+            return
+        if not WC.context_is_loopback(context):
+            self._json({"ok": False, "state": "UNAVAILABLE",
+                        "code": "WEBAPP_HANDOFF_LOCAL_ONLY",
+                        "detail": "Webapp window handoff is available only on this computer."}, 403)
+            return
+        ticket = (WC.header_first(context, "X-Qubit-Window-Ticket")
+                  or WC.header_first(context, "X-Hermes-Window-Ticket"))
+        try:
+            HC._vendored_runtime(cfg)
+            status, payload = WC.window_session_response(cfg, context, ticket)
+        except Exception as exc:
+            self._json({"ok": False, "state": "UNAVAILABLE",
+                        "code": "WEBAPP_HANDOFF_ERROR",
+                        "detail": redact_obj(str(exc))[:200]}, 500)
+            return
+        if status != 200:
+            self._json(payload, status)
+            try:
+                from .logging_setup import log_event
+                log_event("webui.webapp.window_session", outcome="refused",
+                          code=str(payload.get("code") or ""))
+            except Exception:
+                pass
+            return
+        body = json.dumps({"token": payload["token"]}).encode("utf-8")
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+        try:
+            from .logging_setup import log_event
+            log_event("webui.webapp.window_session", outcome="granted")
+        except Exception:
+            pass
+
     def _qubit_api(self, method: str) -> None:
         bridge_path, _, bridge_query = self.path.removeprefix("/agent").partition("?")
         if bridge_path.startswith("/api/office/v1/"):
@@ -3554,6 +3674,13 @@ class WebUIHandler(BaseHTTPRequestHandler):
                     self.close_connection = True
                     self._json({"ok": False, "code": "KITCHEN_BODY_TOO_LARGE",
                                 "detail": "The Kitchen request is too large."}, 413)
+                    return
+            if api_path.rstrip("/") == "/api/webapp/experiments/evaluate":
+                if length > 2048:
+                    self.close_connection = True
+                    self._json({"ok": False, "state": "INVALID",
+                                "code": "WEBAPP_EXPERIMENTS_TOO_LARGE",
+                                "detail": "Experiment evaluation request body is too large."}, 413)
                     return
             # A ``multipart/form-data`` upload (the SPA's /files uploader) is
             # parsed into the same dict the JSON path produces; only a JSON
@@ -3956,7 +4083,8 @@ class WebUIHandler(BaseHTTPRequestHandler):
         try:
             from . import qubit_compat as HC
             code, out = HC.dispatch(self.app.orch.cfg, method, api_path,
-                                    query, body)
+                                    query, body,
+                                    context=self._webapp_request_context())
         except Exception as exc:
             self._json({"ok": False, "code": "EXECUTOR_ERROR",
                         "detail": redact_obj(str(exc))[:200]}, 500)
@@ -4459,6 +4587,14 @@ class WebUIHandler(BaseHTTPRequestHandler):
         if self._refuse_qubit_ws():
             return
         path, separator, query = self.path.partition("?")
+        if path.rstrip("/") in ("/webapp/launch", "/webapp/window"):
+            self._serve_webapp_handoff_page(path)
+            return
+        if path.rstrip("/") == "/webapp/window-session":
+            self._json({"ok": False, "state": "UNAVAILABLE",
+                        "code": "METHOD_NOT_ALLOWED",
+                        "detail": "POST /webapp/window-session only"}, 405)
+            return
         if path.startswith("/api/office/v1/"):
             self._serve_office_bridge("GET", path, query)
             return
@@ -4491,7 +4627,8 @@ class WebUIHandler(BaseHTTPRequestHandler):
             self._qubit_api("GET")
             return
         if path.rstrip("/") in ("/api/ui-preferences",
-                                "/api/webapp-access/status"):
+                                "/api/webapp-access/status",
+                                "/api/host-terminal"):
             # Reference-literal reads on the classic API prefix. The same
             # compat authority serves the SPA's ``/agent/api`` alias.
             self._qubit_api("GET")
@@ -5333,6 +5470,9 @@ class WebUIHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         path = self.path.split("?")[0]
+        if path.rstrip("/") == "/webapp/window-session":
+            self._serve_webapp_window_session()
+            return
         if path == "/api/office/launcher":
             import re as host_pattern
             from .office_launcher import launcher
@@ -6214,6 +6354,8 @@ class WebUIHandler(BaseHTTPRequestHandler):
         elif path.startswith("/agent/"):
             # Qubit SPA POST backend (compat, same modules as CLI/voice).
             # Auth: X-Qubit-Session-Token or X-Api-Token.
+            self._qubit_api("POST")
+        elif path.startswith("/api/webapp/") or path.startswith("/api/webapp-access/"):
             self._qubit_api("POST")
         elif self._is_office_client_path(path):
             # The vendored office client's LITERAL ``/api/*`` mutations
