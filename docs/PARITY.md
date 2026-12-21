@@ -50,6 +50,54 @@ grep -n 'endswith(".py")' scripts/audit_sync_completeness.py   # line 545
 Deliberate omissions are declared in `docs/FROZEN_TARGET.md` §"Declared exclusions" — a symbol
 listed there is missing **on purpose** and must not be re-ported.
 
+## Behavioral oracle and voice-coverage instruments
+
+Two bounded, read-only instruments support the behavioral axis above; neither
+is a release verdict or a full proof of every behavior.
+
+**Reference oracle comparison** (`scripts/parity_oracle_e2e.py`):
+
+```bash
+python scripts/parity_oracle_e2e.py --json
+python scripts/parity_oracle_e2e.py --inventory /tmp/parity_inventory.json \
+  --out /tmp/qubit_oracle_parity.json
+```
+
+It compares the live reference dashboard (default
+`http://127.0.0.1:9119/?profile=default`, the read-only behavioral oracle under
+`DECISIONS.md` ruling 6) with the live Qubit dashboard (default
+`http://127.0.0.1:8890`) using loopback GET requests only. API probes map
+`/api/...` to Qubit's canonical `/agent/api/...` authority; pages stay on the
+same route. Reference GET routes can be added from a generated parity
+inventory with `--inventory`. The harness refuses non-loopback targets and
+off-loopback redirects, never writes to the reference, never reads or writes
+`~/.hermes`, and never records tokens. If the reference is unavailable or
+unhealthy it reports `BLOCKED` / `ORACLE_UNAVAILABLE` (exit 3) with the probe
+commands to run rather than fabricating parity results. A reachable run
+classifies each probe as `PARITY`, `MISSING`, `GATED`, `DIVERGED`,
+`REFERENCE_NOT_OK`, or `QUBIT_ONLY`; `MISSING`/`GATED`/`DIVERGED` are open
+comparison gaps.
+
+**Per-capability voice coverage** (`scripts/voice_inventory_coverage.py`):
+
+```bash
+python scripts/voice_inventory_coverage.py --out /tmp/voice_coverage.json
+python scripts/voice_inventory_coverage.py --check
+```
+
+It resolves each parity row's canonical production `voice_intent` through
+`voicebridge.voice_commands.resolve()` and reports `real` (bound backend),
+`guard` (audited refusal/guidance), or `unresolved`, plus registry dead
+backends. When the gitignored `docs/generated/parity_inventory.json` is absent
+in a fresh worktree, it falls back to the live Qubit control catalog from
+`scripts/parity_inventory.build_controls()` and marks `source_present: false`;
+`--check` then validates the in-memory render without writing the repository.
+The fallback covers Qubit controls only — reference route/CLI/tool rows require
+the reference install and a generated inventory. `scripts/parity_inventory.py`
+uses each Qubit catalog control's declared production entry example (or
+`voice_guard` entry for Tier-2 ops) as its `voice_intent`, so working controls
+are not misreported as unresolved.
+
 ## What parity does not mean
 
 - Not "matches upstream HEAD" — upstream moves (~66 commits/day, measured at the re-freeze);

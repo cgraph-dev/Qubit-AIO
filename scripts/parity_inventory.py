@@ -463,6 +463,49 @@ def _control_voice(op_id: str) -> str:
     return "qubit " + rid.replace("_", " ")
 
 
+def _voice_intent_for_control(op: Dict[str, Any]) -> str:
+    """Return a real production utterance for a Qubit catalog control.
+
+    The heuristic ``qubit <id with spaces>`` does not match the spoken aliases
+    the registry actually declares (word order and synonyms differ), so using
+    it as the coverage probe reported working capabilities as ``unresolved``.
+    For a Qubit-side row we know the canonical entry: a Tier-2 op names its
+    spoken counterpart in ``voice_guard``, while a Tier-1 registry op is its
+    own entry.  Use that entry's first declared example (falling back to its
+    first alias) so the resolver exercises the real production phrase.
+    """
+    try:
+        from voicebridge import voice_commands as VC
+
+        op_id = str(op.get("id") or "")
+        candidates: List[str] = []
+        if op.get("tier") == "extra":
+            guard = op.get("voice_guard")
+            if guard:
+                candidates.append(str(guard))
+        candidates.extend([
+            op_id,
+            f"{op_id}_refusal",
+            f"{op_id}_voice",
+            f"guard_{op_id}",
+        ])
+        entry = None
+        for entry_id in candidates:
+            if not entry_id:
+                continue
+            entry = VC._lookup_entry(entry_id)
+            if entry is not None:
+                break
+        if entry is not None:
+            if entry.examples:
+                return str(entry.examples[0])
+            if entry.aliases:
+                return str(entry.aliases[0])
+    except Exception:
+        pass
+    return _control_voice(f"op {op.get('id') or ''}")
+
+
 def _cmd_from_counterpart(counterpart: Optional[str]) -> str:
     if not counterpart:
         return ""
@@ -638,7 +681,7 @@ def build_controls(qc_unused=None) -> List[Dict[str, Any]]:
             "method": None,
             "classification": "GATED" if gated else "PORTED",
             "qubit_counterpart": f"dashboard_ops.catalog[{op['id']}] backend={op.get('backend', '?')}",
-            "voice_intent": _control_voice(f"op {op['id']}"),
+            "voice_intent": _voice_intent_for_control(op),
             "voice_intent_verified": False,
             "interfaces": interfaces,
             "interface_reason": op.get("interface_reason") or None,

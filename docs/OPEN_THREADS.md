@@ -4,7 +4,7 @@ Update the affected row when evidence changes. Include the build, check and rema
 
 | Area | Next evidence |
 | --- | --- |
-| Dashboard | Exercise outstanding actions and their voice equivalents against the reference profile. |
+| Dashboard | Exercise outstanding actions and their voice equivalents against the reference profile. `scripts/parity_oracle_e2e.py` is the read-only comparison harness; in the 2026-12-21 session `127.0.0.1:9119` refused connections (`ORACLE_UNAVAILABLE`, exit 3), so the operator must restore the read-only reference dashboard and rerun the command before oracle parity can be measured. |
 | Devices | Verify physical pairing and which process owns each service. |
 | Plugins | Validate authorization, callback and revocation with the intended account. |
 | Native clients | Exercise platform upgrades and retained user state. |
