@@ -62,7 +62,10 @@ def _req(port, path, body=None, method=None):
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
-        return json.loads(e.read())
+        try:
+            return json.loads(e.read())
+        finally:
+            e.close()
 
 
 def _settle(port, op, args):
