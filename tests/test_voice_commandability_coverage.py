@@ -102,6 +102,25 @@ def test_missing_default_inventory_falls_back_to_live_qubit_controls(
     assert not (tmp_path / "docs" / "generated" / "voice_coverage.json").exists()
 
 
+def test_coverage_resolution_ignores_host_l1_5_config(monkeypatch):
+    from voicebridge import voice_commands as VC
+
+    coverage = _load_coverage()
+    seen = {"called": False}
+
+    def _boom():
+        seen["called"] = True
+        raise AssertionError("host L1.5 config must not be read by coverage")
+
+    from voicebridge.router import l1_5
+    monkeypatch.setattr(l1_5, "_load_cfg", _boom)
+    l1_5.reset_for_tests()
+    resolution, entry_id, kind = coverage._classify(VC, "qubit, xyzzy")
+    assert resolution == "unresolved", (resolution, entry_id, kind)
+    assert entry_id is None
+    assert seen["called"] is False
+
+
 def test_explicit_missing_inventory_is_an_error(tmp_path):
     coverage = _load_coverage()
     missing = tmp_path / "does-not-exist.json"

@@ -46,7 +46,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -77,15 +77,30 @@ _OTHER_KEY = "other"
 _RESOLUTIONS = ("real", "guard", "unresolved")
 
 # A resolved entry names a typed refusal/guidance -- not a working capability --
-# when its id or its bound backend carries one of these tokens. ``*_refusal``
-# entries (e.g. ``cli_import_refusal``) and ``*_help`` / ``*_guidance`` entries
-# bind genuinely callable backends that only return a refusal/guidance payload,
-# so the backend name alone is not enough.
+# when its id or its bound backend carries one of these tokens, or when its
+# declared metadata says so. ``*_refusal`` entries (e.g. ``cli_import_refusal``)
+# and ``*_help`` / ``*_guidance`` entries bind genuinely callable backends that
+# only return a refusal/guidance payload, so the backend name alone is not
+# enough. Legacy refusal/guidance entries also exist under other ids (e.g.
+# ``export_state_voice`` / ``import_state_voice`` with a fixed ``*_refused``
+# action, and guidance-only entries whose title/help says refusal/guidance/
+# how-to). Classify those from the production entry metadata instead of
+# counting their callable backend as a working voice path.
 _GUARD_TOKENS: Tuple[str, ...] = ("refusal", "unsupported", "help", "guidance")
 _GUARD_ID_PREFIXES: Tuple[str, ...] = ("guard_", "cli_guard_")
+_GUARD_TITLE_TOKENS: Tuple[str, ...] = ("refusal", "guidance")
+_GUARD_HELP_PREFIXES: Tuple[str, ...] = ("typed refusal", "refused with guidance")
+_GUARD_HELP_MARKERS: Tuple[str, ...] = (
+    "typed refusal naming the counterpart",
+    "guidance (read-only)",
+    "how-to",
+)
 
 
-def _is_guard(entry_id: Optional[str], backend: Optional[str]) -> bool:
+def _is_guard(entry_id: Optional[str], backend: Optional[str], *,
+              fixed: Optional[Iterable[Tuple[str, Any]]] = None,
+              title: Optional[str] = None,
+              help_text: Optional[str] = None) -> bool:
     """True when the resolved entry is an audited refusal/guidance, not a
     working voice path."""
     if backend == "voice_unsupported":
@@ -95,7 +110,20 @@ def _is_guard(entry_id: Optional[str], backend: Optional[str]) -> bool:
     low_id = (entry_id or "").lower()
     if low_id.startswith(_GUARD_ID_PREFIXES):
         return True
-    return any(token in low_id for token in _GUARD_TOKENS)
+    if any(token in low_id for token in _GUARD_TOKENS):
+        return True
+    fixed_map = {str(key): str(value) for key, value in (fixed or ())}
+    if fixed_map.get("action", "").lower().endswith("_refused"):
+        return True
+    low_title = (title or "").lower()
+    if any(token in low_title for token in _GUARD_TITLE_TOKENS):
+        return True
+    if low_title.endswith(" help"):
+        return True
+    low_help = (help_text or "").strip().lower()
+    if low_help.startswith(_GUARD_HELP_PREFIXES):
+        return True
+    return any(marker in low_help for marker in _GUARD_HELP_MARKERS)
 
 
 def _surface_key(surface: str) -> str:
@@ -125,18 +153,37 @@ def _fallback_inventory() -> Dict[str, Any]:
     return {"schema": pi.SCHEMA, "rows": pi.build_controls()}
 
 
+class _NoL15Config:
+    """Minimal cfg for deterministic coverage resolution (L1.5 disabled).
+
+    Production ``resolve(text)`` with no cfg falls back to loading the host's
+    ``config.yaml``; an operator who enabled the optional L1.5 semantic
+    augmenter would otherwise change coverage results (and read/load its ONNX
+    model) depending on machine config.  Passing a cfg whose ``get`` returns
+    the declared default keeps coverage deterministic and config-independent.
+    """
+
+    def get(self, *key: str, default: Any = None) -> Any:
+        return default
+
+
+_NO_L15_CFG = _NoL15Config()
+
+
 def _classify(VC: Any, intent: str) -> Tuple[str, Optional[str], str]:
     """Classify one intent -> ``(resolution, entry_id, resolve_kind)``.
 
-    ``resolve()`` is pure (no side effects), so identical intents are memoised
-    within a render for speed; the classification itself is unchanged.
+    ``resolve()`` is pure (no side effects) with L1.5 disabled, so identical
+    intents are memoised within a render for speed; the classification itself
+    is unchanged.
     """
-    res = VC.resolve(intent)
+    res = VC.resolve(intent, cfg=_NO_L15_CFG)
     entry = res.entry
     if entry is None:
         return "unresolved", None, res.kind
     backend = entry.backend
-    if _is_guard(entry.id, backend):
+    if _is_guard(entry.id, backend, fixed=entry.fixed, title=entry.title,
+                 help_text=entry.help):
         return "guard", entry.id, res.kind
     bound = bool(backend) and backend in VC._BACKENDS \
         and callable(VC._BACKENDS[backend])
@@ -217,8 +264,9 @@ def build_report(inventory: Dict[str, Any], *,
             "real": ("resolves to an entry with a bound _BACKENDS backend that "
                      "is not a refusal/guidance"),
             "guard": ("resolves to an audited refusal/guidance: voice_unsupported, "
-                      "a *_refusal entry, a *_help/*_guidance entry, or a guard_* "
-                      "entry"),
+                      "a *_refusal entry, a *_help/*_guidance entry, a guard_* "
+                      "entry, a legacy fixed *_refused refusal, or an entry whose "
+                      "declared title/help is refusal/guidance/how-to"),
             "unresolved": ("no unique entry, or an entry with a dead backend"),
         },
         "summary": {

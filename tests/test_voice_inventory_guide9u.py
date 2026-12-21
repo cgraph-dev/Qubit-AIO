@@ -47,6 +47,16 @@ KNOWN_GUARDS = (
     ("qubit console help", "cli_console_help"),
     ("qubit mic help", "cli_mic_help"),
     ("qubit kanban request review 5", "guard_kanban_request_review"),
+    # Legacy/typed refusal + guidance entries whose names do not carry
+    # *_refusal/*_help but whose declared metadata is an audited refusal or
+    # guidance, not a working capability.
+    ("qubit, export my state", "export_state_voice"),
+    ("qubit, import my state", "import_state_voice"),
+    ("qubit, how do i back up", "backup_info"),
+    ("qubit, swarm board", "kanban_swarm"),
+    ("qubit, start listening", "loop_start"),
+    ("qubit, how do i log in xai", "auth_login"),
+    ("qubit, channels receive refusal", "cli_channels_receive"),
 )
 
 KNOWN_REAL = (
@@ -55,6 +65,13 @@ KNOWN_REAL = (
     ("qubit mcp remove demo", "cli_mcp_remove"),
     ("qubit cron list", "schedules_list"),
     ("qubit status", "status"),
+    # Conditional "typed refusal" mentions in help text must not turn a real
+    # capability into a guard.
+    ("qubit, launch app browser", "computer_launch"),
+    ("qubit, show plugin catalog", "plugins_catalog"),
+    ("qubit, what can you do", "commands_list"),
+    ("qubit, dispatch node capability node_abc123 device.inventory",
+     "node_host_dispatch"),
 )
 
 _GUARD_ENTRY_IDS = {entry_id for _, entry_id in KNOWN_GUARDS}
