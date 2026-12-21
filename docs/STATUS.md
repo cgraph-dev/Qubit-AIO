@@ -2,6 +2,27 @@
 
 Updated 2026-12-21. Replace stale entries here each session. Store long run logs with their evidence.
 
+## Residual provenance / historical-drift triage (2026-12-21, branch `verify2/provenance`) — NOT VERIFIED
+
+Worked only in `/tmp/opencode/wt-agent2-provenance` based on `1aa266d45`, no
+service restarts, pushes, tags or owner signatures. Fixed the stale runtime docs/home strings
+after the repin merge, regenerated `docs/generated/QUBIT_HERMES_VENDOR_MANIFEST.json`,
+`QUBIT_SOURCE_INVENTORY.json` and `QUBIT_SOURCE_OMISSIONS.md` from the real pinned Hermes
+`69948c0057` tree (temporary checkout removed after generation; no archive edits), and mapped
+the two modules renamed to legacy shims after `import-agent`/`claw` left core. Updated stale
+vendor expectations: owner-purged files now count in the missing-set reconciliation, the
+over-broad UI test matcher accepts recorded Qubit-patched tests/i18n edits (still rejects raw
+upstream copies), and the installer test ignores explanatory comments while still forbidding
+the retired private umbrella in executable lines.
+
+Evidence:
+- `PYTHONPATH=qubit_runtime:. .venv/bin/python -m pytest -q tests/test_ledger_ingestion_wave3.py tests/test_qubit_runtime_vendor8u.py tests/test_qubit_vendor8tf.py tests/test_ui_tui_vendor_gap12_9u.py tests/test_v0215_rebase_finish.py` → `1 failed, 94 passed, 22 skipped`.
+- `PYTHONPATH=qubit_runtime:. .venv/bin/python -m pytest -q tests/test_source_inventory.py tests/test_vendor_manifest_test_classification.py tests/test_surface_reachability8u.py tests/test_vendor_finish_line_provenance.py tests/test_upstream8u.py tests/test_provenance_completeness.py tests/test_ledger_qubit_build.py tests/test_ledger_hermes_build.py tests/test_ledger_openclaw_build.py` → `102 passed, 9 skipped`.
+- `PYTHONPATH=qubit_runtime:. .venv/bin/python -m pytest -q qubit_runtime/tests/agent/test_onboarding_first_tasks.py qubit_runtime/tests/ci/test_check_catalog_cors.py` → `18 passed`.
+- Generators byte-reproducible against pinned input (`manifest`/`inventory`/`omissions` cmp identical); temporary `docs/generated/QUBIT_GAP_LEDGER.*` outputs removed; `python3 scripts/verify_doc_citations.py` → OK.
+
+Remaining failure: `tests/test_ledger_ingestion_wave3.py::test_committed_inventory_is_at_the_terminal_fixed_point` — the regenerated inventory honestly records 57 nonterminal ledger statuses against current live ledgers (dominated by claw/left-core command/option matches, plus false name matches for `plugin:browser`, `skill:optional-skills/migration`, `tool:browser_cdp` and `openclaw-ext:browser`, and open rows `api:POST /api/chat/image-upload` and `api:GET /api/mcp/oauth/callback/{server_name:path}`). The pre-purge inventory was terminal; current live qubit/hermes generators produce open rows/drift. Resolving this needs an owner ruling on left-core relocation disposition and the open route rows (or closing them), not weakening the gate.
+
 ## Merged parallel-agent verification refresh at `72b1d700c` — NOT VERIFIED (2026-12-21 03:35 EET)
 
 Merged `verify/repo-matrix` (`267c212d4`), `verify/voice-oracle` (`3fa8b6d49`), and `verify/control-e2e` (`1eb6f2448`) into `fix/release-installed-import-contract` (`283bf7ef5`, `975a4afb7`, `72b1d700c`, preserving concurrent relay docs commits). Dashboard rebuilt at `72b1d700c` (`source_dirty: false`); `qubit-voicebridge.service` and `qubit-gateway.service` restarted `READY`; no stale `ui-tui` children.
