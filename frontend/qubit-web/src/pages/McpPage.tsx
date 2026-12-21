@@ -509,9 +509,9 @@ function ProfileMcpPage({ profile }: { profile: string }) {
     setTogglingName(server.name);
     try {
       await api.setMcpServerEnabled(server.name, next, undefined, profile);
-      setServers((prev) =>
-        prev.map((s) => (s.name === server.name ? { ...s, enabled: next } : s)),
-      );
+      // Re-read the canonical registry so the row's derived invocation state
+      // (invocable/invocation_code) flips with enabled without a page reload.
+      await loadServers();
       // The invoke path reads the store per call, so the change is immediate
       // for client invocation; only the agent's in-session tool list refreshes
       // on the next session (AI5 D-8 — the old "needs a gateway restart" note

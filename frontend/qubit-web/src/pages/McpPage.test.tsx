@@ -14,6 +14,7 @@ import { typeIntoSakuga } from "@qubit/shared/sakuga";
 const apiMocks = vi.hoisted(() => ({
   getMcpServers: vi.fn(),
   getMcpCatalog: vi.fn(),
+  setMcpServerEnabled: vi.fn(),
   invokeMcpTool: vi.fn(),
   getMcpServerResources: vi.fn(),
   getMcpServerPrompts: vi.fn(),
@@ -283,6 +284,66 @@ describe("McpPage tool invocation", () => {
     expect(container.textContent).toContain("operator approval required");
     expect(container.textContent).not.toContain(
       "MCP_CLIENT_INVOCATION_OPERATOR_REQUIRED",
+    );
+  });
+
+  it("refreshes canonical invocation state after toggling a server", async () => {
+    apiMocks.getMcpServers
+      .mockResolvedValueOnce({
+        servers: [{
+          name: "echo",
+          transport: "stdio",
+          url: null,
+          command: "echo-mcp",
+          args: [],
+          env: {},
+          auth: null,
+          enabled: false,
+          tools: null,
+          capabilities: ["echo"],
+          invocable: false,
+          invocation_code: "MCP_CLIENT_INVOCATION_OPERATOR_REQUIRED",
+        }],
+      })
+      .mockResolvedValueOnce({
+        servers: [{
+          name: "echo",
+          transport: "stdio",
+          url: null,
+          command: "echo-mcp",
+          args: [],
+          env: {},
+          auth: null,
+          enabled: true,
+          tools: null,
+          capabilities: ["echo"],
+          invocable: true,
+          invocation_code: "MCP_INVOCATION_READY",
+        }],
+      });
+    apiMocks.setMcpServerEnabled.mockResolvedValue({
+      ok: true, name: "echo", enabled: true,
+    });
+
+    await renderPage();
+    await waitFor(() => apiMocks.getMcpServers.mock.calls.length === 1);
+    await waitFor(() => container.querySelector('[aria-label="Enable"]') !== null);
+    expect(
+      container.querySelector<HTMLButtonElement>('[aria-label="Invoke a tool"]')
+        ?.disabled,
+    ).toBe(true);
+
+    await act(async () => {
+      container.querySelector<HTMLElement>('[aria-label="Enable"]')?.click();
+    });
+    await waitFor(() => apiMocks.setMcpServerEnabled.mock.calls.length === 1);
+    await waitFor(() => apiMocks.getMcpServers.mock.calls.length === 2);
+    await waitFor(
+      () => container.querySelector<HTMLButtonElement>(
+        '[aria-label="Invoke a tool"]')?.disabled === false,
+    );
+    expect(apiMocks.setMcpServerEnabled).toHaveBeenCalledWith(
+      "echo", true, undefined, "current",
     );
   });
 
