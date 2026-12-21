@@ -29,6 +29,9 @@ class _FakeHarness:
     def run(self, page_path, control, action, fn, **kwargs):
         self.rows.append((page_path, control, action, fn, kwargs))
 
+    def run2(self, page_path, control, action, fn, **kwargs):
+        self.run(page_path, control, action, fn, **kwargs)
+
     def goto(self, path):
         self.gotos.append(path)
 
@@ -65,7 +68,19 @@ def test_profile_mutations_are_skipped_by_default():
 
 def test_webhook_mutations_are_skipped_by_default():
     module = _load_audit()
-    _assert_one_skip(module, module.audit_webhooks, "webhooks_create_delete")
+    module.ALLOW_LIVE_MUTATIONS = False
+    harness = _FakeHarness()
+    module.audit_webhooks(harness)
+    assert harness.gotos == ["/webhooks"]
+    checks = {control: (fn, opts) for _, control, _, fn, opts in harness.rows}
+    assert set(checks) == {
+        "webhooks_dialog_cancel", "webhooks_create_delete", "webhooks_lifecycle",
+    }
+    assert checks["webhooks_dialog_cancel"][1]["client_only"] is True
+    for control in ("webhooks_create_delete", "webhooks_lifecycle"):
+        result = checks[control][0]()
+        assert result["disposition"] == "E2E_SKIP"
+        assert "--allow-live-mutations" in result["detail"]
 
 
 def test_read_only_mode_skips_writing_controls_without_clicking():

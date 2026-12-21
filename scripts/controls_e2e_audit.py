@@ -94,6 +94,7 @@ BACKGROUND_PATHS = (
     "/agent/api/status",
     "/agent/api/health",
     "/agent/api/actions/",
+    "/agent/api/memory/providers/",
 )
 
 _GATE_CODES = {
