@@ -21,9 +21,9 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-MATRIX_JSON = REPO_ROOT / "docs/archive/2026-09-21" / "FEATURE_MATRIX_8U.json"
-MATRIX_MD = REPO_ROOT / "docs/archive/2026-09-21" / "FEATURE_MATRIX_8U.md"
-UPSTREAM_REUSE = REPO_ROOT / "docs/archive/2026-09-21" / "UPSTREAM_REUSE.md"
+MATRIX_JSON = "docs/archive/2026-09-21/FEATURE_MATRIX_8U.json"
+MATRIX_MD = "docs/archive/2026-09-21/FEATURE_MATRIX_8U.md"
+UPSTREAM_REUSE = "docs/archive/2026-09-21/UPSTREAM_REUSE.md"
 
 QUBIT_PIN = "2237be355906fbe6065ce1815711eee52b2d646e"
 OPENCLAW_PIN = "3928bad9badfcb6c7d140530435e806fb8092190"
@@ -130,7 +130,8 @@ REQUIRED_AREAS = [
 
 
 def test_matrix_json_schema_and_coverage():
-    matrix = json.loads(MATRIX_JSON.read_text())
+    from tests._purged_ledger import require_ledger
+    matrix = json.loads(require_ledger(MATRIX_JSON))
     assert matrix["schema"] == "qubit-feature-matrix/1"
     assert matrix["upstreams"]["hermes-agent"]["commit"] == QUBIT_PIN
     assert matrix["upstreams"]["openclaw"]["commit"] == OPENCLAW_PIN
@@ -147,15 +148,17 @@ def test_matrix_json_schema_and_coverage():
 
 
 def test_matrix_json_md_parity():
-    matrix = json.loads(MATRIX_JSON.read_text())
-    md = MATRIX_MD.read_text()
+    from tests._purged_ledger import require_ledger
+    matrix = json.loads(require_ledger(MATRIX_JSON))
+    md = require_ledger(MATRIX_MD)
     for item in matrix["items"]:
         assert item["id"] in md, f"matrix id not in MD companion: {item['id']}"
     assert QUBIT_PIN[:7] in md and OPENCLAW_PIN[:7] in md
 
 
 def test_provenance_pins_recorded():
-    text = UPSTREAM_REUSE.read_text()
+    from tests._purged_ledger import require_ledger
+    text = require_ledger(UPSTREAM_REUSE)
     for pin, url in (
             (QUBIT_PIN, "https://github.com/NousResearch/hermes-agent"),
             (OPENCLAW_PIN, "https://github.com/openclaw/openclaw")):
