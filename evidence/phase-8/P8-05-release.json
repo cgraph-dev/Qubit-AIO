@@ -1,7 +1,7 @@
 {
   "commands": [
     {
-      "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python scripts/release_evidence.py --phases 0,1,2,3,4,5,6,7 --commit d9ce74473e58092e560cc58d3e18e52208146d14 --tree ede584c996a570d83828dd3ab1acd73b798bd6c6 --json",
+      "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python scripts/release_evidence.py --phases 0,1,2,3,4,5,6,7 --commit a627eb56686947d0fb7ef318c515c2ce43b9b30a --tree 6b8a9880b90ab7c97e3cee002966281fb0ed3701 --json",
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
@@ -12,7 +12,7 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "........................................................................ [ 98%]\n.                                                                        [100%]\n73 passed in 0.71s"
+      "stdout_tail": "........................................................................ [ 98%]\n.                                                                        [100%]\n73 passed in 0.61s"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check scripts/release_evidence.py scripts/final_matrix.py tests/phase8_release/",
@@ -22,7 +22,7 @@
       "stdout_tail": "All checks passed!"
     }
   ],
-  "generated_at": "2026-12-21T19:44:21Z",
+  "generated_at": "2026-12-21T21:34:34Z",
   "inputs": [
     {
       "path": "evidence/phase-0/manifest.json",
@@ -62,7 +62,7 @@
     },
     {
       "path": "evidence/phase-8/final-matrix.json",
-      "sha256": "79f002beddd6c32ac4bb077239e924b46bad4acf3053ceaf7286a3164540efee"
+      "sha256": "c7cde5c7c742db7dcd6d317536bb0aced7075ce08cfde3e0f9a559c6043d2ae4"
     }
   ],
   "limitations": [
