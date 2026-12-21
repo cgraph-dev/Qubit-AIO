@@ -568,6 +568,9 @@ def _run_loop(m, until, timeout_s=6.0):
     while _t.time() < end and not until():
         _t.sleep(0.05)
     m.stop()
+    thread = getattr(m, "_thread", None)
+    if thread is not None and thread.is_alive():
+        thread.join(timeout=2.0)
 
 
 def test_kws_context_survives_non_hit_segments():

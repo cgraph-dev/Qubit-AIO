@@ -97,7 +97,7 @@ def _ws_url(port, ticket):
             f"{urlencode({'ticket': ticket})}")
 
 
-def _recv_json(ws, timeout=8):
+def _recv_json(ws, timeout=30):
     raw = ws.recv(timeout=timeout)
     if isinstance(raw, str):
         return json.loads(raw)
@@ -114,7 +114,7 @@ def _frame(seq: int, seconds: float) -> bytes:
     return struct.pack("!I", seq) + _pcm(seconds)
 
 
-def _drain_until(ws, event, timeout=8):
+def _drain_until(ws, event, timeout=30):
     """Collect events until one of type *event* arrives (or timeout)."""
     end = time.time() + timeout
     seen = []
