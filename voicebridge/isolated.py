@@ -301,7 +301,11 @@ class IsolatedRun:
             self._set(State.FAILED, REASON_RUNTIME_ERROR, err[-150:])
             raise IsolationError("START_FAILED", err[:200])  # client-level
         deadline = time.monotonic() + max(2.0, self.spec.startup_timeout_s)
-        if _wait_unit_state(self.unit, ("active",), deadline):
+        # A very fast workload (e.g. /bin/echo) can finish before the first
+        # poll observes ``active``. A terminal state proves the transient unit
+        # did start; ``wait()`` then reports the real exit status (or failure).
+        if _wait_unit_state(self.unit, ("active", "inactive", "failed"),
+                            deadline):
             self._set(State.RUNNING)
             return
         self._set(State.FAILED, REASON_PROVISION_TIMEOUT, "never active")
