@@ -2,6 +2,20 @@
 
 Updated 2026-12-21. Replace stale entries here each session. Store long run logs with their evidence.
 
+## Merged parallel-agent verification refresh at `72b1d700c` — NOT VERIFIED (2026-12-21 03:35 EET)
+
+Merged `verify/repo-matrix` (`267c212d4`), `verify/voice-oracle` (`3fa8b6d49`), and `verify/control-e2e` (`1eb6f2448`) into `fix/release-installed-import-contract` (`283bf7ef5`, `975a4afb7`, `72b1d700c`, preserving concurrent relay docs commits). Dashboard rebuilt at `72b1d700c` (`source_dirty: false`); `qubit-voicebridge.service` and `qubit-gateway.service` restarted `READY`; no stale `ui-tui` children.
+
+Evidence:
+- Static: `.venv/bin/python scripts/gate_all.py --fast` → PASS (import 29/0, entry-point HARD 0, lazy clean, shadowed defs 17 known / 0 new); `python3 scripts/verify_doc_citations.py` → OK.
+- Focused merged suites: `tests/test_voice_commandability_coverage.py`, `tests/test_parity_oracle_e2e.py`, `tests/test_controls_e2e_audit.py`, `tests/test_controls_e2e_audit_gate9v.py`, `tests/test_packet8k.py` → `102 passed, 1 deselected`.
+- Fresh read-only control audit (`scripts/controls_e2e_audit.py --base http://127.0.0.1:8890 --read-only --out docs/generated/QUBIT_CONTROLS_E2E_2026-09-23.json`): `PASS 72 / E2E_FAIL 0 / E2E_GATED 1 / E2E_SKIP 23` over 96 controls across 14 pages; 0 non-GET requests; target build `72b1d700c93e13f449f9458094842ca5fb9216f6`. `/models` `models_aux_reset_cancel` now passes after deploying `408042ef9`; stale `/skills` failure gone; only GATED is `/files` `files_path_policy`; SKIP rows remain not passed.
+- Live parity verifier (`scripts/hermes_latest_parity_e2e.py --base http://127.0.0.1:8890 --browser auto --inspect-processes --include-post-pin --json`): `PASS 48 / FAIL 0 / OWNER 0 / SKIP 0 / ENV 2` over 50 IDs; all 20 pages PASS; `ENV-SERVICE`/`ENV-TUI` PASS. ENV only: `ENV-GATEWAY` WhatsApp logged out/degraded and `ENV-CRON` two WhatsApp-dependent `delivery_failed` jobs (`/tmp/parity_final_merged.json`).
+- Repo-matrix branch: initial full matrix (1492 files, ~17k tests) `19,548 passed / 147 failed / 12 errors / 461 skipped`; bounded 86-file rerun after branch fixes left 11 failed tests + 3 setup errors across 8 files/1 error file, classified as shared-main-venv/systemd/pinned-cache environment or historical vendor-manifest/inventory/rebase drift. **Full repo-wide matrix was not rerun after fixes; still not green.**
+- Voice/oracle branch: `127.0.0.1:9119/?profile=default` still connection-refused (`ORACLE_UNAVAILABLE`); `scripts/parity_oracle_e2e.py` reports BLOCKED (exit 3) rather than inventing probes; `scripts/voice_inventory_coverage.py --check` exits 0 with in-memory Qubit-control render `rows=613 real=557 guard=56 unresolved=0 dead_backends=0` (`source_present=False`); live STT/TTS voice-path commandability remains unverified.
+
+Still **NOT VERIFIED**: owner-signed `evidence/phase-8/owner-release-decision.json` missing; no green repo-wide matrix at this commit; 18-gate/`:9119` oracle/live voice/control open rows remain open; local CI remains toolchain-degraded; artifacts are unsigned-policy approved (`--unsigned-ok`).
+
 ## Voice-command coverage + reference-oracle harness (2026-12-21, branch `verify/voice-oracle`) — NOT VERIFIED
 
 Worked only in `/tmp/opencode/wt-agent-voice-oracle` based on `b93f27f86`.
@@ -52,21 +66,13 @@ Remaining voice/oracle blockers:
   unverified beyond the focused registry/resolution tests; no live reference
   capability set could be compared in this session.
 
-## Read-only controls and parity refresh (2026-12-21 02:00 EET) — NOT VERIFIED
+## Read-only controls and parity refresh (deployed at `72b1d700c`, 2026-12-21 03:30 EET) — NOT VERIFIED
 
-Worktree branch `verify/control-e2e` (base `b93f27f86`; fixes `408042ef9`, `b781bcc59`) ran adapted fresh audits against live `http://127.0.0.1:8890` while that service was serving build `280ad7ef0a4667a9be62be8b1609a4e96d71f4b9` (`source_dirty: false`). No service was restarted and no live config, secret or state was written.
+Merged branch `verify/control-e2e` (`408042ef9`, `b781bcc59`, evidence refresh) and deployed at `72b1d700c`; dashboard rebuilt `source_dirty: false`, voicebridge/gateway restarted `READY`. Fresh read-only audit covered 96 controls across 14 pages: **72 PASS / 0 FAIL / 1 GATED / 23 SKIP**, 0 non-GET requests, target build `72b1d700c`. Stale `/skills` failure gone; `/models` `models_aux_reset_cancel` now passes after `408042ef9` portal fix. GATED: `/files` `files_path_policy` (`FILES_OUTSIDE_ROOT`). SKIP rows remain not passed (12 read-only mutation skips, live-mutation-disabled profile/webhook controls, pairing/MCP fixture-gated controls, sessions restore skip).
 
-Evidence:
-- `.venv/bin/python scripts/controls_e2e_audit.py --base http://127.0.0.1:8890 --read-only --out docs/generated/QUBIT_CONTROLS_E2E_2026-09-23.json`: **PASS 72 / E2E_GATED 1 / E2E_FAIL 1 / E2E_SKIP 22** over 96 controls across all 14 pages; recorded `read_only: true`, `target_build.source_head` `280ad7ef0a4667a9be62be8b1609a4e96d71f4b9`, `generated_at` `2026-12-21T02:00:47+0200`, and **0 non-GET requests**.
-- Stale `/skills` `skills_category_filter` did not reproduce: now `E2E_PASS` (Security category selected, `aria-pressed` observed, filtered heading shown, selection cleared).
-- GATED: `/files` `files_path_policy` (HTTP 400 `FILES_OUTSIDE_ROOT`).
-- FAIL: `/models` `models_aux_reset_cancel` — live build renders `AuxiliaryTasksModal` inline inside the isolated Model Settings card, so later model cards intercept pointer events over `Reset all to auto`. Fixed in worktree `408042ef9` by portaling the modal to `document.body` with a regression test; focused `cd frontend/qubit-web && node_modules/.bin/vitest run src/pages/ModelsPage.test.tsx` → 8 passed, `tsc -b --noEmit` exit 0. **The fix is not deployed to live `:8890` (service restart was out of scope), so live evidence still records this FAIL.**
-- SKIP rows are not passed: 12 state-mutating/non-GET controls skipped by `--read-only` (`skills_toggle_roundtrip`, `plugins_reload`, `plugins_catalog_toggle`, `models_profile_use_as`, `config_save_confirm`, `channels_test`, `channels_enable_stage_deny`, `channels_restart_stage_deny`, `system_gateway_restart_deny`, `system_gateway_start_deny`, `system_gateway_stop_deny`, `system_doctor`), plus profile/webhook mutation controls skipped because live mutations are disabled, fixture/operator-gated MCP echo and pairing controls, and `sessions_restore_skip`.
-- `.venv/bin/python scripts/hermes_latest_parity_e2e.py --base http://127.0.0.1:8890 --browser auto --inspect-processes --include-post-pin --json --out /tmp/parity_fresh.json`: **PASS 47 / FAIL 0 / OWNER 0 / ENV 3 / SKIP 0** over 50 IDs; all 20 pages PASS. ENV only: `ENV-GATEWAY` (WhatsApp logged out, gateway degraded), `ENV-CRON` (3 `delivery_failed` jobs: `Horizon news briefing (3h)`, `Reminders (2-hourly)`, `Daily watch video (12-video rotation)`), `ENV-TUI` (one live `ui-tui` child, eldest 2962s; INFO/ENV only).
-- Audit/test fixes in `b781bcc59`: strict read-only mode with skip metadata, served-build stamp in the artifact, plugin picker `aria-expanded` wait race, async channel control wait, read-only webhook dialog coverage, model reset failure no longer masked as SKIP, and background memory-provider GET attribution. Focused tests: `.venv/bin/python -m pytest -q tests/test_controls_e2e_audit.py tests/test_controls_e2e_audit_gate9v.py` → **21 passed, 1 deselected**.
-- Historical `docs/e2e/2026-11-22-dashboard-cli-audit-results.json` open rows remain open and were not marked accepted: action-by-action browser readbacks (remaining keyboard/viewport/state/independent write read-backs), physical device pairing and shared/dedicated service lifecycle, real plugin OAuth with an approved account plus the Media Studio pin disposition, and native macOS/Windows upgrade/rollback/load qualification. No physical pairing, OAuth or native-platform acceptance was invented.
+Audit/test fixes: strict read-only mode with skip metadata, served-build stamp, plugin picker `aria-expanded` wait race, async channel control wait, read-only webhook dialog coverage, model reset failure no longer masked, background memory-provider GET attribution; focused controls tests **21 passed, 1 deselected**; ModelsPage Vitest **8 passed**; `tsc -b --noEmit` exit 0. Historical `docs/e2e/2026-11-22-dashboard-cli-audit-results.json` open rows remain open: action-by-action browser readbacks, physical pairing/service lifecycle, real plugin OAuth + Media Studio pin, native macOS/Windows qualification. No physical pairing, OAuth or native acceptance was invented.
 
-Remaining blockers from this session: deploy `408042ef9` (with the existing pending release work) and re-run the live control audit to clear `/models`; clear `ENV-GATEWAY`/`ENV-CRON`; resolve the four audit open rows above; and complete the prior owner/release-gate items (owner release decision, repo-wide green matrix, 18-gate/reference-oracle/voice checks).
+Remaining blockers: clear `ENV-GATEWAY`/`ENV-CRON`, resolve historical control open rows, and complete prior owner/release-gate items (owner release decision, repo-wide green matrix, 18-gate/reference-oracle/voice checks).
 
 ## Release-gate verification at `280ad7ef0` — NOT VERIFIED (2026-12-21 00:15 EET)
 

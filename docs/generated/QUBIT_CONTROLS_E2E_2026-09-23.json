@@ -1,15 +1,15 @@
 {
  "schema": "qubit-controls-e2e/1",
  "generated_by": "scripts/controls_e2e_audit.py",
- "generated_at": "2026-12-21T02:00:47+0200",
+ "generated_at": "2026-12-21T03:29:19+0200",
  "target": "http://127.0.0.1:8890",
  "mode": "real browser (Playwright Chromium, headless; read-only live pass)",
  "read_only": true,
  "target_build": {
   "schema": "qubit-dashboard-build/1",
-  "source_head": "280ad7ef0a4667a9be62be8b1609a4e96d71f4b9",
+  "source_head": "72b1d700c93e13f449f9458094842ca5fb9216f6",
   "source_dirty": false,
-  "built_at": "2026-12-20T22:06:05.868Z"
+  "built_at": "2026-12-21T01:22:01.988Z"
  },
  "target_policy": {
   "loopback_only": true,
@@ -43,8 +43,7 @@
  "counts": {
   "total": 96,
   "E2E_PASS": 72,
-  "E2E_SKIP": 22,
-  "E2E_FAIL": 1,
+  "E2E_SKIP": 23,
   "E2E_GATED": 1
  },
  "counts_by_page": {
@@ -61,8 +60,7 @@
    "E2E_SKIP": 3
   },
   "/models": {
-   "E2E_PASS": 6,
-   "E2E_FAIL": 1,
+   "E2E_PASS": 7,
    "E2E_SKIP": 1
   },
   "/profiles": {
@@ -74,7 +72,8 @@
    "E2E_SKIP": 1
   },
   "/env": {
-   "E2E_PASS": 6
+   "E2E_SKIP": 1,
+   "E2E_PASS": 5
   },
   "/sessions": {
    "E2E_PASS": 12,
@@ -110,7 +109,7 @@
    "control": "skills_search",
    "action": "search installed skills and clear the search",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "matching, empty and cleared skill search verified",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -408,7 +407,7 @@
    "control": "plugins_install_empty_validation",
    "action": "click INSTALL with an empty identifier",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "empty-identifier install validated client-side",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -434,7 +433,7 @@
    "control": "mcp_add_server_modal",
    "action": "open Add Server and cancel with Escape",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "Add Server dialog opened and closed with Escape",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -473,7 +472,7 @@
    "control": "mcp_invoke_tool",
    "action": "invoke echo on the designated fixture and verify the result",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "no audit echo fixture selected",
    "reload_persist": null,
    "disposition": "E2E_SKIP",
@@ -486,7 +485,7 @@
    "control": "mcp_delete_cancel",
    "action": "open MCP removal confirmation and cancel it",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "removal cancellation preserved the server",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -623,7 +622,7 @@
    "control": "models_configure_aux",
    "action": "click CONFIGURE; close the auxiliary modal",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "auxiliary-tasks modal opened then cancelled",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -636,11 +635,11 @@
    "control": "models_aux_reset_cancel",
    "action": "open CONFIGURE, click Reset all, cancel the confirmation",
    "request": [],
-   "policy": "allowed",
-   "state_change": "no state change",
+   "policy": "client-side (no network)",
+   "state_change": "aux reset confirmation opened and cancelled (no write)",
    "reload_persist": null,
-   "disposition": "E2E_FAIL",
-   "detail": "exception: reset confirmation dialog not rendered after clicking Reset all to auto",
+   "disposition": "E2E_PASS",
+   "detail": "client-side control; DOM state changed (no network)",
    "notes": "",
    "browser": true
   },
@@ -649,7 +648,7 @@
    "control": "models_use_as_menu",
    "action": "open a model card's USE AS menu, then close",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "model assignment menu opened and returned focus on Escape",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -730,17 +729,6 @@
     },
     {
      "method": "GET",
-     "path": "/agent/api/qubit/update/check",
-     "status": 200,
-     "response": {
-      "ok": true,
-      "code": "",
-      "detail": "",
-      "state": "OK"
-     }
-    },
-    {
-     "method": "GET",
      "path": "/agent/api/profiles",
      "status": 200,
      "response": {
@@ -760,6 +748,17 @@
      "response": {
       "ok": true,
       "active": "default"
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/agent/api/qubit/update/check",
+     "status": 200,
+     "response": {
+      "ok": true,
+      "code": "",
+      "detail": "",
+      "state": "OK"
      }
     }
    ],
@@ -805,7 +804,10 @@
     {
      "method": "GET",
      "path": "/agent/api/profiles/default/soul",
-     "status": 200
+     "status": 200,
+     "response": {
+      "ok": true
+     }
     }
    ],
    "policy": "allowed",
@@ -847,7 +849,7 @@
    "control": "config_search",
    "action": "search for the timezone field",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "config search displayed the timezone field",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -873,7 +875,7 @@
    "control": "config_reset_cancel",
    "action": "open the scoped reset confirmation, then cancel with Escape",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "scoped reset confirmation opened and closed with Escape",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -1093,11 +1095,11 @@
    "control": "env_toggle_advanced",
    "action": "click Hide/Show Advanced",
    "request": [],
-   "policy": "client-side (no network)",
-   "state_change": "advanced keys visibility toggled",
+   "policy": "allowed",
+   "state_change": "no advanced toggle",
    "reload_persist": null,
-   "disposition": "E2E_PASS",
-   "detail": "client-side control; DOM state changed (no network)",
+   "disposition": "E2E_SKIP",
+   "detail": "advanced toggle not found",
    "notes": "",
    "browser": true
   },
@@ -1106,7 +1108,7 @@
    "control": "env_expand_provider",
    "action": "expand a provider group",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "provider group expanded",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -1119,7 +1121,7 @@
    "control": "env_set_cancel",
    "action": "click Set on a key, then Cancel",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "unexpected",
    "state_change": "key edit opened then cancelled (no write)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -1132,7 +1134,7 @@
    "control": "env_custom_key_validation",
    "action": "type an invalid custom key name",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "invalid custom-key name rejected client-side (message=True, add-disabled=True)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -1145,7 +1147,7 @@
    "control": "env_custom_key_add_cancel",
    "action": "add a custom key name, then cancel before saving",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "custom key staged for edit then cancelled (no write)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -1158,7 +1160,7 @@
    "control": "env_clear_cancel",
    "action": "click Clear on a set key, then cancel the confirmation",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "clear-key confirmation opened and cancelled (no deletion)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -1192,18 +1194,12 @@
    "page": "/sessions",
    "control": "sessions_history_view",
    "action": "click the History radio (full session list)",
-   "request": [
-    {
-     "method": "GET",
-     "path": "/agent/api/sessions",
-     "status": null
-    }
-   ],
-   "policy": "unexpected",
+   "request": [],
+   "policy": "client-side (no network)",
    "state_change": "History list rendered (80 actionable rows)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
-   "detail": "request issued; UI state changed",
+   "detail": "client-side control; DOM state changed (no network)",
    "notes": "",
    "browser": true
   },
@@ -1215,6 +1211,14 @@
     {
      "method": "GET",
      "path": "/agent/api/sessions/search",
+     "status": 200,
+     "response": {
+      "ok": true
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/agent/api/sessions",
      "status": 200,
      "response": {
       "ok": true
@@ -1302,7 +1306,7 @@
     }
    ],
    "policy": "allowed",
-   "state_change": "category Automation applied then reset to All (mid_len=994)",
+   "state_change": "category Automation applied then reset to All (mid_len=3078)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
    "detail": "real backend request",
@@ -1425,10 +1429,7 @@
     {
      "method": "GET",
      "path": "/agent/api/sessions",
-     "status": 200,
-     "response": {
-      "ok": true
-     }
+     "status": null
     }
    ],
    "policy": "allowed",
@@ -1529,7 +1530,10 @@
     {
      "method": "GET",
      "path": "/agent/api/sessions",
-     "status": null
+     "status": 200,
+     "response": {
+      "ok": true
+     }
     }
    ],
    "policy": "allowed",
@@ -1681,7 +1685,7 @@
    "control": "sessions_restore_skip",
    "action": "restore archived session (withheld: would mutate user data)",
    "request": [],
-   "policy": "unexpected",
+   "policy": "client-side (no network)",
    "state_change": "restore not exercised",
    "reload_persist": null,
    "disposition": "E2E_SKIP",
@@ -1750,7 +1754,7 @@
      }
     }
    ],
-   "policy": "allowed",
+   "policy": "unexpected",
    "state_change": "the browser showed the refused path instead of an outside listing",
    "reload_persist": null,
    "disposition": "E2E_GATED",
@@ -1948,8 +1952,8 @@
    "control": "logs_export",
    "action": "download and compare the current log page",
    "request": [],
-   "policy": "allowed",
-   "state_change": "download matched the displayed response (9272 bytes)",
+   "policy": "client-side (no network)",
+   "state_change": "download matched the displayed response (11695 bytes)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
    "detail": "client-side control; DOM state changed (no network)",
@@ -1990,6 +1994,11 @@
      "response": {
       "ok": true
      }
+    },
+    {
+     "method": "GET",
+     "path": "/agent/api/messaging/platforms",
+     "status": null
     }
    ],
    "policy": "allowed",
@@ -2043,21 +2052,12 @@
    "page": "/channels",
    "control": "channels_manual_setup",
    "action": "open MANUAL SETUP, then dismiss",
-   "request": [
-    {
-     "method": "GET",
-     "path": "/agent/api/messaging/platforms/signature",
-     "status": 200,
-     "response": {
-      "ok": true
-     }
-    }
-   ],
-   "policy": "allowed",
+   "request": [],
+   "policy": "client-side (no network)",
    "state_change": "manual-setup panel opened then dismissed",
    "reload_persist": null,
    "disposition": "E2E_PASS",
-   "detail": "real backend request",
+   "detail": "client-side control; DOM state changed (no network)",
    "notes": "",
    "browser": true
   },
@@ -2066,7 +2066,7 @@
    "control": "webhooks_dialog_cancel",
    "action": "open NEW SUBSCRIPTION, then cancel",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "new-subscription dialog opened then cancelled",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -2092,7 +2092,7 @@
    "control": "webhooks_lifecycle",
    "action": "rotate/test/deliveries/retry/toggle on temp sub, delete it (refused: live mutations disabled)",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "unexpected",
    "state_change": "no state change",
    "reload_persist": null,
    "disposition": "E2E_SKIP",
@@ -2325,7 +2325,7 @@
    "control": "system_addkey_cancel",
    "action": "open credential Add key, then cancel (no write)",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "credential add opened then cancelled (POSTs issued: 0; no credential written)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -2334,14 +2334,7 @@
    "browser": true
   }
  ],
- "findings": [
-  {
-   "page": "/models",
-   "control": "models_aux_reset_cancel",
-   "disposition": "E2E_FAIL",
-   "detail": "exception: reset confirmation dialog not rendered after clicking Reset all to auto"
-  }
- ],
+ "findings": [],
  "gated": [
   {
    "page": "/files",
@@ -2394,6 +2387,11 @@
    "page": "/config",
    "control": "config_save_confirm",
    "detail": "read-only run: skipped state-mutating/non-GET control (live state was not written)"
+  },
+  {
+   "page": "/env",
+   "control": "env_toggle_advanced",
+   "detail": "advanced toggle not found"
   },
   {
    "page": "/sessions",
