@@ -488,6 +488,29 @@ def voice_backend_coverage() -> Dict[str, Any]:
     }
 
 
+_ALIAS_PATTERN_CACHE: Dict[str, Optional[re.Pattern]] = {}
+
+
+def _alias_pattern(alias: str) -> Optional[re.Pattern]:
+    """Compiled matcher for a static or ``rx:`` voice alias (cached).
+
+    ``resolve`` tests every alias of every entry, so compiling the same
+    pattern thousands of times dominated resolution time.
+    """
+    if alias in _ALIAS_PATTERN_CACHE:
+        return _ALIAS_PATTERN_CACHE[alias]
+    try:
+        if alias.startswith("rx:"):
+            pattern = re.compile(alias[3:])
+        else:
+            pattern = re.compile(
+                r"(?:^|\b)" + re.escape(alias) + r"(?:\b|$)")
+    except re.error:
+        pattern = None
+    _ALIAS_PATTERN_CACHE[alias] = pattern
+    return pattern
+
+
 def resolve(text: str, *, pending_confirmation: bool = False,
             cfg: Any = None) -> Resolution:
     """Match text to at most one command (pure; no side effects).
@@ -514,15 +537,14 @@ def resolve(text: str, *, pending_confirmation: bool = False,
     hits: List[Tuple[int, VoiceCommand, str, str]] = []
     for entry in _iter_entries():
         for alias in entry.aliases:
+            pattern = _alias_pattern(alias)
+            if pattern is None:
+                continue
+            found = pattern.search(norm)
             if alias.startswith("rx:"):
-                try:
-                    found = re.search(alias[3:], norm)
-                except re.error:
-                    continue
                 weight = len(alias) - 3
                 alias_text = ""
             else:
-                found = re.search(r"(?:^|\b)" + re.escape(alias) + r"(?:\b|$)", norm)
                 weight = len(alias)
                 alias_text = alias
             if found:
