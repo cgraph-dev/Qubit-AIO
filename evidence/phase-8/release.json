@@ -23,17 +23,16 @@
   "frozen": {
     "commit": "d9ce74473e58092e560cc58d3e18e52208146d14",
     "tree": "ede584c996a570d83828dd3ab1acd73b798bd6c6",
-    "working_tree": "dirty"
+    "working_tree": "clean"
   },
-  "generated_at": "2026-12-21T19:44:49Z",
+  "generated_at": "2026-12-21T19:45:11Z",
   "limitations": [
     "this gate consumes evidence; it does not run the full repo matrix or the live behavioural oracle",
     "phase manifests are verified by content hash; their git_head is recorded, not required to equal the frozen SHA",
     "the final matrix is the Qubit Office feature matrix, not the repo-wide matrix",
     "waivers are recorded owner-approved exceptions, not PASS evidence",
     "no owner signature is created here; a missing decision is reported as READY_FOR_OWNER_DECISION",
-    "no live services, credentials, network or trading readiness are exercised",
-    "the working tree was dirty when this report was generated; a final matrix must be run on the frozen commit's exact tree"
+    "no live services, credentials, network or trading readiness are exercised"
   ],
   "missing": [],
   "owner_decision": {
@@ -136,7 +135,7 @@
         "phase": 8,
         "present": true,
         "problems": [],
-        "sha256": "f6f8016d798d0e39d9fe3f1969eed051ef1269299ab3fae23bfc7b509ad21c6a",
+        "sha256": "fc4ddf889d5d40b570aaf50b6366c311fb96c65cb87bbc29c8340ff4178b4fc2",
         "status": "PASS"
       }
     ],
