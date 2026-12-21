@@ -43,6 +43,8 @@ def test_hyprland_multiple_outputs(monkeypatch):
 @pytest.mark.parametrize("app", native.APPS)
 def test_launch_gate(app, monkeypatch):
     monkeypatch.setattr(cu, "_estop", lambda _: False)
+    # Hermetic: never touch a host-installed voice unit during the launch test.
+    monkeypatch.setattr(native, "start_voice", lambda: None)
     monkeypatch.setattr(native, "command", lambda _, env: ["fixed"])
     monkeypatch.setenv("QUBIT_BAO_TEST", "secret")
     spawn = Mock()

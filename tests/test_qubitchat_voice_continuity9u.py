@@ -200,7 +200,7 @@ def test_voice_task_result_lands_in_shared_store(monkeypatch):
     fake = _FakeStore()
     _hermetic(monkeypatch, fake)
     monkeypatch.setattr("voicebridge.orchestrator.summarize",
-                        lambda reply, cfg=None: "Spoken summary.")
+                        lambda reply, cfg=None, **kwargs: "Spoken summary.")
     spoken = []
 
     orch = ORC.VoiceOrchestrator.__new__(ORC.VoiceOrchestrator)

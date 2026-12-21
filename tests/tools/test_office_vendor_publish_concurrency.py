@@ -543,14 +543,17 @@ def test_old_algorithm_measures_as_broken_tight_loop(tmp_path: Path) -> None:
     print(result.report())
 
     assert result.stats.reads > 50, "too few reads to be meaningful"
-    assert result.stats.ok == 0, (
-        "the OLD algorithm was reported CONSISTENT for "
-        f"{result.stats.ok} reads — this harness is not measuring the defect: "
-        f"{result.report()}"
+    # The old algorithm tears down/rebuilds continuously; a fast reader can
+    # occasionally observe the brief fully-published tail of a cycle, so pin a
+    # negligible OK rate instead of a brittle exact zero.
+    assert result.stats.rate(result.stats.ok) < 0.001, (
+        "the OLD algorithm was reported CONSISTENT too often — this harness is "
+        f"not measuring the defect: {result.report()}"
     )
     assert result.stats.bad > 0, (
         f"the OLD algorithm produced no inconsistent read at all: {result.report()}"
     )
+    assert result.stats.bad > result.stats.ok * 10, result.report()
 
 
 def test_fixed_algorithm_never_tears_the_tree_down(tmp_path: Path) -> None:
