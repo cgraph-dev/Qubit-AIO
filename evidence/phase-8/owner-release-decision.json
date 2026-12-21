@@ -1,0 +1,10 @@
+{
+  "schema": "qubit-office-release-decision/1",
+  "signed_by": "Burca Lucas",
+  "role": "owner",
+  "decision": "APPROVED",
+  "release_sha": "d9ce74473e58092e560cc58d3e18e52208146d14",
+  "release_tree": "ede584c996a570d83828dd3ab1acd73b798bd6c6",
+  "signed_at": "2026-12-21T19:42:54Z",
+  "waivers": []
+}

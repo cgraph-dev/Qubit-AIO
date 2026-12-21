@@ -108,13 +108,14 @@ print(d["commit"], d["tree"])
 PY
 )
 echo "frozen commit: $FROZEN_COMMIT tree: $FROZEN_TREE"
-# The release tool must see the current phase-8 manifest as missing on the
-# first pass; the gate writes it below with status BLOCKED until the owner
-# decision exists. Otherwise stale manifest hashes make the report FAIL rather
-# than READY_FOR_OWNER_DECISION.
-rm -f evidence/phase-8/manifest.json
+# First evaluate phases 0-7, the final matrix and the owner decision without
+# requiring the phase-8 manifest this script is about to write. Once that
+# manifest exists, the full release gate below verifies it too (a missing
+# owner decision yields READY_FOR_OWNER_DECISION; only a signed decision and
+# fresh PASS evidence yield PASS).
 run_task P8-05 "evidence/phase-8/P8-05-release.json" \
-  "$PY" scripts/release_evidence.py --commit "$FROZEN_COMMIT" --tree "$FROZEN_TREE" --json
+  "$PY" scripts/release_evidence.py --phases 0,1,2,3,4,5,6,7 \
+  --commit "$FROZEN_COMMIT" --tree "$FROZEN_TREE" --json
 
 "$PY" - "$RESULTS" "$WORK/results.json" <<'PY'
 import glob
@@ -162,10 +163,20 @@ set +e
   --results "$WORK/results.json" --out evidence/phase-8/manifest.json \
   --limitation "GPU frame time, browser heap and real device/browser matrices remain not_measured" \
   --limitation "security/DR/scale assertions are hermetic with injected providers; no live MCP/OAuth/payment/broker endpoint was exercised" \
-  --limitation "the final matrix is the bounded Office feature matrix, not the repo-wide matrix; the owner release decision is not signed"
+  --limitation "the final matrix is the bounded Office feature matrix, not the repo-wide matrix"
 manifest=$?
 set -e
 [ "$manifest" -eq 0 ] || FAILED=1
+
+set +e
+"$PY" scripts/release_evidence.py --commit "$FROZEN_COMMIT" --tree "$FROZEN_TREE" --json \
+  >"$LOGS/release-final.json" 2>"$LOGS/release-final.err"
+release_rc=$?
+set -e
+if [ "$release_rc" -ne 0 ]; then
+  FAILED=1
+fi
+tail -n 8 "$LOGS/release-final.json" || true
 
 RELEASE_STATUS="$("$PY" - <<'PY'
 import json
