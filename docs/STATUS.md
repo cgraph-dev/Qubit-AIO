@@ -2,6 +2,14 @@
 
 Updated 2026-12-21. Replace stale entries here each session. Store long run logs with their evidence.
 
+## Repo-matrix second pass (branch `verify2/repo-matrix`) — NOT VERIFIED (2026-12-21)
+
+At `7fe9a9e45` (base `1aa266d45`), full canonical root matrix (`scripts/run_tests.sh -j 4 --file-timeout 300 --file-retries 0`, 1494 files) reported **19,906 passed / 11 failed / 3 errors / 393 skipped**, 8 failing/error files, 0 crashes (`/tmp/opencode/repo-matrix2/full-run-final3.log`). Worktree needed gitignored build artifacts for dist-dependent tests: copied `frontend/qubit-dist` from the `72b1d700c` build and `frontend/qubit-web/node_modules` + `frontend/qubit-shared/node_modules` from the controls worktree; no main checkout or live service was mutated.
+
+Changes (all in this worktree): chat stub accepts current `run_agent_turn` kwargs; parity-oracle test registered as artifact-only; orb live-capture/wake/STT tests made hermetic and wake monitor joined; STT drain timeouts padded; agent-compat skips an empty live tree; packet3b tolerates no user bus; packet8s accepts another real checkout's live unit; backend test pins worktree fork on PYTHONPATH; boards plugin refreshes selected-card comments after confirm; dashboard tests match the segmented History control and current default theme; live-panel tests stop background model warm; packet1b waits for the error speak instead of the ack (`ead204729`, verified 5x 34 passed).
+
+Residual failures are the other agent's provenance/vendor-manifest/inventory/rebase-drift set: `test_branding_parity_wave3.py` (stale manifest hashes for `ModelsPage.tsx` / `ModelsPage.test.tsx`), `test_ledger_ingestion_wave3.py` (inventory terminal fixed point), `test_qubit_runtime_vendor8u.py` (manifest pin/coverage), `test_qubit_vendor8tf.py` (Qubit brand tokens in UNCHANGED files), `test_ui_tui_vendor_gap12_9u.py` (ported upstream tests), `test_v0215_rebase_finish.py` (upstream docs host, installer repo identity, home strings), `test_rebrand_determinism.py` (missing pinned cache `/home/trick/.cache/qubit-pins/hermes-agent`). Intermittent under full-suite load only: `test_chat_restart_survival_e2e.py`, `tests/tools/test_office_vendor_publish_concurrency.py`, and native SIGSEGV in `test_runtime_tiles.py` / `test_voice_edit_live_panel9u.py` (all passed isolated; live-panel warm race fixed). **Repo-wide matrix is still not green.**
+
 ## Merged parallel-agent verification refresh at `72b1d700c` — NOT VERIFIED (2026-12-21 03:35 EET)
 
 Merged `verify/repo-matrix` (`267c212d4`), `verify/voice-oracle` (`3fa8b6d49`), and `verify/control-e2e` (`1eb6f2448`) into `fix/release-installed-import-contract` (`283bf7ef5`, `975a4afb7`, `72b1d700c`, preserving concurrent relay docs commits). Dashboard rebuilt at `72b1d700c` (`source_dirty: false`); `qubit-voicebridge.service` and `qubit-gateway.service` restarted `READY`; no stale `ui-tui` children.
