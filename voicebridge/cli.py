@@ -9943,7 +9943,7 @@ def _cmd_voice(cfg, args) -> int:
         return 0
     if cmd == "say":
         text = " ".join(getattr(args, "text", []) or [])
-        resolution = VC.resolve(text)
+        resolution = VC.resolve(text, cfg=cfg)
         if resolution.kind in (VC.CLARIFY, VC.AMBIGUOUS, VC.UNKNOWN):
             speech = resolution.speech or "I didn't understand that."
             if as_json:

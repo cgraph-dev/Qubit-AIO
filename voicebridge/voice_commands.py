@@ -13625,7 +13625,7 @@ def voice_say(cfg: Any, text: str, *, actor: str = "voice:user",
     from . import dashboard_ops as OPS
 
     try:
-        resolution = resolve(text)
+        resolution = resolve(text, cfg=cfg)
     except Exception as exc:
         _audit("turn_error", actor, {"error": str(exc)[:160]})
         return {"state": FAILED, "speech": "I didn't understand that."}
@@ -13679,7 +13679,8 @@ def handle_turn(orch: Any, intent_kind: str, text: str) -> bool:
     pending = bool(getattr(getattr(orch, "confirmations", None), "pending",
                            False))
     try:
-        resolution = resolve(text, pending_confirmation=pending)
+        resolution = resolve(text, pending_confirmation=pending,
+                             cfg=getattr(orch, "cfg", None))
     except Exception:
         return False
     if resolution.kind == UNKNOWN:

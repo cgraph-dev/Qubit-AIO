@@ -52,7 +52,7 @@ listed there is missing **on purpose** and must not be re-ported.
 
 ## Behavioral oracle and voice-coverage instruments
 
-Two bounded, read-only instruments support the behavioral axis above; neither
+Three bounded, read-only instruments support the behavioral axis above; none
 is a release verdict or a full proof of every behavior.
 
 **Reference oracle comparison** (`scripts/parity_oracle_e2e.py`):
@@ -78,6 +78,18 @@ classifies each probe as `PARITY`, `MISSING`, `GATED`, `DIVERGED`,
 `REFERENCE_NOT_OK`, or `QUBIT_ONLY`; `MISSING`/`GATED`/`DIVERGED` are open
 comparison gaps.
 
+The operator-owned reference install (`~/.hermes` plus its built dashboard) is
+the standing oracle. If only an isolated local pinned source snapshot exists
+(clean upstream checkout without `web_dist` or `node_modules`), a disposable
+read-only probe copy can be run without touching `~/.hermes`, the snapshot, or
+the live Qubit service: copy the source and a prebuilt web dist under a temp
+directory, run `python -m hermes_cli.main dashboard --no-open --skip-build
+--host 127.0.0.1 --port 9119` with `HOME`, `HERMES_HOME`, and `XDG_*` pointed
+at temp dirs plus `HERMES_WEB_DIST` and a probe-only
+`HERMES_DASHBOARD_SESSION_TOKEN`, pass the same token as
+`QUBIT_PARITY_REF_TOKEN` to the harness, then terminate the process and remove
+the temp state. It is a measurement probe, not a replacement operator service.
+
 **Per-capability voice coverage** (`scripts/voice_inventory_coverage.py`):
 
 ```bash
@@ -96,7 +108,27 @@ The fallback covers Qubit controls only — reference route/CLI/tool rows requir
 the reference install and a generated inventory. `scripts/parity_inventory.py`
 uses each Qubit catalog control's declared production entry example (or
 `voice_guard` entry for Tier-2 ops) as its `voice_intent`, so working controls
-are not misreported as unresolved.
+are not misreported as unresolved. Coverage resolution runs with L1.5
+disabled (independent of host config), and guards are classified from declared
+refusal/guidance metadata as well as names (covering legacy `*_voice` refusals
+and guidance-only entries).
+
+**Live voice-commandability verification** (`scripts/voice_commandability_e2e.py`):
+
+```bash
+python scripts/voice_commandability_e2e.py --json
+python scripts/voice_commandability_e2e.py --out /tmp/voice_commandability.json
+```
+
+Loopback GET-only: scrapes the Qubit `/chat` session token without recording
+it, compares the live `/agent/api/ops` catalog with the local
+`dashboard_ops.catalog()`, resolves every voice-capable row's canonical
+production example through the deterministic voice registry, checks every
+non-voice row has a typed `interface_reason` plus resolvable guard, and checks
+`/agent/api/voice-edit/commands` advertises no blank or unverified examples.
+It never exercises audio hardware, STT/TTS models, config, secrets, or
+mutation execution; PASS is bounded catalog/resolution agreement, not a
+release verdict.
 
 ## What parity does not mean
 

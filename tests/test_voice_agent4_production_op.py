@@ -228,3 +228,21 @@ def test_voice_say_unknown_never_dispatches(tmp_path, monkeypatch):
         assert out["state"] == "unknown", (utterance, out)
         assert not out.get("receipt"), (utterance, out)
         assert not out.get("confirmation_id"), (utterance, out)
+
+
+def test_voice_say_resolution_uses_passed_cfg_not_host_l1_5(
+        tmp_path, monkeypatch):
+    from voicebridge.router import l1_5
+
+    cfg = _cfg(tmp_path, monkeypatch)
+    seen = {}
+    original = l1_5.augment_unknown
+
+    def spy(text, *, cfg=None, **kwargs):
+        seen["cfg"] = cfg
+        return original(text, cfg=cfg, **kwargs)
+
+    monkeypatch.setattr(l1_5, "augment_unknown", spy)
+    out = _say(cfg, "qubit, xyzzy")
+    assert out["state"] == "unknown", out
+    assert seen["cfg"] is cfg

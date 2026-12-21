@@ -181,8 +181,14 @@ def match_alias(text: str,
 
 
 def _verified_examples(action_name: str, match_fn: Any) -> List[Dict[str, Any]]:
+    phrases = EXAMPLE_PHRASES.get(action_name) or []
+    if not phrases:
+        return []
     out = []
-    for phrase in EXAMPLE_PHRASES.get(action_name, [""]):
+    for phrase in phrases:
+        phrase = str(phrase or "").strip()
+        if not phrase:
+            continue
         try:
             hit = match_fn(phrase)
             verified = bool(hit is not None and

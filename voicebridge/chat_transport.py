@@ -1271,7 +1271,7 @@ def decide_turn_action(text: Any, *, cfg: Any = None,
     try:
         from . import voice_commands as _VC
 
-        _res = _VC.resolve(raw)
+        _res = _VC.resolve(raw, cfg=cfg)
         if getattr(_res, "kind", None) == "match" and \
                 getattr(_res, "entry", None) is not None:
             _eid = str(getattr(_res.entry, "id", "") or "")
