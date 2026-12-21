@@ -5671,10 +5671,11 @@ def stream_turn(cfg: Any, text: str, *, session: Optional[str] = None,
                        "detail": detail, "session_id": sid}
                 return
     finally:
-        # A disconnected client must not orphan a still-running provider.
-        # The worker releases the cancellation handle on completion.
-        if not worker_finished and thread.is_alive():
-            ev.set()
+        # A browser refresh/disconnect must not cancel the local turn: the
+        # worker owns persistence and clears the crash marker when it finishes,
+        # so the reply is written exactly once even after the SSE consumer is
+        # gone. Explicit cancel/e-stop still sets the event/stop flag.
+        pass
     elapsed_ms = int((time.monotonic() - started) * 1000)
     if _stopped():
         _audit("stream_cancelled", session=sid, elapsed_ms=elapsed_ms)

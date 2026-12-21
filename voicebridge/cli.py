@@ -5183,7 +5183,9 @@ def _cmd_status(cfg) -> int:
         if _entry["source"] == "snap-confinement-redirect":
             print(f"xdg                : {_entry['var']} snap-confinement-"
                   f"redirect (sandbox value ignored) -> {_entry['effective']}")
-    # ASR
+    # ASR (report configured/available artifacts without loading native models;
+    # loading sherpa/onnxruntime just for `status` leaves native worker threads
+    # alive at interpreter exit and is unnecessary for a read-only report).
     asr_cfg = cfg.section("asr")
     if asr_cfg.get("provider", "sherpa") == "sherpa":
         from .asr.sherpa import SherpaASR
@@ -5193,47 +5195,54 @@ def _cmd_status(cfg) -> int:
                             provider=asr_cfg.get("provider_ep", "cpu"),
                             hotwords=asr_cfg.get("hotwords", ""),
                             hotwords_score=float(asr_cfg.get("hotwords_score", 1.5)))
-            asr.load()
-            print(f"ASR              : sherpa/{asr.engine} on {asr.provider}")
+            missing = [str(v) for v in asr._paths().values()
+                       if not Path(v).exists()]
+            if missing:
+                print(f"ASR              : sherpa/{asr.engine} MISSING model "
+                      f"({missing[0]})")
+            else:
+                print(f"ASR              : sherpa/{asr.engine} configured on "
+                      f"{asr.provider} (not loaded)")
         except Exception as exc:
             print(f"ASR              : FAILED ({str(exc)[:120]})")
     else:
+        import importlib.util
         from .asr.whisper import FasterWhisperASR
         asr = FasterWhisperASR(model=asr_cfg.get("model", "base"),
                                device=asr_cfg.get("device", "auto"))
-        try:
-            asr.load()
-            print(f"ASR              : whisper/{asr.model_name} on {asr._actual_device}")
-        except Exception as exc:
-            print(f"ASR              : FAILED ({str(exc)[:120]})")
-    # TTS
+        if importlib.util.find_spec("faster_whisper") is None:
+            print(f"ASR              : whisper/{asr.model_name} MISSING model "
+                  "runtime (faster_whisper not installed)")
+        else:
+            print(f"ASR              : whisper/{asr.model_name} configured "
+                  "(not loaded)")
+    # TTS (availability check only; never initialize the native voice here)
     from .tts.piper import PiperTTS
     tts = PiperTTS(model_dir=cfg.model_dir(), voice=cfg.get("tts", "voice", default="en_US-amy-medium"))
     try:
-        tts.load()
-        print(f"TTS              : piper/{tts.voice} ({tts.sample_rate} Hz)")
+        print(f"TTS              : piper/{tts.voice} "
+              f"{'OK' if tts.available() else 'MISSING VOICE'}")
     except Exception as exc:
         print(f"TTS              : FAILED ({str(exc)[:120]})")
-    # speaker verification
+    # speaker verification (inspect artifacts without loading sherpa_onnx)
     try:
         from .voice_id import SpeakerVerifier
         sv_cfg = cfg.section("speaker_verify")
         sv = SpeakerVerifier(cfg.model_dir(), cfg.state_dir(),
                              name=sv_cfg.get("name", "user"),
                              threshold=float(sv_cfg.get("threshold", 0.75)))
-        sv.load()
-        state = f"enrolled '{sv.name}' (threshold {sv.threshold})" if sv.ready \
-            else "NOT enrolled (run: voicebridge enroll)"
-        print(f"voice-ID         : {state}")
+        enrolled = sorted(sv.state_dir.glob("*.npy")) if sv.state_dir.is_dir() else []
+        if not sv.model_path.exists():
+            print(f"voice-ID         : MISSING model ({sv.model_path})")
+        elif enrolled:
+            print(f"voice-ID         : enrolled '{sv.name}' (threshold {sv.threshold})")
+        else:
+            print("voice-ID         : NOT enrolled (run: voicebridge enroll)")
     except Exception as exc:
         print(f"voice-ID         : FAILED ({str(exc)[:120]})")
     # PersonaPlex / Qubit agent / local
     print(f"agent backend    : {'enabled' if cfg.get('agent', 'enabled', default=True) else 'disabled'}")
     print(f"local actions    : {'enabled' if cfg.get('local', 'enabled', default=True) else 'disabled'}")
-    # TTS
-    from .tts.piper import PiperTTS
-    tts = PiperTTS(model_dir=cfg.model_dir(), voice=cfg.get("tts", "voice", default="en_US-amy-medium"))
-    print(f"TTS              : piper/{tts.voice} {'OK' if tts.available() else 'MISSING VOICE'}")
     return 0
 
 
