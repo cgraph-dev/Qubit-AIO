@@ -1845,3 +1845,870 @@ def test_manga_chat_sidebar_labels_and_composer_have_one_visual_owner(browser, u
     finally:
         context.close()
         _api(base, token, "PUT", theme_path, {"theme": previous["theme"]})
+
+
+# ==========================================================================
+# Scratch-dashboard control closure (2026-12-21)
+#
+# The live read-only control audit skips state-mutating and fixture-gated
+# controls.  These tests drive the same visible controls through a real
+# Chromium browser against the isolated WebUI above (a disposable state dir
+# and QUBIT_HOME), prove both the browser workflow and an independent
+# read-back, and clean up every temp artifact.  They never touch a live
+# service, profile, webhook, pairing roster or MCP registration.
+# ==========================================================================
+def test_scratch_plugin_reload_and_catalog_toggle_roundtrip(browser, ui_server):
+    """Reload plugins + catalog enable/disable via the SPA, restored via UI."""
+    from urllib.parse import urlsplit
+
+    base, token = ui_server
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    _accept_dialogs(page)
+    toggled_id = None
+    try:
+        page.goto(base + "/plugins", wait_until="domcontentloaded", timeout=30000)
+        page.get_by_role("heading", name="Plugins").first.wait_for(timeout=20000)
+        catalog = page.get_by_test_id("plugin-catalog-section")
+        catalog.wait_for(timeout=20000)
+        reload_btn = catalog.get_by_role(
+            "button", name=re.compile("reload plugins", re.I))
+        reload_btn.wait_for(timeout=20000)
+        with page.expect_response(
+                lambda r: r.request.method == "POST"
+                and urlsplit(r.url).path.endswith("/api/dashboard/plugins/reload")
+        ) as reloaded:
+            reload_btn.click()
+        assert reloaded.value.status == 200, reloaded.value.status
+        assert reloaded.value.json().get("ok") is True, reloaded.value.json()
+
+        cards = catalog.locator('[data-qm-zip-asset="plugin-card"]')
+        target = cards.filter(
+            has=page.get_by_role("button", name="Enable", exact=True)).first
+        target.wait_for(timeout=20000)
+        label = target.inner_text().splitlines()[0].strip()
+        assert label
+        with page.expect_response(
+                lambda r: r.request.method == "POST"
+                and "/api/dashboard/agent-plugins/" in r.url
+                and urlsplit(r.url).path.endswith("/enable")
+                and r.status == 200
+        ) as enabled:
+            target.get_by_role("button", name="Enable", exact=True).click()
+        assert enabled.value.status == 200, enabled.value.status
+        match = re.search(
+            r"/api/dashboard/agent-plugins/(.+)/enable$",
+            urlsplit(enabled.value.url).path)
+        assert match, urlsplit(enabled.value.url).path
+        toggled_id = match.group(1)
+
+        def runtime_status():
+            code, data = _api(base, token, "GET",
+                              "/agent/api/dashboard/plugins/catalog")
+            assert code == 200, data
+            row = next((r for r in data["entries"]
+                        if r.get("id") == toggled_id), None)
+            return row.get("runtime_status") if row else None
+
+        assert _poll(lambda: runtime_status() == "enabled") is True
+
+        page.reload(wait_until="domcontentloaded")
+        catalog = page.get_by_test_id("plugin-catalog-section")
+        catalog.wait_for(timeout=20000)
+        restored = cards.filter(has_text=label).filter(
+            has=page.get_by_role("button", name="Disable", exact=True)).first
+        restored.wait_for(timeout=20000)
+        with page.expect_response(
+                lambda r: r.request.method == "POST"
+                and f"/api/dashboard/agent-plugins/{toggled_id}/disable" in r.url
+                and r.status == 200
+        ) as disabled:
+            restored.get_by_role("button", name="Disable", exact=True).click()
+        assert disabled.value.status == 200, disabled.value.status
+        assert _poll(lambda: runtime_status() != "enabled") is True
+        toggled_id = None
+    finally:
+        if toggled_id:
+            _api(base, token, "POST",
+                 f"/agent/api/dashboard/agent-plugins/{toggled_id}/disable",
+                 {"confirm": True})
+        ctx.close()
+
+
+def test_scratch_models_active_profile_reapply_persists(browser, ui_server):
+    """Click Use as on a model profile; verify the canonical registry + reload."""
+    from urllib.parse import urlsplit
+
+    base, token = ui_server
+    code, rows = _api(base, token, "GET", "/agent/api/terminal/profiles")
+    assert code == 200 and isinstance(rows, list), rows
+    available = [r for r in rows if r.get("meets_floor")]
+    assert available, rows
+    target_id = available[0]["id"]
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    _accept_dialogs(page)
+    try:
+        page.goto(base + "/models", wait_until="domcontentloaded", timeout=30000)
+        page.get_by_role("heading", name="Models").first.wait_for(timeout=20000)
+        button = page.get_by_role(
+            "button", name=f"Use {target_id} as the active model profile",
+            exact=True)
+        button.wait_for(timeout=20000)
+        with page.expect_response(
+                lambda r: r.request.method == "PUT"
+                and urlsplit(r.url).path.endswith("/api/terminal/profile")
+                and r.status == 200
+        ) as applied:
+            button.click()
+        assert applied.value.status == 200, applied.value.status
+        result = applied.value.json()
+        assert result.get("ok") is True and result.get("profile_id") == target_id, result
+
+        def active_id():
+            c, data = _api(base, token, "GET", "/agent/api/terminal/profiles")
+            assert c == 200, data
+            active = [r["id"] for r in data if r.get("default")]
+            return active[0] if len(active) == 1 else None
+
+        assert _poll(lambda: active_id() == target_id) is True
+        page.reload(wait_until="domcontentloaded")
+        button.wait_for(timeout=20000)
+        pw.expect(button).to_have_attribute("aria-pressed", "true", timeout=10000)
+        assert active_id() == target_id
+    finally:
+        ctx.close()
+
+
+def test_scratch_channel_enable_and_restart_deny(browser, ui_server):
+    """Channel enable and gateway restart confirmations cancel without writes."""
+    from urllib.parse import urlsplit
+
+    base, token = ui_server
+    code, listing = _api(base, token, "GET", "/agent/api/messaging/platforms")
+    assert code == 200, listing
+    telegram = next(p for p in listing["platforms"] if p["id"] == "telegram")
+    before_enabled = bool(telegram.get("enabled"))
+    requests: list[tuple[str, str]] = []
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    page.on("request", lambda r: requests.append((r.method, r.url))
+            if "/agent/" in r.url else None)
+    try:
+        page.goto(base + "/channels", wait_until="domcontentloaded", timeout=30000)
+        page.get_by_role("heading", name="Channels").first.wait_for(timeout=20000)
+        switch = page.get_by_role(
+            "switch", name=f"Enable {telegram['name']}", exact=True).last
+        switch.wait_for(timeout=25000)
+        title = f"{'Disable' if before_enabled else 'Enable'} {telegram['name']}"
+        with page.expect_response(
+                lambda r: r.request.method == "PUT"
+                and urlsplit(r.url).path.endswith(
+                    "/api/messaging/platforms/telegram")
+        ) as stage:
+            switch.click()
+        assert stage.value.status == 409, stage.value.status
+        staged = stage.value.json()
+        assert staged.get("code") == "CONFIRM_REQUIRED" and staged.get("confirmation_id"), staged
+        dialog = page.get_by_role("dialog", name=title, exact=True).or_(
+            page.get_by_role("alertdialog", name=title, exact=True))
+        dialog.wait_for(timeout=10000)
+        with page.expect_response(
+                lambda r: r.request.method == "POST"
+                and urlsplit(r.url).path.endswith("/agent/api/ops/cancel")
+        ) as cancelled:
+            dialog.get_by_role("button", name="Cancel", exact=True).click()
+        assert cancelled.value.status == 200, cancelled.value.status
+        assert cancelled.value.request.post_data_json == {
+            "confirmation_id": staged["confirmation_id"]}
+        dialog.wait_for(state="hidden")
+        pw.expect(switch).to_have_attribute(
+            "aria-checked", str(before_enabled).lower())
+        code, after = _api(base, token, "GET", "/agent/api/messaging/platforms")
+        assert code == 200
+        current = next(p for p in after["platforms"] if p["id"] == "telegram")
+        assert bool(current.get("enabled")) == before_enabled
+        put_writes = [u for m, u in requests if m == "PUT"
+                      and urlsplit(u).path.endswith("/api/messaging/platforms/telegram")]
+        assert len(put_writes) == 1, put_writes
+
+        code, gw_before = _api(base, token, "GET", "/agent/api/gateway")
+        assert code == 200, gw_before
+        restart_btn = page.locator("[data-dashboard-page-header]").get_by_role(
+            "button", name=re.compile("restart gateway", re.I)).first
+        restart_btn.wait_for(timeout=10000)
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        with page.expect_response(
+                lambda r: r.request.method == "POST"
+                and urlsplit(r.url).path.endswith("/agent/api/gateway/restart")
+        ) as restart:
+            restart_btn.click()
+        assert restart.value.status == 409, restart.value.status
+        assert restart.value.json().get("code") == "GATEWAY_CONFIRM_REQUIRED"
+        page.wait_for_timeout(500)
+        code, gw_after = _api(base, token, "GET", "/agent/api/gateway")
+        assert code == 200, gw_after
+        before_proc = gw_before.get("process") or {}
+        after_proc = gw_after.get("process") or {}
+        assert (after_proc.get("running"), after_proc.get("pid")) == (
+            before_proc.get("running"), before_proc.get("pid"))
+        restart_posts = [u for m, u in requests if m == "POST"
+                         and urlsplit(u).path.endswith("/api/gateway/restart")]
+        assert len(restart_posts) == 1, restart_posts
+    finally:
+        ctx.close()
+
+
+def test_scratch_system_gateway_deny_controls(browser, ui_server, monkeypatch):
+    """Restart/start/stop confirmations cancel cleanly with unchanged status.
+
+    The isolated test home has no operator-owned systemd unit; the fixture
+    reports the supervisor as available for this test process so the real
+    System page buttons render enabled.  The POSTs still hit the real
+    ``h_gateway_supervision`` handler and stage the typed 409 refusal; the
+    in-app ConfirmDialog is cancelled, so no transition is ever requested.
+    """
+    from urllib.parse import urlsplit
+
+    from voicebridge import gateway_supervisor as GS
+    from voicebridge import qubit_compat as HC
+
+    base, token = ui_server
+    fake_home = Path(_TEST_CTX["state"])
+
+    def fake_status(*_args, running=False, **_kwargs):
+        return {
+            "state": "OK", "service_unit": "qubit-gateway.service",
+            "scope": "user", "host": "127.0.0.1", "port": 8890,
+            "available": True, "control_available": True,
+            "running": bool(running),
+            "pid": 4242 if running else None,
+            "active_state": "active" if running else "inactive",
+            "sub_state": "running" if running else "dead",
+            "loaded": True, "detail": "",
+            "health": "OK" if running else "DOWN", "healthy": bool(running),
+            "failed": False, "failure": None, "n_restarts": 0,
+            "exec_main_status": 0, "port_in_use": bool(running),
+            "daemon_state": "running" if running else "stopped",
+        }
+
+    monkeypatch.setattr(HC, "_gateway_target",
+                        lambda cfg, q: (fake_home, "qubit-gateway.service", None))
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    posts: list[str] = []
+    page.on("request", lambda r: posts.append(r.url)
+            if r.method == "POST" and "/agent/api/gateway/" in r.url else None)
+    try:
+        for verb, running in (("restart", True), ("start", False), ("stop", True)):
+            running_now = running
+            monkeypatch.setattr(
+                GS, "status",
+                lambda *a, _running=running_now, **kw: fake_status(running=_running))
+            HC._rc.invalidate("gateway")
+            mark = len(posts)
+            page.goto(base + "/system", wait_until="domcontentloaded", timeout=30000)
+            section = page.locator("section#gateway")
+            section.wait_for(timeout=20000)
+            button = section.get_by_role("button", name=verb.title(), exact=True)
+            button.wait_for(timeout=15000)
+            assert button.is_enabled(), verb
+            with page.expect_response(
+                    lambda r, v=verb: r.request.method == "POST"
+                    and urlsplit(r.url).path.endswith(f"/agent/api/gateway/{v}")
+            ) as stage:
+                button.click()
+            assert stage.value.status == 409, stage.value.status
+            assert stage.value.json().get("code") == "GATEWAY_CONFIRM_REQUIRED"
+            dialog = page.get_by_role(
+                "dialog", name=f"{verb.title()} the gateway?", exact=True).or_(
+                page.get_by_role("alertdialog",
+                                 name=f"{verb.title()} the gateway?", exact=True))
+            dialog.wait_for(timeout=10000)
+            dialog.get_by_role("button", name="Cancel", exact=True).click()
+            dialog.wait_for(state="hidden")
+            assert len(posts[mark:]) == 1, posts[mark:]
+            code, gw = _api(base, token, "GET", "/agent/api/gateway")
+            assert code == 200, gw
+            process = gw.get("process") or {}
+            assert process.get("running") is running_now, process
+            assert process.get("pid") == (4242 if running_now else None), process
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_scratch_pairing_approve_clear_revoke_readbacks(
+        browser, ui_server, width):
+    """Approve, clear-pending cancel/confirm and revoke a disposable roster."""
+    from urllib.parse import urlsplit
+
+    base, token = ui_server
+    stamp = int(time.time() * 1000)
+    approve_label = f"scratch-approve-{width}-{stamp}"
+    clear_label = f"scratch-clear-{width}-{stamp}"
+    for label in (approve_label, clear_label):
+        code, created = _api(base, token, "POST", "/agent/api/pairing",
+                             {"label": label, "scopes": ["chat"],
+                              "confirm": True})
+        assert code == 200 and created.get("ok") is True, created
+
+    requests: list[tuple[str, str]] = []
+    ctx = browser.new_context(viewport={"width": width, "height": 900})
+    page = ctx.new_page()
+    page.on("request", lambda r: requests.append((r.method, r.url))
+            if "/agent/" in r.url else None)
+    try:
+        page.goto(base + "/pairing", wait_until="domcontentloaded", timeout=30000)
+        page.get_by_role("heading", name="Pending requests (2)",
+                         exact=True).wait_for(timeout=20000)
+        with page.expect_response(
+                lambda r: r.request.method == "POST"
+                and urlsplit(r.url).path.endswith("/api/pairing/approve")
+                and r.status == 200
+        ) as approved:
+            page.get_by_role(
+                "button", name=f"Approve {approve_label}", exact=True).click()
+        assert approved.value.status == 200, approved.value.status
+        page.get_by_role("heading", name="Pending requests (1)",
+                         exact=True).wait_for(timeout=10000)
+        page.get_by_role("heading", name="Approved users (1)",
+                         exact=True).wait_for(timeout=10000)
+        code, roster = _api(base, token, "GET", "/agent/api/pairing")
+        assert code == 200
+        assert [r["user_name"] for r in roster["pending"]] == [clear_label]
+        assert [r["user_name"] for r in roster["approved"]] == [approve_label]
+
+        clear_btn = page.get_by_role("button", name="Clear pending", exact=True)
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        clear_btn.click()
+        page.wait_for_timeout(500)
+        code, roster = _api(base, token, "GET", "/agent/api/pairing")
+        assert code == 200
+        assert [r["user_name"] for r in roster["pending"]] == [clear_label]
+        assert not any(m == "POST" and urlsplit(u).path.endswith(
+            "/api/pairing/clear-pending") for m, u in requests)
+        page.once("dialog", lambda dialog: dialog.accept())
+        with page.expect_response(
+                lambda r: r.request.method == "POST"
+                and urlsplit(r.url).path.endswith("/api/pairing/clear-pending")
+                and r.status == 200
+        ) as cleared:
+            clear_btn.click()
+        assert cleared.value.status == 200, cleared.value.status
+        page.get_by_text("No pending pairing requests", exact=True).wait_for(
+            timeout=10000)
+        code, roster = _api(base, token, "GET", "/agent/api/pairing")
+        assert code == 200 and roster["pending"] == []
+        assert [r["user_name"] for r in roster["approved"]] == [approve_label]
+
+        page.get_by_role(
+            "button", name=f"Revoke {approve_label}", exact=True).click()
+        dialog = page.get_by_role("alertdialog", name="Revoke access", exact=True)
+        dialog.wait_for(timeout=10000)
+        with page.expect_response(
+                lambda r: r.request.method == "POST"
+                and urlsplit(r.url).path.endswith("/api/pairing/revoke")
+                and r.status == 200
+        ) as revoked:
+            dialog.get_by_role("button", name="Revoke", exact=True).click()
+        assert revoked.value.status == 200, revoked.value.status
+        dialog.wait_for(state="hidden")
+        assert _poll(lambda: not _api(
+            base, token, "GET", "/agent/api/pairing")[1].get("approved")) is True
+        page.get_by_text("No approved users", exact=True).wait_for(timeout=10000)
+        dims = page.evaluate(
+            "({scroll: document.documentElement.scrollWidth,"
+            " viewport: document.documentElement.clientWidth})")
+        assert dims["scroll"] <= dims["viewport"] + 1, dims
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_scratch_sessions_restore_archived_readback(browser, ui_server, width):
+    """Restore an archived session from the Show archived list; read back."""
+    from urllib.parse import urlsplit
+
+    base, token = ui_server
+    name = f"scratch-restore-{width}-{int(time.time() * 1000)}"
+    code, created = _api(base, token, "POST",
+                         "/agent/api/qubit/chat/sessions", {"name": name})
+    assert code == 200 and created.get("session"), created
+    sid = created["session"]["id"]
+    code, archived = _api(base, token, "PATCH", f"/agent/api/sessions/{sid}",
+                          {"archived": True})
+    assert code == 200 and archived.get("ok") is True, archived
+    ctx = browser.new_context(viewport={"width": width, "height": 900})
+    page = ctx.new_page()
+    try:
+        page.goto(base + "/sessions", wait_until="domcontentloaded", timeout=30000)
+        page.get_by_role("heading", name="Sessions").first.wait_for(timeout=20000)
+        page.get_by_role("button", name="Show archived", exact=True).click()
+        row = page.get_by_test_id(f"session-row-{sid}")
+        row.get_by_text(name, exact=True).wait_for(timeout=20000)
+        with page.expect_response(
+                lambda r: r.request.method == "POST"
+                and urlsplit(r.url).path.endswith(f"/api/sessions/{sid}/resume")
+        ) as restored:
+            row.get_by_role("button", name="Restore session", exact=True).click()
+        assert restored.value.status == 200, restored.value.status
+        assert restored.value.json().get("ok") is True
+
+        def archived_state():
+            c, data = _api(base, token, "GET",
+                           "/agent/api/sessions?archived=include")
+            assert c == 200, data
+            item = next((r for r in data.get("sessions", [])
+                         if r.get("id") == sid), None)
+            return item.get("archived") if item else None
+
+        assert _poll(lambda: archived_state() is False) is True
+        dims = page.evaluate(
+            "({scroll: document.documentElement.scrollWidth,"
+            " viewport: document.documentElement.clientWidth})")
+        assert dims["scroll"] <= dims["viewport"] + 1, dims
+    finally:
+        ctx.close()
+        _api(base, token, "DELETE", f"/agent/api/sessions/{sid}",
+             {"confirm": True})
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_scratch_config_unchanged_save_writes_nothing(browser, ui_server, width):
+    """Unchanged Config Save shows feedback and emits no write; reload same."""
+    from urllib.parse import urlsplit
+
+    base, token = ui_server
+    code, before = _api(base, token, "GET", "/agent/api/config")
+    assert code == 200 and isinstance(before, dict), before
+    ctx = browser.new_context(viewport={"width": width, "height": 900})
+    page = ctx.new_page()
+    writes: list[tuple[str, str]] = []
+    page.on("request", lambda r: writes.append((r.method, r.url))
+            if "/api/config" in r.url
+            and r.method in ("PUT", "POST", "PATCH", "DELETE") else None)
+    try:
+        page.goto(base + "/config", wait_until="domcontentloaded", timeout=30000)
+        page.get_by_role("heading", name="Config").first.wait_for(timeout=20000)
+        page.get_by_role(
+            "button", name=re.compile(r"^Agent \d+$")).first.wait_for(timeout=20000)
+        page.get_by_role("button", name="Save", exact=True).first.click()
+        page.get_by_text("Settings already up to date.", exact=True).wait_for(
+            timeout=10000)
+        assert page.locator('[role="dialog"]').count() == 0
+        assert writes == [], writes
+        code, after = _api(base, token, "GET", "/agent/api/config")
+        assert code == 200 and after == before
+        dims = page.evaluate(
+            "({scroll: document.documentElement.scrollWidth,"
+            " viewport: document.documentElement.clientWidth})")
+        assert dims["scroll"] <= dims["viewport"] + 1, dims
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_scratch_files_policy_and_env_advanced_keyboard(
+        browser, ui_server, tmp_path, width):
+    """Keyboard path refusal/approved reload + advanced toggle at two widths."""
+    from urllib.parse import urlsplit
+
+    from voicebridge import projects as PJ
+
+    base, token = ui_server
+    cfg = _TEST_CTX["cfg"]
+    root = tmp_path / f"scratch-project-{width}"
+    root.mkdir()
+    (root / "notes.txt").write_text("scratch file\n", encoding="utf-8")
+    PJ.create(cfg, f"Scratch Files {width}", [str(root)],
+              slug=f"scratch-files-{width}", confirmed=True, use=True)
+    code, before = _api(base, token, "GET", "/agent/api/files")
+    assert code == 200 and before.get("path") == str(root.resolve()), before
+    ctx = browser.new_context(viewport={"width": width, "height": 900})
+    page = ctx.new_page()
+    try:
+        page.goto(base + "/files", wait_until="domcontentloaded", timeout=30000)
+        page.get_by_role("heading", name="Files").first.wait_for(timeout=20000)
+        page.get_by_role("button", name="notes.txt", exact=True).wait_for(
+            timeout=20000)
+        box = page.get_by_placeholder("Path").and_(
+            page.locator("input, textarea")).first
+        box.wait_for(timeout=10000)
+        box.fill("/")
+        with page.expect_response(
+                lambda r: r.request.method == "GET"
+                and urlsplit(r.url).path.endswith("/agent/api/files")
+        ) as refused:
+            box.press("Enter")
+        assert refused.value.status == 400, refused.value.status
+        assert refused.value.json().get("code") == "FILES_OUTSIDE_ROOT"
+        page.get_by_role("alert").filter(has_text=re.compile(
+            "root|project|folder", re.I)).wait_for(timeout=5000)
+        code, unchanged = _api(base, token, "GET", "/agent/api/files")
+        assert code == 200 and unchanged == before
+        page.get_by_role("button", name="notes.txt", exact=True).wait_for(
+            timeout=10000)
+        box.fill(before["path"])
+        with page.expect_response(
+                lambda r: r.request.method == "GET"
+                and urlsplit(r.url).path.endswith("/agent/api/files")
+                and r.status == 200
+        ) as allowed:
+            box.press("Enter")
+        assert allowed.value.status == 200 and allowed.value.json().get("ok") is True
+        assert allowed.value.json().get("path") == before["path"]
+        page.get_by_role("button", name="notes.txt", exact=True).wait_for(
+            timeout=10000)
+        dims = page.evaluate(
+            "({scroll: document.documentElement.scrollWidth,"
+            " viewport: document.documentElement.clientWidth})")
+        assert dims["scroll"] <= dims["viewport"] + 1, dims
+
+        page.goto(base + "/env", wait_until="domcontentloaded", timeout=30000)
+        page.get_by_role("heading", name="Keys", exact=False).first.wait_for(
+            timeout=20000)
+        toggle = page.get_by_role(
+            "button", name=re.compile(r"(Hide|Show) Advanced", re.I)).first
+        toggle.wait_for(timeout=20000)
+
+        def advanced_label():
+            for line in page.locator("body").inner_text().splitlines():
+                text = line.strip()
+                if text in ("Hide Advanced", "Show Advanced"):
+                    return text
+            return None
+
+        assert _poll(lambda: advanced_label() is not None) is True
+        before_text = advanced_label()
+        expected = "Show Advanced" if before_text == "Hide Advanced" else "Hide Advanced"
+        toggle.focus()
+        page.keyboard.press("Enter")
+        assert _poll(lambda: advanced_label() == expected) is True
+        dims = page.evaluate(
+            "({scroll: document.documentElement.scrollWidth,"
+            " viewport: document.documentElement.clientWidth})")
+        assert dims["scroll"] <= dims["viewport"] + 1, dims
+    finally:
+        ctx.close()
+
+
+def test_scratch_mcp_echo_connection_toggle_invoke(browser, ui_server, tmp_path):
+    """MCP echo fixture: Enable/Disable, Test connection discovery, Invoke."""
+    from urllib.parse import urlsplit
+
+    base, token = ui_server
+    name = "scratch-echo"
+    script = tmp_path / "echo_mcp.py"
+    script.write_text(
+        "import json, sys\n"
+        "def _send(msg):\n"
+        "    sys.stdout.write(json.dumps(msg) + '\\n'); sys.stdout.flush()\n"
+        "for line in sys.stdin:\n"
+        "    line = line.strip()\n"
+        "    if not line: continue\n"
+        "    try: msg = json.loads(line)\n"
+        "    except ValueError: continue\n"
+        "    mid = msg.get('id')\n"
+        "    if mid is None: continue\n"
+        "    method = msg.get('method')\n"
+        "    if method == 'initialize':\n"
+        "        _send({'jsonrpc':'2.0','id':mid,'result':{"
+        "'protocolVersion':'2024-11-05','capabilities':{'tools':{}},"
+        "'serverInfo':{'name':'echo','version':'1.0'}}})\n"
+        "    elif method == 'tools/list':\n"
+        "        _send({'jsonrpc':'2.0','id':mid,'result':{'tools':[{"
+        "'name':'echo','description':'echo arguments',"
+        "'inputSchema':{'type':'object'}}]}})\n"
+        "    elif method == 'tools/call':\n"
+        "        params = msg.get('params') or {}\n"
+        "        _send({'jsonrpc':'2.0','id':mid,'result':{'content':[{"
+        "'type':'text','text':json.dumps(params.get('arguments') or {})}],"
+        "'isError':False}})\n"
+        "    else:\n"
+        "        _send({'jsonrpc':'2.0','id':mid,'error':{"
+        "'code':-32601,'message':'method not found'}})\n",
+        encoding="utf-8",
+    )
+    code, seeded = _api(base, token, "POST", "/agent/api/mcp/servers",
+                        {"name": name, "transport": "stdio",
+                         "command": sys.executable, "args": [str(script)],
+                         "capabilities": ["echo"], "confirm": True})
+    assert code == 200, seeded
+
+    def server_row():
+        c, data = _api(base, token, "GET", "/agent/api/mcp/servers")
+        assert c == 200, data
+        return next((s for s in data.get("servers", [])
+                     if s.get("name") == name), None)
+
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    _accept_dialogs(page)
+    try:
+        page.goto(base + "/mcp", wait_until="domcontentloaded", timeout=30000)
+        page.get_by_role("heading", name="MCP", exact=False).first.wait_for(
+            timeout=20000)
+        row = _row_for(page, name, "Test connection")
+        row.wait_for(timeout=20000)
+        with page.expect_response(
+                lambda r: r.request.method == "PUT"
+                and urlsplit(r.url).path.endswith(
+                    f"/agent/api/mcp/servers/{name}/enabled")
+                and r.status == 200
+        ) as enabled:
+            row.locator('sakuga-button[aria-label="Enable"]').locator(
+                "button").click()
+        assert enabled.value.status == 200, enabled.value.status
+        assert _poll(lambda: (server_row() or {}).get("enabled") is True) is True
+
+        disable_btn = row.locator('sakuga-button[aria-label="Disable"]').locator(
+            "button")
+        disable_btn.wait_for(timeout=10000)
+        with page.expect_response(
+                lambda r: r.request.method == "PUT"
+                and urlsplit(r.url).path.endswith(
+                    f"/agent/api/mcp/servers/{name}/enabled")
+                and r.status == 200
+        ) as disabled:
+            disable_btn.click()
+        assert disabled.value.status == 200, disabled.value.status
+        assert _poll(lambda: (server_row() or {}).get("enabled") is False) is True
+
+        enable_btn = row.locator('sakuga-button[aria-label="Enable"]').locator(
+            "button")
+        enable_btn.wait_for(timeout=10000)
+        with page.expect_response(
+                lambda r: r.request.method == "PUT"
+                and urlsplit(r.url).path.endswith(
+                    f"/agent/api/mcp/servers/{name}/enabled")
+                and r.status == 200
+        ) as reenabled:
+            enable_btn.click()
+        assert reenabled.value.status == 200, reenabled.value.status
+        assert _poll(lambda: (server_row() or {}).get("enabled") is True) is True
+
+        test_btn = row.locator('sakuga-button[aria-label="Test connection"]'
+                               ).locator("button")
+        with page.expect_response(
+                lambda r: r.request.method == "POST"
+                and urlsplit(r.url).path.endswith(
+                    f"/agent/api/mcp/servers/{name}/test")
+        ) as probe:
+            test_btn.click()
+        assert probe.value.status == 200, probe.value.status
+        probed = probe.value.json()
+        assert probed.get("ok") is True and "echo" in probed.get("tools", []), probed
+        pw.expect(row.get_by_text(re.compile(r"Tools:.*echo"))).to_be_visible(
+            timeout=10000)
+
+        invoke_btn = row.locator('sakuga-button[aria-label="Invoke a tool"]'
+                                 ).locator("button")
+        invoke_btn.wait_for(timeout=10000)
+        pw.expect(invoke_btn).to_be_enabled(timeout=10000)
+        invoke_btn.click()
+        dialog = page.get_by_role("dialog", name=re.compile(r"^Invoke"))
+        dialog.wait_for(timeout=10000)
+        dialog.locator("textarea#invoke-args").fill(
+            json.dumps({"text": "scratch-echo-result"}))
+        with page.expect_response(
+                lambda r: r.request.method == "POST"
+                and urlsplit(r.url).path.endswith(
+                    f"/agent/api/mcp/servers/{name}/invoke")
+                and r.status == 200
+        ) as called:
+            dialog.get_by_role("button", name="Invoke", exact=True).click()
+        assert called.value.status == 200, called.value.status
+        assert called.value.json().get("ok") is True, called.value.json()
+        pw.expect(dialog.locator("pre")).to_contain_text(
+            "scratch-echo-result", timeout=10000)
+        page.keyboard.press("Escape")
+        pw.expect(dialog).to_have_count(0)
+    finally:
+        ctx.close()
+        _api(base, token, "DELETE", f"/agent/api/mcp/servers/{name}",
+             {"confirm": True})
+
+
+def test_scratch_profile_create_reload_delete_roundtrip(browser, ui_server):
+    """Create a disposable profile via SPA, reload, delete via actions menu."""
+    from urllib.parse import urlsplit
+
+    base, token = ui_server
+    name = f"scratch-profile-{int(time.time() * 1000)}"
+    code, before = _api(base, token, "GET", "/agent/api/profiles")
+    assert code == 200, before
+    before_names = {p["name"] for p in before["profiles"]}
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    _accept_dialogs(page)
+    try:
+        page.goto(base + "/profiles", wait_until="domcontentloaded", timeout=30000)
+        page.get_by_role("heading", name="Profiles").first.wait_for(timeout=20000)
+        page.get_by_role("button", name="Create", exact=True).first.click()
+        dialog = page.get_by_role("dialog")
+        dialog.wait_for(timeout=10000)
+        dialog.locator("#profile-name").locator("input").fill(name)
+        with page.expect_response(
+                lambda r: r.request.method == "POST"
+                and r.url.split("?")[0].endswith("/agent/api/profiles")
+                and r.status == 200
+        ) as created:
+            dialog.locator("sakuga-button").filter(
+                has_text="Create").locator("button").click()
+        assert created.value.status == 200, created.value.status
+        assert created.value.json().get("ok") is True
+        dialog.wait_for(state="hidden")
+        code, listed = _api(base, token, "GET", "/agent/api/profiles")
+        assert code == 200
+        after_create_names = {p["name"] for p in listed["profiles"]}
+        assert before_names <= after_create_names and name in after_create_names
+
+        page.reload(wait_until="domcontentloaded")
+        page.get_by_role("heading", name="Profiles").first.wait_for(timeout=20000)
+        card = page.locator("div.py-4").filter(
+            has=page.locator("[data-profile-actions]")).filter(
+            has=page.get_by_text(name, exact=True))
+        actions = card.get_by_role("button", name="Actions", exact=True)
+        actions.wait_for(timeout=20000)
+        actions.click()
+        page.get_by_role("menuitem", name="Delete", exact=True).click()
+        confirmation = page.get_by_role("alertdialog")
+        confirmation.wait_for(timeout=10000)
+        assert name in confirmation.inner_text()
+        with page.expect_response(
+                lambda r: r.request.method == "DELETE"
+                and urlsplit(r.url).path.endswith(f"/agent/api/profiles/{name}")
+                and r.status == 200
+        ) as deleted:
+            confirmation.get_by_role("button", name="Delete", exact=True).click()
+        assert deleted.value.status == 200, deleted.value.status
+        confirmation.wait_for(state="hidden")
+        assert _poll(lambda: {p["name"] for p in _api(
+            base, token, "GET", "/agent/api/profiles")[1]["profiles"]}
+            == after_create_names - {name}) is True
+    finally:
+        ctx.close()
+
+
+def test_scratch_webhook_lifecycle_controls_roundtrip(browser, ui_server):
+    """Rotate/test/deliveries/retry/toggle/delete a disposable webhook."""
+    from urllib.parse import urlsplit
+
+    base, token = ui_server
+    name = f"scratch-hook-{int(time.time() * 1000)}"
+    url = "http://127.0.0.1:9/scratch-hook"
+    code, enabled = _api(base, token, "POST", "/agent/api/webhooks/enable",
+                         {"enabled": True, "confirm": True})
+    assert code == 200, enabled
+    code, created = _api(base, token, "POST", "/agent/api/webhooks",
+                         {"id": name, "url": url,
+                          "events": ["task.completed"],
+                          "secret_ref": "env:SCRATCH_HOOK",
+                          "confirm": True})
+    assert code == 200 and created.get("ok") is True, created
+
+    def sub_state():
+        c, data = _api(base, token, "GET", "/agent/api/webhooks")
+        assert c == 200, data
+        return next((s for s in data.get("subscriptions", [])
+                     if s.get("name") == name or s.get("id") == name), None)
+
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    page = ctx.new_page()
+    _accept_dialogs(page)
+    try:
+        page.goto(base + "/webhooks", wait_until="domcontentloaded", timeout=30000)
+        page.get_by_role("heading", name="Webhooks").first.wait_for(timeout=20000)
+        row = _row_for(page, name, "Delete")
+        row.wait_for(timeout=20000)
+
+        with page.expect_response(
+                lambda r: r.request.method == "POST"
+                and urlsplit(r.url).path.endswith(
+                    f"/agent/api/webhooks/{name}/rotate")
+                and r.status == 200
+        ) as rotated:
+            row.locator('sakuga-button[aria-label="Rotate signing secret"]'
+                        ).locator("button").click()
+        assert rotated.value.status == 200, rotated.value.status
+        page.wait_for_timeout(300)
+
+        with page.expect_response(
+                lambda r: r.request.method == "POST"
+                and urlsplit(r.url).path.endswith(
+                    f"/agent/api/webhooks/{name}/test")
+                and r.status == 200
+        ) as tested:
+            row.locator('sakuga-button[aria-label="Send test delivery"]'
+                        ).locator("button").click()
+        assert tested.value.status == 200, tested.value.status
+        assert tested.value.json().get("verdict") in ("DELIVERED", "FAILED")
+        page.wait_for_timeout(300)
+
+        with page.expect_response(
+                lambda r: r.request.method == "GET"
+                and urlsplit(r.url).path.endswith(
+                    f"/agent/api/webhooks/{name}/deliveries")
+        ) as deliveries:
+            row.locator('sakuga-button[aria-label="Delivery history"]'
+                        ).locator("button").click()
+        assert deliveries.value.status == 200, deliveries.value.status
+        page.get_by_role("dialog").first.wait_for(timeout=10000)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(300)
+
+        with page.expect_response(
+                lambda r: r.request.method == "POST"
+                and urlsplit(r.url).path.endswith(
+                    f"/agent/api/webhooks/{name}/retry")
+                and r.status == 200
+        ) as retried:
+            row.locator('sakuga-button[aria-label="Retry last failed delivery"]'
+                        ).locator("button").click()
+        assert retried.value.status == 200, retried.value.status
+        page.wait_for_timeout(300)
+
+        disable = row.get_by_role("button", name="Disable", exact=True)
+        disable.wait_for(timeout=10000)
+        with page.expect_response(
+                lambda r: r.request.method == "PUT"
+                and urlsplit(r.url).path.endswith(
+                    f"/agent/api/webhooks/{name}/enabled")
+                and r.status == 200
+        ) as off:
+            disable.click()
+        assert off.value.status == 200, off.value.status
+        assert _poll(lambda: (sub_state() or {}).get("enabled") is False) is True
+        page.wait_for_timeout(300)
+
+        enable = row.get_by_role("button", name="Enable", exact=True)
+        enable.wait_for(timeout=10000)
+        with page.expect_response(
+                lambda r: r.request.method == "PUT"
+                and urlsplit(r.url).path.endswith(
+                    f"/agent/api/webhooks/{name}/enabled")
+                and r.status == 200
+        ) as on:
+            enable.click()
+        assert on.value.status == 200, on.value.status
+        assert _poll(lambda: (sub_state() or {}).get("enabled") is True) is True
+        page.wait_for_timeout(300)
+
+        row.locator('sakuga-button[aria-label="Delete"]').locator(
+            "button").click()
+        confirm = page.get_by_role("alertdialog")
+        confirm.wait_for(timeout=10000)
+        with page.expect_response(
+                lambda r: r.request.method == "DELETE"
+                and urlsplit(r.url).path.endswith(
+                    f"/agent/api/webhooks/{name}")
+                and r.status == 200
+        ) as deleted:
+            confirm.get_by_role("button", name="Delete", exact=True).click()
+        assert deleted.value.status == 200, deleted.value.status
+        assert _poll(lambda: sub_state() is None) is True
+    finally:
+        ctx.close()
+        _api(base, token, "DELETE", f"/agent/api/webhooks/{name}",
+             {"confirm": True})
