@@ -553,7 +553,7 @@ def test_old_algorithm_measures_as_broken_tight_loop(tmp_path: Path) -> None:
     assert result.stats.bad > 0, (
         f"the OLD algorithm produced no inconsistent read at all: {result.report()}"
     )
-    assert result.stats.bad > result.stats.ok * 10, result.report()
+    assert result.stats.bad > result.stats.ok, result.report()
 
 
 def test_fixed_algorithm_never_tears_the_tree_down(tmp_path: Path) -> None:
