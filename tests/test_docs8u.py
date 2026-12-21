@@ -71,8 +71,14 @@ def test_docs_page_served_with_shell(tmp_path):
                 conn.request("GET", route)
                 resp = conn.getresponse()
                 body = resp.read()
-                assert resp.status == 200, (route, resp.status)
-                assert b'id="root"' in body, route
+                if route == "/docs.html":
+                    # Legacy .html page links redirect to the canonical route.
+                    assert resp.status in (301, 302, 303, 307, 308), (
+                        route, resp.status)
+                    assert (resp.getheader("Location") or "").split("?")[0] == "/docs"
+                else:
+                    assert resp.status == 200, (route, resp.status)
+                    assert b'id="root"' in body, route
             finally:
                 conn.close()
         # The labelled /classic/ fallback still serves the static docs page.

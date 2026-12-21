@@ -77,7 +77,7 @@ def test_chat_is_the_real_client_route():
 @pytest.mark.skipif(not DIST_BUILT, reason="hermes-dist not built")
 def test_built_shell_has_root_asset_paths_and_no_qubit_base():
     html = _index_html()
-    assert "<title>Qubit Agent" in html
+    assert "<title>Qubit AiO" in html
     assert "/hermes/" not in html
     for ref in re.findall(r'(?:src|href)="([^"]+)"', html):
         assert ref.startswith("/") and not ref.startswith("/hermes"), ref
@@ -116,7 +116,13 @@ def test_built_bundle_has_chat_route_and_api_prefix():
 def test_built_plugin_manifests_live_at_root():
     fleet = json.loads(
         (DIST / "plugins" / "fleet.json").read_text(encoding="utf-8"))
-    assert {m["name"] for m in fleet} == {"qubit-achievements", "kanban"}
+    assert {m["name"] for m in fleet} == {
+        "qubit-achievements", "kanban", "qubit-office"}
     for entry in fleet:
-        base = entry["assetBase"]
+        # Bundled fleet plugins declare an assetBase; overlay plugins are
+        # served straight from frontend/qubit-app by the host instead.
+        base = entry.get("assetBase")
+        if base is None:
+            assert entry.get("source") == "qubit-overlay", entry
+            continue
         assert base.startswith("/") and "/hermes/" not in base, base

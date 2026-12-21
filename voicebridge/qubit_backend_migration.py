@@ -116,7 +116,7 @@ def plan_payload(home: Path, profile: Optional[str]) -> Dict[str, Any]:
         "expect_token": None,
         "text": [
             "Backend migration plan (read-only — nothing changed)",
-            "  Qubit serves its own dashboard/listener; no legacy Hermes backend was found.",
+            "  Qubit serves its own dashboard/listener; no legacy backend was found.",
             "  Use `qubit gateway migrate --multiplex` (operator-run) for gateway convergence.",
         ],
     }

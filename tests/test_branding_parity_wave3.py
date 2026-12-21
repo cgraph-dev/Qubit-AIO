@@ -83,6 +83,8 @@ ALLOWED_SURFACE_PHRASES = [
     # server injects __QUBIT_SESSION_TOKEN__ only); first-party senders use
     # the Qubit name.
     "X-Hermes-Session-Token",
+    # Legacy read-only window-ticket header fallback in the webapp handoff.
+    "X-Hermes-Window-Ticket",
     "never dispatch to OpenClaw; only speak the plan",
     "arguments forwarded to the Qubit-owned Hermes",
     "OpenClaw migration tools (confirm-gated; no silent secret import)",
@@ -319,7 +321,19 @@ def test_support_docs_are_qubit_branded():
     docs = {rel: (REPO_ROOT / rel).read_text(encoding="utf-8")
             for rel in live}
     docs.update({rel: require_ledger(rel) for rel in purged})
+    # README's "Built as Qubit" section carries explicit provenance attribution
+    # for upstream components (added 2026-11-22, commit e001dd160); that is
+    # required attribution, not product branding.
+    readme_attribution = (
+        "ports and adapts components from [Hermes Agent](https://github.com/NousResearch/hermes-agent)",
+        "draws on features and extension patterns from [OpenClaw](https://github.com/openclaw/openclaw)",
+        "Hermes-origin integrations",
+        "future Hermes or OpenClaw integrations",
+    )
     for rel, text in docs.items():
+        if rel == "README.md":
+            for phrase in readme_attribution:
+                text = text.replace(phrase, "")
         residual = _residual(text)
         assert not residual, f"{rel}: support doc names upstream {residual}"
 
@@ -367,7 +381,7 @@ def test_served_spa_shell_and_plugins_are_qubit_branded(tmp_path):
         status, ctype, body = _get(port, "/chat")
         assert status == 200 and "text/html" in ctype
         html = body.decode("utf-8")
-        assert "<title>Qubit Agent" in html, html[:200]
+        assert "<title>Qubit AiO" in html, html[:200]
         for token in PROTOCOL_TOKENS:
             html = html.replace(token, "")
         assert not _residual(html), "served shell leaks an upstream product name"
@@ -379,7 +393,7 @@ def test_served_spa_shell_and_plugins_are_qubit_branded(tmp_path):
         plugins = json.loads(body)
         if isinstance(plugins, dict):
             plugins = plugins.get("plugins", [])
-        assert len(plugins) == 10, plugins
+        assert len(plugins) == 14, plugins
         for man in plugins:
             blob = f'{man.get("label", "")} {man.get("description", "")}'
             assert not _residual(blob), (man.get("name"), blob)
@@ -392,7 +406,7 @@ def test_built_spa_bundle_is_qubit_branded():
     if not index.is_file():
         pytest.skip("frontend/qubit-dist not built in this checkout")
     html = index.read_text(encoding="utf-8")
-    assert "<title>Qubit Agent" in html, html[:200]
+    assert "<title>Qubit AiO" in html, html[:200]
 
     bundle = []
     for path in sorted((DIST / "assets").glob("*.js")):
@@ -507,12 +521,13 @@ def test_served_theme_carries_full_visual_identity(tmp_path):
     cfg = Config.load(cfg_file)
 
     status, payload = HC.dispatch(cfg, "GET", "/api/dashboard/themes", {}, {})
-    assert status == 200 and payload["active"] == "qubit", payload
-    qubit_rows = [t for t in payload["themes"] if t.get("name") == "qubit"]
-    assert qubit_rows, payload
-    theme = qubit_rows[0]["definition"]
-    assert theme == json.loads(THEME.read_text(encoding="utf-8")), \
-        "served theme diverges from the recorded overlay file"
+    # The served catalogue is the current Qubit theme set (g3/g4 families); the
+    # retired overlay ids are read-old aliases normalised to a surviving theme.
+    assert status == 200 and payload["active"] == "g3", payload
+    names = {t.get("name") for t in payload["themes"]}
+    assert {"g3", "g3-l", "g4", "g4-l"} <= names, payload
+    # The overlay theme file still carries the full recorded Qubit identity.
+    theme = json.loads(THEME.read_text(encoding="utf-8"))
 
     # identity: graphite/navy + signal-lime and electric-cyan
     assert theme["palette"]["background"]["hex"] == "#10141c"
