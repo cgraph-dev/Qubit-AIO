@@ -926,10 +926,17 @@ class ApiIndex:
         return ""
 
 
+_API_INDEX_CACHE: Dict[Path, ApiIndex] = {}
+
+
 def build_api_index() -> ApiIndex:
+    cached = _API_INDEX_CACHE.get(ROOT)
+    if cached is not None:
+        return cached
     index = ApiIndex()
     for path in sorted((ROOT / "tests").glob("test_*.py")):
         index.add_file(path)
+    _API_INDEX_CACHE[ROOT] = index
     return index
 
 
@@ -1279,10 +1286,18 @@ def _parser_tree() -> Tuple[Dict[str, set], set]:
     return families, set(families)
 
 
+_TEST_INDEX_CACHE: Dict[Tuple[Path, frozenset], TestIndex] = {}
+
+
 def _build_test_index(families: set) -> TestIndex:
+    key = (ROOT, frozenset(families))
+    cached = _TEST_INDEX_CACHE.get(key)
+    if cached is not None:
+        return cached
     index = TestIndex(families)
     for path in sorted((ROOT / "tests").glob("test_*.py")):
         index.add_file(path)
+    _TEST_INDEX_CACHE[key] = index
     return index
 
 

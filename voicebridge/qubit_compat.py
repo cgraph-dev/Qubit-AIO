@@ -24020,11 +24020,22 @@ def themes_response(cfg: Any) -> Dict[str, Any]:
     return {"active": active, "themes": themes}
 
 
+_ROUTE_PATTERN_CACHE: Dict[str, re.Pattern] = {}
+
+
+def _route_pattern(pattern: str) -> re.Pattern:
+    compiled = _ROUTE_PATTERN_CACHE.get(pattern)
+    if compiled is None:
+        compiled = re.compile(pattern)
+        _ROUTE_PATTERN_CACHE[pattern] = compiled
+    return compiled
+
+
 def match(method: str, path: str) -> Tuple[Optional[Dict[str, Any]], Dict[str, str]]:
     for route in ROUTES:
         if route["method"] != method:
             continue
-        m = re.fullmatch(route["pattern"], path)
+        m = _route_pattern(route["pattern"]).fullmatch(path)
         if m:
             return route, {k: v for k, v in m.groupdict().items()}
     return None, {}

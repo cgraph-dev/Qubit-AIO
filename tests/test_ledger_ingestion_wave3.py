@@ -97,6 +97,11 @@ def _promote_recovered_sections(docs_dir: Path, tmp_path: Path) -> Path:
 
 
 def _section() -> dict:
+    if not SECTION_PATH.is_file():
+        pytest.skip(
+            "docs/generated/QUBIT_GAP_LEDGER.qubit.json is a gitignored "
+            "generated artifact; regenerate it with "
+            "scripts/rebuild_ledger_qubit.py")
     return json.loads(SECTION_PATH.read_text(encoding="utf-8"))
 
 
@@ -544,9 +549,16 @@ def test_inventory_parent_coverage_treats_terminal_gate_as_covering() -> None:
             "the current ledger (%s)" % (_UNPRODUCIBLE % INVENTORY_REL))
     # Whatever the artifact carries must obey the predicate: a gate-covered
     # surface's resolved parent must really hold a terminal-gate status.
+    section_paths = [
+        REPO_ROOT / "docs" / "generated" / f"QUBIT_GAP_LEDGER.{name}.json"
+        for name in ("hermes", "openclaw", "qubit")
+    ]
+    if not any(p.is_file() for p in section_paths):
+        pytest.skip(
+            "docs/generated ledger sections are gitignored generated artifacts "
+            "and are absent from this checkout")
     statuses = set()
-    for name in ("hermes", "openclaw", "qubit"):
-        path = REPO_ROOT / "docs" / "generated" / f"QUBIT_GAP_LEDGER.{name}.json"
+    for path in section_paths:
         if path.is_file():
             statuses |= {r.get("status") for r in
                          json.loads(path.read_text(encoding="utf-8")).get("rows", [])}

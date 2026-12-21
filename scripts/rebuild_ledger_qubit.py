@@ -337,10 +337,12 @@ def _resolve_table_names(func: ast.AST, const_ids: Dict[str, Set[str]]
     carry their ids, without crediting a table that is only mentioned.
     """
     assigned: Dict[str, Set[str]] = {}
+    stmts = [sub for sub in ast.walk(func)
+             if isinstance(sub, (ast.Assign, ast.For, ast.AsyncFor))]
     changed = True
     while changed:
         changed = False
-        for sub in ast.walk(func):
+        for sub in stmts:
             if isinstance(sub, ast.Assign):
                 tables = _value_table_names(sub.value, const_ids)
                 if tables:
@@ -373,7 +375,8 @@ def _resolve_table_names(func: ast.AST, const_ids: Dict[str, Set[str]]
 
 
 def _linked_evidence_ids(func: ast.AST, const_ids: Dict[str, Set[str]],
-                         dispatch_names: Set[str]) -> Set[str]:
+                         dispatch_names: Set[str],
+                         calls: Optional[List[ast.Call]] = None) -> Set[str]:
     """Evidence ids actually linked to a production dispatch call.
 
     An id only counts when it is a literal argument to a call that reaches a
@@ -386,9 +389,9 @@ def _linked_evidence_ids(func: ast.AST, const_ids: Dict[str, Set[str]],
     assigned = _resolve_table_names(func, const_ids)
     params = _parametrize_evidence(func)
     ids: Set[str] = set()
-    for sub in ast.walk(func):
-        if not isinstance(sub, ast.Call):
-            continue
+    if calls is None:
+        calls = [sub for sub in ast.walk(func) if isinstance(sub, ast.Call)]
+    for sub in calls:
         f = sub.func
         if isinstance(f, ast.Attribute):
             callee = f.attr
@@ -469,7 +472,31 @@ class TestIndex:
                             const_ids[target.id] = ids
         funcs = [n for n in ast.walk(tree)
                  if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
-        callmap = {f.name: _calls_in(f) for f in funcs}
+        scanned: Dict[int, Tuple[List[ast.Call], Set[str], Set[str], Set[str]]] = {}
+        callmap: Dict[str, Set[str]] = {}
+        for f in funcs:
+            calls: List[ast.Call] = []
+            names: Set[str] = set()
+            attrs: Set[str] = set()
+            strings: Set[str] = set()
+            for sub in ast.walk(f):
+                if isinstance(sub, ast.Call):
+                    calls.append(sub)
+                elif isinstance(sub, ast.Constant) and isinstance(sub.value, str):
+                    strings.add(sub.value)
+                elif isinstance(sub, ast.Name):
+                    names.add(sub.id)
+                elif isinstance(sub, ast.Attribute):
+                    attrs.add(sub.attr)
+            call_names: Set[str] = set()
+            for call in calls:
+                fn = call.func
+                if isinstance(fn, ast.Attribute):
+                    call_names.add(fn.attr)
+                elif isinstance(fn, ast.Name):
+                    call_names.add(fn.id)
+            callmap[f.name] = call_names
+            scanned[id(f)] = (calls, names, attrs, strings)
 
         def _closure(seeds: Set[str]) -> Set[str]:
             reached: Set[str] = set()
@@ -493,17 +520,16 @@ class TestIndex:
                 continue
             has_exec = node.name in exec_set
             has_route = node.name in route_set
-            strings = _strings_in(node)
-            names = {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
-            refs = names | {n.attr for n in ast.walk(node)
-                            if isinstance(n, ast.Attribute)}
+            calls, names, attrs, strings = scanned[id(node)]
+            refs = names | attrs
             if has_exec and "VOICE_GUARDS" in refs:
                 self.guard_tests.add((rel, node.name))
             if has_exec or has_route:
                 # op evidence is *linked*: an id only counts when it reaches a
                 # production dispatcher, so a textual mention in a docstring,
                 # comment, or unrelated assertion can never close a row.
-                linked = _linked_evidence_ids(node, const_ids, dispatch_names)
+                linked = _linked_evidence_ids(node, const_ids, dispatch_names,
+                                              calls=calls)
                 # Dashboard page/plugin rows have no backend callable: their
                 # proof is a real route test that references the row id (or a
                 # table constant), so keep that broad route path.
@@ -520,25 +546,32 @@ class TestIndex:
                 if has_route:
                     for s in broad:
                         self.route_hits[s].add((rel, node.name))
-            for sub in ast.walk(node):
-                if isinstance(sub, ast.Call):
-                    func = sub.func
-                    if isinstance(func, ast.Attribute) and \
-                            isinstance(func.value, ast.Name):
-                        base = func.value.id
-                        if base in aliases:
-                            self.module_calls[(aliases[base], func.attr)].add(
-                                (rel, node.name))
-                    elif isinstance(func, ast.Name) and \
-                            func.id in direct_imports:
-                        self.module_calls[direct_imports[func.id]].add(
+            for sub in calls:
+                func = sub.func
+                if isinstance(func, ast.Attribute) and \
+                        isinstance(func.value, ast.Name):
+                    base = func.value.id
+                    if base in aliases:
+                        self.module_calls[(aliases[base], func.attr)].add(
                             (rel, node.name))
+                elif isinstance(func, ast.Name) and \
+                        func.id in direct_imports:
+                    self.module_calls[direct_imports[func.id]].add(
+                        (rel, node.name))
+
+
+_TEST_INDEX_CACHE: Dict[Path, "TestIndex"] = {}
 
 
 def build_test_index() -> TestIndex:
+    root = ROOT
+    cached = _TEST_INDEX_CACHE.get(root)
+    if cached is not None:
+        return cached
     index = TestIndex()
     for path in sorted((ROOT / "tests").glob("test_*.py")):
         index.add_file(path)
+    _TEST_INDEX_CACHE[root] = index
     return index
 
 
@@ -1517,16 +1550,19 @@ def build_inventory_rows(report: Dict[str, object], known_ids: Set[str],
         _match_key = _inventory_row_id(match_id) if match_id else ""
         resolved = ""
         parent_status = str(item.get("parent_status") or "")
-        covered = bool((_match_key and _match_key in known_ids)
-                       or item_id in known_ids)
+        covered = bool(
+            (_match_key and _match_key in known_ids)
+            or (match_id and match_id in known_ids)
+            or item_id in known_ids)
         # A surface that LEFT core for a catalog plugin, or an OpenClaw extension
         # with an audited disposition, still EXISTS — it just is not registered
         # in core any more. Without this they fell through to MISSING, reading a
         # deliberate relocation as a missing capability. Both maps are authored
         # elsewhere (left_core_migration.LEFT_CORE, rebuild_ledger_openclaw's
         # EXTENSION_MAP); this ledger only reports what they decided.
-        relocated_to = (relocated or {}).get(item_id) or (
-            (relocated or {}).get(_match_key))
+        relocated_to = ((relocated or {}).get(item_id)
+                        or (relocated or {}).get(_match_key)
+                        or (relocated or {}).get(match_id))
         if relocated_to:
             covered = True
         if is_parented:
