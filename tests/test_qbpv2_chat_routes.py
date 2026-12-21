@@ -18,6 +18,15 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
 
+@pytest.fixture(autouse=True)
+def _default_to_legacy_model_path(monkeypatch):
+    """Legacy model-path tests: no tool-capable vendored runtime unless the
+    test's own _stub() installs one."""
+    import voicebridge.agent as _agent
+
+    monkeypatch.setattr(_agent, "run_agent_turn", lambda *a, **k: None)
+
+
 def _cfg(tmp_path, monkeypatch):
     from voicebridge import config as C
 
@@ -49,7 +58,7 @@ def _stub(monkeypatch, reply="route reply"):
 
     def _fake(text, conversation_prompt="", model="qubit-brain",
               timeout_s=4.0, max_tokens=100, context="", num_ctx=None,
-              reasoning=None):
+              reasoning=None, **kwargs):
         return reply
 
     def _agent_turn(cfg, text, *, session, reasoning=None, estop_engaged=None,
@@ -73,7 +82,7 @@ def _stub(monkeypatch, reply="route reply"):
         _llm, "chat_local_stream",
         lambda text, conversation_prompt="", model="qubit-brain", timeout_s=4.0,
         max_tokens=100, context="", on_sentence=None, should_stop=None,
-        num_ctx=None, reasoning=None:
+        num_ctx=None, reasoning=None, **kwargs:
         (on_sentence and on_sentence(reply), reply)[1])
 
 

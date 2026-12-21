@@ -12,8 +12,19 @@ import sys
 import threading
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
+
+
+@pytest.fixture(autouse=True)
+def _default_to_legacy_model_path(monkeypatch):
+    """These tests exercise the legacy model path with a stubbed local_llm;
+    keep the tool-capable vendored agent out of the way."""
+    import voicebridge.agent as _agent
+
+    monkeypatch.setattr(_agent, "run_agent_turn", lambda *a, **k: None)
 
 
 def _cfg(tmp_path, monkeypatch):
@@ -34,7 +45,7 @@ def _stub_chat_local(monkeypatch, reply="stub chat reply"):
 
     def _fake(text, conversation_prompt="", model="qubit-brain",
               timeout_s=4.0, max_tokens=100, context="", num_ctx=None,
-              reasoning=None):
+              reasoning=None, **kwargs):
         calls.append({"text": text, "model": model,
                       "conversation_prompt": conversation_prompt})
         return reply
@@ -45,7 +56,7 @@ def _stub_chat_local(monkeypatch, reply="stub chat reply"):
 
     def _fake_stream(text, conversation_prompt="", model="qubit-brain",
                      timeout_s=4.0, max_tokens=100, context="", on_sentence=None,
-                     should_stop=None, num_ctx=None, reasoning=None):
+                     should_stop=None, num_ctx=None, reasoning=None, **kwargs):
         stream_calls.append({"text": text, "model": model})
         for sentence in (reply,):
             if on_sentence:
@@ -257,7 +268,7 @@ def test_stream_turn_emits_real_deltas_and_persists(tmp_path, monkeypatch):
 
     def _fake_stream(text, conversation_prompt="", model="qubit-brain",
                      timeout_s=4.0, max_tokens=100, context="", on_sentence=None,
-                     should_stop=None, num_ctx=None, reasoning=None):
+                     should_stop=None, num_ctx=None, reasoning=None, **kwargs):
         for sentence in ("Hello.", " World."):
             if on_sentence:
                 on_sentence(sentence)
@@ -300,8 +311,8 @@ def test_stream_sse_frames_are_typed(tmp_path, monkeypatch):
         _llm, "chat_local_stream",
         lambda text, conversation_prompt="", model="qubit-brain", timeout_s=4.0,
         max_tokens=100, context="", on_sentence=None, should_stop=None,
-        num_ctx=None, reasoning=None: (on_sentence and on_sentence("Done."),
-                                       "Done.")[1])
+        num_ctx=None, reasoning=None, **kwargs:
+        (on_sentence and on_sentence("Done."), "Done.")[1])
     frames = list(CT.stream_sse(cfg, "x", session="sse"))
     assert frames[0].startswith("event: start\ndata: ")
     assert any(f.startswith("event: delta\ndata: ") for f in frames)
@@ -408,7 +419,7 @@ def test_stream_turn_records_session_activity_summary(tmp_path, monkeypatch):
 
     def _fake_stream(text, conversation_prompt="", model="qubit-brain",
                      timeout_s=4.0, max_tokens=100, context="", on_sentence=None,
-                     should_stop=None, num_ctx=None, reasoning=None):
+                     should_stop=None, num_ctx=None, reasoning=None, **kwargs):
         if on_sentence:
             on_sentence("Streamed answer.")
         return "Streamed answer."
