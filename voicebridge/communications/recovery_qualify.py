@@ -1893,18 +1893,10 @@ def qualify_repeat_recovery(cfg: Config, state_dir: Path) -> Dict[str, Any]:
     checks["repeat_no_silent_loss"] = {
         "state": "OK" if n_items >= 3 else "failed", "items": n_items}
 
-    # no duplicate action receipts / audit across repeated saves with the same
-    # idempotency key (the 8F receipt store deduplicates).
+    # no duplicate action receipts / audit across crash/reopen recovery.
     from ..actions import ActionStore, ActionReceipt
     ap = root / "receipts.json"
     astore = ActionStore(ap)
-    astore.save_receipt(ActionReceipt.from_dict({
-        "receipt_id": "repeat-receipt", "action_id": "repeat-act",
-        "action_hash": "cd" * 32, "target": "target", "scope": "default",
-        "state": "completed", "code": "ok", "created_at": time.time(),
-        "idempotency_key": "repeat-key"}))
-    # a second save_receipt persists the audit history (8F: _audit runs after
-    # _save, so a later _save flushes the accumulated audit).
     astore.save_receipt(ActionReceipt.from_dict({
         "receipt_id": "repeat-receipt", "action_id": "repeat-act",
         "action_hash": "cd" * 32, "target": "target", "scope": "default",

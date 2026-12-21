@@ -92,6 +92,14 @@ KNOWN_UNREFERENCED_MODULES: set = {
     # ``run_agent`` (the vendored runtime) resolves this by name via its TUI
     # banner hook; nothing in voicebridge imports it statically.
     "voicebridge/tui_banner_art.py",
+    # Launched as a sibling script path (Path(__file__).with_name) by
+    # native_desktop.command; never imported as a module.
+    "voicebridge/deskdive_window.py",
+    # Bundled Office report-export helper scripts run as a subprocess by
+    # voicebridge.compat_report_export (report_export imports its sibling
+    # report_md via sys.path); never imported as Python modules.
+    "voicebridge/office_report_export/report_export.py",
+    "voicebridge/office_report_export/report_md.py",
 }
 
 # Test files that assert repository artifacts (docs/manifests/scans) rather
@@ -101,6 +109,15 @@ KNOWN_UNREFERENCED_MODULES: set = {
 ARTIFACT_ONLY_TESTS = {
     "test_branding_scan8tf.py",
     "test_clean_clone_wave5.py",
+    # Repository-artifact guards that inspect files/config or drive shell
+    # scripts rather than importing production Python modules.
+    "test_clean_install_isolation.py",
+    "test_dashboard_auth_contract.py",
+    "test_hermes_latest_gap_closure_e2e.py",
+    "test_openbao_source.py",
+    "test_qoffice_brand.py",
+    "test_root_package_metadata.py",
+    "test_sync_obsidian_memory.py",
     # Guards the generated route-ownership matrix / compat-handler reachability
     # artifact (scripts/route_ownership_matrix.py, scripts/compat_handler_reachability.py)
     # by loading the generator by path; it does not import production modules.
@@ -359,26 +376,30 @@ def _unreferenced_modules() -> set[str]:
     refs = {rel: set() for rel in mods}
     sources = list(_iter_py("voicebridge")) + list(_iter_py("tests")) \
         + list(_iter_py("scripts"))
+    def _mark_prefixes(name: str, rel: str) -> None:
+        parts = [part for part in name.split(".") if part]
+        for i in range(len(parts), 0, -1):
+            target = dotted.get(".".join(parts[:i]))
+            if target is not None:
+                refs[target].add(rel)
+
     for path in sources:
         rel = path.relative_to(REPO).as_posix()
+        raw = path.read_text(encoding="utf-8", errors="replace")
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+            tree = ast.parse(raw)
         except SyntaxError:
             continue
-        text = path.read_text(encoding="utf-8", errors="replace")
         for node in ast.walk(tree):
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 for name in _import_targets(rel, node):
-                    for mod, target in dotted.items():
-                        if name == mod or name.startswith(mod + "."):
-                            refs[target].add(rel)
+                    _mark_prefixes(name, rel)
         for m in re.finditer(
-                r"import_module\(\s*[\"'](voicebridge[\w.]*)[\"']", text):
-            for mod, target in dotted.items():
-                if m.group(1) == mod or m.group(1).startswith(mod + "."):
-                    refs[target].add(rel)
+                r"import_module\(\s*[\"'](voicebridge[\w.]*)[\"']", raw):
+            _mark_prefixes(m.group(1), rel)
         for mod, target in dotted.items():
-            if re.search(r"[\"']" + re.escape(mod) + r"[\"']", text):
+            if mod in raw and (
+                    f'"{mod}"' in raw or f"'{mod}'" in raw):
                 refs[target].add(rel)
     return {
         rel for rel in mods
