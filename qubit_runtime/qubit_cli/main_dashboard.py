@@ -14,6 +14,7 @@ import time
 
 from pathlib import Path
 from typing import NoReturn
+from qubit_cli import install_source
 from qubit_cli.cli_output import line_input
 from qubit_cli.process_identity import is_desktop_owned_backend as _is_desktop_owned_backend
 
@@ -678,8 +679,8 @@ def _maybe_setup_dashboard_auth_interactively(args) -> None:
             "    qubit dashboard register\n"
             "  It provisions a Qubit Labs OAuth client and writes "
             "HERMES_DASHBOARD_OAUTH_CLIENT_ID into ~/.hermes/.env for you.\n"
-            "  Docs: https://hermes-agent.nousresearch.com/docs/"
-            "user-guide/features/web-dashboard#authentication-gated-mode"
+            "  Docs: "
+            f"{install_source.docs_url('user-guide/features/web-dashboard#authentication-gated-mode')}"
         )
         sys.exit(0)
 

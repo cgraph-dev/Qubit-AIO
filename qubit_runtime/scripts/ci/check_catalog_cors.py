@@ -21,9 +21,13 @@ import time
 import urllib.error
 import urllib.request
 from email.message import Message
+from pathlib import Path
 from urllib.parse import urljoin
 
-DEFAULT_URL = "https://hermes-agent.nousresearch.com/docs/api/plugins.json"
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from qubit_cli import install_source  # noqa: E402
+
+DEFAULT_URL = install_source.docs_url("api/plugins.json")
 ORIGIN = "null"
 MAX_HOPS = 5
 TIMEOUT_SECONDS = 20

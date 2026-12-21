@@ -227,14 +227,34 @@ def test_t2_local_runtime_catalog_url_is_qubit_owned(runtime_on_path, monkeypatc
     _assert_t2_qubit_owned(catalog._CATALOG_URL)
 
 
+def _installer_code_lines(path, text):
+    """Installer source lines that are not comments (explanatory notes allowed)."""
+    out = []
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if path.suffix == ".rs":
+            if stripped.startswith("//"):
+                continue
+        elif path.suffix == ".cmd":
+            if stripped[:4].upper() == "REM " or stripped.startswith("::"):
+                continue
+        elif stripped.startswith("#"):
+            continue
+        out.append(line)
+    return out
+
+
 def test_t2_installer_repo_identity_is_qubit_owned():
     """Installer sources clone/boot from the Qubit repo, never the upstream one."""
     for path in _INSTALLER_REPO_FILES:
         text = path.read_text(encoding="utf-8")
         assert "NousResearch/hermes-agent" not in text, path
         assert "hermes-agent.git" not in text, path
-        assert "cgraph-dev/Qubit" in text, path
-        assert "cgraph-dev/Qubit-AIO" not in text, path
+        code = "\n".join(_installer_code_lines(path, text))
+        assert "cgraph-dev/Qubit" in code, path
+        # Comments may warn against the retired private umbrella; executable
+        # source lines must never point at it.
+        assert "cgraph-dev/Qubit-AIO" not in code, path
 
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from agent.onboarding_first_tasks import FIRST_TASKS, eligible_tasks, pick_error
+from qubit_cli import install_source as s
 from agent.onboarding_flow import Facts, new_record
 from agent.onboarding_text import reminder
 
@@ -73,7 +74,7 @@ def test_how_hermes_works_reads_the_docs_and_builds_three_screens():
 
     assert text.split("\n")[1] == ("Load these skills with skill_view first: hermes-agent, claude-design, p5js, "
                                    "humanizer.")
-    assert "https://hermes-agent.nousresearch.com/docs" in text and "web_extract" in text
+    assert s.docs_url("llms.txt") in text and "web_extract" in text
     assert all(f"Screen {n}" in text for n in (1, 2, 3)) and "~/qubit-first-task/" in text
 
 
