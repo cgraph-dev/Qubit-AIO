@@ -2,6 +2,28 @@
 
 Updated 2026-12-21. Replace stale entries here each session. Store long run logs with their evidence.
 
+## Release-evidence refresh guards (branch `verify2/release-evidence`) — NOT VERIFIED
+
+Hardened `scripts/refresh_evidence.py` to refuse non-task documents
+(`manifest.json`, `contract.json`, `final-matrix*`, `release.json`,
+`owner-release-decision.json`, frozen `docs/archive/`) and malformed/unrunnable
+recorded commands (for example P7-01's bare script path and `-m pytest`
+fragments) before executing or writing anything. Refreshing now preserves
+honest non-PASS status/limitations and never upgrades a non-PASS or
+non-PASS `release_status` document. Added guarded creation companion
+`scripts/capture_task_evidence.py`; `verify_evidence.py` now also flags
+malformed recorded commands; `write_phase_manifest.py` no longer stamps the
+Phase 0 limitation text onto other phases. Focused tests:
+`tests/phase8_release` → `73 passed`.
+
+Bounded refresh in a clean worktree: `evidence/phase-0/P0-02-domain-contract.json`
+refreshed through the repaired path (`verify_evidence.py` PASS). The Phase 0
+manifest was **not** rewritten because the other Phase 0 task docs remain stale
+and `P0-03-asset-ledger.json` records a placeholder art-root command. P7-01 and
+`P8-05-release.json` remain unrefreshed/inconsistent; the repo-wide matrix
+still has no current generator/consumer evidence; no owner decision was
+created. Still **NOT VERIFIED**.
+
 ## Merged parallel-agent verification refresh at `72b1d700c` — NOT VERIFIED (2026-12-21 03:35 EET)
 
 Merged `verify/repo-matrix` (`267c212d4`), `verify/voice-oracle` (`3fa8b6d49`), and `verify/control-e2e` (`1eb6f2448`) into `fix/release-installed-import-contract` (`283bf7ef5`, `975a4afb7`, `72b1d700c`, preserving concurrent relay docs commits). Dashboard rebuilt at `72b1d700c` (`source_dirty: false`); `qubit-voicebridge.service` and `qubit-gateway.service` restarted `READY`; no stale `ui-tui` children.
