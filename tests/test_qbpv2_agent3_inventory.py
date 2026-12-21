@@ -100,6 +100,16 @@ def test_plugin_fleet_manifests_exist_and_are_registered():
     names = {m["name"] for m in fleet}
     assert {"qubit-achievements", "kanban"} <= names
     for m in fleet:
+        if m.get("source") == "qubit-overlay":
+            # Overlay plugins are served from frontend/qubit-app/plugins/<name>
+            # (webui._serve_qubit_plugin), with their own manifest beside them.
+            root = FRONTEND / "qubit-app" / "plugins" / m["name"]
+            assert (root / m["entry"]).is_file(), f"{m['name']} entry missing"
+            if m.get("css"):
+                assert (root / m["css"]).is_file(), f"{m['name']} css missing"
+            assert (root / "manifest.json").is_file(), (
+                f"{m['name']} overlay manifest missing")
+            continue
         root = FRONTEND / "qubit-web" / "public" / "plugins" / m["name"]
         assert (root / m["entry"]).is_file(), f"{m['name']} entry missing"
         if m.get("css"):
