@@ -2,6 +2,31 @@
 
 Updated 2026-12-21. Replace stale entries here each session. Store long run logs with their evidence.
 
+## Voice-oracle coverage fixes + temporary read-only oracle probe (2026-12-21, branch `verify2/voice-oracle`) — NOT VERIFIED
+
+Worked only in `/tmp/opencode/wt-agent2-voice-oracle` based on `1aa266d45`; no main/other worktree edits, no live service restart, and no live config/secret/state mutation. Live `:8890` was probed with read-only GETs using the scraped `/chat` session token (never written to reports); no STT/TTS audio hardware was exercised and no release `VERIFIED` is claimed.
+
+Oracle probe/restoration:
+- `127.0.0.1:9119/?profile=default` refuses connections (exit 7 / HTTP 000); `~/.hermes`, `~/.hermes-reference`, `/home/trick/venvs/hermes-ref` are absent. A real isolated pinned upstream source snapshot exists at `/home/trick/Projects/.qubit-reference-routes.0l8chnNR/ref/hermes-agent` (clean `088f657e`, `venv/bin/hermes` wrapper, disposable home) but has no built web dist or `node_modules`.
+- Proved read-only restoration is feasible from a temp copy (`/tmp/opencode/ref-oracle`): restored source without `.git`, built the dashboard web dist with node 26.12.1/npm 11.20 into `/tmp/opencode/ref-oracle/web-dist`, ran `hermes_cli.main dashboard --no-open --skip-build --port 9119 --host 127.0.0.1` with `HOME`/`HERMES_HOME`/`XDG_*` isolated under `/tmp/opencode/ref-oracle/refhome`, `HERMES_WEB_DIST=/tmp/opencode/ref-oracle/web-dist`, and a probe-only `HERMES_DASHBOARD_SESSION_TOKEN`. Never touched `~/.hermes`, the original snapshot, or live `:8890`; terminated the probe process afterwards (`:9119` is down again).
+- `scripts/parity_oracle_e2e.py --qubit http://127.0.0.1:8890 --reference http://127.0.0.1:9119/?profile=default --json` → exit 0, `PROBES_MATCH` over 41 probes: `PARITY=36`, `QUBIT_ONLY=4`, `REFERENCE_NOT_OK=1`, `MISSING=GATED=DIVERGED=0`. Qubit-only/ref-not-ok rows: `/api/sessions` ref 503, `/api/gateway` ref 404, `/api/analytics` ref 404, `/api/analytics/models` ref 503, `/api/analytics/usage` ref 503 with Qubit transport error in that run. This is bounded comparison evidence, not release `VERIFIED`.
+
+Voice coverage/verifier changes (commits `01ff6443c`, `43e8144e6`, `5a32f6b72`, `6cc60d5ac`):
+- `scripts/voice_inventory_coverage.py` classifies legacy refusal/guidance entries from declared metadata (`fixed` `*_refused`, title/help refusal/guidance/how-to) and resolves with L1.5 disabled so host config/model cannot change coverage. Fallback render: `rows=613 real=546 guard=67 unresolved=0 dead_backends=0` (`source_present=False`); previously 557/56 misclassified 11 catalog rows (passphrase refusals, kanban/board refusals, guidance entries) as real.
+- `voicebridge/voice_edit/custom_commands.py` no longer advertises a bogus blank unverified example for local actions without curated phrases (live catalog had 10 such rows).
+- `voice_say` / `handle_turn` / CLI `voice say` / chat-transport classification now pass the caller `cfg` into `voice_commands.resolve()`, so L1.5 gating honors the caller config instead of loading the host config cache (also removes an order-dependent test failure).
+- Added read-only live verifier `scripts/voice_commandability_e2e.py` + `tests/test_voice_commandability_e2e.py`; reads `/agent/api/ops` and `/agent/api/voice-edit/commands` with GET only, checks local catalog match, voice resolution (real/guard/unresolved), typed non-voice reasons/guards, and blank/unverified examples. Live probe on deployed `:8890`: exit 1 `GAPS`, ops catalog match true, 562 voice ops `real=521 guard=41 unresolved=0`, 51 non-voice ops with reasons/guards, 54 examples, sole blocker = the 10 blank examples in deployed old code. The worktree fix is not deployed.
+
+Evidence:
+- Focused: `PYTHONPATH=qubit_runtime:. .venv/bin/python -m pytest -q tests/test_voice_commandability_e2e.py tests/test_voice_commandability_coverage.py tests/test_voice_inventory_guide9u.py tests/test_voice_edit_routes9u.py tests/test_parity_oracle_e2e.py tests/test_voice_coverage_report.py tests/test_voice_registry_alias_uniqueness.py` → `74 passed`; `tests/test_voice_agent4_production_op.py tests/test_voice_commandability_e2e.py tests/test_voice_commandability_coverage.py` → `28 passed`.
+- Broader voice set (`test_voice_coverage_report/wave3/wave4`, `test_voice_commands8tf`, `test_voice_surface_closure8u`, `test_voice_parity_gap8u`, `test_voice_agent4_rowclosure/production_op`, `test_export_voice8u`, `test_voice_registry_alias_uniqueness`, `test_voice_brain_power9u`, `test_qubit_command_parity8u`, `test_qubit_f3_surface_accounting`) → `158 passed, 2 skipped`.
+- `PYTHONPATH=qubit_runtime:. .venv/bin/python scripts/voice_inventory_coverage.py --check` → exit 0 (`613/546/67/0`, dead 0); `python3 scripts/verify_doc_citations.py` → OK.
+
+Remaining blockers:
+- Standing operator-owned reference install/`:9119` service is still absent; the temp probe was stopped. A full reference-row `docs/generated/parity_inventory.json` still requires the reference install; live STT/TTS/mic hardware commandability remains unverified.
+- Deploying the blank-example fix to live `:8890` is an operator action (this session did not restart services); model/speech profile `voice_guard` claims (`config_profiles`/`speech_profile_test`) remain a known false-canonical mapping to review.
+- Release still NOT VERIFIED: owner decision missing, repo-wide green matrix, 18-gate/voice/control open rows remain.
+
 ## Merged parallel-agent verification refresh at `72b1d700c` — NOT VERIFIED (2026-12-21 03:35 EET)
 
 Merged `verify/repo-matrix` (`267c212d4`), `verify/voice-oracle` (`3fa8b6d49`), and `verify/control-e2e` (`1eb6f2448`) into `fix/release-installed-import-contract` (`283bf7ef5`, `975a4afb7`, `72b1d700c`, preserving concurrent relay docs commits). Dashboard rebuilt at `72b1d700c` (`source_dirty: false`); `qubit-voicebridge.service` and `qubit-gateway.service` restarted `READY`; no stale `ui-tui` children.
