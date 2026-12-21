@@ -1,15 +1,15 @@
 {
  "schema": "qubit-controls-e2e/1",
  "generated_by": "scripts/controls_e2e_audit.py",
- "generated_at": "2026-12-21T19:06:25+0200",
+ "generated_at": "2026-12-21T23:40:19+0200",
  "target": "http://127.0.0.1:8890",
  "mode": "real browser (Playwright Chromium, headless; read-only live pass)",
  "read_only": true,
  "target_build": {
   "schema": "qubit-dashboard-build/1",
-  "source_head": "d645cb8f653f663b24c0eb27923c7ecbcbafde1c",
+  "source_head": "0b59737a6098faa183502b4c2e75b051e40e31ed",
   "source_dirty": false,
-  "built_at": "2026-12-21T16:58:55.046Z"
+  "built_at": "2026-12-21T21:36:01.608Z"
  },
  "target_policy": {
   "loopback_only": true,
@@ -121,7 +121,7 @@
    "control": "skills_category_filter",
    "action": "click the 'Security' category filter",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "Security category selected and cleared",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -134,7 +134,7 @@
    "control": "skills_toolset_tab",
    "action": "click the TOOLSETS panel entry",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "toolsets grid rendered",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -406,7 +406,7 @@
    "control": "plugins_install_empty_validation",
    "action": "click INSTALL with an empty identifier",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "empty-identifier install validated client-side",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -445,7 +445,7 @@
    "control": "mcp_test_connection",
    "action": "test the designated echo server and verify discovery",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "no audit echo fixture selected",
    "reload_persist": null,
    "disposition": "E2E_SKIP",
@@ -458,7 +458,7 @@
    "control": "mcp_toggle_enabled",
    "action": "toggle the designated fixture and verify both stored states",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "no audit echo fixture selected",
    "reload_persist": null,
    "disposition": "E2E_SKIP",
@@ -621,7 +621,7 @@
    "control": "models_configure_aux",
    "action": "click CONFIGURE; close the auxiliary modal",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "auxiliary-tasks modal opened then cancelled",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -634,7 +634,7 @@
    "control": "models_aux_reset_cancel",
    "action": "open CONFIGURE, click Reset all, cancel the confirmation",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "aux reset confirmation opened and cancelled (no write)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -848,7 +848,7 @@
    "control": "config_search",
    "action": "search for the timezone field",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "config search displayed the timezone field",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -874,7 +874,7 @@
    "control": "config_reset_cancel",
    "action": "open the scoped reset confirmation, then cancel with Escape",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "scoped reset confirmation opened and closed with Escape",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -1120,7 +1120,7 @@
    "control": "env_set_cancel",
    "action": "click Set on a key, then Cancel",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "key edit opened then cancelled (no write)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -1133,7 +1133,7 @@
    "control": "env_custom_key_validation",
    "action": "type an invalid custom key name",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "invalid custom-key name rejected client-side (message=True, add-disabled=True)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -1297,7 +1297,7 @@
     }
    ],
    "policy": "allowed",
-   "state_change": "category Automation applied then reset to All (mid_len=3113)",
+   "state_change": "category Automation applied then reset to All (mid_len=3103)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
    "detail": "real backend request",
@@ -1375,15 +1375,7 @@
    "request": [
     {
      "method": "GET",
-     "path": "/agent/api/sessions/local-4c754f82cbf1c03e9b5e3f8a8d5f269d1787259bbfc5edbc558ee4f9e23f9318/messages",
-     "status": 200,
-     "response": {
-      "ok": true
-     }
-    },
-    {
-     "method": "GET",
-     "path": "/agent/api/sessions",
+     "path": "/agent/api/sessions/local-b7b4e0a755e3bc0dd282e6626685d629d625ab40c8240b5c97987c34653f782e/messages",
      "status": 200,
      "response": {
       "ok": true
@@ -1405,16 +1397,24 @@
    "request": [
     {
      "method": "GET",
-     "path": "/agent/api/sessions/local-4c754f82cbf1c03e9b5e3f8a8d5f269d1787259bbfc5edbc558ee4f9e23f9318/export",
+     "path": "/agent/api/sessions/local-b7b4e0a755e3bc0dd282e6626685d629d625ab40c8240b5c97987c34653f782e/export",
      "status": 200
     },
     {
      "method": "GET",
-     "path": "/agent/api/sessions/local-4c754f82cbf1c03e9b5e3f8a8d5f269d1787259bbfc5edbc558ee4f9e23f9318/export",
+     "path": "/agent/api/sessions/local-b7b4e0a755e3bc0dd282e6626685d629d625ab40c8240b5c97987c34653f782e/export",
      "status": 200,
      "response": {
       "model": "qwen4-35b-a3b-gsq-rco-iq2_s",
-      "id": "local-4c754f82cbf1c03e9b5e3f8a8d5f269d1787259bbfc5edbc558ee4f9e23f9318"
+      "id": "local-b7b4e0a755e3bc0dd282e6626685d629d625ab40c8240b5c97987c34653f782e"
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/agent/api/sessions",
+     "status": 200,
+     "response": {
+      "ok": true
      }
     }
    ],
@@ -1431,7 +1431,7 @@
    "control": "sessions_rename_cancel",
    "action": "edit a title and cancel with Escape",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "Escape discarded the edited title without a PATCH",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -1444,7 +1444,7 @@
    "control": "sessions_delete_cancel",
    "action": "open the row delete confirmation, then cancel (no deletion)",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "delete confirmation cancelled without a DELETE request",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -1460,17 +1460,14 @@
     {
      "method": "GET",
      "path": "/agent/api/sessions",
-     "status": 200,
-     "response": {
-      "ok": true
-     }
+     "status": null
     }
    ],
-   "policy": "allowed",
+   "policy": "unexpected",
    "state_change": "prune dialog opened then cancelled (no prune)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
-   "detail": "real backend request",
+   "detail": "request issued; UI state changed",
    "notes": "",
    "browser": true
   },
@@ -1479,6 +1476,31 @@
    "control": "sessions_pagination",
    "action": "page forward then back and verify the displayed session IDs",
    "request": [
+    {
+     "method": "GET",
+     "path": "/agent/api/sessions",
+     "status": 200,
+     "response": {
+      "ok": true
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/agent/api/sessions/empty/count",
+     "status": 200,
+     "response": {
+      "ok": true,
+      "count": 36
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/agent/api/sessions",
+     "status": 200,
+     "response": {
+      "ok": true
+     }
+    },
     {
      "method": "GET",
      "path": "/agent/api/sessions",
@@ -1963,7 +1985,7 @@
    "action": "download and compare the current log page",
    "request": [],
    "policy": "client-side (no network)",
-   "state_change": "download matched the displayed response (7552 bytes)",
+   "state_change": "download matched the displayed response (7718 bytes)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
    "detail": "client-side control; DOM state changed (no network)",
@@ -2004,6 +2026,11 @@
      "response": {
       "ok": true
      }
+    },
+    {
+     "method": "GET",
+     "path": "/agent/api/messaging/platforms",
+     "status": null
     }
    ],
    "policy": "allowed",
@@ -2058,7 +2085,7 @@
    "control": "channels_manual_setup",
    "action": "open MANUAL SETUP, then dismiss",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "manual-setup panel opened then dismissed",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -2071,7 +2098,7 @@
    "control": "webhooks_dialog_cancel",
    "action": "open NEW SUBSCRIPTION, then cancel",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "new-subscription dialog opened then cancelled",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -2084,7 +2111,7 @@
    "control": "webhooks_create_delete",
    "action": "create/delete a temp webhook (refused: live mutations disabled)",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "no state change",
    "reload_persist": null,
    "disposition": "E2E_SKIP",
@@ -2158,7 +2185,7 @@
    "control": "pairing_revoke_skip",
    "action": "revoke the designated approved user",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "pairing mutation needs a disposable roster",
    "reload_persist": null,
    "disposition": "E2E_SKIP",
