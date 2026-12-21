@@ -1,15 +1,15 @@
 {
  "schema": "qubit-controls-e2e/1",
  "generated_by": "scripts/controls_e2e_audit.py",
- "generated_at": "2026-12-21T23:40:19+0200",
+ "generated_at": "2026-12-22T01:53:31+0200",
  "target": "http://127.0.0.1:8890",
  "mode": "real browser (Playwright Chromium, headless; read-only live pass)",
  "read_only": true,
  "target_build": {
   "schema": "qubit-dashboard-build/1",
-  "source_head": "0b59737a6098faa183502b4c2e75b051e40e31ed",
+  "source_head": "0daba820a365131684f687b27e839a9f639e98a3",
   "source_dirty": false,
-  "built_at": "2026-12-21T21:36:01.608Z"
+  "built_at": "2026-12-21T23:41:55.503Z"
  },
  "target_policy": {
   "loopback_only": true,
@@ -108,7 +108,7 @@
    "control": "skills_search",
    "action": "search installed skills and clear the search",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "matching, empty and cleared skill search verified",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -134,7 +134,7 @@
    "control": "skills_toolset_tab",
    "action": "click the TOOLSETS panel entry",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "toolsets grid rendered",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -365,7 +365,7 @@
    "control": "plugins_pinned_search",
    "action": "type 'github' into the pinned-index search",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "pinned index filtered",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -406,7 +406,7 @@
    "control": "plugins_install_empty_validation",
    "action": "click INSTALL with an empty identifier",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "empty-identifier install validated client-side",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -445,7 +445,7 @@
    "control": "mcp_test_connection",
    "action": "test the designated echo server and verify discovery",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "no audit echo fixture selected",
    "reload_persist": null,
    "disposition": "E2E_SKIP",
@@ -458,7 +458,7 @@
    "control": "mcp_toggle_enabled",
    "action": "toggle the designated fixture and verify both stored states",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "no audit echo fixture selected",
    "reload_persist": null,
    "disposition": "E2E_SKIP",
@@ -835,7 +835,7 @@
    "control": "config_category_tab",
    "action": "click the Agent category tab",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "Agent category selected",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -848,7 +848,7 @@
    "control": "config_search",
    "action": "search for the timezone field",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "config search displayed the timezone field",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -1194,7 +1194,7 @@
    "control": "sessions_history_view",
    "action": "click the History radio (full session list)",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "History list rendered (80 actionable rows)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -1297,7 +1297,7 @@
     }
    ],
    "policy": "allowed",
-   "state_change": "category Automation applied then reset to All (mid_len=3103)",
+   "state_change": "category Automation applied then reset to All (mid_len=3111)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
    "detail": "real backend request",
@@ -1375,7 +1375,7 @@
    "request": [
     {
      "method": "GET",
-     "path": "/agent/api/sessions/local-b7b4e0a755e3bc0dd282e6626685d629d625ab40c8240b5c97987c34653f782e/messages",
+     "path": "/agent/api/sessions/local-33d0aa7ef9480cb1f3ac172ddf2d2b56b20c49afaac982686ee14a9669cd8e42/messages",
      "status": 200,
      "response": {
       "ok": true
@@ -1397,24 +1397,24 @@
    "request": [
     {
      "method": "GET",
-     "path": "/agent/api/sessions/local-b7b4e0a755e3bc0dd282e6626685d629d625ab40c8240b5c97987c34653f782e/export",
-     "status": 200
-    },
-    {
-     "method": "GET",
-     "path": "/agent/api/sessions/local-b7b4e0a755e3bc0dd282e6626685d629d625ab40c8240b5c97987c34653f782e/export",
-     "status": 200,
-     "response": {
-      "model": "qwen4-35b-a3b-gsq-rco-iq2_s",
-      "id": "local-b7b4e0a755e3bc0dd282e6626685d629d625ab40c8240b5c97987c34653f782e"
-     }
-    },
-    {
-     "method": "GET",
      "path": "/agent/api/sessions",
      "status": 200,
      "response": {
       "ok": true
+     }
+    },
+    {
+     "method": "GET",
+     "path": "/agent/api/sessions/local-33d0aa7ef9480cb1f3ac172ddf2d2b56b20c49afaac982686ee14a9669cd8e42/export",
+     "status": 200
+    },
+    {
+     "method": "GET",
+     "path": "/agent/api/sessions/local-33d0aa7ef9480cb1f3ac172ddf2d2b56b20c49afaac982686ee14a9669cd8e42/export",
+     "status": 200,
+     "response": {
+      "model": "qwen4-35b-a3b-gsq-rco-iq2_s",
+      "id": "local-33d0aa7ef9480cb1f3ac172ddf2d2b56b20c49afaac982686ee14a9669cd8e42"
      }
     }
    ],
@@ -1460,14 +1460,17 @@
     {
      "method": "GET",
      "path": "/agent/api/sessions",
-     "status": null
+     "status": 200,
+     "response": {
+      "ok": true
+     }
     }
    ],
-   "policy": "unexpected",
+   "policy": "allowed",
    "state_change": "prune dialog opened then cancelled (no prune)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
-   "detail": "request issued; UI state changed",
+   "detail": "real backend request",
    "notes": "",
    "browser": true
   },
@@ -1476,31 +1479,6 @@
    "control": "sessions_pagination",
    "action": "page forward then back and verify the displayed session IDs",
    "request": [
-    {
-     "method": "GET",
-     "path": "/agent/api/sessions",
-     "status": 200,
-     "response": {
-      "ok": true
-     }
-    },
-    {
-     "method": "GET",
-     "path": "/agent/api/sessions/empty/count",
-     "status": 200,
-     "response": {
-      "ok": true,
-      "count": 36
-     }
-    },
-    {
-     "method": "GET",
-     "path": "/agent/api/sessions",
-     "status": 200,
-     "response": {
-      "ok": true
-     }
-    },
     {
      "method": "GET",
      "path": "/agent/api/sessions",
@@ -1985,7 +1963,7 @@
    "action": "download and compare the current log page",
    "request": [],
    "policy": "client-side (no network)",
-   "state_change": "download matched the displayed response (7718 bytes)",
+   "state_change": "download matched the displayed response (10197 bytes)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
    "detail": "client-side control; DOM state changed (no network)",
@@ -2026,11 +2004,6 @@
      "response": {
       "ok": true
      }
-    },
-    {
-     "method": "GET",
-     "path": "/agent/api/messaging/platforms",
-     "status": null
     }
    ],
    "policy": "allowed",
@@ -2085,7 +2058,7 @@
    "control": "channels_manual_setup",
    "action": "open MANUAL SETUP, then dismiss",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "manual-setup panel opened then dismissed",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -2098,7 +2071,7 @@
    "control": "webhooks_dialog_cancel",
    "action": "open NEW SUBSCRIPTION, then cancel",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "new-subscription dialog opened then cancelled",
    "reload_persist": null,
    "disposition": "E2E_PASS",
@@ -2111,7 +2084,7 @@
    "control": "webhooks_create_delete",
    "action": "create/delete a temp webhook (refused: live mutations disabled)",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "no state change",
    "reload_persist": null,
    "disposition": "E2E_SKIP",
@@ -2185,7 +2158,7 @@
    "control": "pairing_revoke_skip",
    "action": "revoke the designated approved user",
    "request": [],
-   "policy": "allowed",
+   "policy": "client-side (no network)",
    "state_change": "pairing mutation needs a disposable roster",
    "reload_persist": null,
    "disposition": "E2E_SKIP",
@@ -2331,7 +2304,7 @@
    "control": "system_hooks_cancel",
    "action": "open NEW HOOK, then cancel (no hook created)",
    "request": [],
-   "policy": "client-side (no network)",
+   "policy": "allowed",
    "state_change": "new-hook dialog opened then cancelled (no hook)",
    "reload_persist": null,
    "disposition": "E2E_PASS",
