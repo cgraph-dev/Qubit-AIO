@@ -183,6 +183,37 @@ def test_commands_catalog_lists_real_actions(cfg, svc):
         "open_website", "play_youtube", "open_app", "open_document"}
 
 
+def test_commands_catalog_never_advertises_blank_examples(cfg, svc):
+    status, payload = routes.handle(cfg, "GET", "/api/voice-edit/commands", {})
+    assert status == 200
+    blank = []
+    unverified = []
+    for group in payload["groups"]:
+        for item in group["items"]:
+            for example in item.get("examples") or []:
+                label = f"{group['id']}.{item['name']}"
+                text = str(example.get("text") or "").strip()
+                if not text:
+                    blank.append(label)
+                elif example.get("verified") is not True:
+                    unverified.append(label)
+    assert blank == [], blank
+    assert unverified == [], unverified
+
+
+def test_local_actions_without_curated_examples_advertise_none():
+    from voicebridge.local import actions as _actions
+    from voicebridge.voice_edit import custom_commands as CC
+
+    for name in _actions.ACTIONS:
+        examples = CC._verified_examples(name, _actions.match)
+        if not CC.EXAMPLE_PHRASES.get(name):
+            assert examples == [], (name, examples)
+        assert all(e["text"].strip() and e["verified"] for e in examples), (
+            name, examples)
+    assert CC._verified_examples("no_such_action", _actions.match) == []
+
+
 def test_commands_catalog_derived_from_live_actions(cfg, svc):
     status, payload = routes.handle(cfg, "GET", "/api/voice-edit/commands", {})
     assert status == 200
