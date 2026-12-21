@@ -115,7 +115,7 @@
    },
    {
     "qubit": "frontend/qubit-web/src/pages/ModelsPage.test.tsx",
-    "qubit_sha256": "2290f3ef1454c17ac4138344bf2d29616a6cea3eea2accd2dd8ef7cf999ede57",
+    "qubit_sha256": "b71564e01126e1b4fbcb49cc548ddc81b76af5f14a8269072a4759f0fd6e8d17",
     "role": "Qubit-added contract test for the /models provider-profile 'Use as' actions (drift A20): one action per profile, aria-pressed on the active one, and a click routed through the canonical setActiveProfile op.",
     "affected_regression_test": "frontend/qubit-web/src/pages/ModelsPage.test.tsx"
    },
@@ -193,7 +193,7 @@
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-boards/qubit-boards.js",
-    "qubit_sha256": "78c1718bd5877bbe112d31041052e0e8ca6193ef880a4e5e96cbddd30b54e464",
+    "qubit_sha256": "2e3686b3de47f9ef6233171b0c688dd010ff1cda45a54253cabc9b1b1a626e4c",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
@@ -6340,7 +6340,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "897737151545182966b07b32a044c5f6ee9df79923f5982d6821c1b911526f5e",
    "qubit": "frontend/qubit-web/src/pages/McpPage.tsx",
-   "qubit_sha256": "0e5ca2c682301e15836ef4ad7258f1a256f902c183a7f150850000d76e25b054",
+   "qubit_sha256": "5f9c532f1a55c68e33aa6cbea00f21c073d0f68bbbeb8abab7ed9ab579d136d0",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "897737151545182966b07b32a044c5f6ee9df79923f5982d6821c1b911526f5e",
@@ -6353,7 +6353,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "5ede2e0de71d440d37fc9d108a58ec3e284b5881e7b8b95ce6bc74fa8364d917",
    "qubit": "frontend/qubit-web/src/pages/ModelsPage.tsx",
-   "qubit_sha256": "0bb46504aeca844313109038ebbce15efee52d3be35c4d779f2780d653206700",
+   "qubit_sha256": "329f218b147c97d520caf947c8c8d7f7f535dcc7ee89350a5fc2c9190c00b9f8",
    "patch": "wave17/models-use-as: add the Provider profiles panel whose per-profile 'Use as' action calls the canonical profile set-active op (POST /agent/api/profiles/active)",
    "reason": "Dashboard parity A20: the pinned /models page's 'USE AS' provider-selection action is re-anchored on the canonical Qubit brain profiles. The panel reads api.getProfiles() / api.getActiveProfile() and routes selection through api.setActiveProfile, the same shared profile op the CLI and voice paths use (canonical provider/profile resolver); no backend route removed and no vendor logic changed.",
    "upstream_blob_sha256": "5ede2e0de71d440d37fc9d108a58ec3e284b5881e7b8b95ce6bc74fa8364d917",
