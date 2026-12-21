@@ -13,6 +13,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "./sakuga-test-dom";
+import { clickSakuga, waitForSakuga } from "@qubit/shared/sakuga";
 
 const apiMocks = vi.hoisted(() => ({
   getConfig: vi.fn(),
@@ -333,6 +334,42 @@ describe("ModelsPage Mixture of Agents card", () => {
       document.body.querySelectorAll<HTMLButtonElement>("button, sakuga-button"),
     ).find((button) => button.textContent?.trim() === "Save");
     expect(save).toBeUndefined();
+  });
+});
+
+describe("ModelsPage auxiliary tasks modal", () => {
+  it("portals the modal to document.body above model cards and opens reset confirmation", async () => {
+    await renderModels();
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("Auxiliary tasks"),
+    );
+
+    const configure = Array.from(
+      container.querySelectorAll<HTMLElement>("button, sakuga-button"),
+    ).find((button) => button.textContent?.trim() === "Configure");
+    expect(configure).toBeTruthy();
+    await waitForSakuga(configure!);
+    await act(async () => clickSakuga(configure!));
+
+    await vi.waitFor(() =>
+      expect(document.querySelector("#aux-modal-title")).not.toBeNull(),
+    );
+    const heading = document.querySelector("#aux-modal-title")!;
+    const dialog = heading.closest('[role="dialog"]') as HTMLElement;
+    expect(dialog).toBeTruthy();
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(dialog.parentElement).toBe(document.body);
+
+    const reset = Array.from(
+      dialog.querySelectorAll<HTMLElement>("button, sakuga-button"),
+    ).find((button) => button.textContent?.includes("Reset all to auto"));
+    expect(reset).toBeTruthy();
+    await waitForSakuga(reset!);
+    await act(async () => clickSakuga(reset!));
+    await vi.waitFor(() =>
+      expect(document.querySelector("[data-confirm-backdrop]")).not.toBeNull(),
+    );
+    expect(document.body.textContent).toContain("Reset auxiliary models");
   });
 });
 

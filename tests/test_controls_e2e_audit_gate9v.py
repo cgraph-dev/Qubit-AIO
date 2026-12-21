@@ -29,6 +29,9 @@ class _FakeHarness:
     def run(self, page_path, control, action, fn, **kwargs):
         self.rows.append((page_path, control, action, fn, kwargs))
 
+    def run2(self, page_path, control, action, fn, **kwargs):
+        self.run(page_path, control, action, fn, **kwargs)
+
     def goto(self, path):
         self.gotos.append(path)
 
@@ -65,4 +68,40 @@ def test_profile_mutations_are_skipped_by_default():
 
 def test_webhook_mutations_are_skipped_by_default():
     module = _load_audit()
-    _assert_one_skip(module, module.audit_webhooks, "webhooks_create_delete")
+    module.ALLOW_LIVE_MUTATIONS = False
+    harness = _FakeHarness()
+    module.audit_webhooks(harness)
+    assert harness.gotos == ["/webhooks"]
+    checks = {control: (fn, opts) for _, control, _, fn, opts in harness.rows}
+    assert set(checks) == {
+        "webhooks_dialog_cancel", "webhooks_create_delete", "webhooks_lifecycle",
+    }
+    assert checks["webhooks_dialog_cancel"][1]["client_only"] is True
+    for control in ("webhooks_create_delete", "webhooks_lifecycle"):
+        result = checks[control][0]()
+        assert result["disposition"] == "E2E_SKIP"
+        assert "--allow-live-mutations" in result["detail"]
+
+
+def test_read_only_mode_skips_writing_controls_without_clicking():
+    module = _load_audit()
+    module.READ_ONLY = True
+    try:
+        harness = module.Harness.__new__(module.Harness)
+        harness.rows = []
+        harness.traffic = []
+        assert module.READ_ONLY_SKIPPED_CONTROLS >= {
+            "skills_toggle_roundtrip", "plugins_catalog_toggle",
+            "channels_enable_stage_deny", "system_doctor",
+        }
+        assert harness._read_only_skip(
+            "/skills", "skills_toggle_roundtrip", "flip a skill") is True
+        row = harness.rows[-1]
+        assert row["disposition"] == "E2E_SKIP"
+        assert row["browser"] is False
+        assert "not written" in row["detail"]
+        assert harness._read_only_skip(
+            "/skills", "skills_search", "search installed skills") is False
+        assert len(harness.rows) == 1
+    finally:
+        module.READ_ONLY = False

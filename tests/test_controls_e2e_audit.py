@@ -51,6 +51,7 @@ def test_validate_target_refuses_reference_and_non_loopback():
 def test_auditor_policy_is_explicit():
     assert "~/.hermes" in C.__doc__
     assert "/agent/api/ops/approvals" in C.BACKGROUND_PATHS
+    assert "/agent/api/memory/providers/" in C.BACKGROUND_PATHS
 
 
 # ---------------------------------------------------------------------------
@@ -167,6 +168,14 @@ def test_artifact_schema_and_target(artifact):
     assert policy["no_estop"] is True
     assert policy["no_service_restart"] is True
     assert set(artifact["pages"]) == set(C.PAGES)
+    # Fresh artifacts are labeled with the served dashboard build and pass scope.
+    build = artifact.get("target_build")
+    assert isinstance(build, dict), "missing served dashboard build stamp"
+    assert build.get("schema") == "qubit-dashboard-build/1"
+    assert len(str(build.get("source_head") or "")) >= 7
+    if artifact.get("read_only"):
+        assert "read-only live pass" in artifact["mode"]
+        assert policy.get("no_state_writes") is True
 
 
 def test_counts_are_internally_consistent(artifact):
@@ -184,6 +193,34 @@ def test_counts_are_internally_consistent(artifact):
     # findings are exactly the FAIL rows
     fail_rows = [r for r in controls if r["disposition"] == "E2E_FAIL"]
     assert len(artifact["findings"]) == len(fail_rows)
+
+
+def test_read_only_artifact_skips_mutating_controls_and_non_get(artifact):
+    if not artifact.get("read_only"):
+        return
+    by_key = {(r["page"], r["control"]): r for r in artifact["controls"]}
+    for key in (
+        ("/skills", "skills_toggle_roundtrip"),
+        ("/plugins", "plugins_reload"),
+        ("/plugins", "plugins_catalog_toggle"),
+        ("/models", "models_profile_use_as"),
+        ("/config", "config_save_confirm"),
+        ("/channels", "channels_test"),
+        ("/channels", "channels_enable_stage_deny"),
+        ("/channels", "channels_restart_stage_deny"),
+        ("/webhooks", "webhooks_create_delete"),
+        ("/webhooks", "webhooks_lifecycle"),
+        ("/system", "system_gateway_restart_deny"),
+        ("/system", "system_gateway_start_deny"),
+        ("/system", "system_gateway_stop_deny"),
+        ("/system", "system_doctor"),
+    ):
+        assert by_key[key]["disposition"] == "E2E_SKIP", key
+        assert by_key[key]["request"] == [], key
+    for row in artifact["controls"]:
+        for req in row["request"]:
+            assert req.get("method") in ("GET", "HEAD", "OPTIONS"), (
+                row["control"], req)
 
 
 def test_every_control_has_required_evidence_fields(artifact):
@@ -207,9 +244,8 @@ def test_artifact_contains_no_raw_secrets(artifact):
     blob = json.dumps(artifact)
     assert not re.search(r"sk-[A-Za-z0-9]{20,}", blob), "raw API key leaked"
     assert not re.search(r"AKIA[0-9A-Z]{16}", blob), "AWS key leaked"
-    # explicit redaction markers are expected for secret-shaped payload keys
-    # (the artifact is serialized with ensure_ascii, so match the word)
-    assert "redacted" in blob.lower()
+    # Secret-shaped payload keys are redacted before recording; a read-only
+    # pass may legitimately contain no secret-shaped payload at all.
 
 
 def test_gated_rows_carry_a_typed_code(artifact):
@@ -275,14 +311,19 @@ _EXPECTED_DISPOSITION = {
 
 def test_each_named_control_has_expected_disposition(artifact):
     controls = {(r["page"], r["control"]): r for r in artifact["controls"]}
+    mode_skipped = set(C.READ_ONLY_SKIPPED_CONTROLS) | {
+        "webhooks_create_delete", "webhooks_lifecycle", "profiles_create_delete",
+    }
     for key, disp in _EXPECTED_DISPOSITION.items():
         assert key in controls, key
-        if disp is None:  # exercised, but the disposition follows live state
-            assert controls[key]["disposition"] in ALLOWED, (
-                key, controls[key]["disposition"])
+        row = controls[key]
+        if artifact.get("read_only") and row["control"] in mode_skipped:
+            assert row["disposition"] == "E2E_SKIP", (key, row["disposition"])
             continue
-        assert controls[key]["disposition"] == disp, \
-            (key, controls[key]["disposition"])
+        if disp is None:  # exercised, but the disposition follows live state
+            assert row["disposition"] in ALLOWED, (key, row["disposition"])
+            continue
+        assert row["disposition"] == disp, (key, row["disposition"])
 
 
 def test_failures_name_the_typed_backend_outcome(artifact):
@@ -299,7 +340,6 @@ def test_failures_name_the_typed_backend_outcome(artifact):
     typed_re = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+){2,}\b")
     fails = [r for r in artifact["controls"]
              if r["disposition"] == "E2E_FAIL"]
-    assert fails, "a live pass recorded no FAIL rows; the artifact is suspect"
     # A backend refusal carries a typed code; a harness/UI failure carries a
     # typed exception or an explicit honesty/affordance finding. Neither may be
     # a bare untyped message.

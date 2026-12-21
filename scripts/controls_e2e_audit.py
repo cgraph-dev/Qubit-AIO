@@ -25,6 +25,13 @@ Run::
 
     python scripts/controls_e2e_audit.py            # full pass, writes artifact
     python scripts/controls_e2e_audit.py --check    # determinism/consistency check
+    python scripts/controls_e2e_audit.py --read-only --base http://127.0.0.1:8890 --out /tmp/controls.json
+
+``--read-only`` skips controls that would issue a non-GET request or write
+state on the target (for example the skill/plugin toggle round-trips, channel
+test/enable staging, and gateway/doctor actions). Everything else exercises the
+real browser UI and read-only GETs, so the audit can run safely against a live
+operator dashboard.
 
 The artifact is ``docs/generated/QUBIT_CONTROLS_E2E_2026-09-23.json``.
 ``docs/archive/`` is historical-only and is never an input or output here.
@@ -57,10 +64,28 @@ TEMP_PROFILE = "e2e-audit-prof"
 #: default so an accidental run against the operator dashboard cannot stop the
 #: gateway or delete user data (2026-11-10 incident).
 ALLOW_LIVE_MUTATIONS = False
+READ_ONLY = False
 TEMP_ENV_KEY = "E2E_AUDIT_TMP"
 TEMP_WEBHOOK = "e2e-audit-hook"
 TEMP_WEBHOOK_URL = "http://127.0.0.1:9/e2e-audit"
 TEMP_WEBHOOK_SECRET_REF = "env:E2E_AUDIT_WEBHOOK_SECRET"
+
+#: Controls that write state or issue a non-GET request.  In ``--read-only``
+#: mode they are recorded as E2E_SKIP without opening or clicking anything.
+READ_ONLY_SKIPPED_CONTROLS = frozenset({
+    "skills_toggle_roundtrip",
+    "plugins_catalog_toggle",
+    "plugins_reload",
+    "models_profile_use_as",
+    "config_save_confirm",
+    "channels_test",
+    "channels_enable_stage_deny",
+    "channels_restart_stage_deny",
+    "system_gateway_restart_deny",
+    "system_gateway_start_deny",
+    "system_gateway_stop_deny",
+    "system_doctor",
+})
 
 # Background/telemetry endpoints the SPA polls continuously; they are not the
 # result of any control action and must never be attributed to one.
@@ -69,6 +94,7 @@ BACKGROUND_PATHS = (
     "/agent/api/status",
     "/agent/api/health",
     "/agent/api/actions/",
+    "/agent/api/memory/providers/",
 )
 
 _GATE_CODES = {
@@ -252,6 +278,15 @@ class Harness:
         scope = root if root is not None else self.page
         return scope.get_by_role("button", name=rx)
 
+    def wait_btn(self, pattern: str, root: Any = None,
+                 timeout_ms: int = 5000) -> Any:
+        """Wait briefly for an asynchronously rendered control before checking."""
+        loc = self.btn(pattern, root)
+        deadline = time.monotonic() + timeout_ms / 1000
+        while loc.count() == 0 and time.monotonic() < deadline:
+            self.page.wait_for_timeout(150)
+        return loc
+
     def click(self, pattern: str, root: Any = None,
               timeout: int = 8000) -> Any:
         """Click the first *visible, enabled* button matching ``pattern``.
@@ -385,10 +420,25 @@ class Harness:
         })
         print(f"  [{disposition}] {page_path} {control} :: {detail[:90]}")
 
+    def _read_only_skip(self, page_path: str, control: str,
+                        action: str) -> bool:
+        if not (READ_ONLY and control in READ_ONLY_SKIPPED_CONTROLS):
+            return False
+        self.record(
+            page_path, control, action, [],
+            disposition="E2E_SKIP",
+            detail="read-only run: skipped state-mutating/non-GET control "
+                   "(live state was not written)",
+            state="not performed", notes="read-only live run; control skipped",
+            browser=False)
+        return True
+
     # -- convenience run wrapper --
     def run(self, page_path: str, control: str, action: str,
             fn: Callable[[], Dict[str, Any]], *,
             client_only: bool = False, confirmed: bool = False) -> None:
+        if self._read_only_skip(page_path, control, action):
+            return
         mark = self.mark()
         self._force_notes = []
         before = self.dom_sig()
@@ -468,6 +518,8 @@ class Harness:
             {"requests": [(method, path, body_or_None), ...],
              "state": "...", "reason": "..."}
         """
+        if self._read_only_skip(page_path, control, action):
+            return
         mark = self.mark()
         self._force_notes = []
         before = self.dom_sig()
@@ -966,13 +1018,19 @@ def audit_plugins(h: Harness) -> None:
         if trigger.count() == 0:
             return {"disposition": "E2E_SKIP", "state": "no provider select",
                     "detail": "no memory provider select rendered"}
+        from playwright.sync_api import expect
+
         trigger.click()
+        expect(trigger).to_have_attribute("aria-expanded", "true")
         panel_id = trigger.get_attribute("aria-controls")
+        if not panel_id:
+            raise RuntimeError("memory provider picker did not expose its panel id")
         panel = h.page.locator(f'[id="{panel_id}"]')
         panel.wait_for(state="visible")
         panel.locator("input").first.wait_for(state="visible")
         h.page.keyboard.press("Escape")
         panel.wait_for(state="hidden")
+        expect(trigger).to_have_attribute("aria-expanded", "false")
         return {"dom_changed": True, "state": "memory provider picker opened and dismissed"}
 
     h.run(P, "plugins_memory_provider_select",
@@ -1178,8 +1236,8 @@ def audit_models(h: Harness) -> None:
         h.page.wait_for_timeout(600)
         if not h.confirm_present():
             h.close_overlays()
-            return {"disposition": "E2E_SKIP", "state": "reset confirm not shown",
-                    "detail": "reset confirmation dialog did not appear"}
+            raise RuntimeError(
+                "reset confirmation dialog not rendered after clicking Reset all to auto")
         cancel = h.btn(r"^Cancel$")
         if cancel.count():
             cancel.first.click()
@@ -2119,7 +2177,7 @@ def audit_channels(h: Harness) -> None:
     h.goto(P)
 
     def configure_cancel():
-        btn = h.btn(r"^CONFIGURE$")
+        btn = h.wait_btn(r"^CONFIGURE$")
         if btn.count() == 0:
             return {"disposition": "E2E_SKIP",
                     "state": "no CONFIGURE affordance",
@@ -2136,7 +2194,7 @@ def audit_channels(h: Harness) -> None:
            configure_cancel, client_only=True)
 
     def test():
-        btn = h.btn(r"^Test$")
+        btn = h.wait_btn(r"^Test$")
         if btn.count() == 0:
             return {"disposition": "E2E_SKIP",
                     "state": "no Test affordance",
@@ -2232,7 +2290,7 @@ def audit_channels(h: Harness) -> None:
            restart_deny)
 
     def manual_setup():
-        btn = h.btn(r"MANUAL SETUP")
+        btn = h.wait_btn(r"MANUAL SETUP")
         if btn.count() == 0:
             return {"disposition": "E2E_SKIP",
                     "state": "no manual-setup entry",
@@ -2252,13 +2310,6 @@ def audit_channels(h: Harness) -> None:
 
 def audit_webhooks(h: Harness) -> None:
     P = "/webhooks"
-    if not ALLOW_LIVE_MUTATIONS:
-        h.run(P, "webhooks_create_delete",
-              "create/delete a temp webhook (refused: live mutations disabled)",
-              lambda: {"disposition": "E2E_SKIP",
-                       "detail": "live mutations disabled; rerun with "
-                                 "--allow-live-mutations on a scratch dashboard"})
-        return
     h.goto(P)
 
     def purge_temp() -> bool:
@@ -2274,10 +2325,6 @@ def audit_webhooks(h: Harness) -> None:
             h.page.wait_for_timeout(500)
         return False
 
-    # Pre-clean our own temp artifact from an interrupted run, outside any
-    # control window.
-    purge_temp()
-
     def dialog_cancel():
         h.click(r"NEW SUBSCRIPTION")
         h.page.wait_for_timeout(700)
@@ -2289,6 +2336,23 @@ def audit_webhooks(h: Harness) -> None:
     h.run2(P, "webhooks_dialog_cancel",
            "open NEW SUBSCRIPTION, then cancel", dialog_cancel,
            client_only=True)
+
+    if not ALLOW_LIVE_MUTATIONS:
+        skip = lambda: {  # noqa: E731
+            "disposition": "E2E_SKIP",
+            "detail": "live mutations disabled; rerun with "
+                      "--allow-live-mutations on a scratch dashboard"}
+        h.run(P, "webhooks_create_delete",
+              "create/delete a temp webhook (refused: live mutations disabled)",
+              skip)
+        h.run(P, "webhooks_lifecycle",
+              "rotate/test/deliveries/retry/toggle on temp sub, delete it "
+              "(refused: live mutations disabled)", skip)
+        return
+
+    # Pre-clean our own temp artifact from an interrupted run, outside any
+    # control window.
+    purge_temp()
 
     def create_delete():
         mark0 = h.mark()
@@ -2801,6 +2865,21 @@ AUDITS: List[Callable[[Harness], None]] = [
 # ---------------------------------------------------------------------------
 # Runner
 # ---------------------------------------------------------------------------
+def _target_build(base: str) -> Optional[Dict[str, Any]]:
+    """Read the served dashboard build stamp without mutating the target."""
+    try:
+        import urllib.request
+        with urllib.request.urlopen(base + "/build-info.json", timeout=10) as resp:
+            if resp.status != 200:
+                return None
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+        if isinstance(data, dict) and data.get("schema") == "qubit-dashboard-build/1":
+            return data
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
 def run_audit(base: str = DEFAULT_BASE, headless: bool = True) -> Dict[str, Any]:
     base = validate_target(base)
     from playwright.sync_api import sync_playwright
@@ -2841,13 +2920,18 @@ def run_audit(base: str = DEFAULT_BASE, headless: bool = True) -> Dict[str, Any]
         "generated_by": "scripts/controls_e2e_audit.py",
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "target": base,
-        "mode": "real browser (Playwright Chromium, headless)",
+        "mode": ("real browser (Playwright Chromium, headless; read-only live pass)"
+                 if READ_ONLY else
+                 "real browser (Playwright Chromium, headless)"),
+        "read_only": READ_ONLY,
+        "target_build": _target_build(base),
         "target_policy": {
             "loopback_only": True,
             "forbidden": sorted(FORBIDDEN_HOSTS | {"~/.hermes"}),
             "no_deletes_of_user_data": True,
             "no_estop": True,
             "no_service_restart": True,
+            "no_state_writes": READ_ONLY,
         },
         "pages": PAGES,
         "counts": counts,
@@ -2907,9 +2991,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--allow-live-mutations", action="store_true",
                     help="allow profile/webhook create+delete controls "
                          "(required; the audit mutates its target)")
+    ap.add_argument("--read-only", action="store_true",
+                    help="skip state-mutating/non-GET controls so the audit can "
+                         "run read-only against a live dashboard")
     args = ap.parse_args(argv)
-    global ALLOW_LIVE_MUTATIONS
-    ALLOW_LIVE_MUTATIONS = bool(args.allow_live_mutations)
+    global ALLOW_LIVE_MUTATIONS, READ_ONLY
+    READ_ONLY = bool(args.read_only)
+    ALLOW_LIVE_MUTATIONS = bool(args.allow_live_mutations) and not READ_ONLY
 
     doc = run_audit(args.base, headless=not args.headed)
     out = Path(args.out)
