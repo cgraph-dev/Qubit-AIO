@@ -2,6 +2,41 @@
 
 Updated 2026-12-21. Replace stale entries here each session. Store long run logs with their evidence.
 
+## Local CI website npm toolchain selection (branch `verify2/ci-toolchain`, base `1aa266d45`) — NOT VERIFIED (2026-12-21)
+
+Closed the local CI `lockfiles` toolchain blocker without weakening
+`engine-strict`. `scripts/run_local_ci.py` now selects the website lockfile npm
+in this order: `--website-npm`, `QUBIT_WEBSITE_NPM`, host `npm >= 11.17.0`, then
+an isolated toolchain at
+`${QUBIT_NPM_TOOLCHAIN_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/qubit/npm-toolchains}/11.17.0`
+(`bin/npm` or `node_modules/.bin/npm`). It probes the selected binary's version,
+reports a configured older npm as DEGRADED, records the selected website npm
+path/version/source in the report toolchain block, and prints the exact
+isolated provisioning command when none is available. The four other lockfiles
+still use host npm and keep the hosted `10.9.8` pin warning.
+
+Evidence (worktree only, no service restarts):
+- Provisioned isolated `npm@11.17.0` at `$HOME/.cache/qubit/npm-toolchains/11.17.0`
+  and `/tmp/opencode/qubit-npm-toolchains/11.17.0` via `npm install --global
+  --prefix ... npm@11.17.0` (no repo files added).
+- `.venv/bin/python scripts/run_local_ci.py --job lockfiles --json` → PASS
+  (host npm 10.9.8 for four lockfiles; isolated npm 11.17.0 for
+  `qubit_runtime/website`; source `isolated-toolchain`); explicit
+  `--website-npm` and `QUBIT_NPM_TOOLCHAIN_CACHE` runs also PASS.
+- `.venv/bin/python scripts/run_local_ci.py --job workflow-lint --json` → PASS
+  (actionlint 1.7.12 + workflow security policy).
+- `.venv/bin/python -m pytest -q tests/test_run_local_ci.py tests/test_workflow_security.py`
+  → `53 passed` (31 local-CI tests incl. isolated discovery, explicit old-npm
+  refusal, detection precedence, report fields).
+- `python3 scripts/verify_doc_citations.py` → OK.
+
+Release signing remains owner-blocked: `config/release-signer.fingerprint` is
+absent, `RELEASE_SIGNER_FINGERPRINT` is unset,
+`voicebridge.release.artifact_signature_status()` reports `NOT_CONFIGURED`
+(gpg available, no approved fingerprint), default gpg keyring has no secret
+key, and `evidence/phase-8/owner-release-decision.json` is missing. Local CI
+still uses `--unsigned-ok` and is **NOT VERIFIED** for release.
+
 ## Merged parallel-agent verification refresh at `72b1d700c` — NOT VERIFIED (2026-12-21 03:35 EET)
 
 Merged `verify/repo-matrix` (`267c212d4`), `verify/voice-oracle` (`3fa8b6d49`), and `verify/control-e2e` (`1eb6f2448`) into `fix/release-installed-import-contract` (`283bf7ef5`, `975a4afb7`, `72b1d700c`, preserving concurrent relay docs commits). Dashboard rebuilt at `72b1d700c` (`source_dirty: false`); `qubit-voicebridge.service` and `qubit-gateway.service` restarted `READY`; no stale `ui-tui` children.
