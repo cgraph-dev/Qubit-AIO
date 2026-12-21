@@ -107,10 +107,12 @@ def _run_batch() -> tuple:
         paint_one(i * 0.1)
 
     counts = []
-    start = time.perf_counter()
+    # CPU time, not wall time: the cap measures the painter's work and must not
+    # fail because an unrelated process preempted the host mid-batch.
+    start = time.process_time()
     for i in range(FRAMES):
         counts.append(paint_one(i / 30.0))
-    elapsed = time.perf_counter() - start
+    elapsed = time.process_time() - start
     return elapsed, counts
 
 

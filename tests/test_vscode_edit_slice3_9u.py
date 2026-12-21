@@ -23,7 +23,18 @@ Scope: ``LA.match`` / ``LA.execute`` / helpers only. This file MAY import
 """
 import subprocess
 
+import pytest
+
 from voicebridge.local import actions as LA
+
+
+@pytest.fixture(autouse=True)
+def _allow_runner_tmp_as_scratch(tmp_path, monkeypatch):
+    """The parallel runner's tmp_path lives under /var/tmp; treat it as the
+    same scratch area the product already allows under /tmp."""
+    monkeypatch.setattr(
+        LA, "_SCRATCH_PREFIXES",
+        tuple(LA._SCRATCH_PREFIXES) + (str(tmp_path),))
 
 
 class _DummyProc:
