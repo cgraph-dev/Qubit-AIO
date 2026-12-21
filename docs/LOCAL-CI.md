@@ -25,7 +25,7 @@ It is not equivalent to the hosted runner in these ways:
 | GitHub-hosted `ubuntu-latest`, Python 3.12, Node 22 | whatever the host has (the report records both and the pinned values) |
 | `actionlint` pinned as a digest Docker image | `actionlint` from `PATH`; missing is DEGRADED, never PASS |
 | actions checkout/setup/upload-artifact | no GitHub Actions concepts, no artifact uploads |
-| npm 10.9.8 for 3 lockfiles, 11.17.0 for the website | host npm; the website check is DEGRADED unless the host has >= 11.17.0 |
+| npm 10.9.8 for 4 lockfiles, 11.17.0 for the website | host npm for the 4 lockfiles; website uses an explicit `--website-npm` / `QUBIT_WEBSITE_NPM`, a host npm >= 11.17.0, or an isolated npm 11.17.0 toolchain; otherwise DEGRADED |
 | `release.yml` creates a **draft** release | never creates, uploads, edits or publishes a release |
 | no secrets on PR workflows | no secrets are read by any job |
 
@@ -59,7 +59,25 @@ python3 scripts/run_local_ci.py --job release-qualification   # exit 8, BLOCKED
 
 # dirty-tree gate for compile/smoke
 python3 scripts/run_local_ci.py --job runtime-smoke --require-clean
+
+# provision the isolated npm 11.17.0 toolchain used by the website lockfile
+NPM_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/qubit/npm-toolchains/11.17.0"
+npm install --global --prefix "$NPM_ROOT" --no-audit --no-fund npm@11.17.0
+python3 scripts/run_local_ci.py --job lockfiles
+
+# explicit executable / alternate cache root
+python3 scripts/run_local_ci.py --job lockfiles --website-npm /path/to/npm
+QUBIT_NPM_TOOLCHAIN_CACHE=/path/to/npm-toolchains \
+  python3 scripts/run_local_ci.py --job lockfiles
 ```
+
+The website lockfile check keeps `engine-strict=true`: the runner only accepts
+an npm that reports `>= 11.17.0`. Selection precedence is `--website-npm`, then
+`QUBIT_WEBSITE_NPM`, then a host `npm >= 11.17.0` on `PATH`, then an isolated
+toolchain at
+`${QUBIT_NPM_TOOLCHAIN_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/qubit/npm-toolchains}/11.17.0`
+(`bin/npm` or `node_modules/.bin/npm`). An older configured npm is reported
+DEGRADED, never silently used or skipped as a pass.
 
 `--report PATH` writes the same JSON report to a file. `--json` prints only the
 report on stdout; human progress is printed only without `--json`.
@@ -69,7 +87,7 @@ report on stdout; human progress is printed only without `--json`.
 | Job | Opt-in | Reproduces | Notes |
 |---|---|---|---|
 | `workflow-lint` | no | `actionlint` + `.github/scripts/check_workflow_security.py` | missing `actionlint` is DEGRADED |
-| `lockfiles` | no | `npm ci --dry-run` for the three 10.9.8 lockfiles and the website lockfile | website requires npm >= 11.17.0; otherwise DEGRADED |
+| `lockfiles` | no | `npm ci --dry-run` for the four 10.9.8 lockfiles and the website lockfile | website requires npm >= 11.17.0 via explicit/isolated toolchain; otherwise DEGRADED |
 | `runtime-smoke` | no | `compileall` of the runtime/voice surface, runtime test parse, root metadata smoke | `--require-clean` blocks on a dirty tree |
 | `frontend` | no | `npm ci`, shared install, `typecheck`, `test`, `build` | host Node is recorded; the bundle is `frontend/qubit-dist` (git-ignored) |
 | `bootstrap-tests` | no | `bash -n scripts/bootstrap.sh` + `tests/test_bootstrap_installer.py` | hermetic |
@@ -102,6 +120,26 @@ Fail-closed rules:
   is BLOCKED before the child process starts;
 - the first failing/blocked step stops the rest of that job;
 - nothing starts, stops, enables or restarts a service, and nothing publishes.
+
+## Measured results — isolated website npm toolchain (2026-12-21)
+
+Branch `verify2/ci-toolchain`, host Python 3.14, Node 22.22.3, npm 10.9.8,
+isolated npm 11.17.0 provisioned at the default cache path
+`$HOME/.cache/qubit/npm-toolchains/11.17.0/bin/npm` (and also under
+`/tmp/opencode/qubit-npm-toolchains/11.17.0`) with
+`npm install --global --prefix ... npm@11.17.0`.
+
+| Command | Result |
+|---|---|
+| `python3 scripts/run_local_ci.py --job lockfiles --json` | PASS — four lockfiles via host npm 10.9.8; website lockfile via isolated npm 11.17.0 (`engine-strict` unchanged) |
+| `python3 scripts/run_local_ci.py --job lockfiles --website-npm /tmp/opencode/qubit-npm-toolchains/11.17.0/bin/npm --json` | PASS — explicit executable override recorded as `--website-npm` |
+| `QUBIT_NPM_TOOLCHAIN_CACHE=/tmp/opencode/qubit-npm-toolchains python3 scripts/run_local_ci.py --job lockfiles --json` | PASS — cache-root override recorded as `isolated-toolchain` |
+| `pytest -q tests/test_run_local_ci.py` | 31 passed (toolchain selection, explicit old npm refusal, isolated discovery, report fields) |
+
+Without an isolated toolchain the default host npm 10.9.8 alone cannot validate
+the website lockfile; the job remains DEGRADED with the exact provisioning
+command until the isolated toolchain is installed or `--website-npm` /
+`QUBIT_WEBSITE_NPM` points at npm >= 11.17.0.
 
 ## Measured results (this checkout, 2026-11-05)
 
@@ -142,7 +180,9 @@ python3 -m compileall -q qubit_runtime/qubit_state*.py  # real modules compiled
 - **Website lockfile under npm 10.9.8.** `qubit_runtime/website/package.json`
   declares npm >= 11.17.0 with `engine-strict=true`; the local runner cannot
   honestly validate that lockfile with an older npm, so it marks the step
-  DEGRADED. Install npm 11.17.0 to get a full PASS.
+  DEGRADED. Install the isolated npm 11.17.0 toolchain (or pass
+  `--website-npm` / `QUBIT_WEBSITE_NPM`) to get a full PASS; the runner never
+  weakens `engine-strict` or treats a skipped check as a pass.
 - **Host toolchain drift.** Python 3.14 vs hosted 3.12 and a non-`ubuntu-latest`
   OS are recorded in the report; compile-only drift is a note, not a pass claim
   for hosted parity.

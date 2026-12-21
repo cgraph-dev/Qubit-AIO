@@ -73,6 +73,11 @@ HOSTED_PYTHON = "3.12"
 HOSTED_NODE = "22"
 NPM_LOCKFILE_VERSION = "10.9.8"
 NPM_WEBSITE_VERSION = "11.17.0"
+#: Explicit npm executable for the website lockfile (must be >= the website
+#: engine requirement). ``--website-npm`` takes precedence over this variable.
+NPM_WEBSITE_EXECUTABLE_ENV = "QUBIT_WEBSITE_NPM"
+#: Cache root containing isolated npm toolchains as ``<version>/bin/npm``.
+NPM_TOOLCHAIN_CACHE_ENV = "QUBIT_NPM_TOOLCHAIN_CACHE"
 NPM_LOCKFILE_DIRS = (
     "frontend/qubit-web",
     "frontend/qubit-shared",
@@ -129,6 +134,84 @@ def _npm_tuple(version: str | None) -> tuple[int, int, int] | None:
     return tuple(nums)  # type: ignore[return-value]
 
 
+def _npm_meets_min(version: str | None, minimum: str) -> bool:
+    parsed = _npm_tuple(version)
+    required = _npm_tuple(minimum)
+    return parsed is not None and required is not None and parsed >= required
+
+
+def website_npm_toolchain_root(
+    env: dict[str, str] | None = None,
+    home: Path | None = None,
+) -> Path:
+    """Deterministic isolated-toolchain root for the website npm version.
+
+    Default: ``${XDG_CACHE_HOME:-$HOME/.cache}/qubit/npm-toolchains/<version>``.
+    Override the cache base with ``QUBIT_NPM_TOOLCHAIN_CACHE``; a toolchain
+    installed with ``npm install --global --prefix <root> npm@<version>``
+    exposes ``<root>/bin/npm``."""
+    src = os.environ if env is None else env
+    override = (src.get(NPM_TOOLCHAIN_CACHE_ENV) or "").strip()
+    if override:
+        base = Path(override).expanduser()
+    else:
+        cache = (src.get("XDG_CACHE_HOME") or "").strip()
+        base = (Path(cache).expanduser() if cache
+                else (home if home is not None else Path.home()) / ".cache")
+        base = base / "qubit" / "npm-toolchains"
+    return base / NPM_WEBSITE_VERSION
+
+
+def website_npm_candidates(
+    env: dict[str, str] | None = None,
+    home: Path | None = None,
+) -> tuple[Path, ...]:
+    """Isolated npm executable paths, in deterministic preference order."""
+    root = website_npm_toolchain_root(env=env, home=home)
+    out: list[Path] = []
+    for candidate in (root / "bin" / "npm",
+                      root / "node_modules" / ".bin" / "npm"):
+        if candidate not in out:
+            out.append(candidate)
+    return tuple(out)
+
+
+def _probe_tool_version(path: str) -> str | None:
+    try:
+        completed = subprocess.run(
+            [path, "--version"], text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+            check=False, timeout=20,
+        )
+    except Exception:  # noqa: BLE001
+        return None
+    if completed.returncode != 0:
+        return None
+    return (completed.stdout or "").strip().lstrip("v") or None
+
+
+def find_isolated_website_npm(
+    probe: Callable[[str], str | None] | None = None,
+    *,
+    env: dict[str, str] | None = None,
+    home: Path | None = None,
+) -> tuple[str, str] | None:
+    """Return ``(path, version)`` for the first executable isolated npm that
+    satisfies the website engine requirement, else ``None``.
+
+    Nothing is installed or mutated here; this only discovers a toolchain
+    already present in the isolated cache."""
+    if probe is None:
+        probe = _probe_tool_version
+    for candidate in website_npm_candidates(env=env, home=home):
+        if not candidate.is_file() or not os.access(candidate, os.X_OK):
+            continue
+        version = probe(str(candidate))
+        if _npm_meets_min(version, NPM_WEBSITE_VERSION):
+            return str(candidate), version  # type: ignore[return-value]
+    return None
+
+
 def _python_tuple() -> tuple[int, int, int]:
     return (sys.version_info.major, sys.version_info.minor,
             sys.version_info.micro)
@@ -172,6 +255,9 @@ class Context:
     which: Callable[[str], str | None] = shutil.which
     npm_version: str | None = None
     node_version: str | None = None
+    website_npm: str | None = None
+    website_npm_version: str | None = None
+    website_npm_source: str | None = None
     dirty: bool = False
     require_clean: bool = False
     work_dir: Path | None = None
@@ -254,7 +340,13 @@ def plan_lockfiles(ctx: Context) -> JobPlan:
             cwd=ctx.cwd(rel),
         ))
 
-    website_ok = _npm_tuple(actual) is not None and _npm_tuple(actual) >= _npm_tuple(NPM_WEBSITE_VERSION)  # type: ignore[operator]
+    website_npm = ctx.website_npm
+    website_version = ctx.website_npm_version
+    if website_npm is None and _npm_meets_min(actual, NPM_WEBSITE_VERSION):
+        website_npm = npm
+        website_version = actual
+    website_ok = bool(website_npm) and _npm_meets_min(
+        website_version, NPM_WEBSITE_VERSION)
     website_lock = ctx.cwd(NPM_WEBSITE_DIR) / "package-lock.json"
     if not website_lock.is_file():
         steps.append(Step(
@@ -263,30 +355,49 @@ def plan_lockfiles(ctx: Context) -> JobPlan:
             unavailable=f"{NPM_WEBSITE_DIR}/package-lock.json is missing",
         ))
     elif not website_ok:
+        if website_npm:
+            unavailable = (
+                f"configured website npm {website_npm} reports "
+                f"{website_version or 'unknown'}; requires npm >= "
+                f"{NPM_WEBSITE_VERSION} (engine-strict)"
+            )
+        else:
+            root = website_npm_toolchain_root()
+            unavailable = (
+                f"requires npm >= {NPM_WEBSITE_VERSION} (engine-strict); "
+                f"local npm is {actual or 'unknown'}; install npm "
+                f"{NPM_WEBSITE_VERSION} at {root}/bin/npm "
+                f"(npm install --global --prefix {root} "
+                f"npm@{NPM_WEBSITE_VERSION}) or pass --website-npm"
+            )
         steps.append(Step(
             name=f"npm ci --dry-run {NPM_WEBSITE_DIR}",
             argv=(),
-            unavailable=(
-                f"requires npm >= {NPM_WEBSITE_VERSION} (engine-strict); "
-                f"local npm is {actual or 'unknown'}"
-            ),
+            unavailable=unavailable,
         ))
     else:
         steps.append(Step(
             name=f"npm ci --dry-run {NPM_WEBSITE_DIR}",
-            argv=(npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund",
-                  "--dry-run"),
+            argv=(website_npm, "ci", "--ignore-scripts", "--no-audit",
+                  "--no-fund", "--dry-run"),
             cwd=ctx.cwd(NPM_WEBSITE_DIR),
         ))
 
+    notes = [f"hosted npm pins: {NPM_LOCKFILE_VERSION} / website "
+             f"{NPM_WEBSITE_VERSION}"]
+    if website_npm and website_npm != npm:
+        notes.append(
+            f"website lockfile uses npm {website_version} from "
+            f"{website_npm} ({ctx.website_npm_source or 'configured'}); "
+            f"other lockfiles use host npm {actual or 'unknown'}"
+        )
     return JobPlan(
         name="lockfiles",
         description="npm lockfile integrity (dry-run, no node_modules)",
         opt_in=False,
         steps=tuple(steps),
         warnings=tuple(warnings),
-        notes=(f"hosted npm pins: {NPM_LOCKFILE_VERSION} / website "
-               f"{NPM_WEBSITE_VERSION}",),
+        notes=tuple(notes),
     )
 
 
@@ -892,6 +1003,9 @@ def build_report(
             "node": context.node_version,
             "hosted_node": HOSTED_NODE,
             "npm": context.npm_version,
+            "website_npm": context.website_npm,
+            "website_npm_version": context.website_npm_version,
+            "website_npm_source": context.website_npm_source,
             "hosted_npm_lockfiles": NPM_LOCKFILE_VERSION,
             "hosted_npm_website": NPM_WEBSITE_VERSION,
             "actionlint": context.tool("actionlint"),
@@ -912,27 +1026,33 @@ def _detect_context(args: argparse.Namespace) -> Context:
     npm_version = None
     npm_path = which("npm")
     if npm_path:
-        try:
-            completed = subprocess.run(
-                [npm_path, "--version"], text=True, stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                check=False, timeout=20,
-            )
-            npm_version = (completed.stdout or "").strip() or None
-        except Exception:  # noqa: BLE001
-            npm_version = None
+        npm_version = _probe_tool_version(npm_path)
     node_version = None
     node_path = which("node")
     if node_path:
-        try:
-            completed = subprocess.run(
-                [node_path, "--version"], text=True, stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                check=False, timeout=20,
-            )
-            node_version = (completed.stdout or "").strip().lstrip("v") or None
-        except Exception:  # noqa: BLE001
-            node_version = None
+        node_version = _probe_tool_version(node_path)
+
+    website_npm = None
+    website_npm_version = None
+    website_npm_source = None
+    explicit_website_npm = (getattr(args, "website_npm", None)
+                            or os.environ.get(NPM_WEBSITE_EXECUTABLE_ENV))
+    if explicit_website_npm:
+        website_npm = explicit_website_npm
+        website_npm_version = _probe_tool_version(explicit_website_npm)
+        website_npm_source = (
+            "--website-npm" if getattr(args, "website_npm", None)
+            else NPM_WEBSITE_EXECUTABLE_ENV
+        )
+    elif npm_path and _npm_meets_min(npm_version, NPM_WEBSITE_VERSION):
+        website_npm = npm_path
+        website_npm_version = npm_version
+        website_npm_source = "PATH"
+    else:
+        isolated = find_isolated_website_npm(env=os.environ)
+        if isolated is not None:
+            website_npm, website_npm_version = isolated
+            website_npm_source = "isolated-toolchain"
 
     dirty = False
     try:
@@ -951,6 +1071,9 @@ def _detect_context(args: argparse.Namespace) -> Context:
         which=which,
         npm_version=npm_version,
         node_version=node_version,
+        website_npm=website_npm,
+        website_npm_version=website_npm_version,
+        website_npm_source=website_npm_source,
         dirty=dirty,
         require_clean=args.require_clean,
         work_dir=Path(args.work_dir).resolve() if args.work_dir else None,
@@ -1000,6 +1123,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                         help="checkout to operate on (default: this repo)")
     parser.add_argument("--python", default=None,
                         help="interpreter for Python steps (default: current)")
+    parser.add_argument("--website-npm", default=None, metavar="PATH",
+                        help="npm executable (>= "
+                             f"{NPM_WEBSITE_VERSION}) for the website lockfile; "
+                             "default: PATH npm or isolated cache toolchain")
     parser.add_argument("--work-dir", default=None,
                         help="artifact/report directory for opt-in jobs")
     parser.add_argument("--tag", default=None,
