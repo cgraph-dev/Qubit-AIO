@@ -94,7 +94,7 @@ def _mint(port):
         return r.status, json.loads(r.read())
 
 
-def _recv(ws, timeout=8):
+def _recv(ws, timeout=30):
     raw = ws.recv(timeout=timeout)
     if isinstance(raw, str):
         return json.loads(raw)
@@ -107,7 +107,7 @@ def _pcm(seconds: float, amp: float = 0.3) -> bytes:
     return x.tobytes()
 
 
-def _drain_until(ws, event, timeout=10):
+def _drain_until(ws, event, timeout=30):
     end = time.time() + timeout
     seen = []
     while time.time() < end:

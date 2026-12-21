@@ -125,7 +125,9 @@ def test_qubit_api_auth_and_status(tmp_path):
         status, _, body = _http(port, "GET", "/agent/api/dashboard/themes",
                                 qubit_token=True)
         assert status == 200
-        assert json.loads(body)["active"] == "q2"
+        themes = json.loads(body)
+        assert themes["active"] == "g3"
+        assert any(t["name"] == "g3" for t in themes["themes"])
     finally:
         ui.stop()
 

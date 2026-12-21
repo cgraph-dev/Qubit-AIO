@@ -688,7 +688,7 @@ def test_hermes_skill_and_mcp_loaders_work_against_the_live_tree():
     import os
 
     root = Path(os.path.expanduser("~/.hermes/skills"))
-    if not root.is_dir():
+    if not root.is_dir() or not any(root.iterdir()):
         pytest.skip("no live hermes skill tree on this machine")
 
     skills = fw.SkillLoader([hermes.ADAPTER]).enumerate()

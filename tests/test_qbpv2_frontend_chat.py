@@ -81,7 +81,9 @@ def test_backend_chat_turn_returns_a_real_brain4_reply(tmp_path, monkeypatch):
     # cover — dispatch, routing, receipt shaping, persistence — stays real.
     def _agent_turn(cfg, text, *, session, reasoning=None, estop_engaged=None,
                     event_sink=None, progress_sink=None, stream_delta=None,
-                    model=None, provider=None):
+                    model=None, provider=None, resume_history=False,
+                    cancel=None, on_thought=None, quick=False,
+                    quick_image=None, **_unused):
         return {"state": "OK", "reply": "QUBIT_BRAIN4_OK",
                 "text": "QUBIT_BRAIN4_OK", "session": session,
                 "session_id": session, "route": "agent",

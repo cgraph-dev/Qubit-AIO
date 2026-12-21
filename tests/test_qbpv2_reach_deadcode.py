@@ -118,6 +118,10 @@ ARTIFACT_ONLY_TESTS = {
     "test_qoffice_brand.py",
     "test_root_package_metadata.py",
     "test_sync_obsidian_memory.py",
+    # Guards the read-only reference-oracle harness
+    # (scripts/parity_oracle_e2e.py) by driving it as a subprocess; it imports
+    # no production modules.
+    "test_parity_oracle_e2e.py",
     # Guards the generated route-ownership matrix / compat-handler reachability
     # artifact (scripts/route_ownership_matrix.py, scripts/compat_handler_reachability.py)
     # by loading the generator by path; it does not import production modules.

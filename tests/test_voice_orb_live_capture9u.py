@@ -122,6 +122,8 @@ def _talk(ts, boundary, turn="turn-1", seq=1):
 
 
 def test_run_writes_frames_and_timeline(harness, tmp_path, monkeypatch):
+    monkeypatch.setattr(harness, "_have_display", lambda: True)
+    monkeypatch.setattr(harness, "_tool", lambda name: f"/usr/bin/{name}")
     journal = tmp_path / "events.jsonl"
     # Pre-window context: the response that the (simulated) stop interrupts.
     journal.write_text(_talk(100.0, "response.started", seq=1), encoding="utf-8")
@@ -175,7 +177,9 @@ def test_run_writes_frames_and_timeline(harness, tmp_path, monkeypatch):
     assert "[pre]" in text
 
 
-def test_run_degrades_without_window(harness, tmp_path):
+def test_run_degrades_without_window(harness, tmp_path, monkeypatch):
+    monkeypatch.setattr(harness, "_have_display", lambda: True)
+    monkeypatch.setattr(harness, "_tool", lambda name: f"/usr/bin/{name}")
     journal = tmp_path / "events.jsonl"
     journal.write_text("", encoding="utf-8")
     summary = harness.run(

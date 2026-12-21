@@ -233,6 +233,9 @@
         setPending(null);
         if (res && res.ok) {
           load(selBoard);
+          if (selCard && selCard.id != null) {
+            loadCardComments(selCard.id);
+          }
         } else {
           setErr("[" + ((res && (res.code || res.state)) || "ERROR") + "] " +
             ((res && (res.detail || res.speech)) || "settle failed"));
@@ -260,6 +263,13 @@
         {title: t, board: selBoard || "main"}, "add card");
     }
 
+    function loadCardComments(id) {
+      if (id == null) return;
+      runRead("kanban_show", {task_id: id}).then(function (res) {
+        setCardComments(commentsOf(res));
+      }).catch(function (ex) { setErr(describeError(ex)); });
+    }
+
     function selectCard(c) {
       setSelCard(c);
       setAssignee(c.assignee || "");
@@ -268,9 +278,7 @@
       setCardComments([]);
       setErr("");
       if (c && c.id != null) {
-        runRead("kanban_show", {task_id: c.id}).then(function (res) {
-          setCardComments(commentsOf(res));
-        }).catch(function (ex) { setErr(describeError(ex)); });
+        loadCardComments(c.id);
       }
     }
 

@@ -462,7 +462,10 @@ def test_runtime_launch_failure_speaks_typed_error(tmp_path, monkeypatch):
     monkeypatch.setattr(_orch_mod, "_agent_run_session", _boom)
     orch.task.active = True
     orch._launch_task("go")
-    assert _wait_for(lambda: any(e[:2] == ("orch", "speak") for e in events)), events
+    assert _wait_for(lambda: any(
+        e[:2] == ("orch", "speak") and len(e) > 2
+        and ("couldn't finish" in str(e[2]) or "failed" in str(e[2]))
+        for e in events)), events
     speaks = [e[2] for e in events if e[:2] == ("orch", "speak") and len(e) > 2]
     joined = " | ".join(map(str, speaks))
     assert "couldn't finish" in joined or "failed" in joined, speaks
@@ -478,7 +481,10 @@ def test_runtime_deny_mode_blocks_real_launch(tmp_path, monkeypatch):
     orch._dispatch_coding = lambda *a, **k: None
     orch.task.active = True
     orch._launch_task("should not run")          # deny mode must neutralize this
-    assert _wait_for(lambda: any(e[:2] == ("orch", "speak") for e in events)), events
+    assert _wait_for(lambda: any(
+        e[:2] == ("orch", "speak") and len(e) > 2
+        and ("can't run" in str(e[2]) or "failed" in str(e[2]))
+        for e in events)), events
     assert not ran, "session executed despite deny!"
     speaks = [e[2] for e in events if e[:2] == ("orch", "speak") and len(e) > 2]
     joined = " | ".join(map(str, speaks))
@@ -496,7 +502,10 @@ def test_runtime_session_worker_failure_is_typed(tmp_path, monkeypatch):
     monkeypatch.setattr(_orch_mod, "_agent_run_session", _boom)
     orch.task.active = True
     orch._spawn_session_worker("sess1", "do it", 0.0)
-    assert _wait_for(lambda: any(e[:2] == ("orch", "speak") for e in events)), events
+    assert _wait_for(lambda: any(
+        e[:2] == ("orch", "speak") and len(e) > 2
+        and ("failed" in str(e[2]) or "can't run" in str(e[2]))
+        for e in events)), events
     speaks = [e[2] for e in events if e[:2] == ("orch", "speak") and len(e) > 2]
     assert any("failed" in str(x) or "can't run" in str(x) for x in speaks), speaks
 
