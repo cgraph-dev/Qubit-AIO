@@ -12,9 +12,23 @@ import threading
 import time
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import voicebridge.desktop_helper as dh
+
+
+@pytest.fixture(autouse=True)
+def _no_background_model_warm(monkeypatch):
+    """Keep the panel tests from starting a real background local-model load.
+
+    ``on_hotkey`` fires ``warm_voice_models`` fire-and-forget; with the fake
+    config that thread raced the next test's compiler-store reset and could
+    segfault the interpreter under load.
+    """
+    monkeypatch.setattr(dh, "warm_voice_models", lambda _cfg: False)
+    yield
 from voicebridge.voice_edit.schema import InsertionResult, SelectionSnapshot
 
 
