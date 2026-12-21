@@ -21,6 +21,9 @@ import argparse
 import datetime as _dt
 import hashlib
 import json
+import os
+import shlex
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -80,6 +83,65 @@ def check_hash_row(row: Any, problems: list[str], external: list[str],
             f"{label}: {raw_path} sha256 {actual[:12]} != {expected[:12]}")
 
 
+SHELL_BUILTINS = frozenset({
+    "cd", "export", "set", "true", "false", "test", "[", "ln", "mkdir",
+    "rm", "cp", "mv", "pwd", "echo", "printf", "source", ".",
+})
+
+
+def command_problem(cmd: Any, *, root: Path | None = None,
+                    check_executable: bool = False) -> str | None:
+    """Return a clear reason when a recorded command is malformed/unrunnable.
+
+    A task evidence document must record an actual invocation of an
+    executable (or interpreter), not a bare option fragment such as
+    ``-m pytest ...`` or an interpreter-less script path such as
+    ``scripts/verify_simulation_actions.py --json``. ``None`` means the
+    recorded command has a valid runnable shape.
+    """
+    if not isinstance(cmd, str) or not cmd.strip():
+        return "recorded command is missing or empty"
+    try:
+        tokens = shlex.split(cmd, posix=True)
+    except ValueError as exc:
+        return f"recorded command has invalid quoting: {exc}"
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if (":" not in token and "=" in token
+                and token.split("=", 1)[0].replace("_", "a").isalnum()):
+            index += 1
+            continue
+        break
+    if index >= len(tokens):
+        return "recorded command has no executable or interpreter"
+    first = tokens[index]
+    if first.startswith("-"):
+        return (f"recorded command starts with option {first!r}; "
+                "missing interpreter or executable")
+    if first.endswith(".py"):
+        return (f"recorded command invokes script {first!r} without an "
+                "interpreter (e.g. 'python ...')")
+    if not check_executable:
+        return None
+    base = Path(root) if root is not None else ROOT
+    if first in SHELL_BUILTINS:
+        return None
+    if "/" in first or first.startswith("."):
+        candidate = Path(first)
+        if not candidate.is_absolute():
+            candidate = base / candidate
+        if not candidate.exists():
+            return f"recorded command executable does not exist: {first}"
+        if not os.access(candidate, os.X_OK):
+            return (f"recorded command executable is not executable: {first} "
+                    "(invoke it with an interpreter)")
+        return None
+    if shutil.which(first) is None:
+        return f"recorded command executable was not found on PATH: {first}"
+    return None
+
+
 def check_task(doc: dict[str, Any], max_age_days: float) -> dict[str, Any]:
     problems: list[str] = []
     external: list[str] = []
@@ -115,9 +177,19 @@ def check_task(doc: dict[str, Any], max_age_days: float) -> dict[str, Any]:
             if not isinstance(command, dict):
                 problems.append(f"command {index} is not an object")
                 continue
-            code = command.get("exit_code")
+            shape = command_problem(command.get("cmd"))
+            if shape is not None:
+                problems.append(f"command {index}: {shape}")
             expected = command.get("expected_exit", 0)
-            if code != expected:
+            if not isinstance(expected, int) or isinstance(expected, bool):
+                problems.append(
+                    f"command {index}: expected_exit is not an integer")
+                expected = 0
+            code = command.get("exit_code")
+            if not isinstance(code, int) or isinstance(code, bool):
+                problems.append(
+                    f"command {index}: exit_code is not an integer")
+            elif code != expected:
                 problems.append(
                     f"command {index} exited {code!r}, expected {expected!r}")
     return {"kind": "task", "task_id": task_id, "problems": problems,
