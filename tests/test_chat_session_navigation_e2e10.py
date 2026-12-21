@@ -330,8 +330,9 @@ def test_sessions_page_resume_opens_chat_terminal_for_that_session(tmp_path):
                 page.goto(base + "/sessions", wait_until="domcontentloaded",
                           timeout=30000)
                 # The page opens on Overview; the per-session Resume control
-                # lives on the History list.
-                page.get_by_text("History", exact=True).click()
+                # lives on the History list (the segmented control renders a
+                # <sakuga-button>, so match its visible label).
+                page.get_by_text("History", exact=False).click()
                 row = page.get_by_test_id(f"session-row-{seeded}")
                 row.wait_for(state="visible", timeout=30000)
                 assert row.get_by_text(name, exact=False).count() == 1
