@@ -127,6 +127,10 @@ ARTIFACT_ONLY_TESTS = {
     # by loading the generator by path; it does not import production modules.
     "test_compat_handler_reachability.py",
     "test_route_ownership_matrix.py",
+    # Guards the recovered 18-gate release harness (scripts/release_gate_18.py)
+    # by loading and exercising the harness module by path; it does not import
+    # production runtime modules.
+    "test_release_gate_18.py",
     # Guards the generated config/env binding manifest
     # (scripts/config_binding_manifest.py -> docs/generated/QUBIT_CONFIG_BINDING_MANIFEST.json)
     # by loading the generator by path; it does not import production modules.
