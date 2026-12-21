@@ -19,31 +19,31 @@
   "added": [
    {
     "qubit": "frontend/qubit-web/src/pages/ChatPage.voice9u.test.tsx",
-    "qubit_sha256": "4d94a9f0315d342562ac34d61d19ed39991fa4f4cf3eeb15a6ca001d14ff815b",
+    "qubit_sha256": "6d949ab7ee21c81ffd2c6d3ed46873c3b95844f1bd5f82c91b59452174d3fb21",
     "role": "Qubit-added contract test for the /qubit-chat voice-status strip (active engine, Right-Ctrl state, privacy/fallback reason); no upstream counterpart.",
     "affected_regression_test": "tests/test_branding_parity_wave3.py"
    },
    {
     "qubit": "frontend/qubit-web/src/lib/wsTicket.test.ts",
-    "qubit_sha256": "b2c44ebe63906511cf10c45109c38c978514997ae8818aa3b2c07e701bd4653c",
+    "qubit_sha256": "9ec9a584d6f88bbc8ef9223d8a040f5b5f23a72226492ab8880dd5945bfb7376",
     "role": "Qubit-added contract test for the Qubit-owned WS-ticket client (`POST /agent/api/auth/ws-ticket`) that the /chat terminal upgrade uses; no upstream counterpart.",
     "affected_regression_test": "tests/test_branding_parity_wave3.py"
    },
    {
     "qubit": "frontend/qubit-web/src/components/ChatSessionArtifacts.tsx",
-    "qubit_sha256": "b9685f3d21119b0501ab070d0acaddc639f8f9b490ef08d613aff4f45e045a91",
+    "qubit_sha256": "91a0bf366d82383805807f1d6ccd433f974f83b80c0421f7455c33eec0e8f3a7",
     "role": "Qubit-added /qubit-chat artifacts panel: renders the canonical session comments, structured CI-detail rows, and per-session drafts from the Qubit chat-transport authority; no upstream counterpart.",
     "affected_regression_test": "tests/test_qbpv2_agent3_workflows.py"
    },
    {
     "qubit": "frontend/qubit-web/src/pages/AgentsPage.tsx",
-    "qubit_sha256": "588e74e496a100606c4abc2463163c7b2ff1de010ac3928f04737899db57e4cd",
+    "qubit_sha256": "a1dc24c18151521c55df5ba8e6714aee35d0ef0499ec3059285319373c5d0dc9",
     "role": "Qubit-added /agents workspace: renders the canonical GET /api/qubit/agents roster (worker lane + runtime adapters, read-only); no upstream counterpart.",
     "affected_regression_test": "tests/test_dashboard_agent3_wiring.py"
    },
    {
     "qubit": "frontend/qubit-web/src/pages/AgentsPage.test.tsx",
-    "qubit_sha256": "f2046f52c5802aa733e362e1ac5d0483d44227412cd151b7eae1de8ba8ecc8b4",
+    "qubit_sha256": "796e3e193beb045dc6b16afb2779af615bdf9aa33ba4e29bb8ab80c41ea3b822",
     "role": "Qubit-added contract test for the /agents workspace (roster render + refresh), with no upstream counterpart.",
     "affected_regression_test": "tests/test_dashboard_agent3_wiring.py"
    },
@@ -67,13 +67,13 @@
    },
    {
     "qubit": "frontend/qubit-web/src/pages/SystemPage.test.tsx",
-    "qubit_sha256": "9740942164e46cbdc919c863a59a6362281b973b7b4fdf1a12247a2ecb469b48",
+    "qubit_sha256": "962feb87fd458a3ff2a6189778a9093475bcec83d090481eae47a6acca9fa5f1",
     "role": "Qubit-added contract test for the System page power/e-stop control (live latch badge, confirm-dialog latch -> powerAction('emergency-stop'), latched reset state); no upstream counterpart.",
     "affected_regression_test": "tests/test_branding_parity_wave3.py"
    },
    {
     "qubit": "frontend/qubit-web/src/components/ChatSessionList.test.tsx",
-    "qubit_sha256": "739231628cbacff8a46d8b567edc42b083d99669d7245fc72fb978bee3b0309a",
+    "qubit_sha256": "854d72c3417efdea5bebb217f144725876c76c4111a87dcfc0cb9c9be4cfb453",
     "role": "Qubit-added contract test for the Qubit-native chat-session store sidebar (ChatSessionList.tsx): pins `api.listChatSessions`, the rendered rows, refresh, and the `?resume=<id>` selection driving the persisted SSE transcript (no upstream counterpart; the vendored component test is absent).",
     "affected_regression_test": "tests/test_branding_parity_wave3.py"
    },
@@ -103,25 +103,25 @@
    },
    {
     "qubit": "frontend/qubit-web/src/pages/DocsPage.test.tsx",
-    "qubit_sha256": "0fc2fcc7800500716e9bd5b87e2fa066da6ebdd982122d64b68ed3f9400c7bad",
+    "qubit_sha256": "dfbc0db38c5cc9143423548e80cfb7041df5de19628cebf0a4c9c8119c591ee7",
     "role": "Qubit-added contract test for the /docs OpenAPI reference (drift A23): renders the served OAS operations grouped by namespace and narrowed by the header search input.",
     "affected_regression_test": "frontend/qubit-web/src/pages/DocsPage.test.tsx"
    },
    {
     "qubit": "frontend/qubit-web/src/pages/EnvPage.test.tsx",
-    "qubit_sha256": "3639b579671bb34280a1480e4dca41e1b68be71aaae3fa0eb065cde53b8c0220",
+    "qubit_sha256": "1254100f8775cdcf4bc01dc1c2339cb6862edb93b7b68c41d7dccffaccfbb1cb",
     "role": "Qubit-added contract test for the /env six-tab surface (drift A22): every section is structural with an empty catalog and each header tab jumps to its card.",
     "affected_regression_test": "frontend/qubit-web/src/pages/EnvPage.test.tsx"
    },
    {
     "qubit": "frontend/qubit-web/src/pages/ModelsPage.test.tsx",
-    "qubit_sha256": "19d54976bc7437e9ce064a4bc9c46f77a599f0ac662cfea33d56ad2dad7b9aeb",
+    "qubit_sha256": "2290f3ef1454c17ac4138344bf2d29616a6cea3eea2accd2dd8ef7cf999ede57",
     "role": "Qubit-added contract test for the /models provider-profile 'Use as' actions (drift A20): one action per profile, aria-pressed on the active one, and a click routed through the canonical setActiveProfile op.",
     "affected_regression_test": "frontend/qubit-web/src/pages/ModelsPage.test.tsx"
    },
    {
     "qubit": "frontend/qubit-web/src/pages/SkillsPage.test.tsx",
-    "qubit_sha256": "1a7044a8a1282043eb2701a613f85c7e2a86165f0f703bcd3819f5b3ef9cd135",
+    "qubit_sha256": "b6b8a6b9eff399257eeaed9fb6e6703efd67fe02c43cdc1153d671ae89a014fc",
     "role": "Qubit-added contract test for the /skills category filter and live header search (drift A21), including the typed empty state when nothing matches.",
     "affected_regression_test": "frontend/qubit-web/src/pages/SkillsPage.test.tsx"
    },
@@ -139,19 +139,19 @@
    },
    {
     "qubit": "frontend/qubit-web/src/lib/chat-routes.ts",
-    "qubit_sha256": "e0d2eee6469deefbcfbd8512cae7d79cca4a8c5c43aa8203d51defae6532e3de",
+    "qubit_sha256": "81498abf9d84e2480e60474a675b9db1697765e5d3bf55e0996629f2f3dbf507",
     "role": "Qubit-added canonical chat-route predicate (owner chat mapping): `/chat` and `/qubit-chat` are the two equivalent chat routes rendering the single shared ChatPage host. Keeps host visibility, header layout, and nav highlighting on one source of truth so the routes cannot drift into a second implementation. No upstream counterpart.",
     "affected_regression_test": "frontend/qubit-web/src/lib/chat-routes.test.ts"
    },
    {
     "qubit": "frontend/qubit-web/src/lib/chat-routes.test.ts",
-    "qubit_sha256": "991b17ba965ec0797b9dab3bdfd22425fdd91892198a633909f944c8028f00a3",
+    "qubit_sha256": "3361dda0e80ae78f422af1cfb2cfb7c9c14afb4b2d7bfe25ae69213a536fa950",
     "role": "Qubit-added unit test for the canonical chat-route predicate (both routes match, trailing slash tolerated, prefix collisions rejected).",
     "affected_regression_test": "frontend/qubit-web/src/lib/chat-routes.test.ts"
    },
    {
     "qubit": "frontend/qubit-web/src/pages/TerminalChatPage.tsx",
-    "qubit_sha256": "5a6b08dba1fd56df41146c77aaf92da5bfd178a55041b94e34baf5193735d244",
+    "qubit_sha256": "9b3ab626450a9708d1b7297781d604faa7af0c3354a32a13fee5337591975d80",
     "role": "Qubit-added `/chat` terminal frontend: mounts the vendored xterm terminal and streams the real vendor PTY over the single Qubit WebSocket upgrade path (`/agent/api/pty`) with a short-lived single-use scoped ticket. `/qubit-chat` keeps the Qubit-native ChatPage (owner decision 2026-09-17).",
     "affected_regression_test": "tests/test_pty_ws8u.py"
    }
@@ -183,7 +183,7 @@
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-approvals/qubit-approvals.js",
-    "qubit_sha256": "c86d2d925d0853d0b36c8782dd35368d5385e45e1d57a8985454e050d97ee6bd",
+    "qubit_sha256": "51b5265731aa0fc8f9bbebd6701eb5fed7a303a3e8649a0e372cc1a9ddba5f53",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
@@ -193,7 +193,7 @@
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-boards/qubit-boards.js",
-    "qubit_sha256": "d40d66fea3c411836b2d89f3a42f89ef8227825d90178e92969527de74db1e87",
+    "qubit_sha256": "78c1718bd5877bbe112d31041052e0e8ca6193ef880a4e5e96cbddd30b54e464",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
@@ -1548,7 +1548,7 @@
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-browser-ext/extension/lib/dither-hover.mjs",
-    "qubit_sha256": "7b8626b5ca1a9774c2c7d669b5c8eb50e8d48c5146ba46bd01ad81c6a4dc8195",
+    "qubit_sha256": "c8c7a9b49d0107510e95afd47580841fe8be81f1688c42d7bcc285f164c4cdf3",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
@@ -2298,7 +2298,7 @@
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-browser-ext/extension/lib/update-flow.mjs",
-    "qubit_sha256": "c82a1d684dcb75d583b19078c0e4336439366757b9397d04f069206f21c14665",
+    "qubit_sha256": "7b7f4acc03fd352b76c77572f156a8d375cc5dce377e409dbf54bd1918b6f2c0",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
@@ -2573,7 +2573,7 @@
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-gateway/qubit-gateway.js",
-    "qubit_sha256": "796de5a1c679b0b4c9397c8c10462f578d99842968f5b00c06596f8a97cc85c1",
+    "qubit_sha256": "991445a6355beec46b867ca17b299243ea411b3fa0094e37f05a35ee3c1b1e90",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
@@ -2608,7 +2608,7 @@
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-models/qubit-models.js",
-    "qubit_sha256": "4f48fac35813a060148a3ff4a2f97da311c5c2db29cf45d7ac96418533c86c3f",
+    "qubit_sha256": "121fbbb7af5a29b1a65ee7c8f6622f8218bc3ed12626001cebebd0a7f81f5977",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
@@ -2638,7 +2638,7 @@
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/OfficeGameShell.tsx",
-    "qubit_sha256": "8d3739887cb2bb75f06c49980c870ff32febbcede0f08592ef9b81fa9d0e4078",
+    "qubit_sha256": "9bf105c87dc033fe61b55e5b3ff2cf65b1698c5134c03f28cdd4651ce25c0536",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
@@ -2662,24 +2662,199 @@
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/AgentControlDrawer.test.ts",
+    "qubit_sha256": "36d34d8b9dce767e21fe837983a3192e777c29b58c70ad942e288e1f624f01ff",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/AgentControlDrawer.tsx",
+    "qubit_sha256": "103d4ea5d5e6435064be1e3477a8417820fc5f6ceea70c27cf21a1692e85c6c4",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/AgentsPanel.tsx",
-    "qubit_sha256": "2cc7eb16ccc79a0edc2fe3634f3c4e9a2ea84704813b33909c4f8b692558349f",
+    "qubit_sha256": "4d6011e848c8fea3088138cbba559e374432b3e97737879a32bb532a9d718ba8",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/ApprovalsPanel.tsx",
+    "qubit_sha256": "70d9f3ffaa00e40677cf31f8e9d9bcb542f451fed2999b115d98b063175d4281",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/BusinessSetup.tsx",
+    "qubit_sha256": "921b31bf78d8e141d3b389d6b9faa0275ce1f4026bd21f66d2ff3826142343f3",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/CampusWorld.react.test.ts",
+    "qubit_sha256": "b45ef7301a38aa8f752df4827ac7a8d62c4065291e1d13993bcd7662317181cb",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/CampusWorld.test.ts",
+    "qubit_sha256": "3c4c49a248b8be2b228294a861127365e3f0f8e9c43723494391b40e9726de24",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/CampusWorld.tsx",
+    "qubit_sha256": "1d08217da982ed88dd95659fe0705ca878d959b8553de2019fc674a5d5bf3359",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/CharacterStudio.test.ts",
+    "qubit_sha256": "59449531a7e5ed30b9668c2ba7ed5dcb28f9bae919c8ebb18fa7d1cefd8c0956",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/CharacterStudio.tsx",
+    "qubit_sha256": "239ba78224d447132ee8de724330b2ba57ed20e32e7501ed9d3875e748b6bb35",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/CommandCenter.test.ts",
+    "qubit_sha256": "35357a1fccfb5748679b3bb9bf99e321ced345fd64ce36a0fa370b558bba4b19",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/CommandCenter.tsx",
+    "qubit_sha256": "0818591901c93c62bbcbeb5af7a3d4bf07062210a064c815d0cb58217605aace",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/EffectiveStatePanel.test.ts",
+    "qubit_sha256": "3c5acfba654609488403d3d45515a82c3aacdbfdb5386a7a0b9b743c10b0ac12",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/EffectiveStatePanel.tsx",
+    "qubit_sha256": "9a4d2f54488b23d4ee01bfd7556bde1376691f69f7aeaf7a60f2266466ee9a25",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/EtsyConnectPanel.test.ts",
+    "qubit_sha256": "07a20a384c7cd54fc1fce3a7b010094d06a1c30ef87a88ec080a98f8bf1ea4e8",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/EtsyConnectPanel.tsx",
+    "qubit_sha256": "44fb7fe61402aea1e04c285cc000d04337ce25e3ec7debdc9bc4a84f6f735741",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/OfficeAppShell.a11y.test.ts",
+    "qubit_sha256": "f5bb558c34f5ffca78f7baddf4d9528c971c6b9f846ace16dcaef5d86f0e357a",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/OfficeAppShell.test.ts",
-    "qubit_sha256": "c8a65d6540624cbe5cf778461452a523220ff36e0240b51b2bbc6b6bae9de802",
+    "qubit_sha256": "14c98df593c04aef438e8325f36668dd37857421c96a6eaa562b2ef703cff732",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/OfficeAppShell.tsx",
-    "qubit_sha256": "8f89bd20e19038f5f222913f1ab13d3ce4c9cc5eb53f384297c9c32d32d11cdd",
+    "qubit_sha256": "3f0a3d18e0b31cead7face096408b315976902862405fbe8004bd3cff39f7d96",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/OutsideScene.test.ts",
+    "qubit_sha256": "9963cdf92473c153fac9502fd23c21907fbebd21208de413bcdd48a362097f5e",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/OutsideScene.tsx",
+    "qubit_sha256": "ed70fe820264191991236882561b3d9a98c91785b01816963e77e54e79718ddc",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/OutsideWorld.test.ts",
+    "qubit_sha256": "bce93e7f5737a7c00f4e31556b18e19e2c91d70dcd2f1616f6ba8b80b73cf3d2",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/OutsideWorld.tsx",
+    "qubit_sha256": "b3722b55c04d0f2a70485cdef8f217eaf4eb37f59fd9f463831b6ed86f723211",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/PanelInventory.test.ts",
+    "qubit_sha256": "4b8a79c24dbf29f06ee01090d02699782b474356001be923afec143155371bb9",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/PanelInventory.tsx",
+    "qubit_sha256": "f8d4433d6e3c5508b665cbae94bd15b275ad0ba42cd64a73304d6a7e1b3bb0b7",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/RoomBuilder.test.ts",
+    "qubit_sha256": "a67eb32266a4c3617b95305f17ec49582a4b95a7016b875f5dadde86876ceead",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/RoomBuilder.tsx",
+    "qubit_sha256": "25370bf576ab0d7b1e81c9e51653a41cae98f7e3f14700818585d05179ab0f4f",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/SeatModelPanel.tsx",
-    "qubit_sha256": "e9aec11bf41d3dbd07daf0c006fa27a203c5915cd0df9058aef2df6d77772374",
+    "qubit_sha256": "f0a549b02e880f72d6aacda2f111b00a9be6158d72bd8e80fe95054ce957624c",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/Timeline.shell.test.ts",
+    "qubit_sha256": "e9ad4851c88162fd6db8f7f93cbda7410059f235d2e0b4271f12d9cf66cb2a2b",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/Timeline.test.ts",
+    "qubit_sha256": "be085c08cf6201ca6736193712230e1d0e2e62541057c8e8c2ff3381ba51256a",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/Timeline.tsx",
+    "qubit_sha256": "4e68869774f32191c42333e220f9764dc52513d7fb18c0aea8a66245e1391207",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/TowerNavigator.react.test.ts",
+    "qubit_sha256": "439a477c14c314b09e3609864bbdb167396e727980b1fd4f9c41757226d3db9e",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/TowerNavigator.test.ts",
+    "qubit_sha256": "897c4948d2f764f3592a3cdf326b4cd9ae6db4fda96144ec7996deb900fd31c9",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/TowerNavigator.tsx",
+    "qubit_sha256": "a8f44df04ae711fb99f838b78e658f3f5826dc5bad2f0f34654ec062f48d845f",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/WarRoomPanel.test.ts",
+    "qubit_sha256": "4710aacae3e5d3fb132be73fc30300016b9d376de08bd60ce41e17ce57279760",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/WarRoomPanel.tsx",
+    "qubit_sha256": "7b615fa8a3df36c68192f45f931e90515bf66ecaf6cc8db3dc313fd79f8ae64b",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/a11y.test.ts",
+    "qubit_sha256": "025d1a46fda177ede48ba0865468f9685a726d351e7ddc43c1664b2fc4b001d1",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/a11y.ts",
+    "qubit_sha256": "926c02a0c09200ac4c30cf85c192dc51773d58951b275eec0d3f4139c257326b",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/agent-control.ts",
+    "qubit_sha256": "0fbdfb92ef59cd08bb405c6fc6b9579ab1cd52d9a37fd3d5b479aac8dbcfe048",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/agents-panel.focus.test.ts",
@@ -2698,18 +2873,108 @@
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/api-bridge.test.ts",
-    "qubit_sha256": "767a1f4686b1415534247077137eb84360da3b90399961fe26dbcc2e62d685a7",
+    "qubit_sha256": "c3cd7dfb2ed9498ab79662159d8aa680cba80ab14da87ad6cfea74b8c2d2df66",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/api-bridge.ts",
-    "qubit_sha256": "8822920c01f5f34d58eab1b4869aff15ed57243ec84894b8249e583204b407e5",
+    "qubit_sha256": "f4ff5e3736151e0ff613b62d7dfcf3f87f59fce7060bf81cb1a899a1d1b6ec42",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/approvals-panel.test.ts",
+    "qubit_sha256": "a72210251a86ec6c7202fe26e9326c916427c44ed26cbeeae7f676added3fd69",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/approvals-panel.ts",
+    "qubit_sha256": "b41b818a127978fb1a5cdc36d547adc5dd5b1e625cd83370906c4cef30ed7892",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/brand-patch.ts",
+    "qubit_sha256": "4d1ccbce106880dd0bcb816dbde8141f7584ea55226b7924c9a770da584a3a24",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/brand.test.ts",
+    "qubit_sha256": "e2e306196c7ca0cd95f480a8881fb9c12917aeb2afdaab2ef306b3e67b7b4622",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/brand.ts",
+    "qubit_sha256": "000b6a3388ce9bd3df444f284f9929a82788ed1846c4e316444ebfe2ce2173eb",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/business-api.test.ts",
+    "qubit_sha256": "132561396f49842a17d295b2c9af78e3316a698008e09782aafe9cd14d1e1fb6",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/business-api.ts",
+    "qubit_sha256": "6d35edfd467d1492218edef432cb98e1904b359e719cbbbc88097e2bd372b175",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/business-test-harness.ts",
+    "qubit_sha256": "c0137db4c793823bbb3fef25e0076cef604fb0ef1987706780f7a087988895c6",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/character-studio.test.ts",
+    "qubit_sha256": "36cdb34d6bb82e05efed399e0907f4015cfa95704db2fe378d3fc21048733b85",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/character-studio.ts",
+    "qubit_sha256": "72bf18a8327f1b8c5cab1d9e4c3febfee4f117988ef76d3b25fa57a8c7899db1",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/command-center.test.ts",
+    "qubit_sha256": "ca4d679e7820baa1e7b0ae131d34d1bba642fcacc7b0d5351fbf681461d08763",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/command-center.ts",
+    "qubit_sha256": "3852a4697022079ddc54884155e5720589d2fff60413bd8ab70b03ac87011b93",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/dock-layout.test.ts",
-    "qubit_sha256": "946537cc62a6c778d9e134270be243a2af6edb86aafd2bbfcd4c53d11408ca0e",
+    "qubit_sha256": "b3b453590196f65ada3a0ff5edec0e98a0e5caf93ded0ebb259546f2621ae70e",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/effective-state.test.ts",
+    "qubit_sha256": "42d6527c0a65413d0ac5434012e3eba3bc57d915cdb1d0894da9688476e2ed9d",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/effective-state.ts",
+    "qubit_sha256": "e6b70848fd8e7fb9499d771191f9f87a8a00b507a38d20844d0b102907a2a24e",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/etsy-connection.test.ts",
+    "qubit_sha256": "ed924173f91a91bfd48096ddb0aab5a6d2519dd4f8381328f597252325c2dced",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/etsy-connection.ts",
+    "qubit_sha256": "de1afb268ae5ffba98da2806d884c171127a9531d678d1b8a52c6ef2dd87fa57",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/fx.test.ts",
+    "qubit_sha256": "ab1bf1f3073901dafb1a3dc6d3b5a4269f16ec5f76e49a8279e4103d1a03a24c",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/fx.ts",
+    "qubit_sha256": "2a0c7dd250778f6a3bb021c2ff88df2caa4ca4711513c3fc8468d5a490584cbb",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/office-adapter.test.ts",
@@ -2718,28 +2983,108 @@
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/office-api.ts",
-    "qubit_sha256": "f1a36f3bb30fb5dcc581a31ffa27d22f021ee939d2f2a3dd51b568d92c8f2754",
+    "qubit_sha256": "6a5fdbc46dc8c64653a0a8bcb67dd637278031b21984e8a540dcecbf0d1918e2",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/office-app.ts",
-    "qubit_sha256": "d7d30b56881a5c66dd1441f947089d6e55cfdb33ad7b7af74fa8fc54f4fb270e",
+    "qubit_sha256": "de0b8cb3fee0f04bc56d8b576705a66df5b19a6c3beff5089fa1273447bf2bd7",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/office-menu.test.ts",
-    "qubit_sha256": "7ade506ebf0233e148aa597df20c41ff8c6bb6d767c92fc1496ff0f420d75659",
+    "qubit_sha256": "9506fea9594cf6e5b6a2f1760ec91b29349ba1c57bacee482ac0cfdd7ff10e6f",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/office-menu.ts",
-    "qubit_sha256": "41fbda41cfbeb461e4040a5fdaf85a8b1537f1f9353bb4ecc2b589cbff8dbaa5",
+    "qubit_sha256": "be03c9b7b68fbfb19c57003a379e9b9d09750d0f3349e6b2e1e32a89353fd992",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/office-theme.ts",
     "qubit_sha256": "77f8689cb749c788b4e85f4a0fff6e5ee0750da3c8875fc236eaf342a43123f9",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/office-ui-skin.test.ts",
+    "qubit_sha256": "3ca65d1a3af9f9c36a19d8e9d59c474c79d2ca2fc763707268cc510a1f1ef27d",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/office-ui-skin.ts",
+    "qubit_sha256": "4797c390c62287572585c2964dba396ebdcc583ccfce4a7841085b1b45ebf04e",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/outside-scene.test.ts",
+    "qubit_sha256": "e03f269238bab4db52023493f764d56ebee6a8c59b58b6c4be266e9258a4611b",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/outside-scene.ts",
+    "qubit_sha256": "d1644a36ee5649e7e75edb9d0a1feb6eeb4b0913e6d5aced4cd0b8ce3743d13a",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/outside-world.test.ts",
+    "qubit_sha256": "6181a6605b8ace7d3237d7b066ecef8381a0c9f0039d04c1ec8239325df8653e",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/outside-world.ts",
+    "qubit_sha256": "087a4247807142343ca08092d378a2bda42ef5a81e2529166a3ccfe5ca22faf8",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/panel-inventory.test.ts",
+    "qubit_sha256": "44cb4afa29d0d7d3196f6677e0bf678111dc4be5d3ef50c104bc2386fdc0f7ff",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/panel-inventory.ts",
+    "qubit_sha256": "0e07228676ca0faf957bcdd38de07a9f929dc5f399a8226971012456f7b6b82a",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/renderer-budget.test.ts",
+    "qubit_sha256": "014d0ee47f660c74458dfbd55a529a833f6780589cded632638ab5e000ca800a",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/renderer-budget.ts",
+    "qubit_sha256": "c29e417c981f7023f393f29b97971aee1110417cbf5c25005aa80ee28e1f76c8",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/renderer-floor.test.ts",
+    "qubit_sha256": "11b7322288da60215063a862092c0fdde809e71cfa48cfac9eaa043eeb3251c3",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/renderer-floor.ts",
+    "qubit_sha256": "d9c55d0c590f55d3c1e7f60638ec47be08eb0088b8a4534ede4af06d2649614e",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/room-builder.test.ts",
+    "qubit_sha256": "b243822a0b7a0dd79a2422b93b4d4ed680e56de0ac76a482f6763155c8adcb04",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/room-builder.ts",
+    "qubit_sha256": "c22e57fc81aecb7f7b9de8c7e7fc9ccae064c2d7e7c3c3e11687f63e6c3fd4b2",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/sakuga-form.ts",
+    "qubit_sha256": "e3634b55d3ae644fef35e3f3eb3ac67e4ae7cdc4aaef48033a1a9745b7d1531f",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/sakuga.ts",
+    "qubit_sha256": "4e31dd30284395921e9c8644ad27122cce098092e29aaa4da2db69afa1c5cfe6",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/seat-model-panel.test.ts",
@@ -2750,6 +3095,51 @@
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/seat-model-panel.ts",
     "qubit_sha256": "42080a19616898215476e009a135e22b30b5b411c9c45928d69a138326e23309",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/timeline-core.test.ts",
+    "qubit_sha256": "fe897980d9163c9fa7936a14614c73f707ef42e4d25887f1e1035638573a5987",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/timeline-fixtures.ts",
+    "qubit_sha256": "6bc7c60ea44467a45b69366fa765b22021caf5d57f140b1cd4cf8ce89ed44205",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/timeline.ts",
+    "qubit_sha256": "a9c6aaed38926d2dfc3a22c74545fd58435444bfd2e58f9fa48979b937e7ad0e",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/world-tower.test.ts",
+    "qubit_sha256": "98a4fe57fe5ecce5bda66e589e87e3c5f653ba733a5fb2d7360740336a0d9f45",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/app/world-tower.ts",
+    "qubit_sha256": "887b6e79bfe92138e5e1d6dae504054ff618a76d5884ee793309ac48317b2afd",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/art/2five-adapter.ts",
+    "qubit_sha256": "dc05eb9454476db1a4d8118688fb8dd931b5ec59ce769d8a19fd2982eee97449",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/art/2five-primitives.test.ts",
+    "qubit_sha256": "7252d7567e8d3593b290434aabccf5c88d65158d513b9cfe618175d31281529d",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/art/2five-primitives.ts",
+    "qubit_sha256": "38e65363c3715cf064cd238c11adf73ce15d2f765c9617ebc7af902b4e7a397a",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/art/2five-rooms.ts",
+    "qubit_sha256": "87991e795b465fd904f61b485464d8731555ec2c2844240600f42b8ddcf4b3f9",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/art/colour.ts",
@@ -2783,7 +3173,7 @@
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/entry.ts",
-    "qubit_sha256": "1c0a2300e7e8bf54943a2918ec7fbb3cc3f0a14fd4b397b5fefb7dec3bf4eb3d",
+    "qubit_sha256": "1b7794add450bb3854e5681a3ef04e840d34919ce85d1e2cc8909270f7925709",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
@@ -2792,9 +3182,224 @@
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/OfficeLoadingScreen.test.ts",
+    "qubit_sha256": "2ac710c4ec98116c860099c73b128978400182bad8c573aea07258b45dbbe1c0",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/OfficeLoadingScreen.tsx",
+    "qubit_sha256": "8a69b3d1f3e32a533528850ae9e3cc9f4e6202458af571272e0775c654c3c018",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/README.md",
+    "qubit_sha256": "eedd557bd982084fc9f7315b22a268c240601199265cf1f61307e97f0d2ee61d",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/config.test.ts",
+    "qubit_sha256": "cbea481079796df5342b041ad67da9496f786cf9aedc5feb746406e2718e9fd0",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/config.ts",
+    "qubit_sha256": "4e82a037b749355173cde06b009e038ba5195984d0154cab159955a91a71381e",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/effect-surface.test.ts",
+    "qubit_sha256": "3d7dd7a2c9353b49bdf850788c2a113cd0b11da99a815c3648da0955942e32ef",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/effect-surface.ts",
+    "qubit_sha256": "dbc29a5b662e7ca7cb363b311656363eb8c2255bf4406b32fc440c0264f37ad0",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/effects.test.ts",
+    "qubit_sha256": "f72702b60eaf1b5f556ee0aa02ea70f181520f38f7013ec17bd93466b458dcea",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/effects.ts",
+    "qubit_sha256": "859ad2d9e79b0c2ce8d3381e84a6a718c5cfa64794ba9d3d01a0af2208a2b5b0",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/loading.css",
+    "qubit_sha256": "a04fdae5671d36021ceb291d9f5e0dc6da03003693ef89d69ddc2d4a67b7939f",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/office-manga.css",
+    "qubit_sha256": "0ddd4e92436fc6091dadda9042edb0ad535406ff451c20af77bc9d4de2d8a78b",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/office-manga.test.ts",
+    "qubit_sha256": "b4e35bdfc8dad579703706ef78c5498dfb4064a3064e423ef1f34ad773a607c5",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/LICENSE",
+    "qubit_sha256": "0a77565a50c3462831244452f129c38d2adc4fd07897cbeba8adc943f958604e",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/NOTICE.md",
+    "qubit_sha256": "d12932473f98b1a3f0b5820ae23d568b52e39294ba7c2d60c0649a93a808af3b",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/PROVENANCE.md",
+    "qubit_sha256": "484b2c327f1fe8e220a4f3caa5726d3926c153d1a9802df6c87d72f32e05ad48",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/VENDOR_HASHES.json",
+    "qubit_sha256": "82e2f3567c33aaf8e8145c66ead6cbff6561a2584e0229f120edec59c45a4fe0",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/core/actor.js",
+    "qubit_sha256": "5c867a24a88e93520d020b77190f12db265eb8fc357136ce3d92de05e19e63c2",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/core/color.js",
+    "qubit_sha256": "4e63f3074df7c1e138f721959858d12e4f6ccc2bf4f8e98c576efbae51241e54",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/core/font.js",
+    "qubit_sha256": "c094f1d3a9f94478a255f1cc81aa7ccd2c2ba7a97fc1227a29d268acc1f2ec7c",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/core/fx.js",
+    "qubit_sha256": "a959c5f7b1c15ba8e07cb26e5b1ccc0bce0aef54ca14cf01f9d6e794cf4e5a0b",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/core/index.js",
+    "qubit_sha256": "8895b8f49621ddad7f4b858c1e31151b385bcb63a979f37a07b6a0f0012cbf96",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/core/math.js",
+    "qubit_sha256": "da45e1ed43f7d119dd80fbe97c7de2b35b4ea95dea8781671c296ee5942ac0bc",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/core/painter.js",
+    "qubit_sha256": "5b8ada6a25cdf1e63ae3684cc56276c61306558dc0a3a827a6a39ab038f74681",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/core/sim.js",
+    "qubit_sha256": "517febe05b72de9d07e3596c019b9bb01e1f97a74089a30fa80e9e98849ba4b0",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/fx/weather/_lib.js",
+    "qubit_sha256": "21ef7ecb43876b21d64e12126db7735d879ed6cdf119a8b17ce1cc0970ce8b84",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/fx/weather/clouds.js",
+    "qubit_sha256": "c418c2f58555efb1a658e000f7c4af59c5e09218c41ee26996275a1259e489cb",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/fx/weather/fog.js",
+    "qubit_sha256": "947b1fc98ec068e1041736417f52c68be336e70aad5288aa9c22ba12ec680ec0",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/fx/weather/god-rays.js",
+    "qubit_sha256": "fc9782d584a0be0f46f8f54633e9cf83aedb9ed89366383afa099ca2ef611cdb",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/fx/weather/rain.js",
+    "qubit_sha256": "af054eb7622571dc63e765026c764d81bf17bd9f3d2ebdf6564d9b574ba0ee63",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/fx/weather/snow.js",
+    "qubit_sha256": "b2ec9fc21e2793183bb92a0a1a54c64f9e7581c1c556cfd1830288d8559d6203",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/pixelfx/fx/weather/storm.js",
+    "qubit_sha256": "830efedfb8710f024642ecffdbe92adde79a3014124e81bd7a40799389b12e64",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/types.ts",
+    "qubit_sha256": "19ece978f3df2d3c3f67f53a16cd67c022cd6458cd787b594ce5df6e6d45fbd7",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/weather.test.ts",
+    "qubit_sha256": "07737b17fe8836da5c36cdf70186b9e81058d3ef79f9fb1063956cca629d2021",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/loading/weather.ts",
+    "qubit_sha256": "e600db088fdf2d4ac190b1683dafac58270c69e0b86881540343453f00d39548",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/motion/activity-ticker.test.ts",
+    "qubit_sha256": "d7ce619854657032efcb1f09cdb080a70cf8c34d7c5d317acba94a52cfa8be35",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/motion/activity-ticker.ts",
+    "qubit_sha256": "2beffd2f5d2f6db8a225a6c1b8ec6d1f08a41dbd06edc72c1fbf5ca648ec1510",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/motion/ambient-motion.test.ts",
+    "qubit_sha256": "3d6182e76d04a1847e35d26e2d9a4da3def675277ef26b41116102808108a62f",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/motion/ambient-motion.ts",
+    "qubit_sha256": "8e265801315051c7b3490198051ace6fcb45f7aae434528213189527b41b5841",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/motion/index.ts",
+    "qubit_sha256": "305796da6893f4b311111492f71c7dac48c24ebf98a573d7efa14b9e0a21b031",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/motion/motion-audit.test.ts",
+    "qubit_sha256": "70c3ddb778ff61da0e30e25666727517bad8faf7f61e9403ce50287ad648551c",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/motion/office-ambient-overlay.ts",
+    "qubit_sha256": "b371c36b8a4c176afdb51e4a23bfecee498e680f77292bb517e2e813cfd35b66",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/motion/reduced-motion.ts",
+    "qubit_sha256": "82fa149f32dd65b633887fd154c5eb8457219359d4ba0a6998b66ad6611054e3",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/navigation.ts",
     "qubit_sha256": "3c39e63d1e91d0488f2ebb98d88236edd412542089aa9a3e8d50eb8511325d50",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/react-sdk.ts",
+    "qubit_sha256": "7ae670d84324eaf1cf9c7731c524287d029cc714c7b47a5cd1955b681569ee32",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/scenes.ts",
@@ -2802,18 +3407,23 @@
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
-    "qubit": "frontend/qubit-app/plugins/qubit-office/game/styles/game.css",
-    "qubit_sha256": "3692fc12cdf9bbd254b285afc5b46abeedecf46470cb7017d19630f3b3eccb5b",
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/styles.d.ts",
+    "qubit_sha256": "846c39345d837c13543f51165dd2b2225666a1cfa1021a09b7648bc07500f60f",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/styles/game.css",
+    "qubit_sha256": "b14deaa8854d51baa8507210285136d885a450efc559a468eab14f4f7adbccd3",
+    "role": "Qubit overlay plugin asset (manifest/bundle)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/game/styles/motion.css",
+    "qubit_sha256": "8b3e1005347da29c741e2bf7e1d15a8015c2b79b90bba6e4a882345f8abdb231",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/styles/tokens.css",
-    "qubit_sha256": "91100d20034c2c18f0a51f0294ee13687206fe35afc4f5b396f308eba279ebab",
-    "role": "Qubit overlay plugin asset (manifest/bundle)."
-   },
-   {
-    "qubit": "frontend/qubit-app/plugins/qubit-office/game/styles.d.ts",
-    "qubit_sha256": "846c39345d837c13543f51165dd2b2225666a1cfa1021a09b7648bc07500f60f",
+    "qubit_sha256": "becf27e8147b0b2eab54a16baa698b7dee109d92fa298c3d2c637e90fe14d2e6",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
@@ -2878,7 +3488,7 @@
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/game/ui/hud-dock.domcheck.mjs",
-    "qubit_sha256": "af2f8ee06e0f3eb3ea956d203afb6823eba0e50737cbcbce131268e07c018dca",
+    "qubit_sha256": "ff384c9d31a2ac39a6ac0a8e5621fc8020e6d963d271af40c69183d50b74a989",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
@@ -2898,7 +3508,7 @@
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/PROVENANCE.json",
-    "qubit_sha256": "4190cbd8dfc7adfa0b84796ffe09cd47d27118ff777d1b7a99f6e5e900e4bfbd",
+    "qubit_sha256": "c91d6638dd58b0e76232fc6c31707e2acbbcfb5067846e0a78cb79be71efc3d3",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
@@ -3107,19 +3717,19 @@
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
-    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/bundle/app-0Gqa7aIn.js",
-    "qubit_sha256": "f6b63a3a95b0e4ba28a423a17351882ee152dd5c47b313314c000677ed39104d",
-    "role": "Qubit overlay plugin asset (manifest/bundle)."
+    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/bundle/app-Aq33BhT_.css",
+    "qubit_sha256": "f3f7ee5ee8e447983c675c7f726101840185a276ab68097a3077ca8e7389353c",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
    },
    {
-    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/bundle/app-BW61bUik.css",
-    "qubit_sha256": "2be3803177e97e74f62009495ad23c5f49d10ad3e544ed0987552fd90b2731f3",
-    "role": "Qubit overlay plugin asset (manifest/bundle)."
+    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/bundle/app-RlXAKM9_.js",
+    "qubit_sha256": "3cd8734930123c92e417a784e01a0fc641d475043c40894331712f9c95663ae9",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
    },
    {
-    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/bundle/daystats-I5nXHlX6.js",
-    "qubit_sha256": "89fc6a24067ee7fbda4e729c60cbea49f671f467823b32839eb5b42245eb719f",
-    "role": "Qubit overlay plugin asset (manifest/bundle)."
+    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/bundle/daystats-DCubd0Fr.js",
+    "qubit_sha256": "af0aebf09ffa439456fcdb4832fcbe4a0851e3a3f80dcf77a7762c772e20c094",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/bundle/en-2E7tqGEw.js",
@@ -3137,9 +3747,9 @@
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
-    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/bundle/main-FPel1-E-.js",
-    "qubit_sha256": "2c161ca3d675bc010e93a9c5e9fa26116dd504d22a22a9772c14ac7e69835e66",
-    "role": "Qubit overlay plugin asset (manifest/bundle)."
+    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/bundle/main-C4unAZZY.js",
+    "qubit_sha256": "e82b3c2f5424e86546308469c96b09f29385bcfef5fd705aeb1a7d11a9946cf2",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/bundle/pixelify-sans-cyrillic-400-normal-Ckz2YJkH.woff2",
@@ -3262,24 +3872,74 @@
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
-    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/bundle/ptypane-BOKFnEaN.js",
-    "qubit_sha256": "008b07a31ea54ac0c522f40e7b4f5d8bea8ecc716bc6094fb5ddbf23da34bee3",
-    "role": "Qubit overlay plugin asset (manifest/bundle)."
-   },
-   {
     "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/bundle/ptypane-BrP-ENHg.css",
     "qubit_sha256": "0e5386f16cb4be78a2fe911e014a810da76ea2db47d8c8b2a966516b2fd5270b",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/bundle/ptypane-Dgdxsjwg.js",
+    "qubit_sha256": "7cc84460b23ca821a8981cb1ab70714c2ca029fff1711f36bd7500ccd7031d75",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
     "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/index.html",
-    "qubit_sha256": "ce7e36de5894bd815de214f8610f332c00a0ddbb24e617388aa178226cea1cd7",
+    "qubit_sha256": "0aaf287419b165087e7be1b169d364066b280680123732d28f855fbf71a288df",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/manifest.webmanifest",
-    "qubit_sha256": "76872f4f54bebce7b48dc746ac851caa0a6dd35e5d5d1b0b1736b5ad48449539",
+    "qubit_sha256": "68832bb7086ebb7ccda414de3646b523e93f7dd9cf333d82204be603a3c4c345",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/sakuga-vfx/LICENSE",
+    "qubit_sha256": "056e3d84530a1353df8ccad533823e2fd3a8cd94bec7dac2342b1d33eb60d624",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/sakuga-vfx/button/button.js",
+    "qubit_sha256": "2d6f452b4d9c9489a4da9b6a1f0fb2ef52d88b5a28331eb3b1c5076742e0ddb8",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/sakuga-vfx/checkbox/checkbox.js",
+    "qubit_sha256": "f8e89fd1915386a309c8e94425368a7a522529400505bdbbe227138f68704973",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/sakuga-vfx/core.js",
+    "qubit_sha256": "0c4cbe37d7444ca968cdada94a62142bd2abd3da5bd8530489c982acf30be9c1",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/sakuga-vfx/input/input.js",
+    "qubit_sha256": "f925605c387c16dc6dad7b946789b0755d40b37ffe2f27860bd8211cd841e8bf",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/sakuga-vfx/progress/progress.js",
+    "qubit_sha256": "42357bae8480cdcc32c771b340cf2a9886814bf9de706f24a85994ff6b122b31",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/sakuga-vfx/slider/slider.js",
+    "qubit_sha256": "7924dec6ed71a86c8e8b611606bb4488dc4bd13f0353daa02fa755142420dbaf",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/sakuga-vfx/tabs/tabs.js",
+    "qubit_sha256": "0467ac7bb687d8a6f8834b6e5ea7bd36133c2e126fb7231c916daac2a5d2fef5",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/sakuga-vfx/toggle/toggle.js",
+    "qubit_sha256": "0f6115ea1705fda94e8c85f92ee081bf64f71ce6148a8d2e472f28b53f411516",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
+   },
+   {
+    "qubit": "frontend/qubit-app/plugins/qubit-office/habblaud/sakuga-vfx/tooltip/tooltip.js",
+    "qubit_sha256": "9929ca509ee0f5978182d71e909df90b6969f3a5dfbe416197f98a498fb25627",
+    "role": "Qubit overlay file added after the wave-3 audit (recorded from the current overlay tree)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/iso-engine.js",
@@ -3303,12 +3963,12 @@
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/qubit-office.game.css",
-    "qubit_sha256": "68c74bdc4a1cc846b9d1631a228832cd72a897632f2e415b9cc8e962b3fd7509",
+    "qubit_sha256": "4d2f2e4ff94445426877a7c6f8da4064d1ff28543d98eac04cf546c4dd48ff0c",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-office/qubit-office.game.js",
-    "qubit_sha256": "53359c46bf3b64a60d0a0cddcb25573731f06e063dfef58578ba3f0ba262c5a1",
+    "qubit_sha256": "deb8aaa4b3712fe71f47cbb1085ea3d2ce6bea9f6da530da811a0f14bd9e77e3",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
@@ -3322,53 +3982,13 @@
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
-    "qubit": "frontend/qubit-app/plugins/qubit-office2/PROVENANCE.json",
-    "qubit_sha256": "a19e098947aa1386bebc432de4992be9bf3495dffd3d201e7f8f8fd69c1e8bed",
-    "role": "Qubit overlay plugin asset (manifest/bundle)."
-   },
-   {
-    "qubit": "frontend/qubit-app/plugins/qubit-office2/manifest.json",
-    "qubit_sha256": "1be97b1775207da86c9e128a91fdb9a922cf61ff2ab74f40bace0a6505683c7f",
-    "role": "Qubit overlay plugin asset (manifest/bundle)."
-   },
-   {
-    "qubit": "frontend/qubit-app/plugins/qubit-office2/qubit-office2.css",
-    "qubit_sha256": "292df2900ea199f76d06c52c5d05eb475905b05b26521f8f0b2009d3f66c4ee9",
-    "role": "Qubit overlay plugin asset (manifest/bundle)."
-   },
-   {
-    "qubit": "frontend/qubit-app/plugins/qubit-office2/qubit-office2.js",
-    "qubit_sha256": "af7a55a307c44ec50f0b4e074f517d3dfd6d109397d0c5abb52eca1eccc81686",
-    "role": "Qubit overlay plugin asset (manifest/bundle)."
-   },
-   {
-    "qubit": "frontend/qubit-app/plugins/qubit-office3/PROVENANCE.json",
-    "qubit_sha256": "4779b7645d4cc940baa358baaf1cde4cfac420bf5c8961ae6abe163175dd118b",
-    "role": "Qubit overlay plugin asset (manifest/bundle)."
-   },
-   {
-    "qubit": "frontend/qubit-app/plugins/qubit-office3/manifest.json",
-    "qubit_sha256": "e65bf9385a2333846e35e85d43fd8d3853e534d292250eaad095c8daeda479bc",
-    "role": "Qubit overlay plugin asset (manifest/bundle)."
-   },
-   {
-    "qubit": "frontend/qubit-app/plugins/qubit-office3/qubit-office3.css",
-    "qubit_sha256": "e86460aa55bcd538504656951d117f7352857944675c495bfae328ca8f5d765a",
-    "role": "Qubit overlay plugin asset (manifest/bundle)."
-   },
-   {
-    "qubit": "frontend/qubit-app/plugins/qubit-office3/qubit-office3.js",
-    "qubit_sha256": "6750cf56b15a0500d13bcf6b480b3e62ee2167a7c8b5bbf031f5cd511ba042f1",
-    "role": "Qubit overlay plugin asset (manifest/bundle)."
-   },
-   {
     "qubit": "frontend/qubit-app/plugins/qubit-ops/manifest.json",
     "qubit_sha256": "b62a643ff1a026127867b8a247252c8766b93788aeb335b140304a6ad0490245",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
     "qubit": "frontend/qubit-app/plugins/qubit-ops/qubit-ops.js",
-    "qubit_sha256": "5eb5fccc6ebe35ecbdc7f4307d2c8cd08c9f0f9a639b63db07daacd7556a71d9",
+    "qubit_sha256": "046cd76072e426c2c4dd5468bf0bfe61b87b047d518bcaecc524bb668ddd46a3",
     "role": "Qubit overlay plugin asset (manifest/bundle)."
    },
    {
@@ -3445,7 +4065,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "77d48392ecc8eb3e82aa6f1fbef80dd734c323055cf0e409ffa2069c54a9c895",
    "qubit": "frontend/qubit-web/index.html",
-   "qubit_sha256": "74a7b571a50c6756f2c344cf45f28a990637c439ec970ebe11d008a82a553be0",
+   "qubit_sha256": "ee8400777d2904250014c109b28f69f852aee03ae3334e0701940c79d8cff6dd",
    "patch": "Qubit product rebrand: document title -> 'Qubit Agent - Command Center'",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "77d48392ecc8eb3e82aa6f1fbef80dd734c323055cf0e409ffa2069c54a9c895",
@@ -3458,7 +4078,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "2da89328e67bcc6d895a94cf3608b75ff520044f6de04831653b6b6b0dc9b73f",
    "qubit": "frontend/qubit-web/package.json",
-   "qubit_sha256": "3ea79cb0623d67ba3365ca926ac6bd92628c5843b04d7ef2d1d62c8dd89f15de",
+   "qubit_sha256": "088d07b5c746fb503edad210deadcfcae935d8e19dd753dd64c389251bb82b73",
    "patch": "declare dashboard build/lint/test devDependencies (jsdom + eslint toolchain) missing from the vendored web/ package.json",
    "reason": "Qubit build-dependency patch (owner directive 2026-09-11): the Hermes monorepo declares the eslint toolchain at the root workspace, which is not vendored; declaring it here makes `npm install` + `npm run lint/test/build` work from a clean checkout. No runtime dependency or Hermes behavior changes.",
    "upstream_blob_sha256": "2da89328e67bcc6d895a94cf3608b75ff520044f6de04831653b6b6b0dc9b73f",
@@ -3614,7 +4234,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "79d0438c488896edfca563c6da1b3c8518f90cae1a19e4cd2734ead1001e269f",
    "qubit": "frontend/qubit-web/src/App.tsx",
-   "qubit_sha256": "274446206d5ba5719214832f5e6e83c881fef5e4625edad8385ffdc32b267ec1",
+   "qubit_sha256": "4889b3be6d386f6d545ea8faf560c086c38c9b2dd81eb89e411339db5ffc1979",
    "patch": "Qubit rebrand of product strings + route-identity disambiguation: resolve overlay plugin nav labels through the shared ROUTE_TITLES map and keep hidden plugin tabs in the page-header title metadata",
    "reason": "Dashboard control fixes D8/D9/D10/D13 (owner directive 2026-09-15): the Qubit overlay must be distinguishable from the vendored duplicate routes in the sidebar and page header, and hidden routes (/qubit-approvals, /qubit-brand) must resolve a real title. Presentation/routing metadata only; no route deleted, no backend-route change.",
    "upstream_blob_sha256": "79d0438c488896edfca563c6da1b3c8518f90cae1a19e4cd2734ead1001e269f",
@@ -3627,7 +4247,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "9ba88d36e329c9bc5a5bd89ce5488e95c9c55ba1c41b786aadd0c7c3f3c26b7c",
    "qubit": "frontend/qubit-web/src/components/AuthWidget.tsx",
-   "qubit_sha256": "96f021b8c653e53fc07d9f5f23392e2d8daf40885beaa0b474555e3bcadda05e",
+   "qubit_sha256": "a3f40a4fb091d677ff0a20011cb0e57ad0a8ef2ffdf650dd1d4f7df5672b6882",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "9ba88d36e329c9bc5a5bd89ce5488e95c9c55ba1c41b786aadd0c7c3f3c26b7c",
@@ -3640,7 +4260,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "3c84d78ef3cc352b05fad806b4eaa1a06f1006760541ad45aa2e90d16926a992",
    "qubit": "frontend/qubit-web/src/components/AutoField.tsx",
-   "qubit_sha256": "ec6979e477bc2e1dec282437fcac4a44c8e2b7afbfcfcf30b098616ad3a6f56f",
+   "qubit_sha256": "56409982631f2b6d61858ec6fb36dae6dace5abb6d9dde6a701b4d0f939b43a4",
    "patch": "wave2/frontend-rebrand-normalizer",
    "reason": "Apply the Qubit product-identity normalizer to schema field descriptions at the render boundary so backend free-text never exposes an upstream product name. Presentation-only; no logic or backend-route change. Regression: tests/test_qubit_frontend_inventory8u.py.",
    "upstream_blob_sha256": "3c84d78ef3cc352b05fad806b4eaa1a06f1006760541ad45aa2e90d16926a992",
@@ -3653,7 +4273,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "5dead613c9c3759e6b59d5352c0ae14581a0611ea3513767ae5f90090b6379c9",
    "qubit": "frontend/qubit-web/src/components/AutomationBlueprints.tsx",
-   "qubit_sha256": "91537221ac7bfdfb33fc1f5724ecb583397091eb6597d8de1c0e37b36cbacb8d",
+   "qubit_sha256": "473412e1c2f45a4a14cf67358640887f8540c633a31603241b5a1436be1f91f3",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "5dead613c9c3759e6b59d5352c0ae14581a0611ea3513767ae5f90090b6379c9",
@@ -3666,7 +4286,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "9c377fc59668a91074d79120d8a0d19ec3ca9825b5b5e59743a4125c8f10b316",
    "qubit": "frontend/qubit-web/src/components/ChatSessionList.tsx",
-   "qubit_sha256": "1076a907a78d17483765e19e461c254a69ba0bbf737cdf56ccdf3a7bcbb82162",
+   "qubit_sha256": "ffb52e78c1a65edddcdebf9214619ed1c09fa5ff1fdda6ba42aea9e1d0e4e878",
    "patch": "wave1/chat-safe-transport: native chat-session store",
    "reason": "Qubit-safe Chat contract: the sidebar lists sessions from the Qubit-native chat-session store (`GET /api/qubit/chat/sessions`, `voicebridge.chat_transport`) via `api.listChatSessions` instead of the receipts store / PTY session list, and its copy describes the persisted SSE transcript rather than a terminal child (Qubit policy refuses PTY with PTY_NO_SHELL). Regression: tests/test_branding_parity_wave3.py.",
    "upstream_blob_sha256": "9c377fc59668a91074d79120d8a0d19ec3ca9825b5b5e59743a4125c8f10b316",
@@ -3679,7 +4299,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "226ad17e5e532fd3619b7a97d18b7fe93d0de38f7e7401fe70ece076f5b870b5",
    "qubit": "frontend/qubit-web/src/components/ChatSidebar.test.tsx",
-   "qubit_sha256": "a61b6cc84326e5f5fd6bc60000e0286fa11c8136261a8cbe78b2ffb8701de3dc",
+   "qubit_sha256": "27387a81e3f06530a9730a9d1a983eeacb6005e836b9a11bcee69a0d55c4b0a6",
    "patch": "wave17/chat-sse-feed-tests: rewrite the vendored WebSocket transport tests to pin the SSE contract \u2014 authenticated fetch to `/api/events/stream`, id/data frame dispatch, `?last_seq=` resume on reconnect, terminal auth rejection, and abort on unmount; asserts no WebSocket is opened.",
    "reason": "Test-only companion to the ChatSidebar SSE migration; the vendored test exercised the retired `/api/events` WebSocket, which Qubit refuses with 426 `WS_SINGLE_PATH`. No runtime dependency or backend-route change.",
    "upstream_blob_sha256": "226ad17e5e532fd3619b7a97d18b7fe93d0de38f7e7401fe70ece076f5b870b5",
@@ -3692,7 +4312,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "50148fbe0b0010a4f83ad885407cbe9d2858dd14ba7e4bf7cde065aa1a7a06ee",
    "qubit": "frontend/qubit-web/src/components/ChatSidebar.tsx",
-   "qubit_sha256": "c98e84fc1b4ca663f5c704a173fc621c2424d7f74e60f454360c463db28b8a0b",
+   "qubit_sha256": "a9d34de997cccf355416e20cd8212310de565d91c0f9553c01035f21ae18445c",
    "patch": "wave17/chat-sse-feed: replace the two WebSocket transports (`/api/ws` JSON-RPC sidecar + `/api/events` subscriber) with the authenticated native SSE reader (`@/lib/events-sse`, `GET /api/events/stream`); resume from the durable journal via `?last_seq=`, treat 401/403 as terminal, and never open a socket.",
    "reason": "Qubit keeps exactly one event path and the upstream WebSockets (`/api/ws`, `/api/events`) answer HTTP 426 `WS_SINGLE_PATH`, so the vendored sidebar had no live feed. It now consumes the Qubit-native authenticated SSE stream served by `voicebridge/webui.py:_events_stream` (fetch + a stream frame parser, because `EventSource` cannot attach the dashboard auth header); the model badge/capabilities still come from REST. No backend route removed and no vendor business logic changed.",
    "upstream_blob_sha256": "50148fbe0b0010a4f83ad885407cbe9d2858dd14ba7e4bf7cde065aa1a7a06ee",
@@ -3705,7 +4325,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "1c5ee88507ad559694010cb91a097aa7862432647c5b89bad27aa9329d6862e6",
    "qubit": "frontend/qubit-web/src/components/ChatWorkspacePicker.tsx",
-   "qubit_sha256": "4c3565bf45bec8bc3a724a5c46990f8188eed79d42a51ff0d6576d071797379b",
+   "qubit_sha256": "aabfee704cfb28ada2aa2ae2571241ae8e9614014db96ff0f99bcca458cc2c0a",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "1c5ee88507ad559694010cb91a097aa7862432647c5b89bad27aa9329d6862e6",
@@ -3718,7 +4338,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "13cf8290e4d0f49db0aabcee6ad56e966ef600022674a0c47a6e7a0e5ab89382",
    "qubit": "frontend/qubit-web/src/components/ConfirmDialog.tsx",
-   "qubit_sha256": "f56669e80cbb0753d62c3326f76d8535a565778698f58aebf35b7b1e395f857a",
+   "qubit_sha256": "8057d3591292d0882948c6210f7c453edb08b08a4127b718ac924133e07454b0",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "13cf8290e4d0f49db0aabcee6ad56e966ef600022674a0c47a6e7a0e5ab89382",
@@ -3744,7 +4364,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "396bc4681dc6fb814d693257a22eaf35740354bee2b8ca7ab8918ec3c874b36b",
    "qubit": "frontend/qubit-web/src/components/QubitConsoleModal.tsx",
-   "qubit_sha256": "ca3a2a4704263ba627a8c29a2346d8111ed2b4558c02d07d23c13824e65ed98e",
+   "qubit_sha256": "ca6ce30ba06dae5cee13f4a31dd57ef840af2b0de3f950a08557324957d9f8c1",
    "patch": "wave2/frontend-rebrand-console-prompt",
    "reason": "Rebrand the refused raw-console prompt fallback from a Qubit product perspective. Presentation-only; the raw console/PTY remains a typed refusal. Regression: tests/test_qubit_playwright8tf.py.",
    "upstream_blob_sha256": "396bc4681dc6fb814d693257a22eaf35740354bee2b8ca7ab8918ec3c874b36b",
@@ -3757,7 +4377,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "8078c4987adc2e83f2a3462901f9942fa3ba6f9e5bc710d863b2b56e077e5127",
    "qubit": "frontend/qubit-web/src/components/LanguageSwitcher.tsx",
-   "qubit_sha256": "3a65d051a9294d3d00e3bcadc99f7fc07a74af49f66e82d2a30dc8b55244b2aa",
+   "qubit_sha256": "2c94ec7a5a8af98bf44ae8707d45a2a20b2c9e07ecb993b74a3c1cd6afc4b9ed",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "8078c4987adc2e83f2a3462901f9942fa3ba6f9e5bc710d863b2b56e077e5127",
@@ -3770,7 +4390,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "b721861aba752bd8fdd38606501c074273fa86fafdf9ecfb0898ef81c0d6453b",
    "qubit": "frontend/qubit-web/src/components/LoadErrorNotice.tsx",
-   "qubit_sha256": "89ae2474fa5bb85e96f66a29f9217b30d6e4e97a8d27ea44499350d797164929",
+   "qubit_sha256": "ff5eb4034aeb79426f753a74d4ebf31eacf2fcbabd16ef2b4dcd827c86577373",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "b721861aba752bd8fdd38606501c074273fa86fafdf9ecfb0898ef81c0d6453b",
@@ -3796,7 +4416,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "4d601fcd59830d10f04bd2b8bb806c21a0e327c05155bcd0c98c95110d674001",
    "qubit": "frontend/qubit-web/src/components/MemoryPressureBanner.test.tsx",
-   "qubit_sha256": "276f1ff539f68e4ab16c3dd3e5dc56431f2de70b45a72710176242976faaa4be",
+   "qubit_sha256": "e3d3ed45a9ed325726e4e4eb4185a72a6aca2e5c816bf8546dfdc9ae5202e4c0",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "4d601fcd59830d10f04bd2b8bb806c21a0e327c05155bcd0c98c95110d674001",
@@ -3809,7 +4429,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "f16829fc87ce8d2600c8c33386edfafe69c6e84e03657196cd742f7f01657983",
    "qubit": "frontend/qubit-web/src/components/MemoryPressureBanner.tsx",
-   "qubit_sha256": "95cd8ad969bfa478290ca1c2f2167715eeb6b577b4d0cdc2a363b14b4c0880dd",
+   "qubit_sha256": "159f3d58d05615a6c01bddfdba6b0ad207e655ce29a93895d51cacd7295bb7b9",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "f16829fc87ce8d2600c8c33386edfafe69c6e84e03657196cd742f7f01657983",
@@ -3835,7 +4455,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "e0dea690d785cef8f8a62a38ebd1082735c53d3f04f4eb6cbe69feca3f9502e2",
    "qubit": "frontend/qubit-web/src/components/ModelPickerDialog.tsx",
-   "qubit_sha256": "dbe2c6ad2c964512af830123ff21a9ee15f44763545bcc5bae4e736bc0c18e4a",
+   "qubit_sha256": "0278e810f6dd9b89093f9499924fb4ab0cf131971cd284db3e1751098f7c9ae4",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "e0dea690d785cef8f8a62a38ebd1082735c53d3f04f4eb6cbe69feca3f9502e2",
@@ -3848,7 +4468,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "ad10b9f064ff04b801fa4f9eef1ce58a8dbb4d7100ce387b0b4dd165ebdf92a1",
    "qubit": "frontend/qubit-web/src/components/ModelReloadConfirm.tsx",
-   "qubit_sha256": "ad10b9f064ff04b801fa4f9eef1ce58a8dbb4d7100ce387b0b4dd165ebdf92a1",
+   "qubit_sha256": "af6ddf8e7185cce05965a12fff58e7d01bed6cf95d07bf85c78bba87e382b7fb",
    "patch": null,
    "reason": "Hermes React dashboard source; vendored byte-identical as the Qubit baseline.",
    "upstream_blob_sha256": "ad10b9f064ff04b801fa4f9eef1ce58a8dbb4d7100ce387b0b4dd165ebdf92a1",
@@ -3861,7 +4481,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "6e7fdfde872549fb0999e89ea8cff7068af3932a3a71ec830e615986958e225f",
    "qubit": "frontend/qubit-web/src/components/MultiplexStandaloneBanner.tsx",
-   "qubit_sha256": "d9173e763cd8f8945768556003108d8babd46a90bc866e80e6dabc4846d6a76d",
+   "qubit_sha256": "518a349f8c4ba52ff0977cc69384514d3e46a28ef339c3e3b8901212f0915810",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "6e7fdfde872549fb0999e89ea8cff7068af3932a3a71ec830e615986958e225f",
@@ -3874,7 +4494,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "fe50225545a12aad0ae2343f4eb6ce688bf25ea3422e126f430309ab0cdab7f8",
    "qubit": "frontend/qubit-web/src/components/OAuthLoginModal.test.tsx",
-   "qubit_sha256": "16278553e825126192ba844a0bfaa9fa232a134e499ead9430f43fc77a0144d1",
+   "qubit_sha256": "421bb660f31cc6b71fea09607f28bc8e01caee8dcbfd709849a336b8598ccbb1",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "fe50225545a12aad0ae2343f4eb6ce688bf25ea3422e126f430309ab0cdab7f8",
@@ -3887,7 +4507,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "2220c943702494132d48ec0b926f0793381231ed283e682b82e66c042eac8698",
    "qubit": "frontend/qubit-web/src/components/OAuthLoginModal.tsx",
-   "qubit_sha256": "0ff557ead89d6a479ac0e2241dafe56907f4f6835c907767a69f5aa22562c1bf",
+   "qubit_sha256": "fa52548a158c1d598c5058d96b8ad3ecd287dfe5eed431ccc9c6c775d1f45e8a",
    "patch": "route OAuth start/poll/submit failures through the shared Qubit `refusalOrError` helper so an operator-owned typed refusal renders its Qubit counterpart instead of a raw error.",
    "reason": "Qubit policy-refusal UX (owner directive 2026-09-15): the backend refuses live OAuth with a typed manual-handoff envelope, so the dashboard modal must present honest Qubit guidance. No backend route, permission, or upstream behavior change.",
    "upstream_blob_sha256": "2220c943702494132d48ec0b926f0793381231ed283e682b82e66c042eac8698",
@@ -3900,7 +4520,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "db6b36296e30bc266c91423d5c7864bd41503b2a2c9deb24e91bb6c463c34c3b",
    "qubit": "frontend/qubit-web/src/components/OAuthProvidersCard.tsx",
-   "qubit_sha256": "203594efd3e48f347c130e9051a644648ad53e147a23efb7df7f6c96e9df0efa",
+   "qubit_sha256": "b275850256dd7af3479d8155a26c1875fb06b68b5ea25fde2c8fa07791dd3d0a",
    "patch": "route OAuth provider load/disconnect failures through the shared Qubit `refusalOrError` helper so a typed refusal renders its Qubit counterpart instead of a raw error.",
    "reason": "Qubit policy-refusal UX (owner directive 2026-09-15): the backend refuses live OAuth with a typed manual-handoff envelope, so the dashboard card must present honest Qubit guidance. No backend route, permission, or upstream behavior change.",
    "upstream_blob_sha256": "db6b36296e30bc266c91423d5c7864bd41503b2a2c9deb24e91bb6c463c34c3b",
@@ -3939,7 +4559,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "41e7041948abaeb7ab726a2e10519a16fb1840995eb98394f3cf63dbfc890319",
    "qubit": "frontend/qubit-web/src/components/ProfileSwitcher.tsx",
-   "qubit_sha256": "be352393c0971535b1c2c5ddc2cc84c6715be2cc7fb97ffb58243955e702b603",
+   "qubit_sha256": "5a2acc52ac63b0b2ff6df60e6c92bd7352f08c1113bc638f33675d2a3b5129ac",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "41e7041948abaeb7ab726a2e10519a16fb1840995eb98394f3cf63dbfc890319",
@@ -3952,7 +4572,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "5c48db740a5e32373e9ebdc8d089cdce7da38a60d9d820ad27d5e4fa8d6aa39a",
    "qubit": "frontend/qubit-web/src/components/ReasoningPicker.tsx",
-   "qubit_sha256": "3b25e94a09b4e6196f959366cb2c0b3af6dc52c65d8d4b04a8c9f2a82e116b17",
+   "qubit_sha256": "614d382d0b94af1149e58a3d1096c4bd9067ef08a1406d4604b073ab4522c738",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "5c48db740a5e32373e9ebdc8d089cdce7da38a60d9d820ad27d5e4fa8d6aa39a",
@@ -3965,7 +4585,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "958fb7cf80fa30099284bfeffba263bc85e4373e5034ceaae5a559a1c0d6ba10",
    "qubit": "frontend/qubit-web/src/components/ScheduleBuilder.tsx",
-   "qubit_sha256": "958fb7cf80fa30099284bfeffba263bc85e4373e5034ceaae5a559a1c0d6ba10",
+   "qubit_sha256": "e3614b2cd0938b9db326ab8d1309a1084e5438a14fab1075969e69d21cf087ab",
    "patch": null,
    "reason": "Hermes React dashboard source; vendored byte-identical as the Qubit baseline.",
    "upstream_blob_sha256": "958fb7cf80fa30099284bfeffba263bc85e4373e5034ceaae5a559a1c0d6ba10",
@@ -3978,7 +4598,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "c070c3c534b7b51bef52b1de94cdeca1d6a2e1e8b357016af8115993e29ad306",
    "qubit": "frontend/qubit-web/src/components/SidebarFooter.tsx",
-   "qubit_sha256": "408543f698f3c03c996e5a2b0b495ab9905d71859938a3df3f71d6e1a1e1d6c0",
+   "qubit_sha256": "dba4b937f9349385066439eb1a12ea6f513b3e01039b31409d34d665345edb2c",
    "patch": "Qubit rebrand: render the org label as plain text and remove the external upstream vendor (nousresearch.com) link from the sidebar footer",
    "reason": "Qubit identity promise: a normal dashboard surface must not present an upstream vendor link as Qubit. Presentation-only; no logic, route, or backend-route change; one hunk.",
    "upstream_blob_sha256": "c070c3c534b7b51bef52b1de94cdeca1d6a2e1e8b357016af8115993e29ad306",
@@ -3991,7 +4611,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "44f05756b62e2bc60286c7e6e8641bfd5e42811b75c1c60c263ef6447a228ef7",
    "qubit": "frontend/qubit-web/src/components/SidebarStatusStrip.tsx",
-   "qubit_sha256": "e7dc0ee98206a7d8df352579f993b1440e361835ecdf203f11dfaac265165472",
+   "qubit_sha256": "cc10ea72ca93ab2fe2864107413ee42a16df25ae47ca92c9692e9b5c520aaec5",
    "patch": "wave17/sidebar-latency: render the sampled gateway round-trip (formatLatency) in the System sidebar status block when a latency sample is available",
    "reason": "Dashboard parity: the Qubit shell samples the gateway round-trip and surfaces it in the existing status strip; the optional latencyMs prop leaves the upstream render path unchanged when absent. Presentation-only; no logic, route, or backend-route change.",
    "upstream_blob_sha256": "44f05756b62e2bc60286c7e6e8641bfd5e42811b75c1c60c263ef6447a228ef7",
@@ -4004,7 +4624,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "fe5c50130170489415967070fe66b842d6577fc799375a1d56b9da0444858111",
    "qubit": "frontend/qubit-web/src/components/SkillEditorDialog.tsx",
-   "qubit_sha256": "fe6084909ab16cb8e7e143a1af41ab111e83438287eaa5da5e4ecab5fbd54e0e",
+   "qubit_sha256": "66f3dff8f790d081dd05e59899883c734b8aa21f094daec3e81e187983780191",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "fe5c50130170489415967070fe66b842d6577fc799375a1d56b9da0444858111",
@@ -4017,7 +4637,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "4c5181bb0a89bbf0336ecb9dff4d96736f273607a966ea78eb8704327a939d9e",
    "qubit": "frontend/qubit-web/src/components/ThemeSwitcher.tsx",
-   "qubit_sha256": "7778f7f120a4b42b8b1c1f7f1170bba75f03f199444d09f7b7c4bddc53e3e4b3",
+   "qubit_sha256": "23081699a894fefc81c5f4cf6a5702af1e78a3d2daa7c95b69efad130c3b1c55",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "4c5181bb0a89bbf0336ecb9dff4d96736f273607a966ea78eb8704327a939d9e",
@@ -4030,7 +4650,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "6abf43e63eca2dc183cded7eb1f09afb63769311f5912be52d1c71c3294b1db6",
    "qubit": "frontend/qubit-web/src/components/ToolsetConfigDrawer.tsx",
-   "qubit_sha256": "349fbd377890ef91d9948ebba2b1eda7d7af97bba7fe95e9a59a79cb7e2bdd14",
+   "qubit_sha256": "8f1f8047e961e40ce382f7145e4f09c7c61be08fab6dc186b06f9011025c4ccf",
    "patch": "Qubit rebrand: the provider auth badge reads 'Qubit Labs' instead of the upstream company/portal name",
    "reason": "Qubit identity promise (owner directive 2026-09-19): no normal user-facing surface may render the upstream company or portal name as product branding. The wire field `requires_nous_auth` is unchanged for compatibility.",
    "upstream_blob_sha256": "6abf43e63eca2dc183cded7eb1f09afb63769311f5912be52d1c71c3294b1db6",
@@ -4043,7 +4663,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "8a1809e7c89fd12a50b6af8869b8cc8e0f5ae72a8501cae4425091d4ca5863c2",
    "qubit": "frontend/qubit-web/src/contexts/PageHeaderProvider.tsx",
-   "qubit_sha256": "ce504ab12a4dce17a3eb28ac624f1333d3318056f44f9d0579a60b0451b2d259",
+   "qubit_sha256": "77a82168159958f3a659fc19f40acc9df898eb9d94ae7dee1008db57d842e927",
    "patch": "derive `isChatRoute` from the canonical `isChatPath()` helper so the header layout is identical on `/chat` and `/qubit-chat`.",
    "reason": "Owner chat mapping (2026-09-17): both chat routes share one page host and must share its header layout. No backend route or upstream behavior change.",
    "upstream_blob_sha256": "8a1809e7c89fd12a50b6af8869b8cc8e0f5ae72a8501cae4425091d4ca5863c2",
@@ -4056,7 +4676,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "5369624791cf1456a0ae8b84c160bb6b103e141fd852094ee1a026245debc9d0",
    "qubit": "frontend/qubit-web/src/contexts/ProfileProvider.tsx",
-   "qubit_sha256": "168d377df76a4d6442cec26924c01f6168f0af620367536f5596e482c34c23b9",
+   "qubit_sha256": "5bd7480662412263583d5e159c11c4a453e6bca53dd01bb737e46e07b1b5ef3c",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "5369624791cf1456a0ae8b84c160bb6b103e141fd852094ee1a026245debc9d0",
@@ -4069,7 +4689,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "b62737fcf9042bcebcf6877b205ddd07c5f5462ae60be1e85999fd964912562d",
    "qubit": "frontend/qubit-web/src/contexts/SystemActions.tsx",
-   "qubit_sha256": "55901882534fada267cb81ce81c0338a7cf56bcdef7b5fdbcf027bce8f3bbadd",
+   "qubit_sha256": "ab9f83490d9baf7f0b0afb585fe536a3a4f892265ded6b35778f96e8771ca5b1",
    "patch": "Qubit typed-refusal classification for system actions (self-update / process supervision): parse the typed 403/denied envelope and surface the honest Qubit counterpart reason instead of a raw action error toast.",
    "reason": "Qubit policy-refusal UX (owner directive 2026-09-15): the backend answers operator-owned self-update/supervision with a typed refusal, so the dashboard action must present honest guidance rather than a fake success or a raw error. No backend route, permission, or upstream behavior change.",
    "upstream_blob_sha256": "b62737fcf9042bcebcf6877b205ddd07c5f5462ae60be1e85999fd964912562d",
@@ -4108,7 +4728,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "9005331d44083da62e71942d9576688b5f99b161ab912820ea518bc324f0875e",
    "qubit": "frontend/qubit-web/src/contexts/system-actions-context.ts",
-   "qubit_sha256": "9005331d44083da62e71942d9576688b5f99b161ab912820ea518bc324f0875e",
+   "qubit_sha256": "a0c513dc3a764689277c313090a74baba31ca07fa9d612acb6f15a2cb0d2c52d",
    "patch": null,
    "reason": "Hermes React dashboard source; vendored byte-identical as the Qubit baseline.",
    "upstream_blob_sha256": "9005331d44083da62e71942d9576688b5f99b161ab912820ea518bc324f0875e",
@@ -4160,7 +4780,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "bb018af8fb2f8f7e25a967d062e79647ba3e77d906afc09b60f97d73305d74f4",
    "qubit": "frontend/qubit-web/src/hooks/useModalBehavior.ts",
-   "qubit_sha256": "0198c23eab38417193b8102821506d193d9ee255e9998753c08d6ba794ac50ef",
+   "qubit_sha256": "d107ad0e6ec37a3b76a25d546b913a5d673185f0ab2b23878a16cd3290aac8d6",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "bb018af8fb2f8f7e25a967d062e79647ba3e77d906afc09b60f97d73305d74f4",
@@ -4186,7 +4806,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "31af039142b95287ebffd089aa117e160fcdb5992aeb6c16aa48ae39f9402da3",
    "qubit": "frontend/qubit-web/src/i18n/af.ts",
-   "qubit_sha256": "7f860a303be662dceff81fe5f7a5b02a9a19397f23f2be671f47a96ae3995063",
+   "qubit_sha256": "0bed27f19383078feff1fba9a6dbb68e357d80f89bf9d1dde630415c6732e0e4",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "31af039142b95287ebffd089aa117e160fcdb5992aeb6c16aa48ae39f9402da3",
@@ -4199,7 +4819,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "8603cbc4c9a0ac51743721c7797668512556ca620668d177ccb01e63e0e0f48d",
    "qubit": "frontend/qubit-web/src/i18n/ar.ts",
-   "qubit_sha256": "d6439c3e8233f08cf868bed6cbacade62616de272cbf4f43917fa7518bbc826e",
+   "qubit_sha256": "41daa6ec45251096aa78993575047d020f58ebbf6300b40c12b7846634fb00ae",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "8603cbc4c9a0ac51743721c7797668512556ca620668d177ccb01e63e0e0f48d",
@@ -4225,7 +4845,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "ad8685ce80649ae0380e8e6d5e2a439a29f90a30062a34d52edbc207344f32dc",
    "qubit": "frontend/qubit-web/src/i18n/de.ts",
-   "qubit_sha256": "f35a1692a215605fb779114f1301574be13d9a65720b0b911587f547248f8962",
+   "qubit_sha256": "89ddd4ad3a376bb32a968ac66b4b9e883264dfe055dc4a6870f676364e2a570d",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "ad8685ce80649ae0380e8e6d5e2a439a29f90a30062a34d52edbc207344f32dc",
@@ -4251,7 +4871,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "17e2f2d82aab2d7fee534d29059e1983216e7b8058718f5260d87eeed77ce4e9",
    "qubit": "frontend/qubit-web/src/i18n/en.ts",
-   "qubit_sha256": "b5b8cf6c3dac8529faee620087b5d9f0cc7eee1f4ad20aa00eaa58975ffec877",
+   "qubit_sha256": "4081d87990ca8ffdade068085ff5302b9d33a3eecf1376582dca5c75a1b9e442",
    "patch": "product-string rebrand: 'Update Hermes'/'Updating Hermes'/'Update Hermes?' -> Qubit; confirm text hermes->qubit (owner rebrand)",
    "reason": "Qubit rebrand of product-facing English dashboard strings; translation keys unchanged; no logic or route change.",
    "upstream_blob_sha256": "17e2f2d82aab2d7fee534d29059e1983216e7b8058718f5260d87eeed77ce4e9",
@@ -4264,7 +4884,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "91449b1983b2bbe1b270ed9baf93c79e64f8d11fd7cb07032bd89a8ac6f542c3",
    "qubit": "frontend/qubit-web/src/i18n/es.ts",
-   "qubit_sha256": "b989354b7ba82a55be496aa5b4dd185ba7e8ce0bbe53c39569b3fe0964964649",
+   "qubit_sha256": "7f404a9630c7aa816ed38fb5f5cc82e95071542c715aefb944b0592f3a994783",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "91449b1983b2bbe1b270ed9baf93c79e64f8d11fd7cb07032bd89a8ac6f542c3",
@@ -4277,7 +4897,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "d8f93f141b78ce57fae108206464a1b0d20606c81571bad8fa427aa9d620fe6b",
    "qubit": "frontend/qubit-web/src/i18n/fr.ts",
-   "qubit_sha256": "fa161982795eb78718174ccf134e6492282b1697e002353e6fd33bf6c07e02db",
+   "qubit_sha256": "f945b36183d35b5a33895eb02c9b2d5857128638f54981d3f603a1ec1ec0ea96",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "d8f93f141b78ce57fae108206464a1b0d20606c81571bad8fa427aa9d620fe6b",
@@ -4290,7 +4910,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "732ffd8b04816670f703cf2b724901de9d22d5fc001979e0ecd9cf4934bb782a",
    "qubit": "frontend/qubit-web/src/i18n/ga.ts",
-   "qubit_sha256": "2411532d6cea31254b7c94467ccf4371d0690f5446a088dc4b030029a17ad69f",
+   "qubit_sha256": "4fc7df6c11b278cbcbe1668419459e09cdeba45cb3055157fbbd9192a8644826",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "732ffd8b04816670f703cf2b724901de9d22d5fc001979e0ecd9cf4934bb782a",
@@ -4303,7 +4923,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "12b15634cc268e62b0458731237367e39334def0f4008266e9f333c5a93846b3",
    "qubit": "frontend/qubit-web/src/i18n/hu.ts",
-   "qubit_sha256": "d1bcae8e46f305d58f3b76696b44a5bae32af13054f4e3a482786d4c17cc04d8",
+   "qubit_sha256": "99aa0f08a8086f81d54679a9334906be8c2b8e42d0e6d87a19070105509b82bc",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "12b15634cc268e62b0458731237367e39334def0f4008266e9f333c5a93846b3",
@@ -4329,7 +4949,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "b55587e8e1e344c72214c880091de4d3ef219fcef714f95571ff27a92dc95e3d",
    "qubit": "frontend/qubit-web/src/i18n/it.ts",
-   "qubit_sha256": "af61c15d440246d9d5d1abdfac89e4e077d6f0257b9d13b5e9e6da2f2bee8fca",
+   "qubit_sha256": "231a232b9c2afa776f56f3c3bba1246170ee10bde835d3554150eb484eda2114",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "b55587e8e1e344c72214c880091de4d3ef219fcef714f95571ff27a92dc95e3d",
@@ -4342,7 +4962,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "378859bb53bd34f52f6328b437283ee76f3e6562b52a8bbdc9f231539ba0d4b8",
    "qubit": "frontend/qubit-web/src/i18n/ja.ts",
-   "qubit_sha256": "5b6db539fe2adff80bbef7d355ae1a350a7a8d980bf1f3420206215c801f2214",
+   "qubit_sha256": "c2360f4a71c0e06375d19ae3e0c2411f0a36170ed0d89654c1605d42b81c72b4",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "378859bb53bd34f52f6328b437283ee76f3e6562b52a8bbdc9f231539ba0d4b8",
@@ -4355,7 +4975,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "e72c4089d5d3de970accacfc0a337bfa75f5b3ba451bdb7b1af7108dd5a1631b",
    "qubit": "frontend/qubit-web/src/i18n/ko.ts",
-   "qubit_sha256": "b58ad6ab5f47005f5ee378aa29baf78ff9ce2ae4e331336e8e7b2482f164618d",
+   "qubit_sha256": "4e248d2e9be8e4c2bc978e27216d3d98e27b8c355a0ccb16434d546f574a3212",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "e72c4089d5d3de970accacfc0a337bfa75f5b3ba451bdb7b1af7108dd5a1631b",
@@ -4368,7 +4988,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "57fbb15827ad04b172ab58cd914ba0101e733a673f6135310c95b43f4825d937",
    "qubit": "frontend/qubit-web/src/i18n/pt.ts",
-   "qubit_sha256": "64fba776728023fc9847244b2a50c32f6581c09b25a4dd8efa5c9ad0b825a0f9",
+   "qubit_sha256": "fbec60579c663dafdcec4d8cef48d926936f55e8a17270537ce002b390dcc207",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "57fbb15827ad04b172ab58cd914ba0101e733a673f6135310c95b43f4825d937",
@@ -4381,7 +5001,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "5533c13cf2c20c1592e6a1c1f3474d5bda364403b2e8cf4b52236cbdbd668022",
    "qubit": "frontend/qubit-web/src/i18n/ru.ts",
-   "qubit_sha256": "16c248bba434ab54ba8aedc571c1085bc588245904a99150bd2602d0cb58ff8f",
+   "qubit_sha256": "7c9307765995bffb75e92f1261cb3814260bab8638aa1262d74a035f947da310",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "5533c13cf2c20c1592e6a1c1f3474d5bda364403b2e8cf4b52236cbdbd668022",
@@ -4394,7 +5014,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "b1bb2dd0ae1c6b97374113507aaf94aafc1b4316bcdb10391a3f0223a87d1a72",
    "qubit": "frontend/qubit-web/src/i18n/tr.ts",
-   "qubit_sha256": "1a1344f2554cb85ce6b7fb4ec6374b16491335d1346099d5d108141c71387ca8",
+   "qubit_sha256": "4034dce3bb63cb994e0c3f3228df4f1455d525127ef71ab41678beed0ef4ebee",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "b1bb2dd0ae1c6b97374113507aaf94aafc1b4316bcdb10391a3f0223a87d1a72",
@@ -4407,7 +5027,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "6ea777623aad4cc1f022779a2eef6748dfef688ca448ef460fdc68c5270a4a64",
    "qubit": "frontend/qubit-web/src/i18n/types.ts",
-   "qubit_sha256": "9216e2060517a4bbc3f4f7c8010ac03d0ea198e6adf4f1f9536b7389cb91a63f",
+   "qubit_sha256": "39c9fcc9e5df3cb1d3c66bc11b911f9942cadb1ddd0fe38905af8b6b297f5c21",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "6ea777623aad4cc1f022779a2eef6748dfef688ca448ef460fdc68c5270a4a64",
@@ -4420,7 +5040,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "c70588460b8beb467b8eff3497bb976d5dfe02e1dcffbaa2ad538997baa59782",
    "qubit": "frontend/qubit-web/src/i18n/uk.ts",
-   "qubit_sha256": "eb908bd4272cfe1ce07111a403a00edbfd4de3500d113f9bc7c88e7807b722d2",
+   "qubit_sha256": "f03ff85f9179a0c1e55dc12e0224e67dd788d0db125b406202150f281268945e",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "c70588460b8beb467b8eff3497bb976d5dfe02e1dcffbaa2ad538997baa59782",
@@ -4433,7 +5053,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "75ac51ab7fe0e313415c5fd0eb3c02e98a0d0f79a1918f63836b5a15ac33c081",
    "qubit": "frontend/qubit-web/src/i18n/zh-hant.ts",
-   "qubit_sha256": "eb1d467e0e8633e774bfb233f82b5726662608aff4d9453643d9c54e6a42d8f6",
+   "qubit_sha256": "fc0a5541d696e44334d975d26cdb27b5cf59d20155c75ded1e745820bc03457d",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "75ac51ab7fe0e313415c5fd0eb3c02e98a0d0f79a1918f63836b5a15ac33c081",
@@ -4446,7 +5066,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "a381f6e1aa0217aba1a77ac3da58638fd4d4a58af81212ce675cd5fdbf9b5319",
    "qubit": "frontend/qubit-web/src/i18n/zh.ts",
-   "qubit_sha256": "887e72441f2a6bb48da10572ab1910a8d684a2951e88d532faa803563fa0651a",
+   "qubit_sha256": "6d2ae68043c878ef7f7010ecf922597d6c266ef9f5475731c0eda7e4f3fb6a0e",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "a381f6e1aa0217aba1a77ac3da58638fd4d4a58af81212ce675cd5fdbf9b5319",
@@ -4459,7 +5079,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "0f65b06e327494f599d59d57cd0633387a0f0bef11be2917a70cc2ffde60690b",
    "qubit": "frontend/qubit-web/src/index.css",
-   "qubit_sha256": "cba70c380961880d9342ba22d8823a7c957a74f94a0ba6271e565fa216ec087b",
+   "qubit_sha256": "304a9bd336478902f319f1e52aa16418e36975960362d21293d82849d3ca2601",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "0f65b06e327494f599d59d57cd0633387a0f0bef11be2917a70cc2ffde60690b",
@@ -4498,7 +5118,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "b1558d75a8f6bbe851f12f9983d0095746e007ae3bf4b9f9012f0ac0ede19e05",
    "qubit": "frontend/qubit-web/src/lib/api.test.ts",
-   "qubit_sha256": "e5b672c4380a12f73306c18d872f7e011feaf086e547cc83ae3499a10d5751b7",
+   "qubit_sha256": "d171d39255c44398e6176a8847a99822e6e31011a6667c3aa2ee9f97034bc288",
    "patch": "wave2/public-rebrand-api-prefix-tests",
    "reason": "Update the vendored api tests to the Qubit-owned /agent API prefix. Test-only. Regression: tests/test_qbpv2_rebrand_public_surface.py.",
    "upstream_blob_sha256": "b1558d75a8f6bbe851f12f9983d0095746e007ae3bf4b9f9012f0ac0ede19e05",
@@ -4511,7 +5131,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "d63db5af8fd826257c820a0e943f96b9fd3b862d9c10ec7bdcfd830a4f67a996",
    "qubit": "frontend/qubit-web/src/lib/api.ts",
-   "qubit_sha256": "a3bbfbd24490c432bc9cdc54712390a289d280349d4a72d3f02cafec69bd5f66",
+   "qubit_sha256": "a2869fd3fb9ff1162e89b4a7e2dd4d0b42280388e4d84d665a8fc5ecf44b9b1b",
    "patch": "wave2/public-rebrand-api-prefix + Qubit config confirm flag",
    "reason": "Qubit-owned public API prefix (/api/<x> -> /agent/api/<x>) plus a confirm flag on saveConfig so the Settings page can complete the confirm-gated settings write. No vendor business logic changed.",
    "upstream_blob_sha256": "d63db5af8fd826257c820a0e943f96b9fd3b862d9c10ec7bdcfd830a4f67a996",
@@ -4979,7 +5599,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "4bac9494334195623a7da91523ef54676824b6c541c4b693bd8587dec0fb732c",
    "qubit": "frontend/qubit-web/src/lib/mcp-server-create.test.ts",
-   "qubit_sha256": "d97c160d2d5efa9f898c0e62f7b5b1e2d7801ad3b8a8d54567bf950566f65d85",
+   "qubit_sha256": "a8d503afafe10ea9dd865152ffa81918c8699671d800d5789cada183efcb447e",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "4bac9494334195623a7da91523ef54676824b6c541c4b693bd8587dec0fb732c",
@@ -4992,7 +5612,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "8f63a659ab8db648abad7accee1131351b66ec5b1afa3226ab8ef4973486b1a0",
    "qubit": "frontend/qubit-web/src/lib/mcp-server-create.ts",
-   "qubit_sha256": "b22266459b7e5084046c0069efd18ffacf5515a641e31086aad5c47a7e69cfc9",
+   "qubit_sha256": "804e2ea720a94e55a7b853c0b30408f0763d42c19554443f8b93c895e974e9c0",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "8f63a659ab8db648abad7accee1131351b66ec5b1afa3226ab8ef4973486b1a0",
@@ -5044,7 +5664,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "6c26becede8a2db3e9ef8ac7200a755ba72f714f04619954dc7b1f65693c7216",
    "qubit": "frontend/qubit-web/src/lib/nested.ts",
-   "qubit_sha256": "6c26becede8a2db3e9ef8ac7200a755ba72f714f04619954dc7b1f65693c7216",
+   "qubit_sha256": "bfe3dae60cab5798a005ee300293262f508256ca1757c2ccfc497ff7620a01ff",
    "patch": null,
    "reason": "Hermes React dashboard source; vendored byte-identical as the Qubit baseline.",
    "upstream_blob_sha256": "6c26becede8a2db3e9ef8ac7200a755ba72f714f04619954dc7b1f65693c7216",
@@ -5369,7 +5989,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "a7d9689a8444257e3b0770cdb56c3b698d96bec5dbf980e53daaa683aafbcf14",
    "qubit": "frontend/qubit-web/src/lib/resolve-page-title.test.ts",
-   "qubit_sha256": "d03e94176c63693d3a273083f0fa5800d3b13ff323a7e8eff048a148048df0c2",
+   "qubit_sha256": "019b2d853c2ceb602318b4cdd6143690fae157a3c8ab4d32ef32ed3397b300f6",
    "patch": "assert the Qubit route-title map for the profile-create path",
    "reason": "test-only assertion for the Qubit route-title overlay; no vendor runtime behavior change.",
    "upstream_blob_sha256": "a7d9689a8444257e3b0770cdb56c3b698d96bec5dbf980e53daaa683aafbcf14",
@@ -5382,7 +6002,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "10b554fdb60ecd52605a7b078851fcf28e86c518b7fc6c275f1deaff1507d7a7",
    "qubit": "frontend/qubit-web/src/lib/resolve-page-title.ts",
-   "qubit_sha256": "97bacb567630e43038781a5336ed0b8a0e3db6ff4bdc2d9481b31593e80c60ee",
+   "qubit_sha256": "5cb2c46276f15c246d7a9c0d8d4afa6407fe3b068cb2b225bce6e363b3de46da",
    "patch": "Qubit route-identity map (ROUTE_TITLES) applied before the plugin-tab lookup so duplicate overlay routes get distinct page titles and hidden routes no longer fall through to the mangled capitalize fallback",
    "reason": "Dashboard control fixes D13 (mangled titles for /qubit-approvals, /qubit-brand) and D8/D9/D10 (Qubit Boards vs /kanban, Runtime Inventory vs /devices): the page header must render a distinct Qubit identity instead of a generic manifest label or raw path. Presentation-only; no route or backend change.",
    "upstream_blob_sha256": "10b554fdb60ecd52605a7b078851fcf28e86c518b7fc6c275f1deaff1507d7a7",
@@ -5577,7 +6197,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "4a4ca8d3ec4506e169f9c7991876ee68d5036a741ba5a7f31eab86f1067c50a1",
    "qubit": "frontend/qubit-web/src/main.tsx",
-   "qubit_sha256": "34d5028c274f0883f9787903ffa83477119d8f2b3e4ce0339929b1931154efa2",
+   "qubit_sha256": "c9b1cd53aa4efc6f08eb12055f83dffa6ef51d46ce8e29b886f7b45f026072d7",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "4a4ca8d3ec4506e169f9c7991876ee68d5036a741ba5a7f31eab86f1067c50a1",
@@ -5590,7 +6210,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "aaffd6fa13d622f4ca324f980bc597946b2085b71422822d567c21500baac780",
    "qubit": "frontend/qubit-web/src/pages/AnalyticsPage.tsx",
-   "qubit_sha256": "b1fa33f61b9465f3933a15002c203ba026d8de80b2f687966d0e6f5854793672",
+   "qubit_sha256": "23279c1cf7f697673fd694266751616f1f3fa82983744eecbfd8152a5c976b02",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "aaffd6fa13d622f4ca324f980bc597946b2085b71422822d567c21500baac780",
@@ -5603,7 +6223,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "59022e2362464b73a2e585e741384ae4f9cfa0c8c9914abe1001354dbcf5b9fc",
    "qubit": "frontend/qubit-web/src/pages/ChannelsPage.tsx",
-   "qubit_sha256": "0d5b1fafd4fd79df7557a050b435545b11a03fb40d7453665bd599f5f6533ac6",
+   "qubit_sha256": "fcb6bfb12f759d0b003443b6c8d2f12194115c107b9d435b2985b14c3bfe5ace",
    "patch": "wave2/frontend-rebrand-normalizer",
    "reason": "Apply the Qubit product-identity normalizer to channel platform descriptions/help text at the render boundary. Presentation-only; no logic or backend-route change. Regression: tests/test_qubit_frontend_inventory8u.py.",
    "upstream_blob_sha256": "59022e2362464b73a2e585e741384ae4f9cfa0c8c9914abe1001354dbcf5b9fc",
@@ -5616,7 +6236,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "6807ed64cb7304060101e8b71f4d0eb776331ca288daf981759f54ae919ba80e",
    "qubit": "frontend/qubit-web/src/pages/ChatPage.test.tsx",
-   "qubit_sha256": "b80cd246a2ac420e969d47939fdb70ba1483becd4870f8567d2a1c78d577c8a1",
+   "qubit_sha256": "629e08ef8eef6ab4150e22a2747cb24406932debbd87d394dd8ba2e172c7ea77",
    "patch": "wave1/chat-safe-transport test rewrite",
    "reason": "Qubit-safe ChatPage contract: the page drives the native agent turn at POST /api/qubit/chat instead of a raw /api/pty WebSocket (Qubit policy refuses PTY with PTY_NO_SHELL). The vendored page test is rewritten to pin the safe transport (real send/receive, typed error+retry, voice fallback, transcript persistence, no WebSocket). Test-only; no runtime dependency or backend-route change.",
    "upstream_blob_sha256": "6807ed64cb7304060101e8b71f4d0eb776331ca288daf981759f54ae919ba80e",
@@ -5629,7 +6249,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "83f836d954a53edd2063cadc171a0858dc53d221b80f9af17bda7b0e0eb54cbf",
    "qubit": "frontend/qubit-web/src/pages/ChatPage.tsx",
-   "qubit_sha256": "984d82c98cc72b4997f709271f0d1b4a75cdb0a0080066b459c7782b202197d5",
+   "qubit_sha256": "8e10814c85e919eea32fa3a29f0e7c99aba2bc0e8052ca8572085c36021c3828",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "83f836d954a53edd2063cadc171a0858dc53d221b80f9af17bda7b0e0eb54cbf",
@@ -5642,7 +6262,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "c5f842e178b7d0a0c1ce3660e9f8171e812cd0317925bcf648f74c5b6d684128",
    "qubit": "frontend/qubit-web/src/pages/ConfigPage.tsx",
-   "qubit_sha256": "74ab2c15e735ee75eebe93c5d17b53446061f71a967c2255d61fae684da179da",
+   "qubit_sha256": "90f19f2ead066d0ce72d927c65e91128c8f08d3bce7d4a82e5fbe1234ccdd219",
    "patch": "Qubit settings write: handle the backend CONFIRM_REQUIRED staging on Save (confirm, then re-PUT with confirm=true) so the Settings Save control is not a dead 409",
    "reason": "Qubit contract: settings writes are confirm-gated and audited; the vendored page must complete the shared approval flow instead of leaving an unreachable control.",
    "upstream_blob_sha256": "c5f842e178b7d0a0c1ce3660e9f8171e812cd0317925bcf648f74c5b6d684128",
@@ -5655,7 +6275,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "7e3e0e1cd03c1bc594ad6c9ed46b7c80f47c6952f512cc6035f09c71ee672324",
    "qubit": "frontend/qubit-web/src/pages/CronPage.tsx",
-   "qubit_sha256": "1ada9c03f97ed7f5e5110ded54cd2098ca81496e2dd0adca723d6403e3e75ccb",
+   "qubit_sha256": "171c36d352c94adecb77d03d6e11b39f8b03b586de1eb227990e65b41a077b0c",
    "patch": "Qubit fix: null-safe cron delivery-target handling (`available ?? []`, `selected ?? []`, `deliveryTargets ?? []`)",
    "reason": "Qubit runtime fix so the vendored cron page does not crash when a partially loaded cron response omits a list; behavior is unchanged when the fields are present.",
    "upstream_blob_sha256": "7e3e0e1cd03c1bc594ad6c9ed46b7c80f47c6952f512cc6035f09c71ee672324",
@@ -5668,7 +6288,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "99a72b939db339c0749678cf3ef2262d2fbd634ee162314a663cc05e7b77a13e",
    "qubit": "frontend/qubit-web/src/pages/DocsPage.tsx",
-   "qubit_sha256": "4c7e8dfa9838d140b2aeaa533e21694001e1bde842d8d8c64b4d945bb08b91dd",
+   "qubit_sha256": "4cce7ad28dadaa0cd72b9ad8a4b003c95cf989c186e51dcb079f4dff37d68b63",
    "patch": "Qubit rebrand: label the vendored docs iframe/link as upstream vendor documentation, keep the real provenance URL, and stop presenting it as Qubit's own docs",
    "reason": "Qubit identity promise (owner directive 2026-09-15): normal surfaces render Qubit while the genuine upstream docs URL is retained for attribution. Presentation-only; no logic or backend-route change.",
    "upstream_blob_sha256": "99a72b939db339c0749678cf3ef2262d2fbd634ee162314a663cc05e7b77a13e",
@@ -5681,7 +6301,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "cf0117790e0a8d8b79e8effc1ada2128431dc9b321d2e622852318271e869cd7",
    "qubit": "frontend/qubit-web/src/pages/EnvPage.tsx",
-   "qubit_sha256": "1e289f4ab5396de6178d098d674c8bf572bffc4d32061b4a2f9cf762531bfc7b",
+   "qubit_sha256": "324ff0ece136144fefef630e7e451416d5b76f9a99efea54b31cac4f7ec62249",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "cf0117790e0a8d8b79e8effc1ada2128431dc9b321d2e622852318271e869cd7",
@@ -5694,7 +6314,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "4a0d8774ef45df7c28d5b9aa0f7a46413a78da0729575b05d2fa1968e3a5ed9b",
    "qubit": "frontend/qubit-web/src/pages/FilesPage.tsx",
-   "qubit_sha256": "1bb071ae64a021fa5dbde3f664722926a29cfbaaab7d41485d9f522df6455e75",
+   "qubit_sha256": "bc9cdcdaf3ec289cbe33bcede5faa739f3eddad092555b4595066a10a87dc48d",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "4a0d8774ef45df7c28d5b9aa0f7a46413a78da0729575b05d2fa1968e3a5ed9b",
@@ -5707,7 +6327,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "59ced0caf58814aff23dae2713d24b484419a87996ab3fa9070d26e0a8027025",
    "qubit": "frontend/qubit-web/src/pages/LogsPage.tsx",
-   "qubit_sha256": "369b8859bd40e62cbd7ee7d7ac9117a6593dbf609d0f81d5024bf39ad42e7138",
+   "qubit_sha256": "eeebab04389201ba5b654dee79416ed7fef256cecbd18914b7af0006b086fd22",
    "patch": "wave2/frontend-rebrand-normalizer",
    "reason": "Apply the Qubit product-identity normalizer (`rebrand`) to rendered log lines at the render boundary so backend/upstream free-text never exposes an upstream product name. Presentation-only; no logic or backend-route change. Regression: tests/test_qubit_frontend_inventory8u.py.",
    "upstream_blob_sha256": "59ced0caf58814aff23dae2713d24b484419a87996ab3fa9070d26e0a8027025",
@@ -5720,7 +6340,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "897737151545182966b07b32a044c5f6ee9df79923f5982d6821c1b911526f5e",
    "qubit": "frontend/qubit-web/src/pages/McpPage.tsx",
-   "qubit_sha256": "26ada4a07bd5b8195279f9d92eaf1456bd0ee788348aa8ea33fad79e9153c637",
+   "qubit_sha256": "0e5ca2c682301e15836ef4ad7258f1a256f902c183a7f150850000d76e25b054",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "897737151545182966b07b32a044c5f6ee9df79923f5982d6821c1b911526f5e",
@@ -5733,7 +6353,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "5ede2e0de71d440d37fc9d108a58ec3e284b5881e7b8b95ce6bc74fa8364d917",
    "qubit": "frontend/qubit-web/src/pages/ModelsPage.tsx",
-   "qubit_sha256": "9009d38bdb6d9637773ecde616b36841e137bacaa0d4b38f638c4e15ddcd8b2a",
+   "qubit_sha256": "0bb46504aeca844313109038ebbce15efee52d3be35c4d779f2780d653206700",
    "patch": "wave17/models-use-as: add the Provider profiles panel whose per-profile 'Use as' action calls the canonical profile set-active op (POST /agent/api/profiles/active)",
    "reason": "Dashboard parity A20: the pinned /models page's 'USE AS' provider-selection action is re-anchored on the canonical Qubit brain profiles. The panel reads api.getProfiles() / api.getActiveProfile() and routes selection through api.setActiveProfile, the same shared profile op the CLI and voice paths use (canonical provider/profile resolver); no backend route removed and no vendor logic changed.",
    "upstream_blob_sha256": "5ede2e0de71d440d37fc9d108a58ec3e284b5881e7b8b95ce6bc74fa8364d917",
@@ -5746,7 +6366,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "9d2c8d213abbef2bcbea4ab8761865d9f308c2c1403e86d960a848d70ffa87cd",
    "qubit": "frontend/qubit-web/src/pages/PairingPage.tsx",
-   "qubit_sha256": "0f340604ecb1fa0d0c2a07f0e228d008c28c048dc10fdc81071bd5b1f23b26f7",
+   "qubit_sha256": "db506bb055134cf4695270d2af83043b0cde59a4c50ccbe8f014757a54b2f16d",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "9d2c8d213abbef2bcbea4ab8761865d9f308c2c1403e86d960a848d70ffa87cd",
@@ -5772,7 +6392,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "2b76f7be012680671d733770dc9ce0b5289f1b21de3ee4a25cd89a7d1a4dd101",
    "qubit": "frontend/qubit-web/src/pages/PluginsPage.tsx",
-   "qubit_sha256": "51207a9e97efff81f6e1997fc46e0e85c6e58ccf58b47aadc64ebb9198073e13",
+   "qubit_sha256": "8ba7b93ef5d8dae9e177046d7fc246197d5a93a0ddf175754f34cf86da55b4ab",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "2b76f7be012680671d733770dc9ce0b5289f1b21de3ee4a25cd89a7d1a4dd101",
@@ -5785,7 +6405,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "b7adc26ab630a974c40ebae0d585108a1a697dcec9a0d85ad80224ae24e3b3ac",
    "qubit": "frontend/qubit-web/src/pages/ProfileBuilderPage.tsx",
-   "qubit_sha256": "9220d06d36499837aa83c962bf076c6f6d401c9bd5e71f507f0b45ec857f17c7",
+   "qubit_sha256": "0efea9012cb02c92d5f7e2244529859b6220acc1ecb57ddba4b11a330e7e33c4",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "b7adc26ab630a974c40ebae0d585108a1a697dcec9a0d85ad80224ae24e3b3ac",
@@ -5798,7 +6418,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "3572687bb41a4fcec99a1b57c6804aead42f94732f5670ec71d82518358ee263",
    "qubit": "frontend/qubit-web/src/pages/ProfilesPage.tsx",
-   "qubit_sha256": "d29225ecb5695df1e65e475ef446cc6f1b3775406a2cedf7baa73223b905b45c",
+   "qubit_sha256": "ea9bf0ffe4c6b17d2f8fe5ca5ead13247b21e744c46a1522a5826a70ee2c17dc",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "3572687bb41a4fcec99a1b57c6804aead42f94732f5670ec71d82518358ee263",
@@ -5811,7 +6431,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "fa49ea24d79442464be4c0794096d3f7daa9c4c7032538e6acc9300e1140b705",
    "qubit": "frontend/qubit-web/src/pages/SessionsPage.test.tsx",
-   "qubit_sha256": "33128aae043e8729a18e956455584548645a8fa7fa3968d812885f3319836e1e",
+   "qubit_sha256": "895c0b36e9249caf970759ae6023059c9a499dceb79616d6f2c740bd8513dd0f",
    "patch": "wave17/sessions-tests: pin the Chats/Automation/All and Overview/History tab families and the Escape-dismissal of the 'Session source' popover",
    "reason": "Dashboard parity A19 + the live2 a11y finding: the vendored sessions test is extended to exercise the real Overview panel and the source-popover dismissal contract. Test-only; no runtime dependency or backend-route change.",
    "upstream_blob_sha256": "fa49ea24d79442464be4c0794096d3f7daa9c4c7032538e6acc9300e1140b705",
@@ -5824,7 +6444,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "bba893a19a462198548549b62a1156d343baa4402b22311286ab73673c00e804",
    "qubit": "frontend/qubit-web/src/pages/SessionsPage.tsx",
-   "qubit_sha256": "db11b1e344ad5ba104f6573a9c87570d111f736b3b1242e155a89d522f14ea6f",
+   "qubit_sha256": "7aabfd68cfb532cc03dacc387fc19561e722171158dadd5f354490b5a2e0efbd",
    "patch": "hermes_flow source label 'Hermes Flow' -> 'Qubit Flow' (owner rebrand; no logic change)",
    "reason": "Qubit rebrand of a product-facing session source label; the source id hermes_flow is unchanged for compatibility.",
    "upstream_blob_sha256": "bba893a19a462198548549b62a1156d343baa4402b22311286ab73673c00e804",
@@ -5837,7 +6457,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "9cdb802e1aeb60328e1701663cbb6fbddf7dca9275f946c2e13596b03a287f77",
    "qubit": "frontend/qubit-web/src/pages/SkillsPage.tsx",
-   "qubit_sha256": "42ba1bb85b4a33c355c9067334be2192b195f106110c64f1099c375d874f1150",
+   "qubit_sha256": "3c0f393f6277053021c32d039b86828319bd5d374b4020055a5e60003450173f",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "9cdb802e1aeb60328e1701663cbb6fbddf7dca9275f946c2e13596b03a287f77",
@@ -5850,7 +6470,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "8427f2ca749e15de1d0f9354a614588d490b621bcf6c62d24d0a4ecae89a613e",
    "qubit": "frontend/qubit-web/src/pages/SystemPage.tsx",
-   "qubit_sha256": "1a11b98c81b8f258f01a0331d4f3d028f0dffa97767990c68659fd030bc8e5c0",
+   "qubit_sha256": "6717db8cdecef7ad9caa87fd4ebaa8181a13e8fae5055069296e73a2667f57bd",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "8427f2ca749e15de1d0f9354a614588d490b621bcf6c62d24d0a4ecae89a613e",
@@ -5863,7 +6483,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "2dc36100b027bf5966039bc52f5426863b4d5683b125a577f1c6730acce947d8",
    "qubit": "frontend/qubit-web/src/pages/WebhooksPage.tsx",
-   "qubit_sha256": "dbb4b8c3c35cef172596c32c0866c415a9faa9ad32a026cda8dd58d86d941d60",
+   "qubit_sha256": "3a5f804d2efe4b13921f272c20401d44b7e4c1363b5cabf8a1363427f26a1498",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "2dc36100b027bf5966039bc52f5426863b4d5683b125a577f1c6730acce947d8",
@@ -5876,7 +6496,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "e6cd2271067a519a3ab6b2715254d48b9ac8da078035d01b6f66ab18389df7c1",
    "qubit": "frontend/qubit-web/src/plugins/PluginPage.tsx",
-   "qubit_sha256": "e6cd2271067a519a3ab6b2715254d48b9ac8da078035d01b6f66ab18389df7c1",
+   "qubit_sha256": "62edd26bdb4419609ca03ec52d0e47aa2912c2798665fe8228b1315dbce0e575",
    "patch": null,
    "reason": "Hermes React dashboard source; vendored byte-identical as the Qubit baseline.",
    "upstream_blob_sha256": "e6cd2271067a519a3ab6b2715254d48b9ac8da078035d01b6f66ab18389df7c1",
@@ -5915,7 +6535,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "f37ca0ab497efe1c8588f32afe677865b999c19393d71002ecfc004d30a7f990",
    "qubit": "frontend/qubit-web/src/plugins/registry.ts",
-   "qubit_sha256": "d285069c20330e96b10a5646b39c54e0dc10c5b0502f9ee9e41a7693599bd0ed",
+   "qubit_sha256": "4f534f229e86163312b6df88332189f773ad3afba4472aca4f6abf0068e5a101",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "f37ca0ab497efe1c8588f32afe677865b999c19393d71002ecfc004d30a7f990",
@@ -5967,7 +6587,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "7d29a04dddad26127f4e81c02e34b0153824e99ca589c01ca1e7deedc5da5cbf",
    "qubit": "frontend/qubit-web/src/plugins/usePlugins.test.ts",
-   "qubit_sha256": "8254f88729786e6fa8a06831afc616995df6f7b57254c22ba673c31ecac4b16f",
+   "qubit_sha256": "e7d2060027cdfe321a8941c484b124264247f483eabf6f5d3ad6988d98397eb0",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "7d29a04dddad26127f4e81c02e34b0153824e99ca589c01ca1e7deedc5da5cbf",
@@ -5980,7 +6600,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "9e5eb67012f67a2e21b5684160c86c504dbbf91c90753b0aff2611420c0f0f52",
    "qubit": "frontend/qubit-web/src/plugins/usePlugins.ts",
-   "qubit_sha256": "68723dc10eb3c3c61b67727877471750fa3087a617bc94b7fc5d54e54584b8f6",
+   "qubit_sha256": "10bef1e01d0db782655c60a190350ef342733a89a1f050a4b74f3bb710a3197f",
    "patch": "wave3/usePlugins-static-fleet",
    "reason": "Merge the SPA-shipped static plugin fleet (pinned achievements + kanban manifests) with the compat overlay manifests the Qubit backend advertises, and resolve each manifest's entry/css bundles against its assetBase (fleet bundles ship under <base>/plugins/<name>; overlay bundles keep <base>/dashboard-plugins/<name>). Backend + auth behaviour unchanged (SDK fetch/ws helpers still apply the base path and session token). Regression: tests/test_dashboard_plugin_fleet.py.",
    "upstream_blob_sha256": "9e5eb67012f67a2e21b5684160c86c504dbbf91c90753b0aff2611420c0f0f52",
@@ -5993,7 +6613,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "b545d59691a0dce5e507cb8b62dec2c90bc60a47332c797f89fb76e456defe3f",
    "qubit": "frontend/qubit-web/src/themes/context.tsx",
-   "qubit_sha256": "481d89d9fed9ee031c25747166c8227a0f6fee31758820b91272aa44d6b6f11b",
+   "qubit_sha256": "98b3de44e6a00448a8a005f0406b9bc49c0f5ab17bae5761561bb02ca00d9839",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "b545d59691a0dce5e507cb8b62dec2c90bc60a47332c797f89fb76e456defe3f",
@@ -6006,7 +6626,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "c1a0358c6049e9881087d9f1c58d122cb238a0cf7c3c5332969bec595f81cb26",
    "qubit": "frontend/qubit-web/src/themes/fonts.ts",
-   "qubit_sha256": "3e9ac155280c90c0c346f4510d766028980cb680bf8659350965e4fac1dfa9cc",
+   "qubit_sha256": "ebac61d3ec6acab6b0ff81ca8d557f2dc272c9f5d5ab057ff2ea8f559d58857a",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "c1a0358c6049e9881087d9f1c58d122cb238a0cf7c3c5332969bec595f81cb26",
@@ -6019,7 +6639,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "6410c711e788cc6958571619673d5d46012e95fbefd90a4256478a4f6ca78b9f",
    "qubit": "frontend/qubit-web/src/themes/index.ts",
-   "qubit_sha256": "6410c711e788cc6958571619673d5d46012e95fbefd90a4256478a4f6ca78b9f",
+   "qubit_sha256": "b661a611bbfb68b084e38b5a1a7fdfe9778a19956fad4666d665cf862277c95b",
    "patch": null,
    "reason": "Hermes React dashboard source; vendored byte-identical as the Qubit baseline.",
    "upstream_blob_sha256": "6410c711e788cc6958571619673d5d46012e95fbefd90a4256478a4f6ca78b9f",
@@ -6032,7 +6652,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "e6a5467fe860cfff9e45e52220d7bb40e1f8327bc46bb87ac6f91b928bf87ae6",
    "qubit": "frontend/qubit-web/src/themes/presets.test.ts",
-   "qubit_sha256": "adc0fd1d49e80f591eaa2827ff6f80639105d2e0113fbfc8254077666fca578d",
+   "qubit_sha256": "0e1c0937092277ebb062587650ba89b5d6432b1fbdad21366f43ce9a45636d0a",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "e6a5467fe860cfff9e45e52220d7bb40e1f8327bc46bb87ac6f91b928bf87ae6",
@@ -6045,7 +6665,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "7708277633ad517d49ffcc1aa8b4588ddfd7c6c439e2310ec2c82810658783b4",
    "qubit": "frontend/qubit-web/src/themes/presets.ts",
-   "qubit_sha256": "5cda20d2252c7a3854305dddad0750dc7e4467ebfd4808435d8d17f5d8c24f67",
+   "qubit_sha256": "29e441b56ed8ff19214d55a01f8add7c1c84a7dd1f549f606547f0b8efd7a3fc",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "7708277633ad517d49ffcc1aa8b4588ddfd7c6c439e2310ec2c82810658783b4",
@@ -6071,7 +6691,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "a1e4d64bacd721fe2f2f74f2efae44aa0994dceed33ab37e4c098e36879ae15b",
    "qubit": "frontend/qubit-web/tsconfig.app.json",
-   "qubit_sha256": "00306fd3c6f8e82175dd76529929657f8e1f00c7c7ad352e2668388da1f0e2c2",
+   "qubit_sha256": "1f413f54e38d2ad13f538c20038d525d0c65c53982be17da2a2a1ec86320f65d",
    "patch": "build-config: exclude shared test files from the app build",
    "reason": "Qubit build-tooling patch: add an `exclude` for `../qubit-shared/src/**/*.test.ts(x)` so the dashboard app `tsc` build does not typecheck the vendored shared-lib test files. No runtime or Hermes behavior change.",
    "upstream_blob_sha256": "a1e4d64bacd721fe2f2f74f2efae44aa0994dceed33ab37e4c098e36879ae15b",
@@ -6110,7 +6730,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "581b18e0b28def9f4cb26773d0e52f3c6eed73a105436df384be79f1337d3d2f",
    "qubit": "frontend/qubit-web/vite.config.ts",
-   "qubit_sha256": "33b122c0af71b3f1abfd340264ce72fef65604a2a766efeb49e8c3de08f26d34",
+   "qubit_sha256": "780b54bce7659f2ad8462bef7d1fa81e8c7ba26aa2ed3736c20fc3a10cddb825",
    "patch": "wave2/public-rebrand-root-base",
    "reason": "Serve the SPA at the Qubit root base ('/') instead of the upstream-named prefix; dev proxy for /agent. Build-config only; no vendor runtime logic changed. Regression: tests/test_qbpv2_frontend_root_base.py.",
    "upstream_blob_sha256": "581b18e0b28def9f4cb26773d0e52f3c6eed73a105436df384be79f1337d3d2f",
@@ -6123,7 +6743,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "e3d63afa78721a98fac02b0701d0b0d2f395a8a6ee75e738d15a45ecbbf150f4",
    "qubit": "frontend/qubit-web/vitest.config.ts",
-   "qubit_sha256": "1dbe19918fc6b1ea4154d40ea6970b574b1123bf72c711c417201e13b214c0e6",
+   "qubit_sha256": "30fef2eb56360452145be9e82c90b7ebc526e89bcdc7ef1dcda76c95559c52e3",
    "patch": "build-config: spread the rolldown filter instead of mutating it",
    "reason": "Qubit build-tooling patch: set the react code filter with `{ ...preset.rolldown.filter, code: ... }` instead of mutating a possibly-frozen preset object, so the vitest config loads under the pinned toolchain. Test-config only; no runtime or Hermes behavior change.",
    "upstream_blob_sha256": "e3d63afa78721a98fac02b0701d0b0d2f395a8a6ee75e738d15a45ecbbf150f4",
@@ -6149,7 +6769,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "7945fbf79594cfa1796e1c182c3bed80cf9819d55608ab63b70d1b9c6e6a471a",
    "qubit": "frontend/qubit-shared/package.json",
-   "qubit_sha256": "c804707c99fffe335ff6758adc8cd66a978e5aeed8a48c21cd6f4e98d4062d1d",
+   "qubit_sha256": "682cb60a4dd7fed820478aaffb044e9aa47060cbf98d25ca85bb120183f54607",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "7945fbf79594cfa1796e1c182c3bed80cf9819d55608ab63b70d1b9c6e6a471a",
@@ -64291,7 +64911,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "0ea5a80415ce7ee66b6910d75a36aede0278f1ace63ae22617aa9105b8e4d010",
    "qubit": "frontend/qubit-web/public/plugins/qubit-achievements/dist/index.js",
-   "qubit_sha256": "ce45396de9bc11851347cd86c81dbefbb4d249b0b9fed7880ab02410588f31e6",
+   "qubit_sha256": "83cc012d7eca2faccf141d9b8ada5c981138c9071e7fcc065204b7c4ac8f1a88",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "0ea5a80415ce7ee66b6910d75a36aede0278f1ace63ae22617aa9105b8e4d010",
@@ -64304,7 +64924,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "7033c780b78734082d991f2fecd7aa4f030e4ed206f6c301e6a13292c8b7e08b",
    "qubit": "frontend/qubit-web/public/plugins/qubit-achievements/dist/style.css",
-   "qubit_sha256": "e51d11a79387fed158331d45a476820638bb2be75271f4bddac166d50f002fba",
+   "qubit_sha256": "2a9f9a60a095079f78242466836b41ecf5d3521e8eff45f97043ce4d50a319d2",
    "patch": "Qubit product rebrand: replace upstream product name/labels in product-facing dashboard strings",
    "reason": "Qubit rebrand of product-facing dashboard strings (owner directive 2026-09-12); no logic, route, or backend-route change.",
    "upstream_blob_sha256": "7033c780b78734082d991f2fecd7aa4f030e4ed206f6c301e6a13292c8b7e08b",
@@ -64317,7 +64937,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "c316f2e7155b288de8dd709fd8975e9dbc3af6d59a255c74039ce401fd121a3a",
    "qubit": "frontend/qubit-web/public/plugins/kanban/dist/index.js",
-   "qubit_sha256": "bc4c72af9cfb02ba7971d358169ef1c451022736d1636e949d7ca50a17e1ae5e",
+   "qubit_sha256": "f85e8ea59a40389d87a2d1eb0c2398ef781918e76d6aa3996937474f63383371",
    "patch": "wave3/QUBIT_ADDED:byte-identical [wave3 rebrand] Qubit product naming applied; [wave17 branding audit] task-id tooltip no longer tells the user to run `hermes kanban show` (now `qubit kanban show`).",
    "reason": "Owner-approved Qubit rebrand of the vendored kanban dashboard bundle: product-facing copy relabelled Qubit (Qubit Kanban / Qubit profile); protocol identifiers and storage paths preserved. The task-id tooltip is browser-visible product text, so its command hint was rebranded to the Qubit CLI (the only byte difference from the wave-3 bundle).",
    "upstream_blob_sha256": "c316f2e7155b288de8dd709fd8975e9dbc3af6d59a255c74039ce401fd121a3a",
@@ -64330,7 +64950,7 @@
    "upstream_rev": "69948c005791d4d0e51670ca015238c2c7663749",
    "upstream_sha256": "4fec2b7a06c80dedacce78a63b05dffaaa44afe20e4288693d0d13f06a1977a4",
    "qubit": "frontend/qubit-web/public/plugins/kanban/dist/style.css",
-   "qubit_sha256": "3afaacf308a0320e7e6113b54264a1b15a4629c479e5b6a04743e22f8b4c2628",
+   "qubit_sha256": "bba4935168ae35aab86f1dd32e511f829856a7c95c114d7841c3602ba884d723",
    "patch": "wave3/QUBIT_ADDED [wave3 rebrand] Qubit product naming applied to the vendored kanban stylesheet.",
    "reason": "Owner-approved Qubit rebrand of the vendored kanban dashboard bundle: the stylesheet header comment is relabelled 'Hermes Kanban' -> 'Qubit Kanban' (the only byte difference from the pinned bundle). Protocol identifiers, selectors, and layout are preserved.",
    "upstream_blob_sha256": "4fec2b7a06c80dedacce78a63b05dffaaa44afe20e4288693d0d13f06a1977a4",
