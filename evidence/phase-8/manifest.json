@@ -4,7 +4,7 @@
     "evidence/phase-8/P8-02-security.json": "a4023ea5f8091c1f7a71ad3b8b4540e75582fbd6aef4e32de74dab5d3f0c0fc1",
     "evidence/phase-8/P8-03-dr.json": "69bb9b006fbe7964d5511e39e2983c200865f1800c967374e424436bd4e31a67",
     "evidence/phase-8/P8-04-observability.json": "838a14a214b5d7bbb5b2218a9487d3a5effdc27bb03dcd5a40cc01b9ecfeedab",
-    "evidence/phase-8/P8-05-release.json": "581516604c7a7a1ea5e33e18a170f7bdcf4529ba6809af125e8bd85c60d71ad6"
+    "evidence/phase-8/P8-05-release.json": "5674c96cdcd04becdec3a17ddd9729b6135bbdf83430abffb522cf082a8715d1"
   },
   "evidence_verification": {
     "checked": 5,
@@ -12,11 +12,11 @@
     "ok": true
   },
   "frozen": {
-    "commit": "a627eb56686947d0fb7ef318c515c2ce43b9b30a",
-    "tree": "6b8a9880b90ab7c97e3cee002966281fb0ed3701"
+    "commit": "0daba820a365131684f687b27e839a9f639e98a3",
+    "tree": "8e463830dfa367f8391df798da0572cdcd1e19f5"
   },
-  "generated_at": "2026-12-21T21:35:09Z",
-  "git_head": "49d1f8f12023484922142639a1a26b586b5b1bae",
+  "generated_at": "2026-12-21T23:56:36Z",
+  "git_head": "c39d268f0f942a619001b9db869063184869b5ff",
   "limitations": [
     "GPU frame time, browser heap and real device/browser matrices remain not_measured",
     "security/DR/scale assertions are hermetic with injected providers; no live MCP/OAuth/payment/broker endpoint was exercised",
@@ -61,7 +61,7 @@
       "task_id": "P8-04"
     },
     {
-      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/release_evidence.py --phases 0,1,2,3,4,5,6,7 --commit a627eb56686947d0fb7ef318c515c2ce43b9b30a --tree 6b8a9880b90ab7c97e3cee002966281fb0ed3701 --json",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/release_evidence.py --phases 0,1,2,3,4,5,6,7 --commit 0daba820a365131684f687b27e839a9f639e98a3 --tree 8e463830dfa367f8391df798da0572cdcd1e19f5 --json",
       "evidence": [
         "evidence/phase-8/P8-05-release.json"
       ],
