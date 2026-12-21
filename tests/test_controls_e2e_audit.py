@@ -257,6 +257,18 @@ def test_gated_rows_carry_a_typed_code(artifact):
     assert artifact["counts"].get("E2E_GATED", 0) == len(gated)
 
 
+def test_files_path_policy_records_refusal_and_approved_reload(artifact):
+    row = next(r for r in artifact["controls"]
+               if r["page"] == "/files" and r["control"] == "files_path_policy")
+    assert row["disposition"] == "E2E_GATED"
+    requests = row["request"]
+    assert any(q.get("status") == 400 and q.get("code") == "FILES_OUTSIDE_ROOT"
+               for q in requests), requests
+    assert any(q.get("status") == 200 for q in requests), requests
+    assert all(q.get("path") == "/agent/api/files" for q in requests), requests
+    assert "approved path" in row["detail"]
+
+
 # ---------------------------------------------------------------------------
 # Artifact: the wave's target pages carry real behavioral controls
 # ---------------------------------------------------------------------------
@@ -288,6 +300,7 @@ _EXPECTED_DISPOSITION = {
     ("/logs", "logs_level_filter"): "E2E_PASS",
     ("/logs", "logs_page_size"): "E2E_PASS",
     ("/files", "files_path_policy"): "E2E_GATED",
+    ("/env", "env_toggle_advanced"): "E2E_PASS",
     ("/channels", "channels_test"): "E2E_PASS",
     ("/channels", "channels_enable_stage_deny"): "E2E_GATED",
     ("/webhooks", "webhooks_lifecycle"): "E2E_PASS",

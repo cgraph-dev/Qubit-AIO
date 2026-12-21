@@ -103,5 +103,6 @@ def test_read_only_mode_skips_writing_controls_without_clicking():
         assert harness._read_only_skip(
             "/skills", "skills_search", "search installed skills") is False
         assert len(harness.rows) == 1
+        assert "env_toggle_advanced" not in module.READ_ONLY_SKIPPED_CONTROLS
     finally:
         module.READ_ONLY = False
