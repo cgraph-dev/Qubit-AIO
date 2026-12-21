@@ -18,9 +18,10 @@ import contextlib
 import sys
 import uuid
 
+from qubit_cli import install_source
 from qubit_cli.gateway_client import GatewayClientError
 
-PARITY_DOC = "https://hermes-agent.nousresearch.com/docs/developer-guide/gateway-command-parity"
+PARITY_DOC = install_source.docs_url("developer-guide/gateway-command-parity")
 
 # Registry command (canonical name) -> how the classic view answers it itself. Every other
 # registry command goes to the owner through ``slash.exec``. Read by the parity inventory

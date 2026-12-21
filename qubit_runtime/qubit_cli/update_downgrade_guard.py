@@ -16,12 +16,14 @@ from contextlib import closing
 from pathlib import Path
 from typing import Optional
 
+from qubit_cli import install_source
+
 # The runtime ledger DDL: a target whose state-store modules lack it predates the cutover.
 _RUNTIME_SCHEMA_MARKER = "CREATE TABLE IF NOT EXISTS session_admissions"
 STATE_MODULES = "qubit_state*.py"  # git pathspec and fnmatch pattern alike (``*`` crosses ``/`` in both)
 _LEDGER_PROBE = ("SELECT EXISTS(SELECT 1 FROM session_admissions) "
                  "OR EXISTS(SELECT 1 FROM worker_executions)")
-_DOCS = "https://hermes-agent.nousresearch.com/docs/getting-started/updating#rolling-back-to-an-older-release"
+_DOCS = install_source.docs_url("getting-started/updating#rolling-back-to-an-older-release")
 
 
 def _updater_git(git_cmd, root: Path) -> Callable[..., int]:
