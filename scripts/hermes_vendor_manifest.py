@@ -310,6 +310,10 @@ _EXTRA_PATH_RENAMES: dict[str, str] = {
     # desktop product asset renamed by the deep rebrand
     # (scripts/qubit_rebrand.py CURATED_BASENAME_RENAMES: hermes.png -> qubit.png)
     "apps/desktop/public/hermes.png": "apps/desktop/public/qubit.png",
+    # Core migration/import modules renamed to legacy shims when the
+    # agent-importers catalog plugin took over `qubit import-agent` / `qubit claw`.
+    "hermes_cli/agent_import.py": "qubit_cli/agent_import_legacy.py",
+    "hermes_cli/claw.py": "qubit_cli/openclaw_migration_legacy.py",
 }
 #: Directory-prefix renames (upstream prefix -> shipped prefix).
 _EXTRA_PREFIX_RENAMES: tuple[tuple[str, str], ...] = (

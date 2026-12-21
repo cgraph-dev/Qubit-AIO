@@ -5,8 +5,11 @@ Pinned source (read-only): ``/tmp/opencode/pinned/hermes-agent-69948c0057``
 (Hermes v0.21.5, pin ``69948c0057``). Ported into ``qubit_runtime/ui-tui/src/``
 with the hermes→qubit rename map; product copy de-branded per docs/BRAND.md;
 wire identifiers (RPC method names, error codes, ``tui_gateway/`` module path
-cross-reference) preserved. Upstream test files (``__tests__/``,
-``*.test.*``) are intentionally NOT ported (generator policy).
+cross-reference) preserved. The original port brought no upstream test
+files; a later intentional whole-subtree sync vendored colocated tests as
+Qubit-patched files. A later ui-tui i18n sync also patched six of the 12
+source files, so they are only required to match the pin modulo the rename
+map when still unpatched, or to carry a recorded QUBIT_PATCHED manifest entry.
 
 Provenance per file — pinned ``ui-tui/src/`` line 1 to end:
 ``app/agentRoster.ts`` (62 lines), ``app/connectionOperationStore.ts`` (121),
@@ -82,7 +85,19 @@ def test_ported_file_exists(rel: str) -> None:
 
 @pytest.mark.parametrize("rel", FILES)
 def test_port_matches_pinned_modulo_rename_map(rel: str) -> None:
-    assert (LOCAL_SRC / rel).read_text() == _expected_port(rel)
+    local = (LOCAL_SRC / rel).read_text()
+    if local == _expected_port(rel):
+        return
+    import json
+
+    manifest = REPO_ROOT / "docs/generated/QUBIT_HERMES_VENDOR_MANIFEST.json"
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    key = f"ui-tui/src/{rel}"
+    entry = data.get("files", {}).get(key) or {}
+    assert entry.get("classification") == "QUBIT_PATCHED", key
+    patch = (data.get("patch_manifest") or {}).get(key) or {}
+    assert patch.get("patch") and patch.get("reason"), key
+    assert patch.get("affected_regression_test"), key
 
 
 @pytest.mark.parametrize("rel", FILES)
@@ -104,15 +119,34 @@ def test_wire_identifiers_preserved() -> None:
         assert lit in pool, f"wire literal lost in port: {lit}"
 
 
-def test_no_upstream_test_files_ported() -> None:
+def test_colocated_tests_for_the_12_are_qbit_patched_not_raw_upstream_ports() -> None:
+    """Colocated tests for the 12 source files must be Qubit-owned, not raw copies.
+
+    The original W9 gap-12 port shipped no upstream colocated tests. A later
+    intentional whole ``ui-tui`` subtree sync brought the shared test tree in
+    and patched the tests for these components with Qubit locale/behaviour
+    coverage (recorded as QUBIT_PATCHED in the vendor manifest). A verbatim
+    upstream test file with one of these stems is still rejected.
+    """
+    import json
+
     stems = {Path(rel).stem for rel in FILES}
-    hits = [
+    candidates = [
         p
         for p in (LOCAL_SRC / "__tests__").glob("*.test.*")
         if p.stem.split(".test")[0] in stems
     ]
-    assert not hits, f"upstream tests ported for the 12: {hits}"
     for rel in FILES:
         stem = Path(rel).stem
-        d = LOCAL_SRC / Path(rel).parent
-        assert not list(d.glob(f"{stem}.test.*")), f"upstream test ported for {rel}"
+        candidates += list((LOCAL_SRC / Path(rel).parent).glob(f"{stem}.test.*"))
+    manifest = REPO_ROOT / "docs/generated/QUBIT_HERMES_VENDOR_MANIFEST.json"
+    files = json.loads(manifest.read_text(encoding="utf-8")).get("files", {})
+    local_root = REPO_ROOT / "qubit_runtime"
+    for p in candidates:
+        text = p.read_text(encoding="utf-8")
+        assert "@hermes/" not in text, p
+        assert not [tok for tok in LEGACY_TOKENS if tok in text], p
+        entry = files.get(p.relative_to(local_root).as_posix())
+        assert entry is not None, f"untracked colocated test: {p}"
+        assert entry["classification"] != "UNCHANGED", (
+            f"raw upstream test ported for the 12: {p}")

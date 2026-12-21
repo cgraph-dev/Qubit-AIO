@@ -68,13 +68,16 @@ def test_manifest_pins_exact_revision_and_is_clean():
     # source inventory that is generated from the same tree. The inventory's
     # raw byte diff counts reference-only upstream test trees as ``missing``;
     # the canonical manifest records those as ``intentionally_omitted`` (owner
-    # policy), so the two agree once the omission set is accounted for.
+    # policy), and English-only owner deletions as ``owner_purged``, so the two
+    # agree once every recorded omission set is accounted for.
     inv = json.loads(
         (REPO / "docs/generated" / "QUBIT_SOURCE_INVENTORY.json").read_text(
             encoding="utf-8"))
     bd = inv["hermes_byte_diff"]
     counts = bd["counts"]
-    recorded_missing = set(m["missing_from_local"]) | set(m["intentionally_omitted"])
+    recorded_missing = (
+        set(m["missing_from_local"]) | set(m["intentionally_omitted"])
+        | set(m.get("owner_purged") or []))
     assert counts["missing"] == len(recorded_missing), (
         counts["missing"], len(recorded_missing))
     assert counts["extra"] == len(m["extra_local"])
