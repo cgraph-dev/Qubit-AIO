@@ -99,10 +99,16 @@ def main(argv: list[str] | None = None) -> int:
             ],
         },
         "limitations": [
-            "gate covers Phase 0 contracts, fixtures, replay and durable "
-            "substrate only",
-            "no live services, credentials or external side effects",
-            "renderer metrics are data-path only; GPU frames are not measured",
+            *(
+                [
+                    "gate covers Phase 0 contracts, fixtures, replay and "
+                    "durable substrate only",
+                    "no live services, credentials or external side effects",
+                    "renderer metrics are data-path only; GPU frames are not "
+                    "measured",
+                ]
+                if args.phase == 0 else []
+            ),
             *args.limitation,
         ],
     }
