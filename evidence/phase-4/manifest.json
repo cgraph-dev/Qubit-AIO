@@ -1,24 +1,21 @@
 {
   "evidence_hashes": {
-    "evidence/phase-4/P4-01-workforce.json": "bfe933dd24d85e9fe32d806065085fda27fda390ecaa27391338d4576f260555",
-    "evidence/phase-4/P4-02-threads.json": "6f015fe69cfe0ea7563e5dbb1e48d8364b5981683d8a5ca4fb7f832fd631a7a4",
-    "evidence/phase-4/P4-03-delegation.json": "0cbcd80ddf468743e785ed5b05d8366866cd48ac30b760cd53856a36c92393f2",
-    "evidence/phase-4/P4-04-capability-runtime.json": "b8085dc316664f41d325b7928e72ea5bd454db672b70e91337c41faeb8bd623c",
-    "evidence/phase-4/P4-05-memory-projections.json": "a4071da0db735da2ff992bd1b8b24b8f4606f00c70b2c162fe495c75a11f4ffc",
-    "evidence/phase-4/P4-06-safety.json": "0d6974b58e6d9b23a592000c7994c0fd9f177fc7d730e11f28a1e65872f56786",
-    "evidence/phase-4/P4-07-operator-timeline.json": "387af49cd5decbc9e9b16fc3daadbbabd35f48523cc0246387acc05126752927"
+    "evidence/phase-4/P4-01-workforce.json": "0e5c21c0b6bf3ab35ac65b665b42c7b5e94f99584b188664657455f8f9b253b0",
+    "evidence/phase-4/P4-02-threads.json": "ddbbdec4e1046662f5a9c2238cf557de15b8fe3e0745c51cc3553801be883655",
+    "evidence/phase-4/P4-03-delegation.json": "63de52ca4d36d504062e8438d1c4c77c9d8c1706884faa53908c4bb6e02f0e85",
+    "evidence/phase-4/P4-04-capability-runtime.json": "7f6ddb9199c87d91a96796745a4c278997d1036317faec477bd9da167b0eb461",
+    "evidence/phase-4/P4-05-memory-projections.json": "1d25d71d32a4feedbc4ec96abc6ba4aeb9a0fd94e61a3c7529e51461f8c603ba",
+    "evidence/phase-4/P4-06-safety.json": "1c4b765cd33bc7219b9548f0d203f2c66a573b3e2fab65c12fa1dff928a0f824",
+    "evidence/phase-4/P4-07-operator-timeline.json": "ff511f133cc7c81ae6a97e2933992c43a48041d1ff88b5f43eb8745bfd04fa55"
   },
   "evidence_verification": {
     "checked": 7,
     "failures": [],
     "ok": true
   },
-  "generated_at": "2026-11-14T14:42:49Z",
-  "git_head": "a6799d020dfe3d44d0da781f5d748ae65c1c6a68",
+  "generated_at": "2026-12-21T19:36:28Z",
+  "git_head": "da230f4b4c385197bc281438619c0cf81ad7fc0a",
   "limitations": [
-    "gate covers Phase 0 contracts, fixtures, replay and durable substrate only",
-    "no live services, credentials or external side effects",
-    "renderer metrics are data-path only; GPU frames are not measured",
     "kill-switch stoppers are injected in tests and are not wired to live services yet",
     "threads use the injected A2A event-log seam in tests; delegation worktrees are references, not real git worktrees",
     "operator timeline/replay is unit/component-verified; no live browser or PTY session is read"
@@ -29,7 +26,7 @@
   "status": "PASS",
   "tasks": [
     {
-      "command": "/home/trick/venvs/qubit314/bin/python scripts/verify_workforce.py --json",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/verify_workforce.py --json",
       "evidence": [
         "evidence/phase-4/P4-01-workforce.json"
       ],
@@ -37,7 +34,7 @@
       "task_id": "P4-01"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python scripts/verify_threads_delegation.py --json",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/verify_threads_delegation.py --json",
       "evidence": [
         "evidence/phase-4/P4-02-threads.json",
         "evidence/phase-4/P4-03-delegation.json"
@@ -46,7 +43,7 @@
       "task_id": "P4-02"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python scripts/verify_runtime_safety.py --json",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/verify_runtime_safety.py --json",
       "evidence": [
         "evidence/phase-4/P4-04-capability-runtime.json",
         "evidence/phase-4/P4-06-safety.json"
@@ -55,7 +52,7 @@
       "task_id": "P4-04"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python scripts/verify_memory_projections.py --json",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/verify_memory_projections.py --json",
       "evidence": [
         "evidence/phase-4/P4-05-memory-projections.json"
       ],
@@ -63,7 +60,7 @@
       "task_id": "P4-05"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python scripts/verify_operator_timeline.py --json",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/verify_operator_timeline.py --json",
       "evidence": [
         "evidence/phase-4/P4-07-operator-timeline.json"
       ],

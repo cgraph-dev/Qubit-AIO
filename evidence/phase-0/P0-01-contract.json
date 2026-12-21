@@ -13,7 +13,7 @@
       "exit_code": 0
     }
   ],
-  "generated_at": "2026-11-14T14:41:13Z",
+  "generated_at": "2026-12-21T19:33:30Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -26,7 +26,7 @@
   "outputs": [
     {
       "path": "evidence/phase-0/contract.json",
-      "sha256": "44ee07031738f5e6ed8cf8a1ab2a810e0dcde31bd3cc3967440f0d222a197f70"
+      "sha256": "7e73b7bff50fc8edd527c1a0dfd48339c4480fba811204df7dfe9d7c757dfacb"
     }
   ],
   "status": "PASS",

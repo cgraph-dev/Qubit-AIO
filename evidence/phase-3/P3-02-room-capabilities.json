@@ -12,7 +12,7 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": ".................................................                        [100%]\n49 passed in 0.60s"
+      "stdout_tail": ".................................................                        [100%]\n49 passed in 0.53s"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/business/room_capabilities.py scripts/validate_room_capabilities.py tests/phase3_room_caps",
@@ -29,7 +29,7 @@
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T04:54:19Z",
+  "generated_at": "2026-12-21T19:23:30Z",
   "git_head": "c95366a3f10c69301a3a7c3a0c3d43a824510193",
   "inputs": [
     {
@@ -54,11 +54,11 @@
     },
     {
       "path": "voicebridge/business/roles.py",
-      "sha256": "fbfa9b6c02fd1a00a1ac6e913a39e04e1ccf9566a332d7de6c43365c54536899"
+      "sha256": "06c41aad03bfcadc2dcf818e7f3cd62ece7b89884825a8cf7a6c5d812c94311d"
     },
     {
       "path": "voicebridge/business/role_catalog.py",
-      "sha256": "19dfdfb8bf4621e79ad608b51f019c806ff2957b72892eaeafd8c7d7bc796a75"
+      "sha256": "84eaae66e39dbd3cb74bc6b5814d12fb5419123f84d0c1e639d8dbd9dabed0b3"
     },
     {
       "path": "voicebridge/business/policy.py",

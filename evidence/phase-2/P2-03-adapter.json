@@ -5,14 +5,14 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "........................................................................ [ 70%]\n..............................                                           [100%]\n102 passed in 4.78s"
+      "stdout_tail": "........................................................................ [ 70%]\n..............................                                           [100%]\n102 passed in 3.82s"
     },
     {
       "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase2_adapter",
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "..................................                                       [100%]\n34 passed in 0.56s"
+      "stdout_tail": "..................................                                       [100%]\n34 passed in 0.40s"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/business/agent_adapter.py voicebridge/business/dynamic_catalog.py tests/phase2_adapter/",
@@ -33,10 +33,10 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "....................................                                     [100%]\n36 passed in 3.35s"
+      "stdout_tail": "....................................                                     [100%]\n36 passed in 2.69s"
     }
   ],
-  "generated_at": "2026-11-14T03:55:00Z",
+  "generated_at": "2026-12-21T19:23:04Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -56,7 +56,7 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "0ef06fe43961f0501e953360f838eb92679270d5b9c41e2efba85263d2c0dc3e"
+      "sha256": "f71060469836cbb6e3ceec4bfa27dea2fb141050dd83d6c76f638c7f5eecf8ce"
     },
     {
       "path": "voicebridge/business/policy.py",
@@ -72,7 +72,7 @@
     },
     {
       "path": "voicebridge/office/runner.py",
-      "sha256": "a196128da7ce272b14e0fff0b530de66093e75a8ce674a7f3b1e0f92889ff350"
+      "sha256": "6090350008423198ef21c193c4024b7f764749bb765971741e337c0efca8bfe4"
     },
     {
       "path": "qubit_runtime/agent/runtime_port.py",

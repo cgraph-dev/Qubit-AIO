@@ -5,21 +5,21 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "        \"paid_refs\": 0\n      },\n      \"id\": \"asset_report_clean\",\n      \"ok\": true\n    }\n  ],\n  \"counts\": {\n    \"cells\": 10,\n    \"desks\": 17,\n    \"floors\": 1,\n    \"portals\": 9,\n    \"rooms\": 10\n  },\n  \"egress\": 9,\n  \"generated_at\": \"2026-11-14T14:15:25Z\",\n  \"problems\": [],\n  \"schema\": \"qubit-office-room-builder-validation/1\",\n  \"status\": \"PASS\",\n  \"task_id\": \"P6-02\"\n}"
+      "stdout_tail": "        \"paid_refs\": 0\n      },\n      \"id\": \"asset_report_clean\",\n      \"ok\": true\n    }\n  ],\n  \"counts\": {\n    \"cells\": 10,\n    \"desks\": 17,\n    \"floors\": 1,\n    \"portals\": 9,\n    \"rooms\": 10\n  },\n  \"egress\": 9,\n  \"generated_at\": \"2026-12-21T19:26:13Z\",\n  \"problems\": [],\n  \"schema\": \"qubit-office-room-builder-validation/1\",\n  \"status\": \"PASS\",\n  \"task_id\": \"P6-02\"\n}"
     },
     {
       "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase6_room_builder tests/phase3_room_caps tests/phase3_world",
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "........................................................................ [ 90%]\n........                                                                 [100%]\n80 passed in 1.39s"
+      "stdout_tail": "........................................................................ [ 90%]\n........                                                                 [100%]\n80 passed in 1.75s"
     },
     {
       "cmd": "bash -lc 'ln -sfn /home/trick/Projects/Repos/Qubit/frontend/qubit-web/node_modules frontend/qubit-web/node_modules; (cd frontend/qubit-web && npx vitest run --config vitest.office-app.config.ts ../qubit-app/plugins/qubit-office/game/app/room-builder.test.ts ../qubit-app/plugins/qubit-office/game/app/RoomBuilder.test.ts); code=$?; rm -f frontend/qubit-web/node_modules; exit $code'",
       "exit_code": 0,
       "expected_exit": 0,
-      "stderr_tail": "",
-      "stdout_tail": "RUN  v4.1.12 /home/trick/qubit-worktrees/qoffice-next/frontend/qubit-web\n\n\n Test Files  2 passed (2)\n      Tests  26 passed (26)\n   Start at  16:15:27\n   Duration  335ms (transform 102ms, setup 0ms, import 143ms, tests 186ms, environment 0ms)"
+      "stderr_tail": "rm: cannot remove 'frontend/qubit-web/node_modules': Is a directory",
+      "stdout_tail": "RUN  v4.1.12 /home/trick/Projects/Repos/Qubit/frontend/qubit-web\n\n\n Test Files  2 passed (2)\n      Tests  26 passed (26)\n   Start at  21:26:16\n   Duration  517ms (transform 166ms, setup 0ms, import 242ms, tests 256ms, environment 0ms)"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/ruff check voicebridge/business/room_builder.py scripts/verify_room_builder.py tests/phase6_room_builder",
@@ -29,7 +29,7 @@
       "stdout_tail": "All checks passed!"
     }
   ],
-  "generated_at": "2026-11-14T14:15:27Z",
+  "generated_at": "2026-12-21T19:26:16Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -69,7 +69,7 @@
     },
     {
       "path": "voicebridge/business/role_catalog.py",
-      "sha256": "19dfdfb8bf4621e79ad608b51f019c806ff2957b72892eaeafd8c7d7bc796a75"
+      "sha256": "84eaae66e39dbd3cb74bc6b5814d12fb5419123f84d0c1e639d8dbd9dabed0b3"
     }
   ],
   "limitations": [
@@ -94,7 +94,7 @@
     },
     {
       "path": "frontend/qubit-app/plugins/qubit-office/game/app/RoomBuilder.tsx",
-      "sha256": "7df453c1b638dbf06aa9f394347e9328cc454aabb4dafba76b8d42778e75168a"
+      "sha256": "25370bf576ab0d7b1e81c9e51653a41cae98f7e3f14700818585d05179ab0f4f"
     },
     {
       "path": "frontend/qubit-app/plugins/qubit-office/game/app/room-builder.test.ts",

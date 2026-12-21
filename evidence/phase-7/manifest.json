@@ -1,23 +1,20 @@
 {
   "evidence_hashes": {
-    "evidence/phase-7/P7-01-actions.json": "b6d60be807c7e84684ecf8180c72dc7d29523556e8533c66566c790f2a505650",
-    "evidence/phase-7/P7-02-consequences.json": "f2861f91fd1cd71da26ed2e8d9ee9bf3d849048e1afb6d3513ed584997689136",
-    "evidence/phase-7/P7-03-mature-policy.json": "3da6998481c5dc3d3fdc986d11bacb960c5c2af1e1907872801a157aaa01a941",
-    "evidence/phase-7/P7-04-fx.json": "4f770e12d5dc40de4471c658ab3c110843554a8cffc78349c0499e65f66a4bba",
-    "evidence/phase-7/P7-05-outside-life.json": "d82676967e2979c0aeea0b58c0cef68bec22c637aba529cd46c750e29a9b7fba",
-    "evidence/phase-7/P7-06-simulation-replay.json": "0e7a07b199a3b1803f4fda590f7151c0a3632baefdf5f59dbca529246c9968e6"
+    "evidence/phase-7/P7-01-actions.json": "14afa65f68d2b6776dd53070325a36fa3602aaa69c0e9f13fc4d480b20d750b3",
+    "evidence/phase-7/P7-02-consequences.json": "9efd9c93322f51c902c9558d8c43d589a625b2ba4ddd010d6d8c00f9531dad1b",
+    "evidence/phase-7/P7-03-mature-policy.json": "03a020e877a0077cc6abff9938e56653a3ed8d0e35e5ed8ca9803e39605a5834",
+    "evidence/phase-7/P7-04-fx.json": "0c5b27aacf2e5e55c6bbcd270cf00d877e40751aa881b8d411b38e89f9ca5cc3",
+    "evidence/phase-7/P7-05-outside-life.json": "13fd4f6ba1283facbfd82625b8c81ce13129b13bdbeeb720abc9a46ec406dc17",
+    "evidence/phase-7/P7-06-simulation-replay.json": "841a53c58db2c846735e9791ad51579e0de4f53642731d058e6cae7f5b64a2a6"
   },
   "evidence_verification": {
     "checked": 6,
     "failures": [],
     "ok": true
   },
-  "generated_at": "2026-11-14T14:43:38Z",
-  "git_head": "a6799d020dfe3d44d0da781f5d748ae65c1c6a68",
+  "generated_at": "2026-12-21T19:37:17Z",
+  "git_head": "da230f4b4c385197bc281438619c0cf81ad7fc0a",
   "limitations": [
-    "gate covers Phase 0 contracts, fixtures, replay and durable substrate only",
-    "no live services, credentials or external side effects",
-    "renderer metrics are data-path only; GPU frames are not measured",
     "mature content remains off by default; only policy/consent/HR/label checks were exercised, not mature rendering",
     "simulation/FX/replay are hermetic and do not render a live canvas or produce external side effects",
     "replay divergence is digest-based; a semantic error shared by recorder and replayer would not be caught"
@@ -28,7 +25,7 @@
   "status": "PASS",
   "tasks": [
     {
-      "command": "/home/trick/venvs/qubit314/bin/python scripts/verify_simulation_actions.py --json",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/verify_simulation_actions.py --json",
       "evidence": [
         "evidence/phase-7/P7-01-actions.json"
       ],
@@ -36,7 +33,7 @@
       "task_id": "P7-01"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python scripts/verify_consequences.py --json",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/verify_consequences.py --json",
       "evidence": [
         "evidence/phase-7/P7-02-consequences.json",
         "evidence/phase-7/P7-03-mature-policy.json"
@@ -45,7 +42,7 @@
       "task_id": "P7-02"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase7_fx",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python -m pytest -q tests/phase7_fx",
       "evidence": [
         "evidence/phase-7/P7-04-fx.json"
       ],
@@ -53,7 +50,7 @@
       "task_id": "P7-04"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python scripts/verify_outside_life.py --json",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/verify_outside_life.py --json",
       "evidence": [
         "evidence/phase-7/P7-05-outside-life.json"
       ],
@@ -61,7 +58,7 @@
       "task_id": "P7-05"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python scripts/verify_simulation_replay.py --json",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/verify_simulation_replay.py --json",
       "evidence": [
         "evidence/phase-7/P7-06-simulation-replay.json"
       ],

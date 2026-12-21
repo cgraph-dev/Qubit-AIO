@@ -12,14 +12,14 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "........................................................................ [ 52%]\n..................................................................       [100%]\n138 passed in 4.23s"
+      "stdout_tail": "........................................................................ [ 52%]\n..................................................................       [100%]\n138 passed in 4.59s"
     },
     {
       "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase1_a2a_approvals tests/phase2_memory",
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "............................................................             [100%]\n60 passed in 3.44s"
+      "stdout_tail": "............................................................             [100%]\n60 passed in 3.85s"
     },
     {
       "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python -m ruff check scripts/security_matrix.py tests/phase8_security",
@@ -36,7 +36,7 @@
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T15:14:34Z",
+  "generated_at": "2026-12-21T19:27:03Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-MANDATORY-CHECKLIST.md",
@@ -100,7 +100,7 @@
     },
     {
       "path": "voicebridge/mcp_client.py",
-      "sha256": "878df222059c7deed96cabc63303307fe14622c299f6af255aea481afd6a3ae8"
+      "sha256": "b1a7b371002d47af8b9a86d22747d3a8418a6dd5c2b810d4acb1519d05dcc663"
     },
     {
       "path": "voicebridge/integrations/etsy_auth.py",
@@ -138,8 +138,7 @@
     "MCP-TOOL-SCHEMA proves the complete input/output/annotation hash and catalog digest change on a schema flip; it does not force a human re-approval workflow, which is a UI/policy surface outside this lane.",
     "ASI04 covers MCP allowlist/schema/version pinning; the dependency-license lock is covered by the existing office contracts suite and is not re-run here as P8 evidence.",
     "Tool-chain depth/budget controls beyond the per-call cost cap and fixed-window rate limit are not part of this matrix.",
-    "This is not an OWASP certification and not a full-suite matrix; no live service was restarted and VERIFIED/COMPLETE/100% is not claimed.",
-    "refresh failures: command 5 exited 1, expected 0"
+    "This is not an OWASP certification and not a full-suite matrix; no live service was restarted and VERIFIED/COMPLETE/100% is not claimed."
   ],
   "outputs": [
     {

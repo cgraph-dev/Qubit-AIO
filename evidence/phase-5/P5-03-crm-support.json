@@ -3,29 +3,33 @@
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python scripts/verify_crm_marketing.py --json",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": " \"refusal=BUSINESS_MARKETING_RATE_LIMITED adapter_calls=1\",\n      \"name\": \"rate_limit_refusal\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"refusal=BUSINESS_MARKETING_RECEIPT_REQUIRED\",\n      \"name\": \"receipt_required\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"unknown_refusal=BUSINESS_MARKETING_PUBLICATION_UNKNOWN reconciled=True status=published\",\n      \"name\": \"unknown_then_reconciled\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"record_refusal=BUSINESS_MARKETING_ENGAGEMENT_REFUSED content_refusal=BUSINESS_MARKETING_CONTENT_REFUSED\",\n      \"name\": \"no_fake_engagement\",\n      \"ok\": true\n    }\n  ],\n  \"checks_failed\": 0,\n  \"checks_total\": 17,\n  \"generated_at\": \"2026-11-14T05:53:14Z\",\n  \"mode\": \"self-check\",\n  \"ok\": true,\n  \"schema\": \"qubit-office-crm-marketing-verification/1\"\n}\n"
+      "stdout_tail": "      \"ok\": true\n    },\n    {\n      \"detail\": \"unknown_refusal=BUSINESS_MARKETING_PUBLICATION_UNKNOWN reconciled=True status=published\",\n      \"name\": \"unknown_then_reconciled\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"record_refusal=BUSINESS_MARKETING_ENGAGEMENT_REFUSED content_refusal=BUSINESS_MARKETING_CONTENT_REFUSED\",\n      \"name\": \"no_fake_engagement\",\n      \"ok\": true\n    }\n  ],\n  \"checks_failed\": 0,\n  \"checks_total\": 17,\n  \"generated_at\": \"2026-12-21T19:25:12Z\",\n  \"mode\": \"self-check\",\n  \"ok\": true,\n  \"schema\": \"qubit-office-crm-marketing-verification/1\"\n}"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/business/crm.py voicebridge/business/marketing.py scripts/verify_crm_marketing.py tests/phase5_crm_marketing/test_crm.py tests/phase5_crm_marketing/test_marketing.py",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "All checks passed!\n"
+      "stdout_tail": "All checks passed!"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m py_compile voicebridge/business/crm.py voicebridge/business/marketing.py scripts/verify_crm_marketing.py tests/phase5_crm_marketing/test_crm.py tests/phase5_crm_marketing/test_marketing.py",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
       "stdout_tail": ""
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase5_crm_marketing tests/phase4_threads_delegation",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": ".........................................                                [100%]\n41 passed in 3.49s\n"
+      "stdout_tail": ".........................................                                [100%]\n41 passed in 4.09s"
     }
   ],
-  "generated_at": "2026-11-14T05:53:14Z",
+  "generated_at": "2026-12-21T19:25:16Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -65,7 +69,7 @@
     },
     {
       "path": "voicebridge/business/errors.py",
-      "sha256": "553f3de94e5464e88121561baebe17b98fe5bb79304dc0b271a3303bb544f4e2"
+      "sha256": "ce59affb47087beb3b2f1ad24528a0f986c84385a356f77ddc5d264cd85c04d6"
     },
     {
       "path": "voicebridge/business/ids.py",

@@ -12,7 +12,7 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "........................................................................ [ 93%]\n.....                                                                    [100%]\n77 passed in 6.01s"
+      "stdout_tail": "........................................................................ [ 93%]\n.....                                                                    [100%]\n77 passed in 7.37s"
     },
     {
       "cmd": "ruff check voicebridge/business/observability.py scripts/verify_observability.py tests/phase8_observability",
@@ -29,7 +29,7 @@
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T15:15:53Z",
+  "generated_at": "2026-12-21T19:27:25Z",
   "inputs": [
     {
       "path": "voicebridge/business/otel.py",
@@ -41,7 +41,7 @@
     },
     {
       "path": "scripts/verify_renderer_budget.py",
-      "sha256": "3eb77e068758e0cb7bb09fe15e5cd429c4868c9c018166a5067e1f0a8a979520"
+      "sha256": "3e231c5c852ba8a40d32cff37737ca3edfc312bf1635672c2a189df14a710a2d"
     },
     {
       "path": "frontend/qubit-app/plugins/qubit-office/game/app/renderer-floor.ts",

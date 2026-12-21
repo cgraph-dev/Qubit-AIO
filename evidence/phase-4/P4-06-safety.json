@@ -3,29 +3,33 @@
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python scripts/verify_runtime_safety.py --json",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "    \"hermetic: throwaway SQLite store, recording adapters, no network\",\n    \"does not prove a live provider, live scheduler or live service stop\",\n    \"complements, and does not replace, the pytest suites\"\n  ],\n  \"status\": \"PASS\"\n}"
+      "stdout_tail": "    },\n    {\n      \"name\": \"p4-06.partial_failure_recorded\",\n      \"ok\": true\n    },\n    {\n      \"name\": \"p4-06.stoppers_stop_real_surfaces\",\n      \"ok\": true\n    }\n  ],\n  \"checks_failed\": 0,\n  \"checks_passed\": 13,\n  \"checks_total\": 13,\n  \"limitations\": [\n    \"hermetic: throwaway SQLite store, recording adapters, no network\",\n    \"does not prove a live provider, live scheduler or live service stop\",\n    \"complements, and does not replace, the pytest suites\"\n  ],\n  \"status\": \"PASS\"\n}"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase4_runtime_safety tests/phase1_gateway tests/phase1_security tests/phase2_adapter",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "........................................................................ [ 47%]\n........................................................................ [ 95%]\n.......                                                                  [100%]\n151 passed in 4.37s"
+      "stdout_tail": "........................................................................ [ 47%]\n........................................................................ [ 95%]\n.......                                                                  [100%]\n151 passed in 3.84s"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/business/capability_runtime.py voicebridge/business/safety.py scripts/verify_runtime_safety.py tests/phase4_runtime_safety",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
       "stdout_tail": "All checks passed!"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m py_compile voicebridge/business/capability_runtime.py voicebridge/business/safety.py scripts/verify_runtime_safety.py",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T05:22:45Z",
+  "generated_at": "2026-12-21T19:32:56Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-MANDATORY-CHECKLIST.md",
@@ -45,7 +49,7 @@
     },
     {
       "path": "voicebridge/business/agents.py",
-      "sha256": "29ee8214e93ee39cc08cfacc30f6451daa405d0732a44e5e4d0b76ca59f929a0"
+      "sha256": "4e52ca6b70edec336a16afd7a87cecb9a5e226d07fd0e21a428704a479756924"
     },
     {
       "path": "voicebridge/business/runs.py",

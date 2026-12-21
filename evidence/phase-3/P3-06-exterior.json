@@ -3,29 +3,33 @@
     {
       "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python scripts/validate_exterior.py --json",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": " \"14 features represented\",\n      \"name\": \"features_complete\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"paid references are local-only\",\n      \"name\": \"paid_art_local_only\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"max_chunks=256, max_active=96\",\n      \"name\": \"resource_bounds\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"no problems\",\n      \"name\": \"validation_clean\",\n      \"ok\": true\n    }\n  ],\n  \"checks_failed\": 0,\n  \"checks_total\": 13,\n  \"counts\": {\n    \"active_chunks\": 19,\n    \"active_zones\": 5,\n    \"animated_chunks\": 5,\n    \"assets\": 15,\n    \"chunks\": 20,\n    \"dormant_zones\": 1,\n    \"portals\": 8,\n    \"tiles\": 9148,\n    \"zones\": 6\n  },\n  \"digest\": \"e063dfffeab2cb7f91de9923f0e4dbc202a9f7500d542f38257fc61d742c5643\",\n  \"map_schema\": \"qubit-office-world-exterior/1\",\n  \"mode\": \"self-check\",\n  \"ok\": true,\n  \"problems\": [],\n  \"schema\": \"qubit-office-exterior-validation/1\"\n}\n"
+      "stdout_tail": "  \"checks_failed\": 0,\n  \"checks_total\": 13,\n  \"counts\": {\n    \"active_chunks\": 19,\n    \"active_zones\": 5,\n    \"animated_chunks\": 5,\n    \"assets\": 15,\n    \"chunks\": 20,\n    \"dormant_zones\": 1,\n    \"portals\": 8,\n    \"tiles\": 9148,\n    \"zones\": 6\n  },\n  \"digest\": \"c9987cf4166a4b4d3934eb3de2a6683d9ea0f02a94f8607bdf778743fdf1e240\",\n  \"map_schema\": \"qubit-office-world-exterior/1\",\n  \"mode\": \"self-check\",\n  \"ok\": true,\n  \"problems\": [],\n  \"schema\": \"qubit-office-exterior-validation/1\"\n}"
     },
     {
       "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase3_exterior",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "20 passed in 0.82s"
+      "stdout_tail": "....................                                                     [100%]\n20 passed in 0.37s"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/office/world/exterior.py scripts/validate_exterior.py tests/phase3_exterior",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
       "stdout_tail": "All checks passed!"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m py_compile voicebridge/office/world/exterior.py scripts/validate_exterior.py tests/phase3_exterior/test_exterior.py",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T04:44:42Z",
+  "generated_at": "2026-12-21T19:24:00Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -49,11 +53,11 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "sha256": "d5e1b8d881c062ef837ea4603d838975ff38e08f58e3fec79c4a3008dad9a863"
+      "sha256": "076a585bd0a94096e13b4249955296ba5b235ad230636d5d6aca4f67f0d51ba6"
     },
     {
       "path": "AGENTS.md",
-      "sha256": "0ef06fe43961f0501e953360f838eb92679270d5b9c41e2efba85263d2c0dc3e"
+      "sha256": "f71060469836cbb6e3ceec4bfa27dea2fb141050dd83d6c76f638c7f5eecf8ce"
     }
   ],
   "limitations": [
@@ -64,7 +68,7 @@
   "outputs": [
     {
       "path": "voicebridge/office/world/exterior.py",
-      "sha256": "8a544fd2f66dfc8a3187720b8375558d936613713ff8faf65a17da13379dd82d"
+      "sha256": "a7eac8c06f2b7a33e62fb9a96d4de5cf3e7c7c46eddb97ad4ca089c4481dc148"
     },
     {
       "path": "scripts/validate_exterior.py",
@@ -72,7 +76,7 @@
     },
     {
       "path": "tests/phase3_exterior/test_exterior.py",
-      "sha256": "8123f719b7a620d1528622ad624eb0802586d2008787e3f6dbab2225bbce54aa"
+      "sha256": "6302d47317a9cc4c7818c86c5ba13bf0ca8b36405058002e23943957342ad8ca"
     }
   ],
   "status": "PASS",

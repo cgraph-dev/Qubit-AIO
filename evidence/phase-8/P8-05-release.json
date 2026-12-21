@@ -5,21 +5,21 @@
       "exit_code": 1,
       "expected_exit": 1,
       "stderr_tail": "",
-      "stdout_tail": "      1,\n      2,\n      3,\n      4,\n      5,\n      6,\n      7,\n      8\n    ]\n  },\n  \"problems\": [\n    \"phase 8 manifest: status is 'BLOCKED', expected 'PASS'\",\n    \"phase 8 manifest: evidence/phase-8/P8-04-observability.json: sha256 does not match the manifest\",\n    \"phase 8 manifest: evidence/phase-8/P8-05-release.json: sha256 does not match the manifest\"\n  ],\n  \"release_task\": \"P8-05\",\n  \"schema\": \"qubit-office-release-evidence/1\",\n  \"status\": \"FAIL\",\n  \"waivers\": []\n}"
+      "stdout_tail": "    \"phase 7 manifest: phase 7 manifest: generated_at is 37.2 days old (limit 30)\",\n    \"phase 7 manifest: evidence/phase-7/P7-01-actions.json: sha256 does not match the manifest\",\n    \"phase 7 manifest: evidence/phase-7/P7-02-consequences.json: sha256 does not match the manifest\",\n    \"phase 7 manifest: evidence/phase-7/P7-03-mature-policy.json: sha256 does not match the manifest\",\n    \"phase 7 manifest: evidence/phase-7/P7-04-fx.json: sha256 does not match the manifest\",\n    \"phase 7 manifest: evidence/phase-7/P7-05-outside-life.json: sha256 does not match the manifest\",\n    \"phase 7 manifest: evidence/phase-7/P7-06-simulation-replay.json: sha256 does not match the manifest\",\n    \"phase 8 manifest: status is 'BLOCKED', expected 'PASS'\",\n    \"phase 8 manifest: phase 8 manifest: generated_at is 37.2 days old (limit 30)\",\n    \"phase 8 manifest: evidence/phase-8/P8-01-scale.json: sha256 does not match the manifest\",\n    \"phase 8 manifest: evidence/phase-8/P8-02-security.json: sha256 does not match the manifest\",\n    \"phase 8 manifest: evidence/phase-8/P8-03-dr.json: sha256 does not match the manifest\",\n    \"phase 8 manifest: evidence/phase-8/P8-04-observability.json: sha256 does not match the manifest\",\n    \"final matrix: generated_at is 37.2 days old (limit 30)\"\n  ],\n  \"release_task\": \"P8-05\",\n  \"schema\": \"qubit-office-release-evidence/1\",\n  \"status\": \"FAIL\",\n  \"waivers\": []\n}"
     },
     {
       "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python scripts/release_evidence.py --commit e215be57cfd1a0828e7f20f8d2bbfba0cfc3282a --tree 0069d110eb9d1de06b19568eb2d07210ec0077fd",
       "exit_code": 1,
       "expected_exit": 1,
       "stderr_tail": "",
-      "stdout_tail": "release_evidence: FAIL -> /home/trick/qubit-worktrees/qoffice-next/evidence/phase-8/release.json\n  missing: owner release decision record (evidence/phase-8/owner-release-decision.json)\n  FAIL: phase 8 manifest: status is 'BLOCKED', expected 'PASS'\n  FAIL: phase 8 manifest: evidence/phase-8/P8-04-observability.json: sha256 does not match the manifest\n  FAIL: phase 8 manifest: evidence/phase-8/P8-05-release.json: sha256 does not match the manifest"
+      "stdout_tail": "  FAIL: phase 6 manifest: evidence/phase-6/P6-01-character-studio.json: sha256 does not match the manifest\n  FAIL: phase 6 manifest: evidence/phase-6/P6-02-room-builder.json: sha256 does not match the manifest\n  FAIL: phase 6 manifest: evidence/phase-6/P6-03-outside-world.json: sha256 does not match the manifest\n  FAIL: phase 6 manifest: evidence/phase-6/P6-04-panel-inventory.json: sha256 does not match the manifest\n  FAIL: phase 6 manifest: evidence/phase-6/P6-05-accessibility.json: sha256 does not match the manifest\n  FAIL: phase 6 manifest: evidence/phase-6/P6-06-asset-build.json: sha256 does not match the manifest\n  FAIL: phase 7 manifest: phase 7 manifest: generated_at is 37.2 days old (limit 30)\n  FAIL: phase 7 manifest: evidence/phase-7/P7-01-actions.json: sha256 does not match the manifest\n  FAIL: phase 7 manifest: evidence/phase-7/P7-02-consequences.json: sha256 does not match the manifest\n  FAIL: phase 7 manifest: evidence/phase-7/P7-03-mature-policy.json: sha256 does not match the manifest\n  FAIL: phase 7 manifest: evidence/phase-7/P7-04-fx.json: sha256 does not match the manifest\n  FAIL: phase 7 manifest: evidence/phase-7/P7-05-outside-life.json: sha256 does not match the manifest\n  FAIL: phase 7 manifest: evidence/phase-7/P7-06-simulation-replay.json: sha256 does not match the manifest\n  FAIL: phase 8 manifest: status is 'BLOCKED', expected 'PASS'\n  FAIL: phase 8 manifest: phase 8 manifest: generated_at is 37.2 days old (limit 30)\n  FAIL: phase 8 manifest: evidence/phase-8/P8-01-scale.json: sha256 does not match the manifest\n  FAIL: phase 8 manifest: evidence/phase-8/P8-02-security.json: sha256 does not match the manifest\n  FAIL: phase 8 manifest: evidence/phase-8/P8-03-dr.json: sha256 does not match the manifest\n  FAIL: phase 8 manifest: evidence/phase-8/P8-04-observability.json: sha256 does not match the manifest\n  FAIL: final matrix: generated_at is 37.2 days old (limit 30)"
     },
     {
       "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase8_release",
-      "exit_code": 0,
+      "exit_code": 1,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "......................................                                   [100%]\n38 passed in 0.31s"
+      "stdout_tail": ".................................................F...................... [ 98%]\n.                                                                        [100%]\n=================================== FAILURES ===================================\n________________ test_real_p7_01_evidence_is_refused_read_only _________________\n\n    def test_real_p7_01_evidence_is_refused_read_only():\n        path = fx.ROOT / \"evidence\" / \"phase-7\" / \"P7-01-actions.json\"\n        before = path.read_bytes()\n    \n        report = RE.refresh(path, write=False)\n    \n>       assert report[\"refused\"] is True\nE       assert False is True\n\ntests/phase8_release/test_refresh_evidence.py:153: AssertionError\n=========================== short test summary info ============================\nFAILED tests/phase8_release/test_refresh_evidence.py::test_real_p7_01_evidence_is_refused_read_only\n1 failed, 72 passed in 1.83s"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check scripts/release_evidence.py scripts/final_matrix.py tests/phase8_release/",
@@ -29,7 +29,7 @@
       "stdout_tail": "All checks passed!"
     }
   ],
-  "generated_at": "2026-11-14T15:16:27Z",
+  "generated_at": "2026-12-21T19:27:28Z",
   "inputs": [
     {
       "path": "evidence/phase-0/manifest.json",
@@ -77,11 +77,11 @@
     "the working tree was dirty at generation time (this evidence file is new)",
     "no live services, credentials, network, trading readiness or repo-wide matrix were exercised",
     "no VERIFIED/COMPLETE/100% claim is made",
-    "refresh failures: command 1 exited 1, expected 0; command 2 exited 1, expected 0",
-    "phase 8 release is BLOCKED: the final matrix is the bounded Office feature matrix, not repo-wide, and the owner release decision record is not signed"
+    "phase 8 release is BLOCKED: the final matrix is the bounded Office feature matrix, not repo-wide, and the owner release decision record is not signed",
+    "refresh failures: command 3 exited 1, expected 0"
   ],
   "outputs": [],
   "release_status": "READY_FOR_OWNER_DECISION",
-  "status": "PASS",
+  "status": "FAIL",
   "task_id": "P8-05"
 }

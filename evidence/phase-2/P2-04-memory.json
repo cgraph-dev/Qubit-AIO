@@ -5,7 +5,7 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "........................................................................ [ 96%]\n...                                                                      [100%]\n75 passed in 5.00s"
+      "stdout_tail": "........................................................................ [ 96%]\n...                                                                      [100%]\n75 passed in 5.47s"
     },
     {
       "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python scripts/verify_memory_projection.py --root /tmp/qoffice-memory-projection --check",
@@ -29,7 +29,7 @@
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T06:06:29Z",
+  "generated_at": "2026-12-21T19:23:10Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -69,7 +69,7 @@
     },
     {
       "path": "voicebridge/business/errors.py",
-      "sha256": "553f3de94e5464e88121561baebe17b98fe5bb79304dc0b271a3303bb544f4e2"
+      "sha256": "ce59affb47087beb3b2f1ad24528a0f986c84385a356f77ddc5d264cd85c04d6"
     },
     {
       "path": "voicebridge/business/util.py",
@@ -81,7 +81,7 @@
     },
     {
       "path": "tests/test_office_agent_memory.py",
-      "sha256": "879f73992062677107b46beb2f489554d01fc456a02c56f3343d26e1cfdc3f21"
+      "sha256": "9f5dbe249607e2c8bfb0c1393ba51d04341592050e4fc50133c1264b59e84001"
     }
   ],
   "limitations": [

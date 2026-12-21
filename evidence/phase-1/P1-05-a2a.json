@@ -5,7 +5,7 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "............                                                             [100%]\n12 passed in 0.28s"
+      "stdout_tail": "............                                                             [100%]\n12 passed in 0.27s"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/ruff check voicebridge/business/a2a.py voicebridge/business/errors.py tests/phase1_a2a_approvals/test_a2a.py",
@@ -22,7 +22,7 @@
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T04:21:22Z",
+  "generated_at": "2026-12-21T19:22:12Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -42,7 +42,7 @@
     },
     {
       "path": "voicebridge/business/errors.py",
-      "sha256": "553f3de94e5464e88121561baebe17b98fe5bb79304dc0b271a3303bb544f4e2"
+      "sha256": "ce59affb47087beb3b2f1ad24528a0f986c84385a356f77ddc5d264cd85c04d6"
     },
     {
       "path": "voicebridge/business/contracts/event.schema.json",
@@ -64,7 +64,7 @@
     },
     {
       "path": "voicebridge/business/errors.py",
-      "sha256": "553f3de94e5464e88121561baebe17b98fe5bb79304dc0b271a3303bb544f4e2"
+      "sha256": "ce59affb47087beb3b2f1ad24528a0f986c84385a356f77ddc5d264cd85c04d6"
     },
     {
       "path": "tests/phase1_a2a_approvals/test_a2a.py",

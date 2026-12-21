@@ -12,7 +12,7 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "......................................................................   [100%]\n70 passed in 1.47s"
+      "stdout_tail": "......................................................................   [100%]\n70 passed in 1.66s"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/business/trading.py scripts/verify_trading_readiness.py tests/phase5_trading",
@@ -29,7 +29,7 @@
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T06:08:52Z",
+  "generated_at": "2026-12-21T19:25:11Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -49,7 +49,7 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "0ef06fe43961f0501e953360f838eb92679270d5b9c41e2efba85263d2c0dc3e"
+      "sha256": "f71060469836cbb6e3ceec4bfa27dea2fb141050dd83d6c76f638c7f5eecf8ce"
     },
     {
       "path": "voicebridge/business/ledger.py",
@@ -73,7 +73,7 @@
     },
     {
       "path": "voicebridge/business/errors.py",
-      "sha256": "553f3de94e5464e88121561baebe17b98fe5bb79304dc0b271a3303bb544f4e2"
+      "sha256": "ce59affb47087beb3b2f1ad24528a0f986c84385a356f77ddc5d264cd85c04d6"
     }
   ],
   "limitations": [

@@ -12,7 +12,7 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "...................................................................      [100%]\n67 passed in 5.71s"
+      "stdout_tail": "...................................................................      [100%]\n67 passed in 6.73s"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/business/legal.py voicebridge/business/people.py voicebridge/business/analytics.py scripts/verify_legal_people_analytics.py tests/phase5_legal_people",
@@ -29,7 +29,7 @@
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T06:04:53Z",
+  "generated_at": "2026-12-21T19:33:05Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -49,11 +49,11 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "0ef06fe43961f0501e953360f838eb92679270d5b9c41e2efba85263d2c0dc3e"
+      "sha256": "f71060469836cbb6e3ceec4bfa27dea2fb141050dd83d6c76f638c7f5eecf8ce"
     },
     {
       "path": "voicebridge/business/agents.py",
-      "sha256": "29ee8214e93ee39cc08cfacc30f6451daa405d0732a44e5e4d0b76ca59f929a0"
+      "sha256": "4e52ca6b70edec336a16afd7a87cecb9a5e226d07fd0e21a428704a479756924"
     },
     {
       "path": "voicebridge/business/identity.py",
@@ -73,7 +73,7 @@
     },
     {
       "path": "voicebridge/business/errors.py",
-      "sha256": "553f3de94e5464e88121561baebe17b98fe5bb79304dc0b271a3303bb544f4e2"
+      "sha256": "ce59affb47087beb3b2f1ad24528a0f986c84385a356f77ddc5d264cd85c04d6"
     },
     {
       "path": "tests/phase2_registry_sessions/test_schema_v5.py",
@@ -88,8 +88,7 @@
     "hermetic fixture only; no live HR/payment provider, credential or network call",
     "procurement money is a local double-entry ledger row and an artifact receipt, never a real payment",
     "KPI staleness uses the host clock against stored row timestamps; no external analytics provider is read",
-    "the shared docs/STATUS.md and the phase manifest are outside this lane's owned files",
-    "refresh failures: command 2 exited 1, expected 0"
+    "the shared docs/STATUS.md and the phase manifest are outside this lane's owned files"
   ],
   "outputs": [
     {

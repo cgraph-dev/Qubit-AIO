@@ -5,7 +5,7 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "........................................................................ [ 81%]\n................                                                         [100%]\n88 passed in 2.28s"
+      "stdout_tail": "........................................................................ [ 80%]\n.................                                                        [100%]\n89 passed in 1.95s"
     },
     {
       "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python scripts/generate_campus_fixture.py --check",
@@ -22,23 +22,23 @@
       "stdout_tail": "    \"rooms\": [\n      \"Trading Floor (Market Wall)\",\n      \"Strategy Lab\",\n      \"Risk Room\",\n      \"Data Room\",\n      \"Treasury / Accounting\",\n      \"Compliance / Archive\",\n      \"Incident Room\",\n      \"Reception\",\n      \"Kitchen / Break\",\n      \"Restrooms\",\n      \"Lounge\",\n      \"Boardroom\",\n      \"Focus Rooms\",\n      \"Head Office\",\n      \"Storage / Archive\",\n      \"Comms / Ops\"\n    ]\n  }\n}"
     }
   ],
-  "generated_at": "2026-11-14T04:54:18Z",
+  "generated_at": "2026-12-21T19:23:29Z",
   "inputs": [
     {
       "path": "voicebridge/business/role_catalog.py",
-      "sha256": "19dfdfb8bf4621e79ad608b51f019c806ff2957b72892eaeafd8c7d7bc796a75"
+      "sha256": "84eaae66e39dbd3cb74bc6b5814d12fb5419123f84d0c1e639d8dbd9dabed0b3"
     },
     {
       "path": "voicebridge/business/roles.py",
-      "sha256": "fbfa9b6c02fd1a00a1ac6e913a39e04e1ccf9566a332d7de6c43365c54536899"
+      "sha256": "06c41aad03bfcadc2dcf818e7f3cd62ece7b89884825a8cf7a6c5d812c94311d"
     },
     {
       "path": "voicebridge/office/world/tower_plan.py",
-      "sha256": "5d19979dd77e67e464dd8d0948570bcf62d265461faca93ba43d218f171c1ac9"
+      "sha256": "95664f3b2595bbc0660860e7ef2253e64b27fd530136f8a18a67ec4ab41e8b74"
     },
     {
       "path": "scripts/generate_campus_fixture.py",
-      "sha256": "44259089efc747b61297655cb0661271f7b6bd52541ed77fe8a52b87c446880a"
+      "sha256": "8423e7522e6b80f1b40261b32fdb6df7cabfb5a4ef9cdad6ae5d3ef67e715096"
     }
   ],
   "limitations": [
@@ -67,11 +67,11 @@
   "outputs": [
     {
       "path": "voicebridge/business/role_catalog.py",
-      "sha256": "19dfdfb8bf4621e79ad608b51f019c806ff2957b72892eaeafd8c7d7bc796a75"
+      "sha256": "84eaae66e39dbd3cb74bc6b5814d12fb5419123f84d0c1e639d8dbd9dabed0b3"
     },
     {
       "path": "voicebridge/office/world/tower_plan.py",
-      "sha256": "5d19979dd77e67e464dd8d0948570bcf62d265461faca93ba43d218f171c1ac9"
+      "sha256": "95664f3b2595bbc0660860e7ef2253e64b27fd530136f8a18a67ec4ab41e8b74"
     },
     {
       "path": "tests/phase3_world/test_campus_full.py",

@@ -1,31 +1,35 @@
 {
   "commands": [
     {
-      "cmd": "scripts/verify_simulation_actions.py --json",
+      "cmd": "/home/trick/venvs/qubit314/bin/python scripts/verify_simulation_actions.py --json",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "   \"ok\": true\n    },\n    {\n      \"detail\": \"code=SIMULATION_CONSENT_REQUIRED\",\n      \"name\": \"consent_enforced\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"social up, stress down\",\n      \"name\": \"effects_change_state\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"friendship 15.0 -> 18.0\",\n      \"name\": \"relationship_change\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"mature actions rejected without opt-in\",\n      \"name\": \"mature_off_by_default\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"selected 'romance-private-encounter' with consent + approval\",\n      \"name\": \"mature_routing\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"no business-truth keys keys=['accepted', 'action_id', 'agent_id', 'animation', 'approval', 'attraction']\",\n      \"name\": \"no_business_truth\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"tick=200 revision=200 needs={'energy': 100.0, 'hunger': 90.0, 'thirst': 100.0, 'hygiene': 70.0, 'social': 100.0, 'stress': 0.0, 'focus': 100.0, 'morale': 100.0, 'health': 100.0}\",\n      \"name\": \"bounded_state\",\n      \"ok\": true\n    }\n  ],\n  \"checks_failed\": 0,\n  \"checks_total\": 18,\n  \"counts_by_category\": {\n    \"career\": 4,\n    \"conflict\": 6,\n    \"needs\": 9,\n    \"risky\": 2,\n    \"romance\": 6,\n    \"social\": 7,\n    \"work\": 6\n  },\n  \"mature_action_count\": 10,\n  \"schema\": \"qubit-office-simulation-verification/1\",\n  \"status\": \"PASS\",\n  \"summary\": {\n    \"replay_digest\": \"b7cd550241541e9a8a726593568ec4f69d943edf060bb0b8f6a9fa322ffee286\",\n    \"romance_route\": \"romance-private-encounter\",\n    \"selected_action\": \"social-coffee\",\n    \"selected_score\": 27.25\n  }\n}\n"
+      "stdout_tail": "  \"checks_total\": 18,\n  \"counts_by_category\": {\n    \"career\": 4,\n    \"conflict\": 6,\n    \"needs\": 9,\n    \"risky\": 2,\n    \"romance\": 6,\n    \"social\": 7,\n    \"work\": 6\n  },\n  \"mature_action_count\": 10,\n  \"schema\": \"qubit-office-simulation-verification/1\",\n  \"status\": \"PASS\",\n  \"summary\": {\n    \"replay_digest\": \"b7cd550241541e9a8a726593568ec4f69d943edf060bb0b8f6a9fa322ffee286\",\n    \"romance_route\": \"romance-private-encounter\",\n    \"selected_action\": \"social-coffee\",\n    \"selected_score\": 27.25\n  }\n}"
     },
     {
-      "cmd": "-m pytest -q tests/phase7_actions tests/phase3_room_caps",
+      "cmd": "/home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase7_actions tests/phase3_room_caps",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "...............................................                          [100%]\n47 passed in 0.44s\n"
+      "stdout_tail": "...............................................                          [100%]\n47 passed in 0.44s"
     },
     {
-      "cmd": "-m ruff check voicebridge/business/simulation.py scripts/verify_simulation_actions.py tests/phase7_actions",
+      "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/business/simulation.py scripts/verify_simulation_actions.py tests/phase7_actions",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "All checks passed!\n"
+      "stdout_tail": "All checks passed!"
     },
     {
-      "cmd": "-m py_compile voicebridge/business/simulation.py scripts/verify_simulation_actions.py tests/phase7_actions/test_simulation.py tests/phase7_actions/test_verify_script.py",
+      "cmd": "/home/trick/venvs/qubit314/bin/python -m py_compile voicebridge/business/simulation.py scripts/verify_simulation_actions.py tests/phase7_actions/test_simulation.py tests/phase7_actions/test_verify_script.py",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T14:31:06Z",
+  "generated_at": "2026-12-21T19:26:31Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -45,7 +49,7 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "0ef06fe43961f0501e953360f838eb92679270d5b9c41e2efba85263d2c0dc3e"
+      "sha256": "f71060469836cbb6e3ceec4bfa27dea2fb141050dd83d6c76f638c7f5eecf8ce"
     },
     {
       "path": "voicebridge/business/room_capabilities.py",
@@ -53,7 +57,7 @@
     },
     {
       "path": "voicebridge/business/roles.py",
-      "sha256": "fbfa9b6c02fd1a00a1ac6e913a39e04e1ccf9566a332d7de6c43365c54536899"
+      "sha256": "06c41aad03bfcadc2dcf818e7f3cd62ece7b89884825a8cf7a6c5d812c94311d"
     },
     {
       "path": "voicebridge/business/memory.py",

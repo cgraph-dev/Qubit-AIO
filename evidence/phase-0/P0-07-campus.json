@@ -1,29 +1,32 @@
 {
   "commands": [
     {
-      "cmd": "python scripts/generate_campus_fixture.py --check",
+      "cmd": "/home/trick/venvs/qubit314/bin/python scripts/generate_campus_fixture.py --check",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "{\"check\": \"PASS\", \"counts\": {\"active_floors\": 22, \"cells\": 575, \"desks\": 3075, \"dormant_floors\": 78, \"floors\": 100, \"rooms\": 300, \"staffed_agents\": 0, \"wings\": 5}, \"digest\": \"5aeab697402792513db5036d59c73a06aedecb4c27f111a6d9ae6c1d21f655b9\", \"fixture_digest\": \"17a3294813440dfb1ffff93a26993b37062a01b8e44ab7e3ee1142a3c9cac246\"}"
+      "stdout_tail": "{\"check\": \"PASS\", \"counts\": {\"active_floors\": 23, \"cells\": 575, \"desks\": 3075, \"dormant_floors\": 77, \"floors\": 100, \"rooms\": 300, \"staffed_agents\": 0, \"wings\": 5}, \"digest\": \"915bc4eea30c989e1dc2eb48648a9e96be2789e306dd0c6855ae5aaedadcdaaa\", \"fixture_digest\": \"4533c2a2f6341f92b7373849d3471987996eeb17ff2478509051840868c7018a\"}"
     },
     {
-      "cmd": "python scripts/generate_campus_fixture.py --out /tmp/qoffice-assets/campus.json",
+      "cmd": "/home/trick/venvs/qubit314/bin/python scripts/generate_campus_fixture.py --out /tmp/qoffice-assets/campus.json",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "wrote campus fixture to /tmp/qoffice-assets/campus.json\n{\"check\": \"PASS\", \"counts\": {\"active_floors\": 22, \"cells\": 575, \"desks\": 3075, \"dormant_floors\": 78, \"floors\": 100, \"rooms\": 300, \"staffed_agents\": 0, \"wings\": 5}, \"digest\": \"5aeab697402792513db5036d59c73a06aedecb4c27f111a6d9ae6c1d21f655b9\", \"fixture_digest\": \"17a3294813440dfb1ffff93a26993b37062a01b8e44ab7e3ee1142a3c9cac246\"}"
+      "stdout_tail": "wrote campus fixture to /tmp/qoffice-assets/campus.json\n{\"check\": \"PASS\", \"counts\": {\"active_floors\": 23, \"cells\": 575, \"desks\": 3075, \"dormant_floors\": 77, \"floors\": 100, \"rooms\": 300, \"staffed_agents\": 0, \"wings\": 5}, \"digest\": \"915bc4eea30c989e1dc2eb48648a9e96be2789e306dd0c6855ae5aaedadcdaaa\", \"fixture_digest\": \"4533c2a2f6341f92b7373849d3471987996eeb17ff2478509051840868c7018a\"}"
     },
     {
-      "cmd": "PYTHONPATH=. TMPDIR=/tmp python -m pytest -q tests/office_contracts/test_campus_fixture.py",
+      "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python -m pytest -q tests/office_contracts/test_campus_fixture.py",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": ".............                                                            [100%]\n13 passed in 5.57s"
+      "stdout_tail": ".......                                                                  [100%]\n7 passed in 1.92s"
     }
   ],
-  "generated_at": "2026-11-14T02:48:15Z",
+  "generated_at": "2026-12-21T19:21:04Z",
   "inputs": [
     {
       "path": "scripts/generate_campus_fixture.py",
-      "sha256": "44259089efc747b61297655cb0661271f7b6bd52541ed77fe8a52b87c446880a"
+      "sha256": "8423e7522e6b80f1b40261b32fdb6df7cabfb5a4ef9cdad6ae5d3ef67e715096"
     },
     {
       "path": "tests/office_contracts/test_campus_fixture.py",
@@ -49,7 +52,7 @@
   "outputs": [
     {
       "path": "scripts/generate_campus_fixture.py",
-      "sha256": "44259089efc747b61297655cb0661271f7b6bd52541ed77fe8a52b87c446880a"
+      "sha256": "8423e7522e6b80f1b40261b32fdb6df7cabfb5a4ef9cdad6ae5d3ef67e715096"
     },
     {
       "path": "tests/office_contracts/test_campus_fixture.py",
@@ -57,7 +60,7 @@
     },
     {
       "path": "/tmp/qoffice-assets/campus.json",
-      "sha256": "593f38ce05802745ed6e24354c7cd08b6e9ce2cc9da8244d32fcae7a7411a094"
+      "sha256": "17f06609367d057649c3587db2e2a16746725c4819782f27cb426b127da023e1"
     }
   ],
   "status": "PASS",

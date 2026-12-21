@@ -5,21 +5,21 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "    {\n      \"item\": \"screen-reader loading/error states\",\n      \"reason\": \"live regions exist and are unit-asserted; no screen reader was run\",\n      \"status\": \"not_performed\"\n    }\n  ],\n  \"ok\": true,\n  \"plugin_root\": \"/home/trick/qubit-worktrees/qoffice-next/frontend/qubit-app/plugins/qubit-office\",\n  \"schema\": \"qubit-office-accessibility-audit/1\",\n  \"status\": \"PASS\",\n  \"summary\": {\n    \"checks\": [\n      \"interactive_name\"\n    ],\n    \"errors\": 0,\n    \"findings\": 5,\n    \"warnings\": 5\n  },\n  \"task_id\": \"P6-05\"\n}"
+      "stdout_tail": "    {\n      \"item\": \"screen-reader loading/error states\",\n      \"reason\": \"live regions exist and are unit-asserted; no screen reader was run\",\n      \"status\": \"not_performed\"\n    }\n  ],\n  \"ok\": true,\n  \"plugin_root\": \"/home/trick/Projects/Repos/Qubit/frontend/qubit-app/plugins/qubit-office\",\n  \"schema\": \"qubit-office-accessibility-audit/1\",\n  \"status\": \"PASS\",\n  \"summary\": {\n    \"checks\": [\n      \"all_passed\"\n    ],\n    \"errors\": 0,\n    \"findings\": 0,\n    \"warnings\": 0\n  },\n  \"task_id\": \"P6-05\"\n}"
     },
     {
       "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase6_accessibility",
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": ".....................                                                    [100%]\n21 passed in 0.49s"
+      "stdout_tail": ".....................                                                    [100%]\n21 passed in 0.46s"
     },
     {
-      "cmd": "ln -s /home/trick/Projects/Repos/Qubit/frontend/qubit-web/node_modules frontend/qubit-web/node_modules && cd frontend/qubit-web && npx vitest run --config vitest.office-app.config.ts && cd - >/dev/null && rm frontend/qubit-web/node_modules",
+      "cmd": "cd frontend/qubit-web && npx vitest run --config vitest.office-app.config.ts",
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "RUN  v4.1.12 /home/trick/qubit-worktrees/qoffice-next/frontend/qubit-web\n\n\n Test Files  43 passed (43)\n      Tests  506 passed (506)\n   Start at  16:40:25\n   Duration  5.40s (transform 12.49s, setup 0ms, import 18.80s, tests 17.52s, environment 9.04s)"
+      "stdout_tail": "RUN  v4.1.12 /home/trick/Projects/Repos/Qubit/frontend/qubit-web\n\n\n Test Files  53 passed (53)\n      Tests  618 passed (618)\n   Start at  21:31:31\n   Duration  4.92s (transform 13.29s, setup 0ms, import 20.57s, tests 18.86s, environment 13.07s)"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check scripts/accessibility_audit.py tests/phase6_accessibility",
@@ -36,7 +36,7 @@
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T14:40:31Z",
+  "generated_at": "2026-12-21T19:31:36Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -56,7 +56,7 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "0ef06fe43961f0501e953360f838eb92679270d5b9c41e2efba85263d2c0dc3e"
+      "sha256": "f71060469836cbb6e3ceec4bfa27dea2fb141050dd83d6c76f638c7f5eecf8ce"
     }
   ],
   "limitations": [
@@ -68,8 +68,7 @@
     "tsc exits 2 with 7 pre-existing errors in PhaserSceneHost.ts / WarRoomPanel.ts / loading CSS; there are zero errors in the owned files (a11y.ts, OfficeAppShell.tsx)",
     "the committed built bundle qubit-office.game.js/.css was NOT rebuilt; the source changes reach the product on the next office bundle build",
     "pre-existing root tests test_office_game_shell.py::test_the_game_css_exists_and_is_scoped_to_the_shell and test_office_assets_vendored.py::test_served_plugin_artifacts_have_no_operator_or_build_paths fail identically at base ec5dd7f98 (scoping rules and a committed-bundle '~/' literal); they are not caused by this lane",
-    "no live service, runtime state, credential or network was touched; no full matrix was run",
-    "refresh failures: command 4 exited 1, expected 0"
+    "no live service, runtime state, credential or network was touched; no full matrix was run"
   ],
   "outputs": [
     {
@@ -78,11 +77,11 @@
     },
     {
       "path": "frontend/qubit-app/plugins/qubit-office/game/app/OfficeAppShell.tsx",
-      "sha256": "41ffcc3104ce83b5af8e01a9dcdff459c5b7233f40a5caebf8cd6427ad94f92f"
+      "sha256": "3f0a3d18e0b31cead7face096408b315976902862405fbe8004bd3cff39f7d96"
     },
     {
       "path": "frontend/qubit-app/plugins/qubit-office/game/styles/game.css",
-      "sha256": "6872efeded18d748907ca66374d37b456d98efa921da090dc164d9132d747590"
+      "sha256": "b14deaa8854d51baa8507210285136d885a450efc559a468eab14f4f7adbccd3"
     },
     {
       "path": "frontend/qubit-app/plugins/qubit-office/game/app/a11y.test.ts",
@@ -90,7 +89,7 @@
     },
     {
       "path": "frontend/qubit-app/plugins/qubit-office/game/app/OfficeAppShell.a11y.test.ts",
-      "sha256": "a98a15903a0ffa4f5cf95ada4a1ef4d818f02b08fa29d6128c48bfa1af163b38"
+      "sha256": "f5bb558c34f5ffca78f7baddf4d9528c971c6b9f846ace16dcaef5d86f0e357a"
     },
     {
       "path": "scripts/accessibility_audit.py",

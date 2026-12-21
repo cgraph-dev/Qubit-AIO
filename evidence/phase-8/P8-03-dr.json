@@ -3,29 +3,33 @@
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python scripts/drill_recovery.py --json",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "\n        \"gates\": {\n          \"canary_healthy\": true,\n          \"synthetic_soak\": true\n        },\n        \"owner\": null,\n        \"owner_approved\": false,\n        \"previous_revision\": null,\n        \"revision\": \"rev-1\",\n        \"ring\": \"pilot\"\n      },\n      {\n        \"action\": \"rollout\",\n        \"actor\": \"operator\",\n        \"at\": \"2026-11-14T15:08:47.555Z\",\n        \"owner_approved\": false,\n        \"previous_revision\": \"rev-1\",\n        \"revision\": \"rev-2\",\n        \"ring\": \"pilot\"\n      },\n      {\n        \"action\": \"canary\",\n        \"actor\": \"operator\",\n        \"at\": \"2026-11-14T15:08:47.562Z\",\n        \"healthy\": true,\n        \"percent\": 10,\n        \"revision\": \"rev-2\",\n        \"ring\": \"pilot\"\n      },\n      {\n        \"action\": \"promote\",\n        \"actor\": \"operator\",\n        \"at\": \"2026-11-14T15:08:47.569Z\",\n        \"gates\": {\n          \"dr_drill_passed\": true,\n          \"pilot_soak\": true,\n          \"rollback_rehearsed\": true\n        },\n        \"owner\": \"owner\",\n        \"owner_approved\": true,\n        \"previous_revision\": null,\n        \"revision\": \"rev-2\",\n        \"ring\": \"production\"\n      },\n      {\n        \"action\": \"rollback\",\n        \"actor\": \"operator\",\n        \"at\": \"2026-11-14T15:08:47.576Z\",\n        \"previous_revision\": \"rev-2\",\n        \"reason\": \"drill emergency rollback\",\n        \"revision\": \"rev-1\",\n        \"ring\": \"production\"\n      }\n    ],\n    \"rings\": [\n      \"internal\",\n      \"synthetic\",\n      \"pilot\",\n      \"production\"\n    ],\n    \"schema\": \"qubit-office-deployment-rings/1\"\n  },\n  \"schema\": \"qubit-office-drill/1\",\n  \"workdir\": \"/tmp/qubit-drill-u0d2gu_k\"\n}\n"
+      "stdout_tail": "        \"action\": \"rollback\",\n        \"actor\": \"operator\",\n        \"at\": \"2026-12-21T19:27:04.140Z\",\n        \"previous_revision\": \"rev-2\",\n        \"reason\": \"drill emergency rollback\",\n        \"revision\": \"rev-1\",\n        \"ring\": \"production\"\n      }\n    ],\n    \"rings\": [\n      \"internal\",\n      \"synthetic\",\n      \"pilot\",\n      \"production\"\n    ],\n    \"schema\": \"qubit-office-deployment-rings/1\"\n  },\n  \"schema\": \"qubit-office-drill/1\",\n  \"workdir\": \"/tmp/qubit-drill-iclfh3zb\"\n}"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase8_dr tests/phase1_backup tests/durable_substrate",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "........................................................................ [100%]\n72 passed in 13.74s\n"
+      "stdout_tail": "........................................................................ [100%]\n72 passed in 12.40s"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/business/disaster_recovery.py scripts/drill_recovery.py tests/phase8_dr/",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "All checks passed!\n"
+      "stdout_tail": "All checks passed!"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m py_compile voicebridge/business/disaster_recovery.py scripts/drill_recovery.py tests/phase8_dr/_dr_helpers.py tests/phase8_dr/test_restore_drill.py tests/phase8_dr/test_tamper_and_recovery.py tests/phase8_dr/test_kill_switch.py tests/phase8_dr/test_deployment_rings.py tests/phase8_dr/test_incidents.py",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T15:09:01Z",
+  "generated_at": "2026-12-21T19:27:17Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -41,7 +45,7 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "0ef06fe43961f0501e953360f838eb92679270d5b9c41e2efba85263d2c0dc3e"
+      "sha256": "f71060469836cbb6e3ceec4bfa27dea2fb141050dd83d6c76f638c7f5eecf8ce"
     },
     {
       "path": "voicebridge/business/backup.py",

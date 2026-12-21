@@ -144,17 +144,13 @@ def test_refresh_refuses_p7_01_malformed_commands_without_running(tmp_path):
     assert path.read_bytes() == before
 
 
-def test_real_p7_01_evidence_is_refused_read_only():
+def test_real_p7_01_evidence_is_valid_read_only():
     path = fx.ROOT / "evidence" / "phase-7" / "P7-01-actions.json"
     before = path.read_bytes()
+    doc = json.loads(path.read_text(encoding="utf-8"))
 
-    report = RE.refresh(path, write=False)
-
-    assert report["refused"] is True
-    assert report["written"] is False
-    errors = " ".join(report["errors"])
-    assert "without an interpreter" in errors
-    assert "starts with option" in errors
+    errors = RE.validate_document(path, doc, root=fx.ROOT)
+    assert errors == []
     assert path.read_bytes() == before
 
 

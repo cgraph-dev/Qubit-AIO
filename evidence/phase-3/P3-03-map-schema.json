@@ -12,7 +12,7 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "........................................................................ [ 81%]\n................                                                         [100%]\n88 passed in 2.20s"
+      "stdout_tail": "........................................................................ [ 80%]\n.................                                                        [100%]\n89 passed in 1.96s"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/business/role_catalog.py voicebridge/office/world/map_schema.py scripts/validate_campus_schema.py tests/phase3_world tests/office_contracts/test_office_benchmark_renderer.py",
@@ -29,11 +29,11 @@
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T04:54:22Z",
+  "generated_at": "2026-12-21T19:23:33Z",
   "inputs": [
     {
       "path": "voicebridge/office/world/tower_plan.py",
-      "sha256": "5d19979dd77e67e464dd8d0948570bcf62d265461faca93ba43d218f171c1ac9"
+      "sha256": "95664f3b2595bbc0660860e7ef2253e64b27fd530136f8a18a67ec4ab41e8b74"
     },
     {
       "path": "voicebridge/office/world/model.py",
@@ -41,7 +41,7 @@
     },
     {
       "path": "voicebridge/business/role_catalog.py",
-      "sha256": "19dfdfb8bf4621e79ad608b51f019c806ff2957b72892eaeafd8c7d7bc796a75"
+      "sha256": "84eaae66e39dbd3cb74bc6b5814d12fb5419123f84d0c1e639d8dbd9dabed0b3"
     }
   ],
   "limitations": [

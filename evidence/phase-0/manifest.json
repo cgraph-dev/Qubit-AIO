@@ -1,22 +1,22 @@
 {
   "evidence_hashes": {
-    "evidence/phase-0/P0-01-contract.json": "a7e05199e678b86358824d74b7efe79df80b4a2d669d566a036c804567a24471",
-    "evidence/phase-0/P0-02-domain-contract.json": "7bda012f7bc2154c5062fb827a5039c075b3df774c0b665e854f3c49d1a3a024",
-    "evidence/phase-0/P0-03-asset-ledger.json": "58ab308e6eeebbdad63e09b236f18ab0ee7c2faa7694eab9f5dec30482f1f141",
-    "evidence/phase-0/P0-04-dependency-ledger.json": "c814f0c40daf8dfbed4e5a48f969401c3bb4170adffc3cf1be1bc0f426a2578e",
-    "evidence/phase-0/P0-05-threat-catalog.json": "25ab9c14d4bd69a6f1f9af032bdaf320f02760e87dee703d584524e0c31a58ba",
-    "evidence/phase-0/P0-06-stage-replay.json": "7ef53972cbbbad367eb34cd114676f0f0ca74cc844a97609afdb83ff87ee4cf7",
-    "evidence/phase-0/P0-07-campus.json": "3973c2b70f5f39980e95bef25fa13c5bc15f5e58f061db8f19e40cf23742eaec",
-    "evidence/phase-0/P0-08-renderer-benchmark.json": "48e279704e7ea4b63369187ed1f01ab60fcb8742311144ff97749e4d5f69538f",
-    "evidence/phase-0/P0-09-durable-substrate.json": "1a7384aa5bac9ae83b92313cd6a2758e0762f46058e3638bb018ce574dc6072d"
+    "evidence/phase-0/P0-01-contract.json": "fbaf8a6603c3d361286cf1812259a5c553eadea5a1c489256b58deeb99b81be8",
+    "evidence/phase-0/P0-02-domain-contract.json": "2d54a90d6ed9ad64f4cdba3969393bcd8ab81fda83ebd16cc1a5d307a29f203e",
+    "evidence/phase-0/P0-03-asset-ledger.json": "33a582334512f05f1ca243e06b744a3d3dbbe4949d9eaddcaaaa3ce39e7b6231",
+    "evidence/phase-0/P0-04-dependency-ledger.json": "671d9b9c14adb7cf20afde1dad49cdaaea9592bb409147781613956cdd198f35",
+    "evidence/phase-0/P0-05-threat-catalog.json": "8b4ec1b78212fe011a1e2a2c05673802ccaa2b3afbaff14cd8bb5c14f0e6d234",
+    "evidence/phase-0/P0-06-stage-replay.json": "92baed64062bd82e6ad35e6ae48d94170d504af801c49acfe3c98565409f716b",
+    "evidence/phase-0/P0-07-campus.json": "aa1b3a3944089ce4c74c39ea3aacd2c1e98c84a557a35c1c8c9a3d77575e799c",
+    "evidence/phase-0/P0-08-renderer-benchmark.json": "b41897c8c24dd53c6328db1fcd9ae2b180c6635f014ef3a5bf18ae133d9c9897",
+    "evidence/phase-0/P0-09-durable-substrate.json": "7aa6c2971ba88a5c02b68c84818c3cbaa224cbbc7aeae7e94240c0863445418d"
   },
   "evidence_verification": {
     "checked": 9,
     "failures": [],
     "ok": true
   },
-  "generated_at": "2026-11-14T14:41:24Z",
-  "git_head": "a6799d020dfe3d44d0da781f5d748ae65c1c6a68",
+  "generated_at": "2026-12-21T19:33:41Z",
+  "git_head": "da230f4b4c385197bc281438619c0cf81ad7fc0a",
   "limitations": [
     "gate covers Phase 0 contracts, fixtures, replay and durable substrate only",
     "no live services, credentials or external side effects",
@@ -36,7 +36,7 @@
       "task_id": "P0-01"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python scripts/validate_domain_contract.py --json",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/validate_domain_contract.py --json",
       "evidence": [
         "evidence/phase-0/P0-02-domain-contract.json"
       ],
@@ -44,7 +44,7 @@
       "task_id": "P0-02"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python scripts/office_asset_ledger.py --source /home/trick/Desktop/UI Office --out /tmp/qoffice-acceptance.FB8GYi/asset-manifest.json --check",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/office_asset_ledger.py --source /home/trick/Desktop/UI Office --out /tmp/qoffice-acceptance.2yMlEZ/asset-manifest.json --check",
       "evidence": [
         "evidence/phase-0/P0-03-asset-ledger.json"
       ],
@@ -52,7 +52,7 @@
       "task_id": "P0-03"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python scripts/validate_dependency_ledger.py --json",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/validate_dependency_ledger.py --json",
       "evidence": [
         "evidence/phase-0/P0-04-dependency-ledger.json"
       ],
@@ -60,7 +60,7 @@
       "task_id": "P0-04"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python -m pytest -q tests/office_contracts/test_threat_catalog.py tests/office_contracts/test_threat_denials.py",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python -m pytest -q tests/office_contracts/test_threat_catalog.py tests/office_contracts/test_threat_denials.py",
       "evidence": [
         "evidence/phase-0/P0-05-threat-catalog.json"
       ],
@@ -68,7 +68,7 @@
       "task_id": "P0-05"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python scripts/stage_replay.py --fixture synthetic-department --no-network --json --work-root /tmp/qoffice-acceptance.FB8GYi/stage",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/stage_replay.py --fixture synthetic-department --no-network --json --work-root /tmp/qoffice-acceptance.2yMlEZ/stage",
       "evidence": [
         "evidence/phase-0/P0-06-stage-replay.json"
       ],
@@ -76,7 +76,7 @@
       "task_id": "P0-06"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python scripts/generate_campus_fixture.py --check",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/generate_campus_fixture.py --check",
       "evidence": [
         "evidence/phase-0/P0-07-campus.json"
       ],
@@ -84,7 +84,7 @@
       "task_id": "P0-07"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python scripts/office_benchmark_renderer.py --json",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python scripts/office_benchmark_renderer.py --json",
       "evidence": [
         "evidence/phase-0/P0-08-renderer-benchmark.json"
       ],
@@ -92,7 +92,7 @@
       "task_id": "P0-08"
     },
     {
-      "command": "/home/trick/venvs/qubit314/bin/python -m pytest -q tests/durable_substrate",
+      "command": "/home/trick/Projects/Repos/Qubit/.venv/bin/python -m pytest -q tests/durable_substrate",
       "evidence": [
         "evidence/phase-0/P0-09-durable-substrate.json"
       ],

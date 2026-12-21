@@ -1,7 +1,35 @@
 {
-  "task_id": "P7-05",
-  "status": "PASS",
-  "generated_at": "2026-11-14T14:31:19Z",
+  "commands": [
+    {
+      "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python scripts/verify_outside_life.py --json",
+      "exit_code": 0,
+      "expected_exit": 0,
+      "stderr_tail": "",
+      "stdout_tail": "  \"ok\": true,\n  \"problems\": [],\n  \"projection_schema\": \"qubit-office-outside-life/1\",\n  \"schema\": \"qubit-office-outside-life-verification/1\",\n  \"summary\": {\n    \"active_zones\": 5,\n    \"ambient\": 2,\n    \"ambient_truncated\": false,\n    \"environment_observed\": true,\n    \"environment_transitions\": 6,\n    \"ignored\": 2,\n    \"observed\": true,\n    \"social_denied\": 0,\n    \"social_edges\": 4,\n    \"social_nodes\": 7,\n    \"social_records\": 4,\n    \"source_events\": 9,\n    \"truncated\": false\n  }\n}"
+    },
+    {
+      "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase7_outside_life tests/phase6_outside",
+      "exit_code": 0,
+      "expected_exit": 0,
+      "stderr_tail": "",
+      "stdout_tail": "..............................                                           [100%]\n30 passed in 0.38s"
+    },
+    {
+      "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/office/world/outside_life.py scripts/verify_outside_life.py tests/phase7_outside_life",
+      "exit_code": 0,
+      "expected_exit": 0,
+      "stderr_tail": "",
+      "stdout_tail": "All checks passed!"
+    },
+    {
+      "cmd": "/home/trick/venvs/qubit314/bin/python -m py_compile voicebridge/office/world/outside_life.py scripts/verify_outside_life.py tests/phase7_outside_life/conftest.py tests/phase7_outside_life/test_outside_life.py",
+      "exit_code": 0,
+      "expected_exit": 0,
+      "stderr_tail": "",
+      "stdout_tail": ""
+    }
+  ],
+  "generated_at": "2026-12-21T19:26:39Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -21,11 +49,11 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "0ef06fe43961f0501e953360f838eb92679270d5b9c41e2efba85263d2c0dc3e"
+      "sha256": "f71060469836cbb6e3ceec4bfa27dea2fb141050dd83d6c76f638c7f5eecf8ce"
     },
     {
       "path": "voicebridge/office/world/exterior.py",
-      "sha256": "8a544fd2f66dfc8a3187720b8375558d936613713ff8faf65a17da13379dd82d"
+      "sha256": "a7eac8c06f2b7a33e62fb9a96d4de5cf3e7c7c46eddb97ad4ca089c4481dc148"
     },
     {
       "path": "voicebridge/office/world/outside_world.py",
@@ -39,6 +67,14 @@
       "path": "voicebridge/business/eventlog.py",
       "sha256": "a90ee6a5b9d7e169d0f3dafa63078acca07e0f4f41a4560ef092493e8bb26c00"
     }
+  ],
+  "limitations": [
+    "The projection consumes caller-supplied authoritative/source events; it does not subscribe to the live event log, and this lane does not persist social rows through MemoryService (wiring/persistence is a later integration step).",
+    "ACL enforcement is the injected SocialACL contract with ScopedSocialACL as the reference implementation; the production caller must inject its tenant/department/agent ACL.",
+    "Ambient sprite positions are deterministic hashes inside active zone bounds, not pathfinding or a movement simulation.",
+    "Expiry filtering only applies when the caller supplies 'now'; without a clock the supplied events are projected as recorded.",
+    "No renderer/UI integration is exercised in this lane; the projection payload is the contract surface.",
+    "No full repository matrix, no live service, no network, and no VERIFIED/COMPLETE claim."
   ],
   "outputs": [
     {
@@ -58,38 +94,6 @@
       "sha256": "cdf3cc50303db9980de9776c3d4ea3c0e71371cd44106496127e0ee11a6ff902"
     }
   ],
-  "commands": [
-    {
-      "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python scripts/verify_outside_life.py --json",
-      "exit_code": 0,
-      "stdout_tail": "\"schema\": \"qubit-office-outside-life-verification/1\",\n  \"summary\": {\n    \"active_zones\": 5,\n    \"ambient\": 2,\n    \"ambient_truncated\": false,\n    \"environment_observed\": true,\n    \"environment_transitions\": 6,\n    \"ignored\": 2,\n    \"observed\": true,\n    \"social_denied\": 0,\n    \"social_edges\": 4,\n    \"social_nodes\": 7,\n    \"social_records\": 4,\n    \"source_events\": 9,\n    \"truncated\": false\n  }\n}",
-      "stderr_tail": ""
-    },
-    {
-      "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase7_outside_life tests/phase6_outside",
-      "exit_code": 0,
-      "stdout_tail": "..............................                                           [100%]\n30 passed in 0.36s",
-      "stderr_tail": ""
-    },
-    {
-      "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/office/world/outside_life.py scripts/verify_outside_life.py tests/phase7_outside_life",
-      "exit_code": 0,
-      "stdout_tail": "All checks passed!",
-      "stderr_tail": ""
-    },
-    {
-      "cmd": "/home/trick/venvs/qubit314/bin/python -m py_compile voicebridge/office/world/outside_life.py scripts/verify_outside_life.py tests/phase7_outside_life/conftest.py tests/phase7_outside_life/test_outside_life.py",
-      "exit_code": 0,
-      "stdout_tail": "",
-      "stderr_tail": ""
-    }
-  ],
-  "limitations": [
-    "The projection consumes caller-supplied authoritative/source events; it does not subscribe to the live event log, and this lane does not persist social rows through MemoryService (wiring/persistence is a later integration step).",
-    "ACL enforcement is the injected SocialACL contract with ScopedSocialACL as the reference implementation; the production caller must inject its tenant/department/agent ACL.",
-    "Ambient sprite positions are deterministic hashes inside active zone bounds, not pathfinding or a movement simulation.",
-    "Expiry filtering only applies when the caller supplies 'now'; without a clock the supplied events are projected as recorded.",
-    "No renderer/UI integration is exercised in this lane; the projection payload is the contract surface.",
-    "No full repository matrix, no live service, no network, and no VERIFIED/COMPLETE claim."
-  ]
+  "status": "PASS",
+  "task_id": "P7-05"
 }

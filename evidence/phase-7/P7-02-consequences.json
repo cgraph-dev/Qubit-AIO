@@ -3,29 +3,33 @@
     {
       "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python scripts/verify_consequences.py --json",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "ited\",\n      \"ok\": true\n    },\n    {\n      \"name\": \"p7-02.no_fabricated_business_state\",\n      \"ok\": true\n    }\n  ],\n  \"checks_failed\": 0,\n  \"checks_passed\": 13,\n  \"checks_total\": 13,\n  \"limitations\": [\n    \"hermetic: in-memory state and recording authority callbacks\",\n    \"does not prove a live HR/legal system, live service or UI\",\n    \"complements, and does not replace, the pytest suites\"\n  ],\n  \"status\": \"PASS\"\n}\n"
+      "stdout_tail": "    },\n    {\n      \"name\": \"p7-03.every_mature_event_audited\",\n      \"ok\": true\n    },\n    {\n      \"name\": \"p7-02.no_fabricated_business_state\",\n      \"ok\": true\n    }\n  ],\n  \"checks_failed\": 0,\n  \"checks_passed\": 13,\n  \"checks_total\": 13,\n  \"limitations\": [\n    \"hermetic: in-memory state and recording authority callbacks\",\n    \"does not prove a live HR/legal system, live service or UI\",\n    \"complements, and does not replace, the pytest suites\"\n  ],\n  \"status\": \"PASS\"\n}"
     },
     {
       "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase7_consequences tests/phase5_legal_people",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "................................................                         [100%]\n48 passed in 2.48s\n"
+      "stdout_tail": "................................................                         [100%]\n48 passed in 2.51s"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/business/consequences.py voicebridge/business/mature_policy.py scripts/verify_consequences.py tests/phase7_consequences",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "All checks passed!\n"
+      "stdout_tail": "All checks passed!"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m py_compile voicebridge/business/consequences.py voicebridge/business/mature_policy.py scripts/verify_consequences.py tests/phase7_consequences/test_consequences.py tests/phase7_consequences/test_mature_policy.py",
       "exit_code": 0,
+      "expected_exit": 0,
       "stderr_tail": "",
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T14:28:38Z",
+  "generated_at": "2026-12-21T19:33:08Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -45,7 +49,7 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "0ef06fe43961f0501e953360f838eb92679270d5b9c41e2efba85263d2c0dc3e"
+      "sha256": "f71060469836cbb6e3ceec4bfa27dea2fb141050dd83d6c76f638c7f5eecf8ce"
     },
     {
       "path": "voicebridge/business/eventlog.py",
@@ -57,7 +61,7 @@
     },
     {
       "path": "voicebridge/business/agents.py",
-      "sha256": "29ee8214e93ee39cc08cfacc30f6451daa405d0732a44e5e4d0b76ca59f929a0"
+      "sha256": "4e52ca6b70edec336a16afd7a87cecb9a5e226d07fd0e21a428704a479756924"
     },
     {
       "path": "voicebridge/business/people.py",
@@ -73,7 +77,7 @@
     },
     {
       "path": "voicebridge/business/errors.py",
-      "sha256": "553f3de94e5464e88121561baebe17b98fe5bb79304dc0b271a3303bb544f4e2"
+      "sha256": "ce59affb47087beb3b2f1ad24528a0f986c84385a356f77ddc5d264cd85c04d6"
     }
   ],
   "limitations": [

@@ -5,21 +5,21 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "a_only\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"missing_pack=ASSET_PROVENANCE_MISSING missing_license=ASSET_LICENSE_UNVERIFIED missing_hash=ASSET_PROVENANCE_MISSING missing_use=ASSET_PROVENANCE_MISSING bad_hash=ASSET_HASH_INVALID paid=ASSET_PAID_REDISTRIBUTION\",\n      \"name\": \"provenance_required\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"findings=4 kinds=['archive_or_binary', 'paid_asset_hash', 'paid_pack_name', 'paid_path_reference']\",\n      \"name\": \"leak_scan_detects_paid_art\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"checked=1 findings=0\",\n      \"name\": \"leak_scan_clean_bundle\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"conflicts=1 added=['rec-b']\",\n      \"name\": \"conflict_detected\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"unreviewed=SYNC_REVIEW_REQUIRED unresolved=SYNC_CONFLICT_UNRESOLVED applied=['rec-a', 'rec-b']\",\n      \"name\": \"review_before_merge\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"local_kept=['rec-a'] merged_value=99 applied=['rec-a', 'rec-b']\",\n      \"name\": \"review_resolutions\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"path=export.json records=2\",\n      \"name\": \"export_bundle\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"path=records.json records=2\",\n      \"name\": \"safe_close_no_data_loss\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"remote=SYNC_REMOTE_REFUSED\",\n      \"name\": \"no_network_export\",\n      \"ok\": true\n    }\n  ],\n  \"checks_failed\": 0,\n  \"checks_total\": 11,\n  \"mode\": \"self-check\",\n  \"ok\": true,\n  \"schema\": \"qubit-office-asset-build-verification/1\",\n  \"sync_schema\": \"qubit-office-local-sync/1\"\n}\n"
+      "stdout_tail": "      \"ok\": true\n    },\n    {\n      \"detail\": \"path=records.json records=2\",\n      \"name\": \"safe_close_no_data_loss\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"remote=SYNC_REMOTE_REFUSED\",\n      \"name\": \"no_network_export\",\n      \"ok\": true\n    }\n  ],\n  \"checks_failed\": 0,\n  \"checks_total\": 11,\n  \"mode\": \"self-check\",\n  \"ok\": true,\n  \"schema\": \"qubit-office-asset-build-verification/1\",\n  \"sync_schema\": \"qubit-office-local-sync/1\"\n}"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase6_assets",
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "....................                                                     [100%]\n20 passed in 0.22s\n"
+      "stdout_tail": "....................                                                     [100%]\n20 passed in 0.27s"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/business/asset_build.py voicebridge/business/local_sync.py scripts/verify_asset_build.py tests/phase6_assets",
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "All checks passed!\n"
+      "stdout_tail": "All checks passed!"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m py_compile voicebridge/business/asset_build.py voicebridge/business/local_sync.py scripts/verify_asset_build.py tests/phase6_assets/test_asset_build.py",
@@ -29,7 +29,7 @@
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T13:45:22Z",
+  "generated_at": "2026-12-21T19:26:29Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -53,7 +53,7 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "0ef06fe43961f0501e953360f838eb92679270d5b9c41e2efba85263d2c0dc3e"
+      "sha256": "f71060469836cbb6e3ceec4bfa27dea2fb141050dd83d6c76f638c7f5eecf8ce"
     },
     {
       "path": "voicebridge/business/asset_build.py",
@@ -65,7 +65,7 @@
     },
     {
       "path": "scripts/verify_asset_build.py",
-      "sha256": "3f2698f47b3ceeff090d3d6c2da3dc1987cf1ae70152841d94f70a3cf987bbdd"
+      "sha256": "49511e48674043fd08b8456b17383b10bde8e2eea002476e213c844dd772d156"
     },
     {
       "path": "tests/phase6_assets/test_asset_build.py",
@@ -90,7 +90,7 @@
     },
     {
       "path": "scripts/verify_asset_build.py",
-      "sha256": "3f2698f47b3ceeff090d3d6c2da3dc1987cf1ae70152841d94f70a3cf987bbdd"
+      "sha256": "49511e48674043fd08b8456b17383b10bde8e2eea002476e213c844dd772d156"
     },
     {
       "path": "tests/phase6_assets/test_asset_build.py",

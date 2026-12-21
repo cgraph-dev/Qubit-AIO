@@ -5,21 +5,21 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "      \"detail\": \"other tenant=ten_01M7D6D5P6C28ZF45P0HHYQ429 leaked=0\",\n      \"name\": \"tenant_isolation\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"audit rows before/after=41/41\",\n      \"name\": \"projection_is_read_only\",\n      \"ok\": true\n    }\n  ],\n  \"generated_at\": \"2026-11-14T14:11:58Z\",\n  \"limitations\": [\n    \"Hermetic seed only: a throwaway SQLite store built through the real services, not live operator data.\",\n    \"The verifier checks the projection's claims against raw SQL; it does not run a browser, the vendored office client, or any live service.\",\n    \"No network, model, provider, credential or real business record is touched. Replay performs no effect; nothing is resumed or approved.\"\n  ],\n  \"problems\": [],\n  \"task_id\": \"P4-07\",\n  \"valid\": true\n}"
+      "stdout_tail": "      \"detail\": \"other tenant=ten_01MAD1G8382ETC1HMYFHQX492P leaked=0\",\n      \"name\": \"tenant_isolation\",\n      \"ok\": true\n    },\n    {\n      \"detail\": \"audit rows before/after=41/41\",\n      \"name\": \"projection_is_read_only\",\n      \"ok\": true\n    }\n  ],\n  \"generated_at\": \"2026-12-21T19:33:22Z\",\n  \"limitations\": [\n    \"Hermetic seed only: a throwaway SQLite store built through the real services, not live operator data.\",\n    \"The verifier checks the projection's claims against raw SQL; it does not run a browser, the vendored office client, or any live service.\",\n    \"No network, model, provider, credential or real business record is touched. Replay performs no effect; nothing is resumed or approved.\"\n  ],\n  \"problems\": [],\n  \"task_id\": \"P4-07\",\n  \"valid\": true\n}"
     },
     {
       "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python -m pytest -q tests/phase4_operator_ui tests/test_business_office_bridge.py",
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": ".......................................                                  [100%]\n39 passed in 4.12s"
+      "stdout_tail": ".........................................                                [100%]\n41 passed in 5.19s"
     },
     {
-      "cmd": "bash -lc 'set -e; created=0; if [ ! -e frontend/qubit-web/node_modules ]; then ln -s /home/trick/Projects/Repos/Qubit/frontend/qubit-web/node_modules frontend/qubit-web/node_modules; created=1; fi; cd frontend/qubit-web; npx vitest run --config vitest.office-app.config.ts ../qubit-app/plugins/qubit-office/game/app/timeline.test.ts ../qubit-app/plugins/qubit-office/game/app/Timeline.test.ts ../qubit-app/plugins/qubit-office/game/app/Timeline.shell.test.ts ../qubit-app/plugins/qubit-office/game/app/OfficeAppShell.test.ts ../qubit-app/plugins/qubit-office/game/app/dock-layout.test.ts; rc=$?; if [ \"$created\" = 1 ]; then rm -f node_modules; fi; exit $rc'",
+      "cmd": "bash -lc 'set -e; created=0; if [ ! -e frontend/qubit-web/node_modules ]; then ln -s /home/trick/Projects/Repos/Qubit/frontend/qubit-web/node_modules frontend/qubit-web/node_modules; created=1; fi; cd frontend/qubit-web; npx vitest run --config vitest.office-app.config.ts ../qubit-app/plugins/qubit-office/game/app/timeline-core.test.ts ../qubit-app/plugins/qubit-office/game/app/Timeline.test.ts ../qubit-app/plugins/qubit-office/game/app/Timeline.shell.test.ts ../qubit-app/plugins/qubit-office/game/app/OfficeAppShell.test.ts ../qubit-app/plugins/qubit-office/game/app/dock-layout.test.ts; rc=$?; if [ \"$created\" = 1 ]; then rm -f node_modules; fi; exit $rc'",
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "RUN  v4.1.12 /home/trick/qubit-worktrees/qoffice-next/frontend/qubit-web\n\n\n Test Files  5 passed (5)\n      Tests  62 passed (62)\n   Start at  16:12:03\n   Duration  608ms (transform 960ms, setup 0ms, import 1.24s, tests 409ms, environment 0ms)"
+      "stdout_tail": "RUN  v4.1.12 /home/trick/Projects/Repos/Qubit/frontend/qubit-web\n\n\n Test Files  5 passed (5)\n      Tests  72 passed (72)\n   Start at  21:33:28\n   Duration  928ms (transform 1.28s, setup 0ms, import 1.80s, tests 597ms, environment 1ms)"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/business/operator_timeline.py voicebridge/business/bridge.py scripts/verify_operator_timeline.py tests/phase4_operator_ui",
@@ -36,7 +36,7 @@
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T14:12:04Z",
+  "generated_at": "2026-12-21T19:33:29Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -56,7 +56,7 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "0ef06fe43961f0501e953360f838eb92679270d5b9c41e2efba85263d2c0dc3e"
+      "sha256": "f71060469836cbb6e3ceec4bfa27dea2fb141050dd83d6c76f638c7f5eecf8ce"
     }
   ],
   "limitations": [
@@ -66,8 +66,7 @@
     "The UI evidence is unit/component-level (Vitest with the shared test harness), not a live browser run; no service was restarted.",
     "The tsc invocation is expected to exit 2 because it pulls in pre-existing PhaserSceneHost errors (missing 'phaser' types); the new files themselves report no type errors.",
     "voicebridge/qubit_compat.py was excluded from the ruff command: at HEAD it already reports four E402 module-level-import errors (lines 21923-21933), reproduced byte-identically from HEAD; the P4-07 route edit adds none.",
-    "No VERIFIED/COMPLETE/100% claim is made.",
-    "refresh failures: command 6 exited 127, expected 2"
+    "No VERIFIED/COMPLETE/100% claim is made."
   ],
   "outputs": [
     {
@@ -76,11 +75,11 @@
     },
     {
       "path": "voicebridge/business/bridge.py",
-      "sha256": "76b7f9475680e9a213ccc51d5ed5e3d0844e6dd3e2bcdf329b5171c77569b8a2"
+      "sha256": "26593939af6852bcb655fedf4ca5eabe4d8994c40962946680e0bb8eae51cb63"
     },
     {
       "path": "voicebridge/qubit_compat.py",
-      "sha256": "a541fad8f194345b8670d982641cca04ddae2c22ae8ab3914901cd75f8f5bede"
+      "sha256": "fa8ee1f2dd6cdab44d401ee325582a3c9f2676c83a206acc82802abc2ec717ee"
     },
     {
       "path": "scripts/verify_operator_timeline.py",
@@ -96,15 +95,15 @@
     },
     {
       "path": "frontend/qubit-app/plugins/qubit-office/game/app/Timeline.tsx",
-      "sha256": "1a31a1aa4c770a48de77a97286107c11aeff65b21478034cb80a9f3fa1cc3cad"
+      "sha256": "4e68869774f32191c42333e220f9764dc52513d7fb18c0aea8a66245e1391207"
     },
     {
-      "path": "frontend/qubit-app/plugins/qubit-office/game/app/timeline.test.ts",
+      "path": "frontend/qubit-app/plugins/qubit-office/game/app/timeline-core.test.ts",
       "sha256": "fe897980d9163c9fa7936a14614c73f707ef42e4d25887f1e1035638573a5987"
     },
     {
       "path": "frontend/qubit-app/plugins/qubit-office/game/app/Timeline.test.ts",
-      "sha256": "ffff6009d98919c6b9a8922562eabdf2a18222158fbab96620abc06698752388"
+      "sha256": "be085c08cf6201ca6736193712230e1d0e2e62541057c8e8c2ff3381ba51256a"
     },
     {
       "path": "frontend/qubit-app/plugins/qubit-office/game/app/timeline-fixtures.ts",
@@ -112,11 +111,11 @@
     },
     {
       "path": "frontend/qubit-app/plugins/qubit-office/game/app/Timeline.shell.test.ts",
-      "sha256": "5addfa1056b6984f85f656823c8811779d2fb803de74e4fe6f1c719c548c4a78"
+      "sha256": "e9ad4851c88162fd6db8f7f93cbda7410059f235d2e0b4271f12d9cf66cb2a2b"
     },
     {
       "path": "frontend/qubit-app/plugins/qubit-office/game/app/OfficeAppShell.tsx",
-      "sha256": "41ffcc3104ce83b5af8e01a9dcdff459c5b7233f40a5caebf8cd6427ad94f92f"
+      "sha256": "3f0a3d18e0b31cead7face096408b315976902862405fbe8004bd3cff39f7d96"
     }
   ],
   "status": "PASS",

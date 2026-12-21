@@ -5,21 +5,21 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "............................................................             [100%]\n60 passed in 5.46s\n"
+      "stdout_tail": "............................................................             [100%]\n60 passed in 5.08s"
     },
     {
       "cmd": "PYTHONPATH=. TMPDIR=/tmp /home/trick/venvs/qubit314/bin/python scripts/verify_memory_projections.py --json",
       "exit_code": 0,
       "expected_exit": 0,
-      "stderr_tail": "note: checking rebuild equality against /tmp/qoffice-memory-projection-p4/business.db\n",
-      "stdout_tail": "{\n  \"errors\": [],\n  \"ok\": true,\n  \"stats\": {\n    \"artifacts\": 1,\n    \"build_digest\": \"fb53d37d222a02447063b9fffb7216fdcf6382f03b058904a452bc171efc42b2\",\n    \"departments\": 1,\n    \"notes\": 2,\n    \"rebuild_checked\": true,\n    \"root\": \"/tmp/qoffice-memory-projection-p4/projection\",\n    \"special_rooms\": 8,\n    \"viewer\": \"prn_01M7C8380ENTTWNTDZTQ7H6DTR\"\n  }\n}\n"
+      "stderr_tail": "note: checking rebuild equality against /tmp/qoffice-memory-projection-p4/business.db",
+      "stdout_tail": "{\n  \"errors\": [],\n  \"ok\": true,\n  \"stats\": {\n    \"artifacts\": 1,\n    \"build_digest\": \"fda9bbc19d38665b343970dcb3e972d9da680227fa1630c06ebf1ec3b9e44d6d\",\n    \"departments\": 1,\n    \"notes\": 2,\n    \"rebuild_checked\": true,\n    \"root\": \"/tmp/qoffice-memory-projection-p4/projection\",\n    \"special_rooms\": 8,\n    \"viewer\": \"prn_01MAD10C8E0H0AZAH9RCW52KJB\"\n  }\n}"
     },
     {
       "cmd": "PYTHONPATH=. /home/trick/venvs/qubit314/bin/python -m ruff check voicebridge/business/memory_projection.py scripts/verify_memory_projections.py tests/phase4_memory_projection",
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "All checks passed!\n"
+      "stdout_tail": "All checks passed!"
     },
     {
       "cmd": "PYTHONPATH=. /home/trick/venvs/qubit314/bin/python -m py_compile voicebridge/business/memory_projection.py scripts/verify_memory_projections.py tests/phase4_memory_projection/*.py",
@@ -29,7 +29,7 @@
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T05:22:42Z",
+  "generated_at": "2026-12-21T19:24:47Z",
   "git_head": "785c4e08fc43ac8805495093056752346a51b7ba",
   "inputs": [
     {

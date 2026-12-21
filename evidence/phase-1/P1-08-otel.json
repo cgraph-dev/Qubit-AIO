@@ -5,7 +5,7 @@
       "exit_code": 0,
       "expected_exit": 0,
       "stderr_tail": "",
-      "stdout_tail": "........................................................................ [ 96%]\n...                                                                      [100%]\n75 passed in 0.69s"
+      "stdout_tail": "........................................................................ [ 96%]\n...                                                                      [100%]\n75 passed in 0.60s"
     },
     {
       "cmd": "/home/trick/venvs/qubit314/bin/ruff check voicebridge/business/secrets.py voicebridge/business/sandbox.py voicebridge/business/otel.py tests/phase1_security tests/phase1_otel",
@@ -22,7 +22,7 @@
       "stdout_tail": ""
     }
   ],
-  "generated_at": "2026-11-14T03:25:13Z",
+  "generated_at": "2026-12-21T19:22:27Z",
   "inputs": [
     {
       "path": "docs/QUBIT-OFFICE-COMPLETE-PLAN.md",
@@ -42,7 +42,7 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "0ef06fe43961f0501e953360f838eb92679270d5b9c41e2efba85263d2c0dc3e"
+      "sha256": "f71060469836cbb6e3ceec4bfa27dea2fb141050dd83d6c76f638c7f5eecf8ce"
     }
   ],
   "limitations": [
