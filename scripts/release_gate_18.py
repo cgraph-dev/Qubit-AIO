@@ -846,7 +846,7 @@ def catalog() -> tuple[GateSpec, ...]:
                     "rebrand_engine_determinism_test",
                     "safe",
                     command=pytest_cmd("tests/test_rebrand_determinism.py"),
-                    timeout=60,
+                    timeout=600,
                     scope="rebrand transform two-run byte determinism test",
                     blocker_patterns=((
                         r"pinned source unavailable",

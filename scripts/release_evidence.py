@@ -621,9 +621,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", default=DEFAULT_OUT)
     parser.add_argument("--max-age-days", type=float, default=30.0)
     parser.add_argument("--commit", default=None,
-                        help="frozen commit (default: git HEAD)")
+                        help="frozen commit (default: final-matrix recorded commit, else git HEAD)")
     parser.add_argument("--tree", default=None,
-                        help="frozen tree (default: git HEAD's tree)")
+                        help="frozen tree (default: final-matrix recorded tree, else git HEAD's tree)")
     parser.add_argument("--require-pass", action="store_true",
                         help="exit 1 unless the verdict is PASS")
     parser.add_argument("--json", action="store_true")
@@ -640,14 +640,30 @@ def main(argv: list[str] | None = None) -> int:
             print("release_evidence: --phases must be comma-separated ints",
                   file=sys.stderr)
             return 2
+    commit, tree = args.commit, args.tree
+    if commit is None or tree is None:
+        # The final matrix names the frozen product commit/tree. Evidence
+        # commits made after the matrix run (manifests, this report, owner
+        # sign-off) must not silently re-bind the release to a later tree.
+        try:
+            matrix_doc = json.loads(
+                _resolve(Path(args.root), args.final_matrix).read_text(
+                    encoding="utf-8"))
+        except (OSError, ValueError):
+            matrix_doc = {}
+        if isinstance(matrix_doc, dict):
+            if commit is None and isinstance(matrix_doc.get("commit"), str):
+                commit = matrix_doc["commit"]
+            if tree is None and isinstance(matrix_doc.get("tree"), str):
+                tree = matrix_doc["tree"]
     try:
         report = evaluate(
             Path(args.root), phases=phases,
             dependency_lock=args.dependency_lock,
             final_matrix=args.final_matrix,
             owner_decision=args.owner_decision,
-            max_age_days=args.max_age_days, commit=args.commit,
-            tree=args.tree)
+            max_age_days=args.max_age_days, commit=commit,
+            tree=tree)
         out = write_report(report, _resolve(Path(args.root), args.out))
     except OSError as exc:
         print(f"release_evidence: {exc}", file=sys.stderr)

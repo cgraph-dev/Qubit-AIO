@@ -501,9 +501,14 @@ def test_browser_dom_detects_dead_controls_and_raw_mcp_code():
                     final_url="http://127.0.0.1:8890/mcp",
                     enabled_controls=[],
                     content_snippet="airtable MCP_CLIENT_INVOCATION_OPERATOR_REQUIRED")
+    broken_ops = dict(page_default, path="/operations",
+                      final_url="http://127.0.0.1:8890/operations",
+                      status="FAIL", enabled_controls=[],
+                      content_snippet="Operations unavailable")
     report = V.run_verification(
         client=client, browser_mode="never", timeout=1,
-        browser_results={"/system": page_default, "/mcp": mcp_page})
+        browser_results={"/system": page_default, "/mcp": mcp_page,
+                         "/operations": broken_ops})
     by = _by_id(report)
     assert by["SYS-1"]["status"] == "FAIL"
     assert by["MCP-1"]["status"] == "FAIL"

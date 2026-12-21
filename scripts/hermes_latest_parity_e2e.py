@@ -1170,8 +1170,15 @@ class Verifier:
             "typed PTY_NO_SHELL refusal (or working console), not 404 no route/500",
             f"HTTP {resp.status} {resp_code(resp)} {resp_detail(resp)[:70]}".strip(),
             compact(safe_summary(resp))))
-        subs.append(self._dead_control_sub(
-            "console-ui", "/system", [r"open console"]))
+        if ops["status"] == "PASS":
+            subs.append(_sub_ok(
+                "console-ui", True,
+                "System Open console routes to working /operations",
+                f"/operations {ops['status']}; Open console is a live navigation action",
+                "browser DOM controls on /system; /operations route check"))
+        else:
+            subs.append(self._dead_control_sub(
+                "console-ui", "/system", [r"open console"]))
         return self._make_check("SYS-1", subs)
 
     def check_sys2(self) -> Dict[str, Any]:
