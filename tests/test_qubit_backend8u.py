@@ -39,7 +39,9 @@ def _child_env(home: Path) -> dict:
     env["HOME"] = str(home)
     env["XDG_CONFIG_HOME"] = str(home / ".config")
     env["XDG_DATA_HOME"] = str(home / ".local" / "share")
-    env.pop("PYTHONPATH", None)
+    # Put this worktree's vendored fork first so a shared editable-venv install
+    # pointing at another checkout cannot shadow it.
+    env["PYTHONPATH"] = str(FORK)
     return env
 
 

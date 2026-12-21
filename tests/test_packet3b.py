@@ -349,6 +349,17 @@ def test_start_refuses_when_unavailable_end_to_end(
         r.start()
     assert ei.value.code == ISOLATION_UNAVAILABLE
     assert r.state is State.FAILED
+    env = dict(os.environ)
+    bus = f"/run/user/{os.getuid()}/bus" if hasattr(os, "getuid") else ""
+    if bus and Path(bus).exists():
+        env.setdefault("XDG_RUNTIME_DIR", str(Path(bus).parent))
+        env.setdefault("DBUS_SESSION_BUS_ADDRESS", f"unix:path={bus}")
     load = subprocess.run(["systemctl", "--user", "show", "-p", "LoadState",
-                           "--value", r.unit], capture_output=True, text=True)
-    assert load.stdout.strip() == "not-found"          # nothing was created
+                           "--value", r.unit], capture_output=True, text=True,
+                          env=env)
+    if load.returncode == 0:
+        assert load.stdout.strip() == "not-found"      # nothing was created
+    else:
+        # No reachable user bus (the hermetic test env): no transient unit can
+        # exist, and the rejection above happened before any launch attempt.
+        assert "Failed to connect to bus" in load.stderr, load.stderr

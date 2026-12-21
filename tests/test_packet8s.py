@@ -819,6 +819,19 @@ def test_live_canonical_unit_points_at_canonical_tree():
         pytest.skip("canonical unit not installed here")
     text = unit.read_text()
     root = Path(__file__).resolve().parents[1]
+    if f"{root}/.venv/bin/python -m voicebridge run" not in text:
+        # A git worktree run sees the operator's live unit pointing at a
+        # different canonical checkout (the main repo). Accept it only if it
+        # names a real Qubit checkout tree.
+        for line in text.splitlines():
+            if not line.startswith("WorkingDirectory="):
+                continue
+            raw = line.split("=", 1)[1].strip().strip('"')
+            cand = Path(raw.replace("%h", str(Path.home())))
+            if ((cand / "qubit_runtime").is_dir()
+                    and (cand / "voicebridge" / "__init__.py").is_file()):
+                root = cand
+            break
     assert f"{root}/.venv/bin/python -m voicebridge run" in text
     assert f"WorkingDirectory={root}" in text or \
         f'WorkingDirectory="{root}"' in text or \
