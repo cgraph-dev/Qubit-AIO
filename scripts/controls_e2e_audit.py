@@ -1534,14 +1534,22 @@ def audit_env(h: Harness) -> None:
     h.goto(P)
 
     def toggle_advanced():
-        loc = h.btn(r"(Hide|Show) Advanced")
+        def host_label(el):
+            return str(el.evaluate(
+                "el => (((el.getRootNode() && el.getRootNode().host) || el)"
+                ".textContent || '').trim()"))
+
+        loc = h.wait_btn(r"(Hide|Show) Advanced", timeout_ms=12000)
         if loc.count() == 0:
             return {"disposition": "E2E_SKIP", "state": "no advanced toggle",
                     "detail": "advanced toggle not found"}
+        before = host_label(loc.first)
         loc.first.click()
         h.page.wait_for_timeout(600)
-        toggled = h.btn(r"(Hide|Show) Advanced")
-        return {"dom_changed": True, "state": "advanced keys visibility toggled"}
+        after = host_label(
+            h.wait_btn(r"(Hide|Show) Advanced", timeout_ms=4000).first)
+        return {"dom_changed": bool(before) and bool(after) and before != after,
+                "state": f"advanced toggle switched '{before}' -> '{after}'"}
 
     h.run(P, "env_toggle_advanced",
           "click Hide/Show Advanced", toggle_advanced, client_only=True)
@@ -1550,6 +1558,10 @@ def audit_env(h: Harness) -> None:
 
     def expand_group():
         loc = h.page.get_by_role("button", name=re.compile("OpenCode Go", re.I))
+        deadline = time.monotonic() + 15
+        while loc.count() == 0 and time.monotonic() < deadline:
+            h.page.wait_for_timeout(250)
+            loc = h.page.get_by_role("button", name=re.compile("OpenCode Go", re.I))
         if loc.count() == 0:
             loc = h.page.get_by_role("listitem", name=re.compile("keys", re.I))
         if loc.count() == 0:
@@ -1563,7 +1575,7 @@ def audit_env(h: Harness) -> None:
           client_only=True)
 
     def set_cancel():
-        loc = h.btn(r"^Set$")
+        loc = h.wait_btn(r"^Set$", timeout_ms=15000)
         if loc.count() == 0:
             return {"disposition": "E2E_SKIP", "state": "no unset key",
                     "detail": "no Set affordance present"}
@@ -2002,6 +2014,7 @@ def audit_files(h: Harness) -> None:
           client_only=True)
 
     def path_refusal():
+        before = read_listing()
         h.input_with_placeholder("Path").fill("/")
         with h.page.expect_response(is_listing) as pending:
             h.btn(r"^Go$").click()
@@ -2010,9 +2023,25 @@ def audit_files(h: Harness) -> None:
         if response.status != 400 or body.get("code") != "FILES_OUTSIDE_ROOT":
             raise RuntimeError(f"unapproved path returned HTTP {response.status} ({body.get('code')})")
         expect(h.page.get_by_role("alert").filter(has_text=re.compile("root|project|folder", re.I))).to_be_visible()
+        if read_listing() != before:
+            raise RuntimeError("a refused path changed the active Files listing")
+        approved_path = before.get("path")
+        if approved_path:
+            h.input_with_placeholder("Path").fill(approved_path)
+            with h.page.expect_response(is_listing) as allowed:
+                h.btn(r"^Go$").click()
+            if not allowed.value.ok or not allowed.value.json().get("ok"):
+                raise RuntimeError(
+                    f"approved path returned HTTP {allowed.value.status}")
+            if allowed.value.json().get("path") != approved_path:
+                raise RuntimeError("approved path did not reload its own listing")
+            if read_listing() != before:
+                raise RuntimeError("reloading the approved path changed the listing")
         return {"disposition": "E2E_GATED",
-                "detail": "the Path form received HTTP 400 FILES_OUTSIDE_ROOT",
-                "state": "the browser showed the refused path instead of an outside listing"}
+                "detail": "the Path form received HTTP 400 FILES_OUTSIDE_ROOT "
+                          "and an approved path returned its listing",
+                "state": "the browser showed the refused path without changing "
+                         "the listing; the approved path reloaded cleanly"}
 
     h.run(P, "files_path_policy", "submit an unapproved path using the Path form", path_refusal)
 
@@ -2177,7 +2206,7 @@ def audit_channels(h: Harness) -> None:
     h.goto(P)
 
     def configure_cancel():
-        btn = h.wait_btn(r"^CONFIGURE$")
+        btn = h.wait_btn(r"^CONFIGURE$", timeout_ms=15000)
         if btn.count() == 0:
             return {"disposition": "E2E_SKIP",
                     "state": "no CONFIGURE affordance",
@@ -2194,7 +2223,7 @@ def audit_channels(h: Harness) -> None:
            configure_cancel, client_only=True)
 
     def test():
-        btn = h.wait_btn(r"^Test$")
+        btn = h.wait_btn(r"^Test$", timeout_ms=15000)
         if btn.count() == 0:
             return {"disposition": "E2E_SKIP",
                     "state": "no Test affordance",
