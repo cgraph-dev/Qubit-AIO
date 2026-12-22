@@ -549,6 +549,62 @@ def test_404_maps_to_not_configured(monkeypatch):
     assert res.code == "NOT_CONFIGURED" and not res.ok
 
 
+def test_success_response_with_null_refusal_key_is_not_refused(monkeypatch):
+    """OpenAI-shaped messages always carry ``"refusal": null``; a normal
+    completion (and any answer that discusses refusal/moderation) must not be
+    misclassified as CONTENT_REFUSED."""
+    _stub_local(monkeypatch)
+    cfg = Cfg(_base_frontier())
+    body = {
+        "choices": [{
+            "finish_reason": "stop",
+            "message": {
+                "role": "assistant",
+                "content": "Refusal handling is documented here.",
+                "reasoning_content": "The user asks about moderation policy.",
+                "refusal": None,
+            },
+        }],
+        "usage": {"prompt_tokens": 5, "completion_tokens": 7},
+    }
+    res = G.run(ProviderRequest(prompt="hi", route="frontier",
+                                provider="zen", model="m1"),
+                cfg, catalog=_cat(), transport=lambda *a: (200, body))
+    assert res.ok and res.text == "Refusal handling is documented here."
+    assert res.code != "CONTENT_REFUSED"
+
+
+def test_success_response_with_explicit_refusal_is_typed(monkeypatch):
+    _stub_local(monkeypatch)
+    cfg = Cfg(_base_frontier())
+    body = {
+        "choices": [{
+            "finish_reason": "stop",
+            "message": {"role": "assistant", "content": "",
+                        "refusal": "I cannot help with that request."},
+        }],
+        "usage": {"prompt_tokens": 5, "completion_tokens": 0},
+    }
+    res = G.run(ProviderRequest(prompt="hi", route="frontier",
+                                provider="zen", model="m1"),
+                cfg, catalog=_cat(), transport=lambda *a: (200, body))
+    assert res.code == "CONTENT_REFUSED" and not res.ok
+
+
+def test_content_filter_finish_reason_is_content_refused(monkeypatch):
+    _stub_local(monkeypatch)
+    cfg = Cfg(_base_frontier())
+    body = {
+        "choices": [{"finish_reason": "content_filter",
+                     "message": {"role": "assistant", "content": ""}}],
+        "usage": {"prompt_tokens": 5, "completion_tokens": 0},
+    }
+    res = G.run(ProviderRequest(prompt="hi", route="frontier",
+                                provider="zen", model="m1"),
+                cfg, catalog=_cat(), transport=lambda *a: (200, body))
+    assert res.code == "CONTENT_REFUSED" and not res.ok
+
+
 def test_file_credential_ref_success(tmp_path, monkeypatch):
     from voicebridge.providers.credentials import resolve_key
     kf = tmp_path / "zen.key"

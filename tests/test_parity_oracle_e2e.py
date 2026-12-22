@@ -243,3 +243,47 @@ def test_qubit_path_mapping_prefixes_api_only():
     assert O.qubit_path_for("/api/status", "api") == "/agent/api/status"
     assert O.qubit_path_for("/sessions", "page") == "/sessions"
     assert O.qubit_path_for("/webhooks/ingest", "api") == "/webhooks/ingest"
+
+
+def test_inventory_brand_rename_uses_canonical_qubit_path(tmp_path):
+    import json
+
+    inv = tmp_path / "parity_inventory.json"
+    inv.write_text(json.dumps({"rows": [
+        {"surface": "route", "side": "reference", "method": "GET",
+         "id": "GET /api/hermes/update/check",
+         "qubit_route_path": "/api/qubit/update/check"},
+        {"surface": "route", "side": "reference", "method": "GET",
+         "id": "GET /api/hermes/update/receipt",
+         "qubit_route_path": "/api/qubit/update/receipt"},
+    ]}), encoding="utf-8")
+    probes = O.build_probes(inv)
+    by_path = {p["path"]: p for p in probes if p["source"] == "inventory"}
+    assert by_path["/api/hermes/update/check"]["qubit_path"] ==         "/api/qubit/update/check"
+    assert by_path["/api/hermes/update/check"]["kind"] == "api"
+
+    ref = FakeClient({
+        "/api/health": _json(200, {"ok": True}),
+        "/api/hermes/update/check": _json(200, {"ok": True}),
+        "/api/hermes/update/receipt": _json(200, {"ok": True}),
+    }, base="http://127.0.0.1:9119")
+    qubit = FakeClient({
+        "/api/health": _json(200, {"ok": True}),
+        "/agent/api/health": _json(200, {"ok": True}),
+        "/agent/api/qubit/update/check": _json(200, {"ok": True}),
+        "/agent/api/qubit/update/receipt": _json(200, {"ok": True}),
+    })
+    report = O.run_oracle(
+        reference_client=ref, qubit_client=qubit, qubit_token="q",
+        probes=[by_path["/api/hermes/update/check"],
+                by_path["/api/hermes/update/receipt"]],
+        scrape_qubit_token=False)
+    assert report["summary"]["verdict"] == "PROBES_MATCH"
+    assert {p for _, p in qubit.calls} >= {
+        "/agent/api/qubit/update/check",
+        "/agent/api/qubit/update/receipt",
+    }
+    assert {p for _, p in ref.calls} >= {
+        "/api/hermes/update/check",
+        "/api/hermes/update/receipt",
+    }
