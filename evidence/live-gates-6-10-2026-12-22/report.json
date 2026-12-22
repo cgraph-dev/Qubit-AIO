@@ -1,0 +1,753 @@
+{
+  "gates": {
+    "10": {
+      "blockers": [
+        "live STT/TTS/realtime component switching with audio hardware output/microphone verification has not been run"
+      ],
+      "checks": {
+        "isolated_speech_profile_matrix": {
+          "isolated_state_only": true,
+          "live_runtime_switch_performed": false,
+          "matrix": {
+            "checks": {
+              "cleared": {
+                "changed": true,
+                "session": "matrix-session",
+                "state": "OK"
+              },
+              "defaults": {
+                "realtime": {
+                  "executable": false,
+                  "locality": "external",
+                  "profile_id": "openai-realtime-lane"
+                },
+                "speech_in": {
+                  "executable": true,
+                  "profile_id": "sherpa-parakeet-local",
+                  "provider": "sherpa"
+                },
+                "speech_out": {
+                  "executable": true,
+                  "profile_id": "piper-amy-local",
+                  "provider": "piper",
+                  "voice": "en_US-amy-medium"
+                }
+              },
+              "restored": {
+                "realtime": "openai-realtime-lane",
+                "speech_in": "sherpa-parakeet-local",
+                "speech_out": "piper-amy-local"
+              },
+              "switch_in": {
+                "executable": true,
+                "resolved_engine": "moonshine",
+                "resolved_profile_id": "matrix-stt-moonshine",
+                "resolved_source": "session",
+                "session_select_state": "OK",
+                "upsert_state": "OK"
+              },
+              "switch_out": {
+                "executable": true,
+                "resolved_profile_id": "matrix-tts-lessac",
+                "resolved_source": "session",
+                "resolved_voice": "en_US-lessac-medium",
+                "session_select_state": "OK",
+                "upsert_state": "OK"
+              },
+              "switch_realtime": {
+                "allowlisted": true,
+                "egress_allowed": true,
+                "executable": true,
+                "resolved_model": "gpt-4o-mini-realtime-preview",
+                "resolved_profile_id": "matrix-realtime-gpt",
+                "resolved_source": "session",
+                "session_select_state": "OK",
+                "upsert_state": "OK"
+              }
+            },
+            "created": [
+              {
+                "code": null,
+                "id": "matrix-stt-moonshine",
+                "state": "OK"
+              },
+              {
+                "code": null,
+                "id": "matrix-tts-lessac",
+                "state": "OK"
+              },
+              {
+                "code": null,
+                "id": "matrix-realtime-gpt",
+                "state": "OK"
+              }
+            ],
+            "isolated_state_only": true,
+            "live_runtime_switch_performed": false,
+            "status": "PASS"
+          },
+          "status": "PASS"
+        },
+        "live_runtime_stt_tts_realtime_switch_matrix": {
+          "detail": "live component switching and verified speaker/mic audio output were not exercised; isolated registry switches and the local TTS->ASR API roundtrip are the feasible evidence here",
+          "status": "BLOCKED"
+        },
+        "local_tts_asr_roundtrip": {
+          "asr_provider": "sherpa-parakeet",
+          "detail": "",
+          "speak_provider": "piper",
+          "status": "PASS",
+          "token_overlap": [
+            "check",
+            "local",
+            "qubit",
+            "round",
+            "speech",
+            "trip"
+          ],
+          "transcript": "Qubit local speech round trip check."
+        },
+        "stt_status": {
+          "cached_loaded_count": 1,
+          "engine": "parakeet",
+          "status": "PASS",
+          "streaming_engine": "nemotron-560ms"
+        },
+        "voice_config": {
+          "status": "PASS",
+          "stt": {
+            "mode": "relay",
+            "reason": "local provider",
+            "streaming": false
+          },
+          "tts": {
+            "mode": "relay",
+            "reason": "provider 'edge' has no client wire"
+          }
+        }
+      },
+      "failed_checks": [],
+      "id": 10,
+      "slug": "stt_tts_realtime_switching",
+      "status": "BLOCKED",
+      "title": "STT/TTS/realtime switching"
+    },
+    "6": {
+      "blockers": [
+        "live STT/TTS/realtime matrix across every supported configuration still needs operator hardware/credentials and logs",
+        "reference inventory coverage remains partial where unresolved > 0 (Qubit controls are fully resolved; reference page/route heuristics include non-voice helper rows)"
+      ],
+      "checks": {
+        "live_voice_matrix": {
+          "detail": "supported STT/TTS/realtime configurations have not all been exercised on live hardware/audio devices; local TTS->ASR API roundtrip is separate evidence only",
+          "status": "BLOCKED"
+        },
+        "reference_inventory_route_probes": {
+          "counts": {
+            "DIVERGED": 0,
+            "GATED": 5,
+            "MISSING": 0,
+            "PARITY": 88,
+            "QUBIT_ONLY": 30,
+            "REFERENCE_NOT_OK": 35,
+            "REFERENCE_UNREACHABLE": 0
+          },
+          "diverged_ids": [],
+          "gated_ids": [
+            "GET /api/audio/elevenlabs/voices",
+            "GET /api/config/raw",
+            "GET /api/credentials/pool",
+            "GET /api/git/gh-auth",
+            "GET /api/memory/providers/oracle-probe-missing/config"
+          ],
+          "missing_ids": [],
+          "status": "PASS",
+          "verdict": "GAPS"
+        },
+        "reference_oracle_comparison": {
+          "counts": {
+            "DIVERGED": 0,
+            "GATED": 0,
+            "MISSING": 0,
+            "PARITY": 36,
+            "QUBIT_ONLY": 5,
+            "REFERENCE_NOT_OK": 0,
+            "REFERENCE_UNREACHABLE": 0
+          },
+          "status": "PASS",
+          "verdict": "PROBES_MATCH"
+        },
+        "voice_commandability_live": {
+          "gaps": 0,
+          "status": "PASS",
+          "verdict": "PASS",
+          "voice_guard": 41,
+          "voice_ops": 562,
+          "voice_real": 521,
+          "voice_unresolved": 0
+        },
+        "voice_coverage_report": {
+          "e2e_verified": false,
+          "error": null,
+          "guard": 79,
+          "inventory_counts": {
+            "by_side": {
+              "qubit": {
+                "gated": 51,
+                "missing": 0,
+                "ported": 562,
+                "total": 613
+              },
+              "reference": {
+                "gated": 53,
+                "missing": 18,
+                "ported": 763,
+                "total": 834
+              }
+            },
+            "by_surface": {
+              "cli": {
+                "gated": 9,
+                "missing": 1,
+                "ported": 376,
+                "total": 386
+              },
+              "control": {
+                "gated": 51,
+                "missing": 1,
+                "ported": 599,
+                "total": 651
+              },
+              "route": {
+                "gated": 36,
+                "missing": 3,
+                "ported": 268,
+                "total": 307
+              },
+              "tool": {
+                "gated": 8,
+                "missing": 13,
+                "ported": 82,
+                "total": 103
+              }
+            },
+            "gated": 104,
+            "missing": 18,
+            "ported": 1325,
+            "total": 1447
+          },
+          "inventory_path": "docs/generated/parity_inventory.json",
+          "inventory_sha256": "9998ce66d72f43b94257a9033732eb3210dc75101dd5c0520495460de8a5e9c9",
+          "real": 835,
+          "real_pct": 57.71,
+          "reference_source": "hermes-agent 0.0.0 @  @ ~/hermes-agent (read-only)",
+          "rows": 1447,
+          "source_present": true,
+          "status": "BLOCKED",
+          "surfaces": {
+            "cli": {
+              "guard": 6,
+              "real": 34,
+              "real_pct": 8.81,
+              "total": 386,
+              "unresolved": 346
+            },
+            "controls": {
+              "guard": 67,
+              "real": 557,
+              "real_pct": 85.56,
+              "total": 651,
+              "unresolved": 27
+            },
+            "other": {
+              "guard": 0,
+              "real": 0,
+              "real_pct": 0.0,
+              "total": 0,
+              "unresolved": 0
+            },
+            "routes": {
+              "guard": 6,
+              "real": 141,
+              "real_pct": 45.93,
+              "total": 307,
+              "unresolved": 160
+            },
+            "tools": {
+              "guard": 0,
+              "real": 103,
+              "real_pct": 100.0,
+              "total": 103,
+              "unresolved": 0
+            }
+          },
+          "unresolved": 533
+        }
+      },
+      "failed_checks": [],
+      "id": 6,
+      "slug": "voice_coverage",
+      "status": "BLOCKED",
+      "title": "Full voice coverage"
+    },
+    "7": {
+      "blockers": [
+        "live /chat PTY real-provider session has not been run on the live service; the frontier CONTENT_REFUSED bug found in this lane must be deployed before that session"
+      ],
+      "checks": {
+        "chat_shell_served": {
+          "http_status": 200,
+          "session_token_available": true,
+          "status": "PASS"
+        },
+        "live_chat_pty_real_provider_session": {
+          "detail": "not run in this non-destructive lane: opening /chat spawns a live PTY/session and can persist state; operator must run the live session after deploying the frontier refusal fix",
+          "status": "BLOCKED"
+        },
+        "real_provider_request_current_api_model": {
+          "isolated_state_only": true,
+          "request": {
+            "code": "",
+            "identity": "opencode-go/deepseek-v4.1-flash-fast",
+            "latency_ms": 871,
+            "message": "",
+            "model": "deepseek-v4.1-flash-fast",
+            "ok": true,
+            "provider": "opencode-go",
+            "text": "pong"
+          },
+          "status": "PASS"
+        },
+        "terminal_model_profile": {
+          "effective_context_length": 1000000,
+          "identity_match": true,
+          "model": "deepseek-v4.1-flash-fast",
+          "provider": "opencode-go",
+          "status": "PASS"
+        }
+      },
+      "failed_checks": [],
+      "id": 7,
+      "slug": "chat_terminal",
+      "status": "BLOCKED",
+      "title": "/chat terminal verification"
+    },
+    "8": {
+      "blockers": [
+        "live /qubit-chat Brain4 speech-in/speech-out through audio devices has not been run; live audio status reports mic MISSING"
+      ],
+      "checks": {
+        "audio_device_status": {
+          "mic": {
+            "detail": "configured device 'Scarlett 2i2 4th Gen: USB Audio' not present — no silent fallback",
+            "state": "MISSING"
+          },
+          "output": {
+            "detail": "system default sink (no pin)",
+            "state": "OK"
+          },
+          "status": "BLOCKED"
+        },
+        "live_qubitchat_brain4_speech_in_out": {
+          "detail": "real microphone speech-in and speaker speech-out through /qubit-chat Brain4 were not exercised; live /agent/api/audio/status reports the configured mic pin missing",
+          "status": "BLOCKED"
+        },
+        "live_voice_adapter_status": {
+          "available": true,
+          "mode": "chained",
+          "model": "gpt-live-1",
+          "status": "PASS"
+        },
+        "local_brain4_provider_request": {
+          "matrix": {
+            "local_profile": {
+              "base_url": "http://127.0.0.1:8090/v1",
+              "id": "strata-qwen4",
+              "model": "qwen4-35b-a3b-gsq-rco-iq2_s",
+              "provider": "strata"
+            },
+            "status": "PASS",
+            "switches": [
+              {
+                "label": "switch_to_local",
+                "request": {
+                  "code": "",
+                  "identity": "local/qwen4-35b-a3b-gsq-rco-iq2_s",
+                  "latency_ms": 310,
+                  "message": "",
+                  "model": "qwen4-35b-a3b-gsq-rco-iq2_s",
+                  "ok": true,
+                  "provider": "local",
+                  "text": "pong"
+                },
+                "status": "PASS"
+              }
+            ]
+          },
+          "status": "PASS"
+        },
+        "local_tts_asr_roundtrip": {
+          "asr_provider": "sherpa-parakeet",
+          "detail": "",
+          "speak_provider": "piper",
+          "status": "PASS",
+          "token_overlap": [
+            "check",
+            "local",
+            "qubit",
+            "round",
+            "speech",
+            "trip"
+          ],
+          "transcript": "Qubit local speech round trip check."
+        },
+        "qubit_chat_shell_served": {
+          "http_status": 200,
+          "status": "PASS"
+        }
+      },
+      "failed_checks": [],
+      "id": 8,
+      "slug": "qubitchat_brain4_voice",
+      "status": "BLOCKED",
+      "title": "/qubit-chat Brain4 voice verification"
+    },
+    "9": {
+      "blockers": [
+        "live runtime local/API model switches on the live backend were not performed (non-destructive lane constraint); operator switch matrix log remains required"
+      ],
+      "checks": {
+        "isolated_model_switch_matrix": {
+          "isolated_state_only": true,
+          "live_runtime_switch_performed": false,
+          "matrix": {
+            "api_profile": {
+              "id": "opencode-go-deepseek-v4.1-flash-fast",
+              "model": "deepseek-v4.1-flash-fast",
+              "provider": "opencode-go"
+            },
+            "isolated_state_only": true,
+            "live_runtime_switch_performed": false,
+            "local_profile": {
+              "base_url": "http://127.0.0.1:8090/v1",
+              "id": "strata-qwen4",
+              "model": "qwen4-35b-a3b-gsq-rco-iq2_s",
+              "provider": "strata"
+            },
+            "status": "PASS",
+            "switches": [
+              {
+                "direction": "local->api",
+                "identity": {
+                  "code": "",
+                  "state": "OK"
+                },
+                "label": "switch_to_api",
+                "request": {
+                  "code": "",
+                  "identity": "opencode-go/deepseek-v4.1-flash-fast",
+                  "latency_ms": 871,
+                  "message": "",
+                  "model": "deepseek-v4.1-flash-fast",
+                  "ok": true,
+                  "provider": "opencode-go",
+                  "text": "pong"
+                },
+                "resolved": {
+                  "kind": "api",
+                  "model": "deepseek-v4.1-flash-fast",
+                  "profile_id": "opencode-go-deepseek-v4.1-flash-fast",
+                  "provider": "opencode-go",
+                  "source": "active"
+                },
+                "select_code": "",
+                "select_detail": "",
+                "select_ok": true,
+                "status": "PASS",
+                "target_profile": "opencode-go-deepseek-v4.1-flash-fast"
+              },
+              {
+                "direction": "api->local",
+                "identity": {
+                  "code": "MODEL_IDENTITY_MISMATCH",
+                  "state": "MISMATCH"
+                },
+                "label": "switch_to_local",
+                "request": {
+                  "code": "",
+                  "identity": "local/qwen4-35b-a3b-gsq-rco-iq2_s",
+                  "latency_ms": 310,
+                  "message": "",
+                  "model": "qwen4-35b-a3b-gsq-rco-iq2_s",
+                  "ok": true,
+                  "provider": "local",
+                  "text": "pong"
+                },
+                "resolved": {
+                  "kind": "local",
+                  "model": "qwen4-35b-a3b-gsq-rco-iq2_s",
+                  "profile_id": "strata-qwen4",
+                  "provider": "strata",
+                  "source": "active"
+                },
+                "select_code": "",
+                "select_detail": "",
+                "select_ok": true,
+                "status": "PASS",
+                "target_profile": "strata-qwen4"
+              },
+              {
+                "direction": "local->api",
+                "identity": {
+                  "code": "",
+                  "state": "OK"
+                },
+                "label": "switch_back_to_api",
+                "request": {
+                  "code": "",
+                  "identity": "opencode-go/deepseek-v4.1-flash-fast",
+                  "latency_ms": 471,
+                  "message": "",
+                  "model": "deepseek-v4.1-flash-fast",
+                  "ok": true,
+                  "provider": "opencode-go",
+                  "text": "pong"
+                },
+                "resolved": {
+                  "kind": "api",
+                  "model": "deepseek-v4.1-flash-fast",
+                  "profile_id": "opencode-go-deepseek-v4.1-flash-fast",
+                  "provider": "opencode-go",
+                  "source": "active"
+                },
+                "select_code": "",
+                "select_detail": "",
+                "select_ok": true,
+                "status": "PASS",
+                "target_profile": "opencode-go-deepseek-v4.1-flash-fast"
+              }
+            ],
+            "temp_state_files": [
+              "state/profiles.json",
+              "state/runtime/SOUL.md",
+              "state/runtime/backups/config/config.yaml.good.20261222-040406",
+              "state/runtime/cache/scratch/.last_prune",
+              "state/runtime/config.yaml",
+              "voice.yaml",
+              "voice.yaml.endpoint-activate.1797905045.bak",
+              "voice.yaml.endpoint-activate.1797905046.bak"
+            ]
+          },
+          "status": "PASS"
+        },
+        "live_runtime_switch_matrix": {
+          "detail": "switching the live main model profile was not performed because the lane must not mutate live config/active profile state; the same canonical selector/real provider requests passed in a temporary copy",
+          "status": "BLOCKED"
+        }
+      },
+      "failed_checks": [],
+      "id": 9,
+      "slug": "model_switching",
+      "status": "BLOCKED",
+      "title": "Local/API model switching"
+    }
+  },
+  "generated_by": "scripts/live_gates6_10_matrix.py",
+  "live_state_unchanged": {
+    "after": {
+      "profiles": "51801f0ba2eb4cf843ea66ae21d800453302838b60b53175702831bf8eb38fbd",
+      "runtime_config": "424f5cd0134cbeaadc4932c27b09b1d30550dcf1fea8009e29b043f8c209a7f8",
+      "runtime_env": "3acbcdec52fc7a49541e8dc1c9e4cc9bff97e372badd16c9804cd6a7a2e7b7ec",
+      "voice_config": "ca760bb19705665d43d12366e969f018c6cbaaa16c9626182c22617a8a7632fd"
+    },
+    "before": {
+      "profiles": "51801f0ba2eb4cf843ea66ae21d800453302838b60b53175702831bf8eb38fbd",
+      "runtime_config": "424f5cd0134cbeaadc4932c27b09b1d30550dcf1fea8009e29b043f8c209a7f8",
+      "runtime_env": "3acbcdec52fc7a49541e8dc1c9e4cc9bff97e372badd16c9804cd6a7a2e7b7ec",
+      "voice_config": "ca760bb19705665d43d12366e969f018c6cbaaa16c9626182c22617a8a7632fd"
+    },
+    "unchanged": true
+  },
+  "live_status": {
+    "audio_list": {
+      "http_status": 200,
+      "keys": [
+        "inputs",
+        "ok",
+        "outputs"
+      ],
+      "label": "audio_list",
+      "ok": true
+    },
+    "audio_status": {
+      "http_status": 200,
+      "keys": [
+        "mic",
+        "ok",
+        "output",
+        "schema"
+      ],
+      "label": "audio_status",
+      "ok": true
+    },
+    "audio_stt_status": {
+      "http_status": 200,
+      "keys": [
+        "active_provider",
+        "cached",
+        "chunk_ms",
+        "detail",
+        "engine",
+        "english_only",
+        "hotword_count",
+        "num_threads",
+        "ok",
+        "provider_ep",
+        "schema",
+        "streaming_engine",
+        "streaming_provider_ep",
+        "streaming_window_engine"
+      ],
+      "label": "audio_stt_status",
+      "ok": true
+    },
+    "audio_voice_config": {
+      "http_status": 200,
+      "keys": [
+        "ok",
+        "stt",
+        "tts"
+      ],
+      "label": "audio_voice_config",
+      "ok": true
+    },
+    "audio_voice_live": {
+      "http_status": 200,
+      "keys": [
+        "available",
+        "mode",
+        "model",
+        "ok",
+        "reason",
+        "voice"
+      ],
+      "label": "audio_voice_live",
+      "ok": true
+    },
+    "chat_shell": {
+      "http_status": 200,
+      "keys": [],
+      "label": "chat_shell",
+      "ok": true
+    },
+    "model_auxiliary": {
+      "http_status": 200,
+      "keys": [
+        "main",
+        "tasks"
+      ],
+      "label": "model_auxiliary",
+      "ok": true
+    },
+    "model_info": {
+      "http_status": 200,
+      "keys": [
+        "auto_context_length",
+        "capabilities",
+        "config_context_length",
+        "effective_context_length",
+        "identity",
+        "identity_code",
+        "identity_match",
+        "model",
+        "ok",
+        "provider"
+      ],
+      "label": "model_info",
+      "ok": true
+    },
+    "model_options": {
+      "http_status": 200,
+      "keys": [
+        "model",
+        "ok",
+        "provider",
+        "providers"
+      ],
+      "label": "model_options",
+      "ok": true
+    },
+    "qubit_chat_shell": {
+      "http_status": 200,
+      "keys": [],
+      "label": "qubit_chat_shell",
+      "ok": true
+    },
+    "voice_edit_status": {
+      "http_status": 200,
+      "keys": [
+        "active_requests",
+        "auto_send",
+        "confirm_before_replace",
+        "display_health",
+        "enabled",
+        "estop",
+        "helper_live",
+        "ok",
+        "privacy",
+        "request_ttl_s",
+        "routing",
+        "session",
+        "tools",
+        "wake_enabled",
+        "wake_engine",
+        "wake_live"
+      ],
+      "label": "voice_edit_status",
+      "ok": true
+    }
+  },
+  "qubit": {
+    "base": "http://127.0.0.1:8890",
+    "loopback_only": true,
+    "reachable": true,
+    "session_token_available": true,
+    "session_token_source": "scraped from /chat window.__QUBIT_SESSION_TOKEN__"
+  },
+  "safety": {
+    "audio_bytes_recorded": false,
+    "live_config_write": false,
+    "live_http_methods": [
+      "GET"
+    ],
+    "live_non_destructive_posts": [
+      "POST /agent/api/audio/speak",
+      "POST /agent/api/audio/transcribe"
+    ],
+    "live_state_write": false,
+    "provider_requests_in_isolated_state": true,
+    "ptys_or_chat_sessions_opened": false,
+    "service_restart": false,
+    "tokens_recorded": false
+  },
+  "schema": "qubit-live-gates6-10-matrix/1",
+  "summary": {
+    "blocked_gates": [
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "failed_checks": 0,
+    "gate_statuses": {
+      "10": "BLOCKED",
+      "6": "BLOCKED",
+      "7": "BLOCKED",
+      "8": "BLOCKED",
+      "9": "BLOCKED"
+    },
+    "live_state_unchanged": true,
+    "verdict": "BLOCKED"
+  }
+}
