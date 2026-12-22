@@ -70,9 +70,20 @@ if str(REPO_ROOT) not in sys.path:
 # --- read-only reference (never modified) ---------------------------------
 # Discovered at runtime, never hard-coded to an operator checkout: set
 # ``QUBIT_PARITY_REF_HOME`` to override, otherwise the conventional home.
-REF_HOME = Path(
-    os.environ.get("QUBIT_PARITY_REF_HOME") or (Path.home() / ".hermes")
-).expanduser()
+# ``QUBIT_REFERENCE_HOME`` (used by the provenance generators) names the
+# ``hermes-agent`` checkout itself; accept either spelling.
+def _resolve_ref_home() -> Path:
+    explicit = os.environ.get("QUBIT_PARITY_REF_HOME")
+    if explicit:
+        return Path(explicit).expanduser()
+    reference = os.environ.get("QUBIT_REFERENCE_HOME")
+    if reference:
+        path = Path(reference).expanduser()
+        return path.parent if path.name == "hermes-agent" else path
+    return Path.home() / ".hermes"
+
+
+REF_HOME = _resolve_ref_home()
 REF_AGENT = REF_HOME / "hermes-agent"
 REF_HERMES = REF_AGENT / "venv" / "bin" / "hermes"
 REF_SKILLS = REF_HOME / "skills"
@@ -229,6 +240,27 @@ _HELP_CACHE: Dict[Tuple[str, ...], str] = {}
 # --------------------------------------------------------------------------- io
 
 
+def _run_env_for(bin_argv: List[str]) -> Optional[Dict[str, str]]:
+    """Use THIS worktree's Qubit package when invoking the Qubit CLI.
+
+    The checkout ``.venv`` may point at a shared editable install whose finder
+    resolves another checkout, so a freshly-edited worktree's command tree
+    would be missed. Prepending the worktree root on PYTHONPATH for Qubit
+    invocations keeps the inventory tied to the generator's own tree. Reference
+    binaries keep their own interpreter environment.
+    """
+    if not bin_argv or str(bin_argv[0]) != str(QUBIT_BIN):
+        return None
+    env = dict(os.environ)
+    existing = env.get("PYTHONPATH", "")
+    parts = [p for p in existing.split(os.pathsep) if p] if existing else []
+    for root in (REPO_ROOT / "qubit_runtime", REPO_ROOT):
+        if str(root) not in parts:
+            parts.insert(0, str(root))
+    env["PYTHONPATH"] = os.pathsep.join(parts)
+    return env
+
+
 def _run(bin_argv: List[str], timeout: int = 45) -> str:
     """Run a help command and return stdout+stderr ("" on persistent failure).
 
@@ -242,7 +274,7 @@ def _run(bin_argv: List[str], timeout: int = 45) -> str:
     for _attempt in range(2):
         try:
             p = subprocess.run(bin_argv, capture_output=True, text=True,
-                               timeout=timeout)
+                               timeout=timeout, env=_run_env_for(bin_argv))
             out = p.stdout + p.stderr
             if out.strip():
                 return out

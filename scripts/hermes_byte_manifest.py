@@ -68,6 +68,7 @@ DEFAULT_OUT = (
 #: write byte-identical to the frozen artifact. The pristine ``/tmp`` clones are
 #: the fallbacks for a checkout with no reference install present.
 DEFAULT_UPSTREAM_CANDIDATES = (
+    Path.home() / ".cache" / "qubit-pins" / "hermes-agent",
     Path.home() / ".hermes" / "hermes-agent",
     Path(f"/tmp/opencode/pinned/hermes-agent-{PIN[:10]}"),
     Path(f"/tmp/qubit-pin-{PIN[:10]}"),

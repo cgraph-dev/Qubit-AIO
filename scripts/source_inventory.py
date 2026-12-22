@@ -35,6 +35,7 @@ import ast
 import hashlib
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -66,6 +67,12 @@ CANONICAL_VENDOR_MANIFEST = f"{CANONICAL_DIR}/QUBIT_HERMES_VENDOR_MANIFEST.json"
 DEFAULT_HERMES = str(Path.home() / ".hermes" / "hermes-agent")
 DEFAULT_OPENCLAW = "/tmp/opencode/pinned/openclaw"
 
+#: Environment overrides mirror ``scripts/hermes_vendor_manifest.py`` and
+#: ``scripts/hermes_byte_manifest.py``: an explicit operator-supplied pinned
+#: tree wins over candidate discovery.
+ENV_HERMES_CANDIDATE_VARS = ("QUBIT_PINNED_HERMES", "QUBIT_REFERENCE_HOME")
+ENV_OPENCLAW_CANDIDATE_VARS = ("QUBIT_PINNED_OPENCLAW", "QUBIT_OPENCLAW_HOME")
+
 #: Read-only candidate pinned trees, in preference order, so ``--check`` works
 #: without an operator-supplied ephemeral path: the first candidate whose HEAD
 #: equals the pin is selected (mirrors
@@ -75,6 +82,7 @@ DEFAULT_OPENCLAW = "/tmp/opencode/pinned/openclaw"
 _HERMES_CANDIDATES = (
     Path(f"/tmp/opencode/pinned/hermes-agent-{HERMES_PIN[:10]}"),
     Path(f"/tmp/qubit-pin-{HERMES_PIN[:10]}"),
+    Path.home() / ".cache" / "qubit-pins" / "hermes-agent",
     Path.home() / ".hermes" / "hermes-agent",
     Path("/tmp/opencode/pinned/hermes-agent"),
 )
@@ -82,6 +90,15 @@ _OPENCLAW_CANDIDATES = (
     Path(f"/tmp/opencode/pinned/openclaw-{OPENCLAW_TAG}"),
     Path("/tmp/opencode/pinned/openclaw"),
 )
+
+
+def _env_candidate_paths(*var_names: str) -> tuple[Path, ...]:
+    paths: list[Path] = []
+    for name in var_names:
+        value = os.environ.get(name)
+        if value:
+            paths.append(Path(value).expanduser())
+    return tuple(paths)
 
 
 def _resolve_pin(explicit: str | None, pin: str,
@@ -2907,9 +2924,15 @@ def main(argv=None) -> int:
                          "to compare against a historical baseline)")
     args = ap.parse_args(argv)
 
-    hermes = _resolve_pin(args.hermes, HERMES_PIN, _HERMES_CANDIDATES,
+    hermes_candidates = (
+        _env_candidate_paths(*ENV_HERMES_CANDIDATE_VARS)
+        + _HERMES_CANDIDATES)
+    openclaw_candidates = (
+        _env_candidate_paths(*ENV_OPENCLAW_CANDIDATE_VARS)
+        + _OPENCLAW_CANDIDATES)
+    hermes = _resolve_pin(args.hermes, HERMES_PIN, hermes_candidates,
                           DEFAULT_HERMES)
-    openclaw = _resolve_pin(args.openclaw, OPENCLAW_PIN, _OPENCLAW_CANDIDATES,
+    openclaw = _resolve_pin(args.openclaw, OPENCLAW_PIN, openclaw_candidates,
                             DEFAULT_OPENCLAW)
     if not hermes.is_dir():
         print(f"hermes pin not found: {hermes}", file=sys.stderr)

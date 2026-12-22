@@ -2218,6 +2218,7 @@ def build_comparison(upstream: Path, openclaw: Path, *,
 UPSTREAM_CANDIDATES = (
     Path(f"/tmp/opencode/pinned/hermes-agent-{PIN[:10]}"),
     Path(f"/tmp/qubit-pin-{PIN[:10]}"),
+    Path.home() / ".cache" / "qubit-pins" / "hermes-agent",
     Path.home() / ".hermes" / "hermes-agent",
     Path("/tmp/opencode/pinned/hermes-agent"),
 )

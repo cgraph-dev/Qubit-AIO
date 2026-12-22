@@ -11,8 +11,8 @@ Matching is mechanical: exact ledger id for CLI (`cli:<name>`), routes (`api:<ME
 
 - Ledger comparison baseline: `working-tree` (verified waves-1-2 revision; the live working-tree ledger is edited by concurrent agents, so the comparison is pinned to a reproducible revision).
 - Inventory items (all categories): **8201**
-- Candidate omissions (uncovered surface items): **50**
-- Distinct capability gaps (no parent row): **50**
+- Candidate omissions (uncovered surface items): **49**
+- Distinct capability gaps (no parent row): **49**
 - Parented surfaces needing parent closure (parent not IMPLEMENTED): **0**
 - Parented surfaces covered by an IMPLEMENTED parent: **1037**
 - Distinct capabilities total: **903**; parented surfaces total: **1037**
@@ -23,7 +23,7 @@ Matching is mechanical: exact ledger id for CLI (`cli:<name>`), routes (`api:<ME
 ### Omission counts by category (all uncovered)
 
 - `openclaw_extension`: 48
-- `qubit_backend_route`: 2
+- `qubit_backend_route`: 1
 
 ### Evidence-only surface counts (not candidate rows)
 
@@ -31,7 +31,7 @@ Matching is mechanical: exact ledger id for CLI (`cli:<name>`), routes (`api:<ME
 - `hermes_locale_key`: 370
 - `hermes_upstream_test`: 5145
 
-## Distinct capability gaps (50)
+## Distinct capability gaps (49)
 
 No parent capability row exists; these remain explicit open rows.
 
@@ -86,10 +86,9 @@ No parent capability row exists; these remain explicit open rows.
 - `openclaw-ext:voyage` — source `extensions/voyage/`; category `openclaw_extension`; CLI=none; dashboard=`extensions/voyage/`; voice=candidate; no parent row and no ledger row (not enumerated in AUDIT_OPENCLAW_2026-09-11.md or AUDIT_OPENCLAW_V2026_9_4_DELTA.md) categories=none manifest=extensions/voyage/openclaw.plugin.json. Reason: upstream openclaw extension is a distinct capability with no implementing ledger row.
 - `openclaw-ext:vydra` — source `extensions/vydra/`; category `openclaw_extension`; CLI=none; dashboard=`extensions/vydra/`; voice=candidate; no parent row and no ledger row (not enumerated in AUDIT_OPENCLAW_2026-09-11.md or AUDIT_OPENCLAW_V2026_9_4_DELTA.md) categories=none manifest=extensions/vydra/openclaw.plugin.json. Reason: upstream openclaw extension is a distinct capability with no implementing ledger row.
 
-### qubit_backend_route (2)
+### qubit_backend_route (1)
 
 - `api:GET /{full_path:path}` — source `hermes_cli/web_server_dashboard.py:112`; category `qubit_backend_route`; CLI=none; dashboard=`hermes_cli/web_server_dashboard.py:112`; voice=candidate; no parent row and no ledger row. Reason: upstream qubit backend route is a distinct capability with no implementing ledger row.
-- `api:POST /api/dashboard/agent-plugins/activate` — source `hermes_cli/web_routers/dashboard_ui.py:290`; category `qubit_backend_route`; CLI=none; dashboard=`hermes_cli/web_routers/dashboard_ui.py:290`; voice=candidate; no parent row and no ledger row. Reason: upstream qubit backend route is a distinct capability with no implementing ledger row.
 
 ## Parented surfaces needing parent closure (0)
 
