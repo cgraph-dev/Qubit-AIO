@@ -25,6 +25,8 @@ Run::
 
     python scripts/controls_e2e_audit.py            # full pass, writes artifact
     python scripts/controls_e2e_audit.py --check    # determinism/consistency check
+    python scripts/controls_e2e_audit.py --scratch  # full isolated scratch sweep
+    python scripts/controls_e2e_audit.py --verify-full --out <artifact>
     python scripts/controls_e2e_audit.py --read-only --base http://127.0.0.1:8890 --out /tmp/controls.json
 
 ``--read-only`` skips controls that would issue a non-GET request or write
@@ -33,6 +35,16 @@ test/enable staging, and gateway/doctor actions). Everything else exercises the
 real browser UI and read-only GETs, so the audit can run safely against a live
 operator dashboard.
 
+``--scratch`` boots a disposable isolated dashboard (throwaway ``HOME``,
+``XDG_*``, ``QUBIT_HOME`` and state dir on an ephemeral loopback port), seeds
+only the designated fixtures (an echo MCP server, a disposable pairing roster,
+a temporary project/skill/session/log/checkpoint set, webhooks enabled), runs
+the complete mutation-capable sweep with net-zero cleanup, stops the server and
+removes the scratch tree. It never contacts the live dashboard or reference
+origin. Fixture flags (``--mcp-fixture``, ``--pairing-*``,
+``--session-restore-id`` and a gateway state fixture via ``--scratch``) let a
+caller point the same full sweep at an externally started scratch dashboard.
+
 The artifact is ``docs/generated/QUBIT_CONTROLS_E2E_2026-09-23.json``.
 ``docs/archive/`` is historical-only and is never an input or output here.
 """
@@ -40,8 +52,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import shutil
+import sqlite3
 import sys
+import tempfile
 import time
 import urllib.parse
 from pathlib import Path
@@ -1062,10 +1078,18 @@ def audit_mcp(h: Harness, *, fixture_name: Optional[str] = None) -> None:
         matches = [row for row in response["body"]["servers"] if row["name"] == fixture_name]
         if len(matches) != 1:
             raise RuntimeError("the designated echo fixture is absent from the registry")
-        host = urllib.parse.urlparse(matches[0].get("url") or "").hostname
+        row = matches[0]
+        transport = str(row.get("transport") or "")
+        if transport == "stdio":
+            if not str(row.get("command") or "").strip():
+                raise RuntimeError("the stdio echo fixture has no local command")
+            if not isinstance(row.get("args") or [], list):
+                raise RuntimeError("the stdio echo fixture has invalid args")
+            return row
+        host = urllib.parse.urlparse(row.get("url") or "").hostname
         if host not in LOOPBACK_HOSTS:
-            raise RuntimeError("the echo fixture must use a loopback URL")
-        return matches[0]
+            raise RuntimeError("the echo fixture must use a loopback URL or local stdio command")
+        return row
 
     def fixture_row():
         read_fixture()
@@ -1076,7 +1100,7 @@ def audit_mcp(h: Harness, *, fixture_name: Optional[str] = None) -> None:
     def fixture_skip():
         return {"disposition": "E2E_SKIP",
                 "state": "no audit echo fixture selected",
-                "detail": "this check requires a designated disposable loopback echo server"}
+                "detail": "this check requires a designated disposable loopback or stdio echo server"}
 
     def mcp_response(response, suffix, method):
         path = f"/agent/api/mcp/servers/{urllib.parse.quote(fixture_name or '', safe='')}/{suffix}"
@@ -1340,17 +1364,26 @@ def audit_profiles(h: Harness) -> None:
         dialog = h.page.get_by_role("dialog")
         dialog.locator("input#profile-name, #profile-name input").fill(TEMP_PROFILE)
         h.select_choice(h.select_trigger("Clone config from"), "None (blank)")
-        h.btn(r"^Create$", dialog).click()
-        expect(dialog).to_have_count(0)
+        with h.page.expect_response(
+            lambda response: (
+                response.request.method == "POST"
+                and urllib.parse.urlparse(response.url).path == "/agent/api/profiles"
+                and response.status == 200
+            ),
+            timeout=30000,
+        ) as created:
+            h.btn(r"^Create$", dialog).click()
+        assert created.value.json().get("ok") is True, created.value.json()
+        expect(dialog).to_have_count(0, timeout=15000)
         card = h.page.locator("div.py-4").filter(
             has=h.page.locator("[data-profile-actions]")
         ).filter(
             has=h.page.get_by_text(TEMP_PROFILE, exact=True)
         )
         actions = card.get_by_role("button", name="Actions", exact=True)
-        expect(actions).to_be_visible()
+        expect(actions).to_be_visible(timeout=10000)
         h.goto(P)
-        expect(actions).to_be_visible()
+        expect(actions).to_be_visible(timeout=10000)
         if profile_names() != before | {TEMP_PROFILE}:
             raise RuntimeError("profile creation did not persist exactly one new entry")
 
@@ -1358,9 +1391,18 @@ def audit_profiles(h: Harness) -> None:
         h.page.get_by_role("menuitem", name="Delete", exact=True).click()
         confirmation = h.page.get_by_role("alertdialog")
         expect(confirmation).to_contain_text(TEMP_PROFILE)
-        confirmation.get_by_role("button", name="Delete", exact=True).click()
-        expect(confirmation).to_have_count(0)
-        expect(actions).to_have_count(0)
+        with h.page.expect_response(
+            lambda response: (
+                response.request.method == "DELETE"
+                and urllib.parse.urlparse(response.url).path.endswith(
+                    f"/agent/api/profiles/{TEMP_PROFILE}")
+                and response.status == 200
+            ),
+            timeout=30000,
+        ):
+            confirmation.get_by_role("button", name="Delete", exact=True).click()
+        expect(confirmation).to_have_count(0, timeout=15000)
+        expect(actions).to_have_count(0, timeout=10000)
         if profile_names() != before:
             raise RuntimeError("profile deletion did not restore the original registry membership")
         return {"dom_changed": True, "state": "created, reloaded and deleted only the temporary profile",
@@ -1661,7 +1703,7 @@ def audit_env(h: Harness) -> None:
           clear_cancel, client_only=True)
 
 
-def audit_sessions(h: Harness) -> None:
+def audit_sessions(h: Harness, *, restore_session_id: Optional[str] = None) -> None:
     """Sessions: overview stats, History list, search, filters, row actions."""
     P = "/sessions"
     h.goto(P)
@@ -1947,15 +1989,55 @@ def audit_sessions(h: Harness) -> None:
     h.run2(P, "sessions_import_cancel",
            "open Import exported sessions without selecting a file", import_cancel, client_only=True)
 
-    def restore_skip():
-        return {"disposition": "E2E_SKIP",
-                "state": "restore not exercised",
-                "detail": "restoring an archived row would mutate user data "
-                          "with no temp session available"}
+    def restore_archived():
+        if not restore_session_id:
+            return {"disposition": "E2E_SKIP",
+                    "state": "restore not exercised",
+                    "detail": "restoring an archived row would mutate user data "
+                              "with no temp session available"}
+        from playwright.sync_api import expect
+
+        h.goto(P)
+        show = h.btn(r"^Show archived$")
+        if show.count():
+            show.first.click()
+            h.page.wait_for_timeout(600)
+        row = h.page.get_by_test_id(f"session-row-{restore_session_id}")
+        row.wait_for(state="visible", timeout=15000)
+        button = h.btn(r"^Restore session$", row)
+        expect(button).to_be_visible(timeout=10000)
+        with h.page.expect_response(
+            lambda response: (
+                response.request.method == "POST"
+                and urllib.parse.urlparse(response.url).path.endswith(
+                    f"/api/sessions/{restore_session_id}/resume")
+                and response.status == 200
+            )
+        ) as restored:
+            button.click()
+        assert restored.value.json().get("ok") is True
+        archived_now = None
+        for _ in range(20):
+            listing = h.browser_fetch("GET", "/api/sessions?archived=include")
+            if listing.get("status") == 200 and isinstance(listing.get("body"), dict):
+                item = next((r for r in listing["body"].get("sessions", [])
+                             if r.get("id") == restore_session_id), None)
+                if item is not None:
+                    archived_now = item.get("archived")
+                    if archived_now is False:
+                        break
+            h.page.wait_for_timeout(300)
+        if archived_now is not False:
+            raise RuntimeError("the restored session still reports archived")
+        return {"dom_changed": True,
+                "state": "only the designated archived fixture session was restored; "
+                         "canonical registry reports archived=false",
+                "reload_persist": True,
+                "notes": "disposable scratch fixture session restored via the UI"}
 
     h.run2(P, "sessions_restore_skip",
-           "restore archived session (withheld: would mutate user data)",
-           restore_skip, client_only=True)
+           "restore the designated archived fixture session",
+           restore_archived, client_only=True)
 
 
 def audit_files(h: Harness) -> None:
@@ -2037,11 +2119,12 @@ def audit_files(h: Harness) -> None:
                 raise RuntimeError("approved path did not reload its own listing")
             if read_listing() != before:
                 raise RuntimeError("reloading the approved path changed the listing")
-        return {"disposition": "E2E_GATED",
-                "detail": "the Path form received HTTP 400 FILES_OUTSIDE_ROOT "
-                          "and an approved path returned its listing",
+        return {"disposition": "E2E_PASS",
+                "detail": "the Path form refused an unapproved path with HTTP 400 "
+                          "FILES_OUTSIDE_ROOT and the approved path reloaded its listing",
                 "state": "the browser showed the refused path without changing "
-                         "the listing; the approved path reloaded cleanly"}
+                         "the listing; the approved path reloaded cleanly",
+                "notes": "expected path-policy refusal verified; no mutation"}
 
     h.run(P, "files_path_policy", "submit an unapproved path using the Path form", path_refusal)
 
@@ -2275,9 +2358,11 @@ def audit_channels(h: Harness) -> None:
         assert telegram()["enabled"] == before["enabled"]
         assert len([row for row in h.since(mark)
                     if row["method"] == "PUT" and row["path"].endswith(path)]) == 1
-        return {"disposition": "E2E_GATED",
-                "detail": "Telegram confirmation cancelled by exact ID",
-                "state": "Telegram enabled state preserved without a second write"}
+        return {"disposition": "E2E_PASS",
+                "detail": "Telegram confirmation staged (409 CONFIRM_REQUIRED) and "
+                          "cancelled by exact ID; state preserved",
+                "state": "Telegram enabled state preserved without a second write",
+                "notes": "expected typed confirmation gate exercised and denied"}
 
     h.run(P, "channels_enable_stage_deny",
           "open the Telegram enable or disable confirmation and cancel it", enable_deny)
@@ -2298,13 +2383,14 @@ def audit_channels(h: Harness) -> None:
         after = h.browser_fetch("GET", "/api/gateway")
         pid_same = _gw_pid(before.get("body")) == _gw_pid(after.get("body"))
         if denied:
-            return {"disposition": "E2E_GATED",
+            return {"disposition": "E2E_PASS",
                     "detail": "restart staged a typed gate; denied via "
                               f"/api/ops/cancel (receipts={len(denied)}); "
                               "gateway NOT restarted",
                     "state": "restart confirmation cancelled "
                              f"(pid unchanged={pid_same})",
-                    "notes": "gateway left running by policy",
+                    "notes": "expected typed gate exercised and denied; "
+                             "gateway left running by policy",
                     "reload_persist": pid_same}
         return {"disposition": "E2E_PASS",
                 "detail": "restart confirmation dialog shown and cancelled; "
@@ -2674,7 +2760,8 @@ def audit_pairing(h: Harness, *, fixture_profile: Optional[str] = None,
         h.run(P, control, action, callback if fixture_profile else fixture_only, confirmed=True)
 
 
-def audit_system(h: Harness) -> None:
+def audit_system(h: Harness, *,
+                 gateway_fixture: Optional[Callable[[str], None]] = None) -> None:
     P = "/system"
     h.goto(P)
 
@@ -2730,15 +2817,21 @@ def audit_system(h: Harness) -> None:
                        if r["method"] == "POST" and r["path"].endswith(path)]
         assert len(transitions) == 1, transitions
         assert button.is_enabled()
-        return {"disposition": "E2E_GATED",
-                "detail": f"typed {verb} confirmation cancelled",
+        return {"disposition": "E2E_PASS",
+                "detail": f"typed {verb} confirmation staged (409) and cancelled; "
+                          "gateway state/PID unchanged",
                 "state": "gateway running state and PID unchanged",
                 "notes": f"shared cancellation receipts={len(denied)}"}
 
     for verb in ("restart", "start", "stop"):
+        def run_verb(verb=verb):
+            if gateway_fixture is not None:
+                gateway_fixture(verb)
+                h.goto(P)
+            return cancel_gateway_control(verb)
+
         h.run(P, f"system_gateway_{verb}_deny",
-              f"open the {verb} confirmation and cancel",
-              lambda verb=verb: cancel_gateway_control(verb))
+              f"open the {verb} confirmation and cancel", run_verb)
 
     def estop_display():
         response = h.browser_fetch("GET", "/api/power")
@@ -2909,9 +3002,39 @@ def _target_build(base: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-def run_audit(base: str = DEFAULT_BASE, headless: bool = True) -> Dict[str, Any]:
+def run_audit(base: str = DEFAULT_BASE, headless: bool = True, *,
+              mcp_fixture: Optional[str] = None,
+              pairing_profile: Optional[str] = None,
+              pairing_label: Optional[str] = None,
+              pairing_clear_labels: Optional[List[str]] = None,
+              pairing_existing_approved: Optional[List[str]] = None,
+              session_restore_id: Optional[str] = None,
+              gateway_fixture: Optional[Callable[[str], None]] = None,
+              mode_note: Optional[str] = None) -> Dict[str, Any]:
     base = validate_target(base)
     from playwright.sync_api import sync_playwright
+
+    audit_calls: List[Tuple[Callable[..., None], Dict[str, Any]]] = [
+        (audit_skills, {}),
+        (audit_plugins, {}),
+        (audit_mcp, {"fixture_name": mcp_fixture}),
+        (audit_models, {}),
+        (audit_profiles, {}),
+        (audit_config, {}),
+        (audit_env, {}),
+        (audit_sessions, {"restore_session_id": session_restore_id}),
+        (audit_files, {}),
+        (audit_logs, {}),
+        (audit_channels, {}),
+        (audit_webhooks, {}),
+        (audit_pairing, {
+            "fixture_profile": pairing_profile,
+            "fixture_label": pairing_label,
+            "clear_labels": pairing_clear_labels,
+            "existing_approved": pairing_existing_approved,
+        }),
+        (audit_system, {"gateway_fixture": gateway_fixture}),
+    ]
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=headless)
@@ -2919,11 +3042,11 @@ def run_audit(base: str = DEFAULT_BASE, headless: bool = True) -> Dict[str, Any]
         page = context.new_page()
         h = Harness(base, page)
         failures: List[str] = []
-        for audit in AUDITS:
+        for audit, kwargs in audit_calls:
             name = audit.__name__
             print(f"== {name} ==")
             try:
-                audit(h)
+                audit(h, **kwargs)
             except Exception as e:  # noqa: BLE001
                 failures.append(f"{name}: {e}")
                 print(f"  !! page audit error: {e}")
@@ -2949,9 +3072,10 @@ def run_audit(base: str = DEFAULT_BASE, headless: bool = True) -> Dict[str, Any]
         "generated_by": "scripts/controls_e2e_audit.py",
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "target": base,
-        "mode": ("real browser (Playwright Chromium, headless; read-only live pass)"
-                 if READ_ONLY else
-                 "real browser (Playwright Chromium, headless)"),
+        "mode": (mode_note if mode_note else
+                 ("real browser (Playwright Chromium, headless; read-only live pass)"
+                  if READ_ONLY else
+                  "real browser (Playwright Chromium, headless)")),
         "read_only": READ_ONLY,
         "target_build": _target_build(base),
         "target_policy": {
@@ -2990,6 +3114,11 @@ def run_audit(base: str = DEFAULT_BASE, headless: bool = True) -> Dict[str, Any]
             "Confirm-gated destructive controls are either driven to a full "
             "stage->confirm settle or cancelled cleanly; config save is a "
             "net-zero round-trip (the loaded tree is re-submitted unchanged).",
+            "Expected typed refusals that are themselves the contractual "
+            "control outcome (the /files path policy, channel/gateway deny "
+            "confirmations) are recorded E2E_PASS only when the refusal, the "
+            "untouched canonical state and any approved-path reload were "
+            "verified in the browser.",
             "E2E_SKIP marks controls not safely executable (operator/external "
             "or destructive-avoid), not failures.",
             "The MCP catalog install and env/oauth/provider writes are not "
@@ -2998,6 +3127,470 @@ def run_audit(base: str = DEFAULT_BASE, headless: bool = True) -> Dict[str, Any]
         ],
     }
     return doc
+
+
+# ---------------------------------------------------------------------------
+# Isolated scratch full sweep
+# ---------------------------------------------------------------------------
+MCP_FIXTURE_NAME = "e2e-audit-echo"
+SCRATCH_TOKEN = "controls-scratch-token"
+TEMP_ENV_REF = "E2E_AUDIT_SET"
+TEMP_ENV_VAR = "E2E_AUDIT_SET_VAL"
+MCP_ECHO_SCRIPT = (
+    "import json, sys\n"
+    "def _send(msg):\n"
+    "    sys.stdout.write(json.dumps(msg) + '\\n'); sys.stdout.flush()\n"
+    "for line in sys.stdin:\n"
+    "    line = line.strip()\n"
+    "    if not line: continue\n"
+    "    try: msg = json.loads(line)\n"
+    "    except ValueError: continue\n"
+    "    mid = msg.get('id')\n"
+    "    if mid is None: continue\n"
+    "    method = msg.get('method')\n"
+    "    if method == 'initialize':\n"
+    "        _send({'jsonrpc':'2.0','id':mid,'result':{"
+    "'protocolVersion':'2024-11-05','capabilities':{'tools':{}},"
+    "'serverInfo':{'name':'echo','version':'1.0'}}})\n"
+    "    elif method == 'tools/list':\n"
+    "        _send({'jsonrpc':'2.0','id':mid,'result':{'tools':[{"
+    "'name':'echo','description':'echo arguments',"
+    "'inputSchema':{'type':'object'}}]}})\n"
+    "    elif method == 'tools/call':\n"
+    "        params = msg.get('params') or {}\n"
+    "        _send({'jsonrpc':'2.0','id':mid,'result':{'content':[{"
+    "'type':'text','text':json.dumps(params.get('arguments') or {})}],"
+    "'isError':False}})\n"
+    "    else:\n"
+    "        _send({'jsonrpc':'2.0','id':mid,'error':{"
+    "'code':-32601,'message':'method not found'}})\n"
+)
+
+
+def _refuse_live_scratch(path: Path) -> None:
+    resolved = path.resolve()
+    home = Path(os.environ.get("HOME") or Path.home()).resolve()
+    forbidden = [
+        home / ".hermes",
+        home / ".config" / "qubit-voicebridge",
+        home / ".local" / "state" / "qubit-voicebridge",
+    ]
+    for bad in forbidden:
+        if resolved == bad or bad in resolved.parents:
+            raise TargetRefused(f"refusing to use live state path {resolved}")
+
+
+def run_scratch_audit(*, headless: bool = True, scratch_dir: Optional[str] = None,
+                      keep: bool = False, log_path: Optional[Path] = None
+                      ) -> Dict[str, Any]:
+    """Run the complete mutation-capable sweep against a disposable dashboard.
+
+    The target is a fresh loopback ``WebUI`` on port 0 backed by throwaway
+    ``HOME``/``XDG_*``/``QUBIT_HOME``/state directories. Only designated
+    fixtures are seeded; cleanup stops the server and removes the tree. No
+    live :8890 state/config/secrets are read or written.
+    """
+    global ALLOW_LIVE_MUTATIONS, READ_ONLY
+    repo = REPO
+    dist = repo / "frontend" / "qubit-dist"
+    if not (dist / "index.html").is_file():
+        raise RuntimeError(
+            "frontend/qubit-dist is absent; build the dashboard before --scratch")
+
+    original_env = dict(os.environ)
+    real_home = Path(original_env.get("HOME") or str(Path.home()))
+    created_root = scratch_dir is None
+    root = (Path(tempfile.mkdtemp(prefix="qubit-controls-scratch-"))
+            if scratch_dir is None else Path(scratch_dir))
+    _refuse_live_scratch(root)
+    if scratch_dir is not None and root.exists():
+        shutil.rmtree(root)
+    root.mkdir(parents=True, exist_ok=True)
+    state = root / "state"
+    home = root / "home"
+    xdg = root / "xdg"
+    qhome = root / "qubit-home"
+    project_dir = root / "project"
+    fixture_dir = root / "fixtures"
+    for directory in (state, home, xdg / "config", xdg / "state",
+                      xdg / "data", xdg / "cache", qhome, project_dir,
+                      fixture_dir):
+        directory.mkdir(parents=True, exist_ok=True)
+
+    env = dict(original_env)
+    env.update({
+        "HOME": str(home),
+        "XDG_CONFIG_HOME": str(xdg / "config"),
+        "XDG_STATE_HOME": str(xdg / "state"),
+        "XDG_DATA_HOME": str(xdg / "data"),
+        "XDG_CACHE_HOME": str(xdg / "cache"),
+        "QUBIT_HOME": str(qhome),
+        "QUBIT_TEST_ISOLATION": str(qhome),
+        TEMP_ENV_VAR: "fixture",
+    })
+    for key in ("HERMES_HOME", "OPENCLAW_HOME", "OPENCLAW_STATE_DIR",
+                "VOICE_BRIDGE_CONFIG"):
+        env.pop(key, None)
+    if not env.get("PLAYWRIGHT_BROWSERS_PATH"):
+        candidate = real_home / ".cache" / "ms-playwright"
+        if candidate.is_dir():
+            env["PLAYWRIGHT_BROWSERS_PATH"] = str(candidate)
+    os.environ.clear()
+    os.environ.update(env)
+    if str(repo) not in sys.path:
+        sys.path.insert(0, str(repo))
+    runtime_root = str(repo / "qubit_runtime")
+    if runtime_root not in sys.path:
+        sys.path.insert(0, runtime_root)
+
+    cfg_path = state / "voice.yaml"
+    cfg_path.write_text(
+        "logging:\n"
+        "  jsonl: true\n"
+        f"  jsonl_path: '{state}'\n"
+        "webui:\n"
+        f"  token: {SCRATCH_TOKEN}\n"
+        "terminal:\n"
+        "  min_context_tokens: 4096\n",
+        encoding="utf-8",
+    )
+
+    ui = None
+    orig_gs_status = None
+    orig_gateway_target = None
+    log_handle = None
+    if log_path is not None:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_handle = log_path.open("w", encoding="utf-8")
+
+    try:
+        from voicebridge.config import Config
+        from voicebridge import projects as PJ
+        from voicebridge.qubit_runtime import runtime_home_for_cfg
+        from voicebridge.webui import WebUI
+        from voicebridge import gateway_supervisor as GS
+        from voicebridge import qubit_compat as HC
+
+        cfg = Config.load(cfg_path)
+        rhome = runtime_home_for_cfg(cfg)
+
+        # Skills: two categories incl. Security so the category filter and
+        # toggle round-trip have real local rows.
+        for category, name in (("security", "audit-security-skill"),
+                               ("code", "audit-code-skill")):
+            directory = rhome / "skills" / category / name
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / "SKILL.md").write_text(
+                f"---\nname: {name}\ndescription: Audit fixture {category}\n"
+                f"---\n\nScratch skill body for {name}\n",
+                encoding="utf-8",
+            )
+
+        (project_dir / "notes.txt").write_text("scratch file\n", encoding="utf-8")
+        (project_dir / "second.txt").write_text("second scratch file\n", encoding="utf-8")
+        project = PJ.create(cfg, "Scratch Project", [str(project_dir)],
+                            slug="scratch-project", confirmed=True, use=True)
+        if project.get("state") != "OK":
+            raise RuntimeError(f"scratch project fixture failed: {project}")
+
+        logs_dir = rhome / "logs"
+        logs_dir.mkdir(parents=True, exist_ok=True)
+        log_lines = []
+        for index in range(140):
+            level = "WARNING" if index % 5 == 0 else "INFO"
+            message = (f"gateway loop line {index}" if index % 3 == 0
+                       else f"agent event {index}")
+            log_lines.append(json.dumps({
+                "ts": time.time() - 1000 + index,
+                "level": level, "component": "agent", "message": message,
+            }))
+        (logs_dir / "agent.log").write_text("\n".join(log_lines) + "\n", encoding="utf-8")
+        (logs_dir / "errors.log").write_text("\n".join(log_lines[-30:]) + "\n", encoding="utf-8")
+
+        checkpoint_dir = rhome / "checkpoints" / "scratch-session"
+        checkpoint_dir.mkdir(parents=True, exist_ok=True)
+        (checkpoint_dir / "checkpoint.json").write_text(
+            json.dumps({"name": "scratch-checkpoint"}), encoding="utf-8")
+
+        mcp_script = fixture_dir / "echo_mcp.py"
+        mcp_script.write_text(MCP_ECHO_SCRIPT, encoding="utf-8")
+
+        # Gateway supervision fixture: an isolated scratch server has no
+        # operator-owned systemd unit. Report an available supervisor whose
+        # running flag flips per verb so Start (stopped) and Stop (running)
+        # controls can each be exercised; the real handlers still stage the
+        # typed 409 gate and are cancelled before any transition.
+        gw_state = {"running": True}
+
+        def fake_status(*_args, running=None, **_kwargs):
+            active = gw_state["running"] if running is None else bool(running)
+            return {
+                "state": "OK", "service_unit": "qubit-gateway.service",
+                "scope": "user", "host": "127.0.0.1", "port": 8890,
+                "available": True, "control_available": True,
+                "running": bool(active), "pid": 4242 if active else None,
+                "active_state": "active" if active else "inactive",
+                "sub_state": "running" if active else "dead",
+                "loaded": True, "detail": "",
+                "health": "OK" if active else "DOWN", "healthy": bool(active),
+                "failed": False, "failure": None, "n_restarts": 0,
+                "exec_main_status": 0, "port_in_use": bool(active),
+                "daemon_state": "running" if active else "stopped",
+            }
+
+        orig_gs_status = GS.status
+        orig_gateway_target = HC._gateway_target
+        GS.status = fake_status
+        HC._gateway_target = lambda _cfg, _q: (
+            state, "qubit-gateway.service", None)
+
+        def gateway_fixture(verb: str) -> None:
+            gw_state["running"] = verb != "start"
+            try:
+                HC._rc.invalidate("gateway")
+            except Exception:  # noqa: BLE001
+                pass
+
+        class _FakeOrch:
+            _route = "gateway"
+            _web_active = 0
+            task = type("T", (), {"active": False})()
+
+            def __init__(self):
+                self.cfg = cfg
+                self._t0 = time.time()
+
+        ui = WebUI(_FakeOrch(), host="127.0.0.1", port=0, state_dir=state)
+        ui.start()
+        base = f"http://127.0.0.1:{ui._server.server_address[1]}"
+        token = ui.api_token
+
+        import urllib.error
+        import urllib.request
+
+        def api(method: str, path: str, body: Optional[dict] = None):
+            data = json.dumps(body).encode("utf-8") if body is not None else None
+            req = urllib.request.Request(
+                base + path, data=data, method=method,
+                headers={"X-Qubit-Session-Token": token,
+                         "Content-Type": "application/json"},
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=60) as response:
+                    raw = response.read().decode("utf-8") or "{}"
+                    return response.status, json.loads(raw)
+            except urllib.error.HTTPError as exc:
+                with exc:
+                    raw = exc.read().decode("utf-8") or "{}"
+                try:
+                    return exc.code, json.loads(raw)
+                except ValueError:
+                    return exc.code, {"_raw": raw}
+
+        def expect_ok(method: str, path: str, body: Optional[dict] = None):
+            status, payload = api(method, path, body)
+            if status != 200:
+                raise RuntimeError(f"scratch seed {method} {path} -> {status}: {payload}")
+            return payload
+
+        # Sessions: enough for History pagination/export, one searchable row,
+        # one archived disposable row for the restore control.
+        session_ids: List[str] = []
+        for index in range(25):
+            name = "QUBIT_OK session 0" if index == 0 else f"scratch session {index}"
+            payload = expect_ok("POST", "/agent/api/qubit/chat/sessions", {"name": name})
+            session = payload.get("session") or {}
+            if not session.get("id"):
+                raise RuntimeError(f"session fixture create failed: {payload}")
+            session_ids.append(str(session["id"]))
+        restore_id = session_ids[-1]
+        expect_ok("PATCH", f"/agent/api/sessions/{restore_id}", {"archived": True})
+        analytics_session = session_ids[0]
+        db_path = rhome / "state.db"
+        with sqlite3.connect(str(db_path), timeout=15) as conn:
+            conn.execute(
+                "update sessions set model=?, billing_provider=?, started_at=?, "
+                "input_tokens=?, output_tokens=?, api_call_count=?, title=?, "
+                "display_name=? where id=?",
+                ("deepseek-v4.1-flash", "opencode-go", time.time(), 123, 45, 1,
+                 "QUBIT_OK session 0", "QUBIT_OK session 0", analytics_session),
+            )
+            conn.commit()
+
+        # Active terminal model profile for the Models "Use as" reapply.
+        profiles = expect_ok("GET", "/agent/api/terminal/profiles")
+        if not isinstance(profiles, list) or not profiles:
+            raise RuntimeError("no terminal model profiles available")
+        target_profile = next(
+            (row for row in profiles if row.get("meets_floor")), profiles[0])
+        expect_ok("PUT", "/agent/api/terminal/profile",
+                  {"profile_id": target_profile["id"], "confirm": True})
+
+        expect_ok("POST", "/agent/api/webhooks/enable",
+                  {"enabled": True, "confirm": True})
+        expect_ok("PUT", "/agent/api/env",
+                  {"name": TEMP_ENV_REF, "value": f"env:{TEMP_ENV_VAR}",
+                   "confirm": True})
+
+        expect_ok("POST", "/agent/api/mcp/servers", {
+            "name": MCP_FIXTURE_NAME, "transport": "stdio",
+            "command": sys.executable, "args": [str(mcp_script)],
+            "capabilities": ["echo"], "enabled": True, "confirm": True,
+        })
+
+        pairing_labels = {
+            "approve": "audit-approve", "clear": "audit-clear",
+            "existing": "audit-existing",
+        }
+        code_ids: Dict[str, str] = {}
+        for key, label in pairing_labels.items():
+            created = expect_ok("POST", "/agent/api/pairing", {
+                "label": label, "scopes": ["chat"], "confirm": True,
+            })
+            result = created.get("result") or {}
+            code_id = str(result.get("code_id") or "")
+            if not code_id:
+                raise RuntimeError(f"pairing fixture create failed: {created}")
+            code_ids[key] = code_id
+        expect_ok("POST", "/agent/api/pairing/approve", {
+            "request_id": code_ids["existing"],
+            "code_id": code_ids["existing"],
+            "user_id": code_ids["existing"],
+            "confirm": True,
+        })
+        roster = expect_ok("GET", "/agent/api/pairing?profile=current")
+        if sorted(row.get("user_name") for row in roster.get("pending", [])) != sorted(
+                [pairing_labels["approve"], pairing_labels["clear"]]):
+            raise RuntimeError(f"pairing pending fixture mismatch: {roster}")
+        if [row.get("user_name") for row in roster.get("approved", [])] != [
+                pairing_labels["existing"]]:
+            raise RuntimeError(f"pairing approved fixture mismatch: {roster}")
+
+        # Fixture mutations enabled only for this disposable scratch target.
+        READ_ONLY = False
+        ALLOW_LIVE_MUTATIONS = True
+        doc = run_audit(
+            base, headless=headless,
+            mcp_fixture=MCP_FIXTURE_NAME,
+            pairing_profile="current",
+            pairing_label=pairing_labels["approve"],
+            pairing_clear_labels=[pairing_labels["clear"]],
+            pairing_existing_approved=[pairing_labels["existing"]],
+            session_restore_id=restore_id,
+            gateway_fixture=gateway_fixture,
+            mode_note=("real browser (Playwright Chromium, headless; isolated "
+                       "scratch dashboard full sweep with net-zero cleanup)"),
+        )
+        doc["scratch"] = {
+            "isolated": True,
+            "ephemeral_port": True,
+            "fixtures": {
+                "mcp_echo_server": MCP_FIXTURE_NAME,
+                "mcp_transport": "stdio",
+                "pairing_profile": "current",
+                "pairing_labels": pairing_labels,
+                "session_restore_id": restore_id,
+                "analytics_session_model": "deepseek-v4.1-flash",
+                "analytics_session_provider": "opencode-go",
+                "terminal_profile": target_profile["id"],
+                "skills": ["audit-security-skill", "audit-code-skill"],
+                "project": "scratch-project",
+                "webhooks_enabled": True,
+                "env_reference": TEMP_ENV_REF,
+                "checkpoint_fixture": True,
+                "gateway_supervisor_fixture": True,
+            },
+            "cleanup": "scratch server stopped; throwaway state removed"
+                       if not keep else "scratch tree kept by request",
+        }
+        return doc
+    finally:
+        if ui is not None:
+            try:
+                ui.stop()
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            if orig_gs_status is not None:
+                from voicebridge import gateway_supervisor as GS
+                GS.status = orig_gs_status
+            if orig_gateway_target is not None:
+                from voicebridge import qubit_compat as HC
+                HC._gateway_target = orig_gateway_target
+        except Exception:  # noqa: BLE001
+            pass
+        if log_handle is not None:
+            log_handle.close()
+        os.environ.clear()
+        os.environ.update(original_env)
+        if created_root and not keep:
+            shutil.rmtree(root, ignore_errors=True)
+        elif keep:
+            print(f"scratch tree kept at {root}")
+
+
+def verify_full_artifact(path: Path) -> List[str]:
+    """Return problems with a stored controls artifact; empty means full PASS."""
+    problems: List[str] = []
+    if not path.is_file():
+        return [f"{path} is absent"]
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return [f"{path} cannot be parsed: {type(exc).__name__}"]
+    if not isinstance(doc, dict) or doc.get("schema") != "qubit-controls-e2e/1":
+        return [f"{path} has an unsupported schema"]
+    counts = doc.get("counts") if isinstance(doc.get("counts"), dict) else {}
+    total = int(counts.get("total", 0) or 0)
+    passed = int(counts.get("E2E_PASS", 0) or 0)
+    failed = int(counts.get("E2E_FAIL", 0) or 0)
+    gated = int(counts.get("E2E_GATED", 0) or 0)
+    skipped = int(counts.get("E2E_SKIP", 0) or 0)
+    if doc.get("read_only"):
+        problems.append("artifact is read_only; a full sweep is required")
+    if total <= 0:
+        problems.append("artifact records no controls")
+    if failed:
+        problems.append(f"artifact has {failed} E2E_FAIL control(s)")
+    if gated:
+        problems.append(f"artifact has {gated} E2E_GATED control(s)")
+    if skipped:
+        problems.append(f"artifact has {skipped} E2E_SKIP control(s)")
+    if passed != total:
+        problems.append(f"artifact PASS={passed} != total={total}")
+    controls = doc.get("controls")
+    if not isinstance(controls, list) or len(controls) != total:
+        problems.append("controls list length does not match counts.total")
+        controls = controls if isinstance(controls, list) else []
+    pages = doc.get("pages")
+    if not isinstance(pages, list) or set(pages) != set(PAGES):
+        problems.append("artifact pages do not cover the fourteen audited pages")
+    target = str(doc.get("target") or "")
+    try:
+        validate_target(target)
+    except TargetRefused as exc:
+        problems.append(f"artifact target refused: {exc}")
+    build = doc.get("target_build")
+    if not isinstance(build, dict) or build.get("schema") != "qubit-dashboard-build/1":
+        problems.append("artifact target_build is missing/not a dashboard build stamp")
+    elif len(str(build.get("source_head") or "")) < 7:
+        problems.append("artifact target_build.source_head is missing")
+    for row in controls:
+        if not isinstance(row, dict):
+            problems.append("non-object control row")
+            continue
+        name = row.get("control", "?")
+        if row.get("disposition") != "E2E_PASS":
+            problems.append(f"{name} disposition is {row.get('disposition')!r}")
+        if row.get("browser") is not True:
+            problems.append(f"{name} was not exercised through the browser")
+        for key in ("page", "action", "detail", "state_change"):
+            if not str(row.get(key) or "").strip():
+                problems.append(f"{name} missing {key}")
+    blob = json.dumps(doc)
+    if re.search(r"sk-[A-Za-z0-9]{20,}", blob):
+        problems.append("artifact contains a raw API-key-shaped value")
+    return problems
 
 
 def _normalized(doc: Dict[str, Any]) -> str:
@@ -3023,12 +3616,58 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--read-only", action="store_true",
                     help="skip state-mutating/non-GET controls so the audit can "
                          "run read-only against a live dashboard")
+    ap.add_argument("--scratch", action="store_true",
+                    help="run the complete sweep against a disposable isolated "
+                         "scratch dashboard with seeded fixtures (never live)")
+    ap.add_argument("--scratch-dir", default=None,
+                    help="scratch: use/clear this directory instead of a temp dir")
+    ap.add_argument("--keep-scratch", action="store_true",
+                    help="scratch: keep the throwaway tree for inspection")
+    ap.add_argument("--mcp-fixture", default=None,
+                    help="designated disposable MCP echo server name")
+    ap.add_argument("--pairing-profile", default=None,
+                    help="designated pairing profile scope (e.g. current)")
+    ap.add_argument("--pairing-label", default=None,
+                    help="designated pairing request label to approve/revoke")
+    ap.add_argument("--pairing-clear-label", action="append", default=[],
+                    help="designated pending pairing label cleared by clear-pending")
+    ap.add_argument("--pairing-approved-label", action="append", default=[],
+                    help="designated existing approved pairing label preserved")
+    ap.add_argument("--session-restore-id", default=None,
+                    help="designated archived scratch session id to restore")
+    ap.add_argument("--verify-full", action="store_true",
+                    help="validate the stored --out artifact is a genuine full PASS")
     args = ap.parse_args(argv)
+    if args.verify_full:
+        problems = verify_full_artifact(Path(args.out))
+        if problems:
+            for problem in problems:
+                print(f"FAIL: {problem}", file=sys.stderr)
+            return 1
+        print(f"OK: {args.out} is a complete full-pass controls artifact")
+        return 0
+    if args.scratch and args.read_only:
+        ap.error("--scratch and --read-only are mutually exclusive")
     global ALLOW_LIVE_MUTATIONS, READ_ONLY
     READ_ONLY = bool(args.read_only)
     ALLOW_LIVE_MUTATIONS = bool(args.allow_live_mutations) and not READ_ONLY
 
-    doc = run_audit(args.base, headless=not args.headed)
+    if args.scratch:
+        doc = run_scratch_audit(
+            headless=not args.headed,
+            scratch_dir=args.scratch_dir,
+            keep=args.keep_scratch,
+        )
+    else:
+        doc = run_audit(
+            args.base, headless=not args.headed,
+            mcp_fixture=args.mcp_fixture,
+            pairing_profile=args.pairing_profile,
+            pairing_label=args.pairing_label,
+            pairing_clear_labels=args.pairing_clear_label or None,
+            pairing_existing_approved=args.pairing_approved_label or None,
+            session_restore_id=args.session_restore_id,
+        )
     out = Path(args.out)
     counts = doc["counts"]
     print(f"  total={counts['total']} "
