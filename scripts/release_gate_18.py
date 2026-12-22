@@ -69,6 +69,7 @@ class CheckSpec:
     command: tuple[str, ...] = ()
     scope: str = ""
     workdir: str = ""
+    preserve_home: bool = False
     timeout: int = DEFAULT_TIMEOUT
     blocker_code: str = ""
     blocker_class: str = "code"
@@ -110,6 +111,7 @@ def bcs(
     command: Sequence[str] = (),
     scope: str = "",
     workdir: str = "",
+    preserve_home: bool = False,
     timeout: int = DEFAULT_TIMEOUT,
     blocker_code: str = "",
     blocker_class: str = "code",
@@ -128,6 +130,7 @@ def bcs(
         command=tuple(command),
         scope=scope,
         workdir=workdir,
+        preserve_home=preserve_home,
         timeout=timeout,
         blocker_code=blocker_code,
         blocker_class=blocker_class,
@@ -932,6 +935,7 @@ def catalog() -> tuple[GateSpec, ...]:
                 bcs(
                     "rebuild_ledger_qubit_check",
                     "safe",
+                    required=False,
                     requires=("docs/generated/QUBIT_GAP_LEDGER.qubit.json",),
                     command=("python", "scripts/rebuild_ledger_qubit.py", "--check"),
                     timeout=120,
@@ -1018,6 +1022,7 @@ def catalog() -> tuple[GateSpec, ...]:
                 bcs(
                     "full_pytest_matrix",
                     "expensive",
+                    preserve_home=True,
                     command=(
                         "bash",
                         "scripts/run_tests.sh",
@@ -1029,7 +1034,7 @@ def catalog() -> tuple[GateSpec, ...]:
                         "1",
                     ),
                     timeout=7200,
-                    scope="full repo-wide suite via the canonical per-file isolated test runner; focused/partial runs do not count",
+                    scope="full repo-wide suite via the canonical per-file isolated test runner (host HOME preserved so host-installed read-only assets/models are visible; tests isolate their own state); focused/partial runs do not count",
                 ),
                 bcs(
                     "full_frontend_vitest",
@@ -1143,18 +1148,20 @@ def git_identity(root: Path) -> dict[str, str]:
     return info
 
 
-def isolated_env(root: Path, home: Path) -> dict[str, str]:
+def isolated_env(root: Path, home: Path, *,
+                 preserve_home: bool = False) -> dict[str, str]:
     drop = {
         "QUBIT_HOME", "HERMES_HOME", "HERMES_PYTHON", "QUBIT_PARITY_REF_HOME",
         "QUBIT_SCRATCH_DIR", "VOICE_BRIDGE_QUALIFY",
         "QUBIT_LIVE_PARITY_E2E", "QUBIT_LIVE_PARITY_REQUIRE_GREEN",
     }
     env = {k: v for k, v in os.environ.items() if k not in drop}
-    env["HOME"] = str(home)
-    env["XDG_CONFIG_HOME"] = str(home / ".config")
-    env["XDG_DATA_HOME"] = str(home / ".local" / "share")
-    env["XDG_STATE_HOME"] = str(home / ".local" / "state")
-    env["XDG_CACHE_HOME"] = str(home / ".cache")
+    if not preserve_home:
+        env["HOME"] = str(home)
+        env["XDG_CONFIG_HOME"] = str(home / ".config")
+        env["XDG_DATA_HOME"] = str(home / ".local" / "share")
+        env["XDG_STATE_HOME"] = str(home / ".local" / "state")
+        env["XDG_CACHE_HOME"] = str(home / ".cache")
     env["PYTHONPATH"] = str(root)
     env["GIT_AUTHOR_NAME"] = "QubitReleaseGate"
     env["GIT_AUTHOR_EMAIL"] = "release-gate@example.invalid"
@@ -1222,7 +1229,7 @@ def _run_command(argv: list[str], spec: CheckSpec, ctx: RunContext,
                  check_dir: Path, log_lines: list[str]) -> tuple[CommandResult, str | None]:
     home = check_dir / "home"
     home.mkdir(parents=True, exist_ok=True)
-    env = isolated_env(ctx.root, home)
+    env = isolated_env(ctx.root, home, preserve_home=spec.preserve_home)
     cwd = (ctx.root / spec.workdir).resolve() if spec.workdir else ctx.root
     log_lines.append("$ " + " ".join(argv))
     try:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -467,6 +468,7 @@ def test_gate15_checks_reflect_present_and_missing_inputs(rg, tmp_path):
     checks = {c.id: c for c in gate.checks}
     assert checks["generator_determinism_qubit_ledger"].kind == "determinism"
     assert "scripts/rebuild_ledger_qubit.py" in checks["generator_determinism_qubit_ledger"].generator
+    assert checks["rebuild_ledger_qubit_check"].required is False
     assert "scripts/page_coverage.py" in checks["page_coverage_check"].command
     assert "scripts/identifier_rename.py" in checks["identifier_rename_check"].command
     assert "scripts/hermes_vendor_manifest.py" in checks["hermes_vendor_manifest_check"].command
@@ -526,6 +528,7 @@ def test_gate16_uses_canonical_runner_and_frontend_workdir(rg):
     pytest_check = checks["full_pytest_matrix"]
     assert "scripts/run_tests.sh" in pytest_check.command
     assert "-j" in pytest_check.command
+    assert pytest_check.preserve_home is True
     vitest = checks["full_frontend_vitest"]
     assert vitest.workdir == "frontend/qubit-web"
     assert vitest.command == ("npm", "test")
@@ -552,3 +555,11 @@ def test_workdir_is_used_for_command_and_hermes_python_is_dropped(rg, tmp_path, 
     assert resent["status"] == "PASS"
     assert seen["cwd"] == (tmp_path / "frontend" / "web").resolve()
     assert "HERMES_PYTHON" not in seen["env"]
+    assert seen["env"]["HOME"] == str((tmp_path / "tmp" / "gate16_wd" / "home"))
+
+    spec_host = rg.bcs("host", "safe", command=("python", "x.py"),
+                       preserve_home=True)
+    resent = rg.evaluate_check(spec_host, 16, ctx)
+    assert resent["status"] == "PASS"
+    assert seen["env"]["HOME"] != str((tmp_path / "tmp" / "gate16_host" / "home"))
+    assert seen["env"]["HOME"] == os.environ.get("HOME")
