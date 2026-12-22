@@ -2581,7 +2581,7 @@ def _coalesce_session_name_args(argv: list) -> list:
     _SUBCOMMANDS = {
         "chat", "model", "gateway", "setup", "whatsapp", "whatsapp-cloud", "login", "logout",
         "auth", "status", "cron", "doctor", "config", "pairing", "skills", "tools", "mcp",
-        "sessions", "insights", "update", "uninstall", "profile", "dashboard", "serve",
+        "sessions", "insights", "update", "uninstall", "profile", "dashboard", "serve", "webapp",
         "desktop", "gui", "honcho", "plugins", "security", "acp", "webhook", "peer",
         "memory", "dump", "debug", "backup", "import", "completion", "logs", "usage",
     }
@@ -3607,6 +3607,7 @@ def _build_cli_parser():
     from qubit_cli.subcommands.update import build_update_parser
     from qubit_cli.subcommands.uninstall import build_uninstall_parser
     from qubit_cli.subcommands.dashboard import build_dashboard_parser, build_serve_parser
+    from qubit_cli.subcommands.webapp import build_webapp_parser
     from qubit_cli.subcommands.gui import build_gui_parser
     from qubit_cli.subcommands.logs import build_logs_parser
     from qubit_cli.subcommands.prompt_size import build_prompt_size_parser
@@ -3750,6 +3751,7 @@ def _build_cli_parser():
         cmd_dashboard=cmd_dashboard,
         cmd_dashboard_register=cmd_dashboard_register,
     )
+    build_webapp_parser(subparsers, cmd_webapp=cmd_webapp)
     # "desktop" is canonical (Qubit-Setup.exe tells users to run it, so it
     # must be the name --help shows); "gui" is a deprecated alias.
     build_gui_parser(subparsers, cmd_gui=cmd_gui)
