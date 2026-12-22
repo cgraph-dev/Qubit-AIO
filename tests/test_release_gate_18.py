@@ -270,6 +270,26 @@ def test_determinism_check_compares_two_runs(rg, tmp_path):
     assert result["blocker_code"] == "GENERATED_ARTIFACT_BYTES_DIFFER"
 
 
+def test_gates_5_and_17_verify_complete_controls_evidence(rg):
+    by_id = {g.id: g for g in rg.catalog()}
+    for gate_id in (5, 17):
+        gate = by_id[gate_id]
+        assert gate.automation == "operator_live"
+        ids = {c.id for c in gate.checks}
+        assert "controls_e2e_artifact" in ids
+        assert not any(c.kind == "live" for c in gate.checks)
+    gate5 = {c.id: c for c in by_id[5].checks}
+    assert gate5["page_coverage_check"].kind == "safe"
+    assert "page_coverage.py" in " ".join(gate5["page_coverage_check"].command)
+    assert gate5["page_coverage_artifact_prerequisite"].requires == (
+        "docs/generated/QUBIT_OPENCLAW_UPGRADE_MANIFEST.json",)
+    assert gate5["full_dashboard_control_coverage_evidence"].kind == "safe"
+    assert "--verify-full" in gate5["full_dashboard_control_coverage_evidence"].command
+    gate17 = {c.id: c for c in by_id[17].checks}
+    assert gate17["full_playwright_controls_evidence"].kind == "safe"
+    assert "--verify-full" in gate17["full_playwright_controls_evidence"].command
+
+
 def test_controls_artifact_is_not_green_when_read_only_or_incomplete(rg, tmp_path):
     artifact = tmp_path / "docs" / "generated" / "QUBIT_CONTROLS_E2E_2026-09-23.json"
     artifact.parent.mkdir(parents=True)

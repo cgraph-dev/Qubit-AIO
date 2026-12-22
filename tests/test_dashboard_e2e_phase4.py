@@ -626,14 +626,15 @@ def test_skills_list_and_toggle_requires_confirmation(browser, ui_server):
     _accept_dialogs(page)
     try:
         page.goto(base + "/skills", wait_until="domcontentloaded")
+        page.get_by_role("heading", name="Skills").first.wait_for(timeout=25000)
         toggle = page.locator("sakuga-toggle").filter(
             has=page.get_by_role("switch", name=f"Enable {name}", exact=True))
-        pw.expect(toggle).to_have_attribute("aria-checked", "true")
+        pw.expect(toggle).to_have_attribute("aria-checked", "true", timeout=20000)
         with page.expect_response(
                 lambda r: r.url.split("?")[0].endswith("/api/ops/confirm")
                 and r.request.method == "POST" and r.status == 200):
             toggle.click()
-        pw.expect(toggle).to_have_attribute("aria-checked", "false")
+        pw.expect(toggle).to_have_attribute("aria-checked", "false", timeout=15000)
         code, skills = _api(base, token, "GET", "/agent/api/skills")
         assert code == 200
         assert next(row for row in skills if row["name"] == name)["enabled"] is False

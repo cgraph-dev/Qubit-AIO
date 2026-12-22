@@ -257,10 +257,71 @@ def test_gated_rows_carry_a_typed_code(artifact):
     assert artifact["counts"].get("E2E_GATED", 0) == len(gated)
 
 
+def test_full_artifact_records_complete_scratch_sweep(artifact):
+    if artifact.get("read_only"):
+        return
+    assert artifact["counts"]["total"] == len(artifact["controls"])
+    assert artifact["counts"].get("E2E_PASS", 0) == artifact["counts"]["total"]
+    assert artifact["counts"].get("E2E_FAIL", 0) == 0
+    assert artifact["counts"].get("E2E_GATED", 0) == 0
+    assert artifact["counts"].get("E2E_SKIP", 0) == 0
+    assert artifact["findings"] == [] and artifact["gated"] == []
+    assert artifact["skipped"] == []
+    assert artifact["page_audit_errors"] == []
+    assert artifact["target_policy"]["no_state_writes"] is False
+    assert artifact.get("scratch", {}).get("isolated") is True
+    for row in artifact["controls"]:
+        assert row["disposition"] == "E2E_PASS", row["control"]
+        assert row.get("browser") is True, row["control"]
+    assert C.verify_full_artifact(ARTIFACT) == []
+
+
+def test_verify_full_artifact_rejects_partial_or_non_browser_evidence(tmp_path):
+    full = {
+        "schema": "qubit-controls-e2e/1",
+        "read_only": False,
+        "target": "http://127.0.0.1:8890",
+        "target_build": {"schema": "qubit-dashboard-build/1",
+                         "source_head": "0daba820a365131684f687b27e839a9f639e98a3"},
+        "pages": list(C.PAGES),
+        "counts": {"total": 1, "E2E_PASS": 1, "E2E_FAIL": 0,
+                   "E2E_GATED": 0, "E2E_SKIP": 0},
+        "controls": [{
+            "page": "/files", "control": "files_path_policy",
+            "action": "submit a path", "detail": "verified",
+            "state_change": "listing unchanged", "disposition": "E2E_PASS",
+            "browser": True, "request": [],
+        }],
+    }
+    path = tmp_path / "controls.json"
+    path.write_text(json.dumps(full), encoding="utf-8")
+    assert C.verify_full_artifact(path) == []
+    partial = json.loads(json.dumps(full))
+    partial["counts"].update({"E2E_SKIP": 1, "E2E_PASS": 0})
+    path.write_text(json.dumps(partial), encoding="utf-8")
+    problems = C.verify_full_artifact(path)
+    assert any("E2E_SKIP" in p for p in problems)
+    fallback = json.loads(json.dumps(full))
+    fallback["controls"][0]["browser"] = False
+    path.write_text(json.dumps(fallback), encoding="utf-8")
+    assert any("not exercised through the browser" in p
+               for p in C.verify_full_artifact(path))
+    read_only = json.loads(json.dumps(full))
+    read_only["read_only"] = True
+    path.write_text(json.dumps(read_only), encoding="utf-8")
+    assert any("read_only" in p for p in C.verify_full_artifact(path))
+    bad_target = json.loads(json.dumps(full))
+    bad_target["target"] = "http://127.0.0.1:9119"
+    path.write_text(json.dumps(bad_target), encoding="utf-8")
+    assert any("target refused" in p for p in C.verify_full_artifact(path))
+
+
 def test_files_path_policy_records_refusal_and_approved_reload(artifact):
     row = next(r for r in artifact["controls"]
                if r["page"] == "/files" and r["control"] == "files_path_policy")
-    assert row["disposition"] == "E2E_GATED"
+    # The expected policy behavior is refusal of the unsafe path plus a clean
+    # approved-path reload; both were exercised, so the control is a PASS.
+    assert row["disposition"] == "E2E_PASS"
     requests = row["request"]
     assert any(q.get("status") == 400 and q.get("code") == "FILES_OUTSIDE_ROOT"
                for q in requests), requests
@@ -299,10 +360,11 @@ _EXPECTED_DISPOSITION = {
     ("/logs", "logs_file_tab"): "E2E_PASS",
     ("/logs", "logs_level_filter"): "E2E_PASS",
     ("/logs", "logs_page_size"): "E2E_PASS",
-    ("/files", "files_path_policy"): "E2E_GATED",
+    ("/files", "files_path_policy"): "E2E_PASS",
     ("/env", "env_toggle_advanced"): "E2E_PASS",
     ("/channels", "channels_test"): "E2E_PASS",
-    ("/channels", "channels_enable_stage_deny"): "E2E_GATED",
+    ("/channels", "channels_enable_stage_deny"): "E2E_PASS",
+    ("/channels", "channels_restart_stage_deny"): "E2E_PASS",
     ("/webhooks", "webhooks_lifecycle"): "E2E_PASS",
     # Previously pinned E2E_FAIL/CONFIRM_UNSUPPORTED. That defect is fixed:
     # dashboard_ops stages webhook create/delete through the compat confirm so
@@ -310,15 +372,16 @@ _EXPECTED_DISPOSITION = {
     # in voicebridge/dashboard_ops.py). The row is asserted to be a non-failure
     # attempt by the live auditor, so this pins the exercised control rather
     # than a defect that no longer reproduces.
-    ("/webhooks", "webhooks_create_delete"): None,
+    ("/webhooks", "webhooks_create_delete"): "E2E_PASS",
     ("/pairing", "pairing_list"): "E2E_PASS",
     ("/system", "system_gateway_status"): "E2E_PASS",
     # State-dependent: E2E_PASS when the START confirmation is shown and
     # cancelled, E2E_SKIP when START is rendered-but-disabled (the gateway is
     # already up, so the correct policy state is a disabled affordance). Both
     # are non-failures for the same control.
-    ("/system", "system_gateway_start_deny"): None,
+    ("/system", "system_gateway_start_deny"): "E2E_PASS",
     ("/system", "system_gateway_restart_deny"): "E2E_PASS",
+    ("/system", "system_gateway_stop_deny"): "E2E_PASS",
 }
 
 

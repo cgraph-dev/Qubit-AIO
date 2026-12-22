@@ -40,6 +40,25 @@ passed, 2 skipped; CLI family/parity/inventory slice 245 passed, 4 skipped.
 Still not a release `VERIFIED` verdict; Gate 1 full comparison plus Gates 5-18
 remain open.
 
+## Full isolated scratch control sweep — Gates 5/17 closed in harness (branch `verify5/controls-full`, base `1e2dfdb1c`) — NOT VERIFIED (2026-12-22)
+
+Complete 14-page/96-control browser sweep run against a disposable isolated scratch dashboard (real built SPA served by a fresh `voicebridge.webui.WebUI` on an ephemeral loopback port, throwaway `HOME`/`XDG_*`/`QUBIT_HOME`/state; no live `:8890` state/config/secrets touched, no service restart). All 96 controls exercised through Chromium with seeded fixtures and net-zero cleanup: **96 PASS / 0 FAIL / 0 GATED / 0 SKIP**.
+
+Changes:
+- `scripts/controls_e2e_audit.py`: new `--scratch` full mode boots/seeds/stops the disposable dashboard (fixtures: local stdio MCP echo server, disposable pairing roster, archived session restore fixture, project/skills/logs/checkpoints, webhooks enabled, env reference, analytics model row, active terminal profile, per-verb gateway supervisor status fixture), plus fixture flags (`--mcp-fixture`, `--pairing-*`, `--session-restore-id`) and `--verify-full` artifact validator. `sessions_restore_skip` now actually restores a designated archived fixture in scratch mode; MCP fixture accepts local stdio as well as loopback URL. Expected refusals that are the contractual control outcome (`files_path_policy`, channel offer/gateway deny confirmations) are `E2E_PASS` only after the refusal + untouched canonical state + approved-path reload / cancellation were verified; `--verify-full` requires all rows `E2E_PASS`, `browser: true`, loopback non-`:9119` target, and a build stamp.
+- `scripts/release_gate_18.py`: Gates 5 and 17 now verify the full controls artifact (`--verify-full`), and Gate 5 also runs `page_coverage.py --check` plus the restored OpenClaw manifest prerequisite. `python3 scripts/release_gate_18.py --only 5,17 --json` reports **Gate 5 PASS (4/4) and Gate 17 PASS (2/2)**; selected-gate summary PASS=2 / BLOCKED=0 / FAIL=0.
+- Restored generated inputs: `docs/generated/QUBIT_OPENCLAW_UPGRADE_MANIFEST.json` byte-for-byte from pre-purge history via `git show eafb54e26^:...` (read-only recovery, not re-authored; `docs/archive/` untouched) and regenerated `docs/generated/QUBIT_PAGE_COVERAGE_2026-09-21.json` (`page_coverage.py --check` OK; 3,961 rows, 548 source controls, OpenClaw 434/434 terminal).
+- Scratch UI regression: added explicit wait for the asynchronously loaded Skills heading/toggle in `test_skills_list_and_toggle_requires_confirmation`; focused scratch slice **19 passed / 37 deselected**. Unit/artifact/gate tests **39 passed / 1 deselected**.
+
+Evidence:
+- `.venv/bin/python scripts/controls_e2e_audit.py --scratch --out docs/generated/QUBIT_CONTROLS_E2E_2026-09-23.json` → `total=96 PASS=96 GATED=0 FAIL=0 SKIP=0`; `--verify-full` → OK; served build stamp `0daba820a` (`source_dirty: false`, frontend source identical to base).
+- `.venv/bin/python scripts/page_coverage.py && .venv/bin/python scripts/page_coverage.py --check` → check OK (revision-independent).
+- `python3 scripts/release_gate_18.py --only 5,17 --json` → both gates PASS.
+- Focused tests: `tests/test_controls_e2e_audit.py tests/test_controls_e2e_audit_gate9v.py tests/test_release_gate_18.py` → 39 passed, 1 deselected; scratch slice command in `docs/e2e/2026-11-22-dashboard-cli-audit-results.json` key `controls_full_scratch_2026_12_22` → 19 passed.
+- Raw full-sweep log: `docs/e2e/2026-12-22-controls-full-scratch.log`; evidence entry: `docs/e2e/2026-11-22-dashboard-cli-audit-results.json#controls_full_scratch_2026_12_22`.
+
+Still not a release `VERIFIED` verdict. Residual blockers: other 18-gate items remain structurally blocked (purged differential contract/byte manifest/upstream comparison gates 1/4, reference inventories 3/6, live voice/provider/model-switch/STT-TTS matrices 7–10, purged rebrand manifest/resource 15, retained independent verifier 18); operator/device follow-ups remain physical pairing and shared/dedicated service lifecycle, real plugin OAuth/revocation with an approved account, and native macOS/Windows qualification; action-by-action read-backs beyond the 96-control 14-page harness remain broader follow-up work. No live `:8890` state was mutated.
+
 ## Final release-evidence PASS at frozen commit `0daba820a` — NOT fully VERIFIED (2026-12-22 02:00 EET)
 
 Frozen product/test commit `0daba820a365131684f687b27e839a9f639e98a3`, tree `8e463830dfa367f8391df798da0572cdcd1e19f5`. Evidence commits after it update only evidence/report records. Dashboard built at `0daba820a` (`source_dirty: false`); `qubit-voicebridge.service` and `qubit-gateway.service` restarted `READY`; isolated reference dashboard running on `127.0.0.1:9119` (pinned snapshot copy, isolated `HOME`/`HERMES_HOME`/`XDG`).

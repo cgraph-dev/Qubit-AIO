@@ -19259,5 +19259,73 @@
       "files_path_policy remains E2E_GATED because HTTP 400 FILES_OUTSIDE_ROOT is the expected policy refusal; the test verifies the refusal, unchanged listing, and approved-path reload.",
       "No physical pairing, real OAuth, native macOS/Windows acceptance, or release VERIFIED verdict is claimed."
     ]
+  },
+  "controls_full_scratch_2026_12_22": {
+    "date": "2026-12-22",
+    "branch": "verify5/controls-full",
+    "base_commit": "1e2dfdb1c",
+    "scope": "Complete 96-control browser sweep across all 14 audited dashboard pages against a disposable isolated scratch WebUI (throwaway HOME/XDG/QUBIT_HOME/state, ephemeral loopback port), with seeded fixtures and net-zero cleanup. No live :8890 state/config/secrets were read or written and no service was restarted.",
+    "commands": {
+      "full_sweep": ".venv/bin/python scripts/controls_e2e_audit.py --scratch --out docs/generated/QUBIT_CONTROLS_E2E_2026-09-23.json",
+      "verify_full": ".venv/bin/python scripts/controls_e2e_audit.py --verify-full --out docs/generated/QUBIT_CONTROLS_E2E_2026-09-23.json",
+      "page_coverage": ".venv/bin/python scripts/page_coverage.py && .venv/bin/python scripts/page_coverage.py --check",
+      "gate_5_17": "python3 scripts/release_gate_18.py --only 5,17 --json",
+      "focused_tests": "PYTHONPATH=qubit_runtime:. .venv/bin/python -m pytest -q tests/test_controls_e2e_audit.py tests/test_controls_e2e_audit_gate9v.py tests/test_release_gate_18.py",
+      "scratch_ui_slice": "PYTHONPATH=qubit_runtime:. .venv/bin/python -m pytest -q -m ui tests/test_dashboard_e2e_phase4.py -k \"scratch or test_skills_list_and_toggle_requires_confirmation or test_channel_test_control_is_real or test_system_doctor_action_and_gateway_gating or test_webhooks_create_and_delete_via_spa\""
+    },
+    "results": {
+      "full_sweep_counts": {
+        "total": 96,
+        "E2E_PASS": 96,
+        "E2E_GATED": 0,
+        "E2E_FAIL": 0,
+        "E2E_SKIP": 0
+      },
+      "read_only": false,
+      "target_build": {
+        "source_head": "0daba820a365131684f687b27e839a9f639e98a3",
+        "source_dirty": false,
+        "built_at": "2026-12-21T23:41:55.503Z"
+      },
+      "verify_full": "OK: complete full-pass controls artifact; all 96 controls E2E_PASS, browser=true, no skips/gates/fails",
+      "page_coverage_check": "check OK (revision-independent); total rows 3961 across 28 page areas, 548 source controls; OpenClaw gateway methods 434/434 terminal",
+      "gate_5_17": "gate 5 PASS (4/4 checks), gate 17 PASS (2/2 checks); selected-gate verdict summary PASS=2, BLOCKED=0, FAIL=0",
+      "focused_tests": "39 passed, 1 deselected (live opt-in test)",
+      "scratch_ui_slice": "19 passed, 37 deselected"
+    },
+    "fixtures": {
+      "mcp_echo_server": "e2e-audit-echo (stdio local echo script; Test connection, Enable/Disable/Enable read-backs, approved Invoke)",
+      "pairing_profile": "current with disposable pending approve/clear labels and one existing approved label",
+      "session_restore_id": "disposable archived fixture session restored and verified archived=false through the canonical registry",
+      "project": "scratch-project with real files (Path policy refuses / with HTTP 400 FILES_OUTSIDE_ROOT and reloads the approved path)",
+      "skills": [
+        "audit-security-skill",
+        "audit-code-skill"
+      ],
+      "logs": "synthetic agent.log/errors.log fixture in the throwaway runtime home",
+      "checkpoints": "scratch-session checkpoint directory so Prune is enabled and its confirmation can be cancelled",
+      "webhooks": "store enabled; temp subscription create/delete and lifecycle (rotate/test/deliveries/retry/toggle/delete) cleaned up",
+      "analytics": "one scratch session row with model/provider/tokens so Models renders a model card and Use-as menu",
+      "terminal_profile": "qubit-brain active profile reapplied through PUT /api/terminal/profile",
+      "gateway_supervisor_fixture": "scratch-only supervisor status fixture flips running state per verb so Restart/Start/Stop confirmations are staged (409) and cancelled with state/PID unchanged"
+    },
+    "classification_changes": [
+      "files_path_policy now records E2E_PASS when the browser verifies the HTTP 400 FILES_OUTSIDE_ROOT refusal, unchanged listing, and approved-path reload; the expected policy refusal is a passing control outcome, not an incomplete gate.",
+      "channels_enable_stage_deny, channels_restart_stage_deny and system_gateway_{restart,start,stop}_deny record E2E_PASS only after the typed confirmation is staged and cancelled and canonical state/PID is verified unchanged.",
+      "sessions_restore_skip exercises the designated archived fixture session restore in scratch mode and records E2E_PASS with a canonical archived=false read-back; it remains a skip without a designated fixture.",
+      "MCP echo fixture accepts a designated local stdio fixture in addition to a loopback URL fixture."
+    ],
+    "restored_generated_inputs": [
+      "docs/generated/QUBIT_OPENCLAW_UPGRADE_MANIFEST.json recovered byte-for-byte from pre-purge git history at eafb54e26^ (read-only git show; never re-authored from memory; docs/archive untouched).",
+      "docs/generated/QUBIT_PAGE_COVERAGE_2026-09-21.json regenerated with scripts/page_coverage.py from current worktree sources."
+    ],
+    "residual_blockers": [
+      "Not a release VERIFIED verdict; this session closes Gates 5 and 17 only.",
+      "Other 18-gate blockers remain (purged differential contract/byte manifest/upstream comparison gates 1/4, reference inventories 3/6, live voice/provider/model-switch/STT-TTS matrices 7-10, rebrand manifest 15, independent verifier 18).",
+      "Historical open rows remain: physical device pairing and shared/dedicated service lifecycle (18), real plugin OAuth/revocation with an approved account (22), native macOS/Windows qualification and running-service upgrade handoff (30).",
+      "Action-by-action keyboard/viewport/state/write read-backs beyond the 96-control 14-page harness and live voice equivalents remain broader follow-up work.",
+      "No live :8890 mutation, config/secret change, or service restart was performed."
+    ],
+    "row_status": "dashboard_controls_full_scratch_pass"
   }
 }
