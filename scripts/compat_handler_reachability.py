@@ -225,8 +225,23 @@ def _references(name: str) -> Dict[str, List[str]]:
     return _reference_index().get(name, {})
 
 
+def _matrix() -> Dict[str, Any]:
+    """The route-ownership matrix, generated in memory when gitignored/absent.
+
+    ``docs/generated/`` is a build output, so a clean checkout has no matrix file.
+    The analyzer must still run in-process (matching the route-ownership guard
+    test's generate-on-demand contract) rather than fail on the absent artifact.
+    When the on-disk artifact exists it is preferred, so staleness is still
+    caught by the guard test.
+    """
+    if MATRIX.is_file():
+        return json.loads(MATRIX.read_text(encoding="utf-8"))
+    import route_ownership_matrix as ROM  # noqa: E402
+    return ROM.build()
+
+
 def build() -> Dict[str, Any]:
-    matrix = json.loads(MATRIX.read_text(encoding="utf-8"))
+    matrix = _matrix()
     owned = {r["qubit_handler"] for r in matrix["rows"]
              if r["owner"] == "qubit_runtime" and r["qubit_handler"]}
     defined = _defined_functions(COMPAT)

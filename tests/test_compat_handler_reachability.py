@@ -38,13 +38,24 @@ KNOWN_ORPHANED_HELPERS = {
 }
 
 
-def _build() -> dict:
+def _load_compat_reachability():
     spec = importlib.util.spec_from_file_location(
         "compat_handler_reachability", GENERATOR)
     mod = importlib.util.module_from_spec(spec)
     sys.modules["compat_handler_reachability"] = mod
     spec.loader.exec_module(mod)
-    return mod.build()
+    return mod
+
+
+def _build() -> dict:
+    return _load_compat_reachability().build()
+
+
+def _matrix() -> dict:
+    """Route-ownership matrix, generated in memory when the gitignored file is absent."""
+    if MATRIX.is_file():
+        return json.loads(MATRIX.read_text(encoding="utf-8"))
+    return _load_compat_reachability()._matrix()
 
 
 def _committed() -> dict:
@@ -88,7 +99,7 @@ def test_no_unreachable_dead_code():
 
 
 def test_every_owned_handler_has_a_decision():
-    matrix = json.loads(MATRIX.read_text(encoding="utf-8"))
+    matrix = _matrix()
     owned = {r["qubit_handler"] for r in matrix["rows"]
              if r["owner"] == "qubit_runtime" and r["qubit_handler"]}
     proof = {r["handler"] for r in _committed()["rows"]}

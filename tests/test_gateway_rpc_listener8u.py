@@ -77,8 +77,19 @@ def test_unknown_method_is_typed_not_found_not_fabricated_success():
 
 
 def test_route_ownership_matrix_records_the_routes_with_no_violation():
-    doc = json.loads(
-        (REPO_ROOT / "docs/generated/QUBIT_ROUTE_OWNERSHIP.json").read_text())
+    import importlib.util
+
+    matrix = REPO_ROOT / "docs/generated/QUBIT_ROUTE_OWNERSHIP.json"
+    if matrix.is_file():
+        doc = json.loads(matrix.read_text())
+    else:
+        spec = importlib.util.spec_from_file_location(
+            "route_ownership_matrix_gateway_test",
+            REPO_ROOT / "scripts" / "route_ownership_matrix.py")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["route_ownership_matrix_gateway_test"] = mod
+        spec.loader.exec_module(mod)
+        doc = mod.build()
     assert doc["violations"] == []
     paths = {(r["method"], r["path"]) for r in doc["rows"]}
     assert ("GET", "/api/gateway/rpc") in paths
