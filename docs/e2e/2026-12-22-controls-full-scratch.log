@@ -1,0 +1,132 @@
+2026-12-22 04:03:50,770 INFO    voicebridge | voice dashboard listening on http://127.0.0.1:0
+Preparing the isolated Qubit runtime…
+  → Installing Python dependencies…
+  ✓ Installing Python dependencies
+  → Installing Python dependencies…
+  ✓ Installing Python dependencies
+/tmp/opencode/wt-agent5-controls-full/.venv/lib/python3.14/site-packages/mautrix/types/misc.py:108: DeprecationWarning: Creating NamedTuple classes using keyword arguments is deprecated and will be disallowed in Python 3.15. Use the class-based or functional syntax instead.
+  PaginatedMessages = NamedTuple(
+== audit_skills ==
+  [E2E_PASS] /skills skills_search :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /skills skills_category_filter :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /skills skills_toolset_tab :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /skills skills_toolset_configure :: real backend request
+  [E2E_PASS] /skills skills_browse_hub :: real backend request
+  [E2E_PASS] /skills skills_hub_details :: real backend request
+  [E2E_PASS] /skills skills_toggle_roundtrip :: staged typed gate then confirmed (settled)
+  [E2E_PASS] /skills skills_new_skill_dialog :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /skills skills_learn_dialog :: client-side control; DOM state changed (no network)
+== audit_plugins ==
+  [E2E_PASS] /plugins plugins_catalog_source_filter :: real backend request
+  [E2E_PASS] /plugins plugins_catalog_search :: real backend request
+  [E2E_PASS] /plugins plugins_catalog_details :: real backend request
+  [E2E_PASS] /plugins plugins_reload :: real backend request
+  [E2E_PASS] /plugins plugins_catalog_toggle :: real backend request
+  [E2E_PASS] /plugins plugins_pinned_search :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /plugins plugins_rescan :: real backend request
+  [E2E_PASS] /plugins plugins_install_empty_validation :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /plugins plugins_memory_provider_select :: client-side control; DOM state changed (no network)
+== audit_mcp ==
+  [E2E_PASS] /mcp mcp_add_server_modal :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /mcp mcp_test_connection :: real backend request
+  [E2E_PASS] /mcp mcp_toggle_enabled :: staged typed gate then confirmed (settled)
+  [E2E_PASS] /mcp mcp_invoke_tool :: staged typed gate then confirmed (settled)
+  [E2E_PASS] /mcp mcp_delete_cancel :: real backend request
+  [E2E_PASS] /mcp mcp_catalog_bootstrap_details :: client-side control; DOM state changed (no network)
+== audit_models ==
+  [E2E_PASS] /models models_period_7d :: real backend request
+  [E2E_PASS] /models models_period_90d :: real backend request
+  [E2E_PASS] /models models_period_30d :: real backend request
+  [E2E_PASS] /models models_change_main_picker :: real backend request
+  [E2E_PASS] /models models_configure_aux :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /models models_aux_reset_cancel :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /models models_use_as_menu :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /models models_profile_use_as :: staged typed gate then confirmed (settled)
+== audit_profiles ==
+  [E2E_PASS] /profiles profiles_build_navigate :: real backend request
+
+Profile: e2e-audit-prof
+Path:    /tmp/qubit-controls-scratch-c8kbn5qs/qubit-home/profiles/e2e-audit-prof
+Skills:  364
+
+This will permanently delete:
+  • All config, API keys, memories, sessions, skills, cron jobs
+  • Command alias (/tmp/qubit-controls-scratch-c8kbn5qs/home/.local/bin/e2e-audit-prof)
+✓ Removed /tmp/qubit-controls-scratch-c8kbn5qs/home/.local/bin/e2e-audit-prof
+✓ Removed /tmp/qubit-controls-scratch-c8kbn5qs/qubit-home/profiles/e2e-audit-prof
+
+Profile 'e2e-audit-prof' deleted.
+  [E2E_PASS] /profiles profiles_create_delete :: staged typed gate then confirmed (settled)
+  [E2E_PASS] /profiles profiles_actions_menu :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /profiles profiles_soul_editor :: real backend request
+  [E2E_PASS] /profiles profiles_desc_editor :: client-side control; DOM state changed (no network)
+== audit_config ==
+  [E2E_PASS] /config config_category_tab :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /config config_search :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /config config_save_confirm :: real backend request
+  [E2E_PASS] /config config_reset_cancel :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /config config_export :: real backend request
+  [E2E_PASS] /config config_timezone :: real backend request
+== audit_env ==
+  [E2E_PASS] /env env_toggle_advanced :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /env env_expand_provider :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /env env_set_cancel :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /env env_custom_key_validation :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /env env_custom_key_add_cancel :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /env env_clear_cancel :: client-side control; DOM state changed (no network)
+== audit_sessions ==
+  [E2E_PASS] /sessions sessions_overview :: real backend request
+  [E2E_PASS] /sessions sessions_history_view :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /sessions sessions_search :: real backend request
+  [E2E_PASS] /sessions sessions_category_radio :: real backend request
+  [E2E_PASS] /sessions sessions_source_filter :: real backend request
+  [E2E_PASS] /sessions sessions_expand_row :: real backend request
+  [E2E_PASS] /sessions sessions_export :: real backend request
+  [E2E_PASS] /sessions sessions_rename_cancel :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /sessions sessions_delete_cancel :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /sessions sessions_prune_cancel :: real backend request
+  [E2E_PASS] /sessions sessions_pagination :: real backend request
+  [E2E_PASS] /sessions sessions_import_cancel :: real backend request
+  [E2E_PASS] /sessions sessions_restore_skip :: real backend request
+== audit_files ==
+  [E2E_PASS] /files files_refresh :: real backend request
+  [E2E_PASS] /files files_upload_create_withheld :: real backend request
+  [E2E_PASS] /files files_path_policy :: the Path form refused an unapproved path with HTTP 400 FILES_OUTSIDE_ROOT and the approved
+  [E2E_PASS] /files files_empty_state :: real backend request
+== audit_logs ==
+  [E2E_PASS] /logs logs_search :: real backend request
+  [E2E_PASS] /logs logs_file_tab :: real backend request
+  [E2E_PASS] /logs logs_level_filter :: real backend request
+  [E2E_PASS] /logs logs_page_size :: real backend request
+  [E2E_PASS] /logs logs_older_newer :: real backend request
+  [E2E_PASS] /logs logs_line_detail :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /logs logs_export :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /logs logs_refresh :: real backend request
+== audit_channels ==
+  [E2E_PASS] /channels channels_configure_cancel :: real backend request
+  [E2E_PASS] /channels channels_test :: real backend request
+  [E2E_PASS] /channels channels_enable_stage_deny :: Telegram confirmation staged (409 CONFIRM_REQUIRED) and cancelled by exact ID; state prese
+  [E2E_PASS] /channels channels_restart_stage_deny :: restart confirmation dialog shown and cancelled; no mutation (the write is sent only after
+  [E2E_PASS] /channels channels_manual_setup :: client-side control; DOM state changed (no network)
+== audit_webhooks ==
+  [E2E_PASS] /webhooks webhooks_dialog_cancel :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /webhooks webhooks_create_delete :: staged typed gate then confirmed (settled)
+  [E2E_PASS] /webhooks webhooks_lifecycle :: staged typed gate then confirmed (settled)
+== audit_pairing ==
+  [E2E_PASS] /pairing pairing_list :: real backend request
+  [E2E_PASS] /pairing pairing_approve_stage_deny :: staged typed gate then confirmed (settled)
+  [E2E_PASS] /pairing pairing_clear_pending_skip :: staged typed gate then confirmed (settled)
+  [E2E_PASS] /pairing pairing_revoke_skip :: staged typed gate then confirmed (settled)
+== audit_system ==
+  [E2E_PASS] /system system_gateway_status :: real backend request
+  [E2E_PASS] /system system_gateway_restart_deny :: typed restart confirmation staged (409) and cancelled; gateway state/PID unchanged
+  [E2E_PASS] /system system_gateway_start_deny :: typed start confirmation staged (409) and cancelled; gateway state/PID unchanged
+  [E2E_PASS] /system system_gateway_stop_deny :: typed stop confirmation staged (409) and cancelled; gateway state/PID unchanged
+  [E2E_PASS] /system system_estop_display :: real backend request
+  [E2E_PASS] /system system_doctor :: real backend request
+  [E2E_PASS] /system system_update_check :: real backend request
+  [E2E_PASS] /system system_hooks_cancel :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /system system_prune_cancel :: client-side control; DOM state changed (no network)
+  [E2E_PASS] /system system_addkey_cancel :: client-side control; DOM state changed (no network)
+  total=96 PASS=96 GATED=0 FAIL=0 SKIP=0
+wrote docs/generated/QUBIT_CONTROLS_E2E_2026-09-23.json
