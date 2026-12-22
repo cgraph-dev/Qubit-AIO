@@ -1,6 +1,27 @@
 # Qubit status
 
-Updated 2026-12-21. Replace stale entries here each session. Store long run logs with their evidence.
+Updated 2026-12-22. Replace stale entries here each session. Store long run logs with their evidence.
+
+## Final release-evidence PASS at frozen commit `0daba820a` — NOT fully VERIFIED (2026-12-22 02:00 EET)
+
+Frozen product/test commit `0daba820a365131684f687b27e839a9f639e98a3`, tree `8e463830dfa367f8391df798da0572cdcd1e19f5`. Evidence commits after it update only evidence/report records. Dashboard built at `0daba820a` (`source_dirty: false`); `qubit-voicebridge.service` and `qubit-gateway.service` restarted `READY`; isolated reference dashboard running on `127.0.0.1:9119` (pinned snapshot copy, isolated `HOME`/`HERMES_HOME`/`XDG`).
+
+Final evidence:
+- **Release evidence gate: PASS** — `scripts/verify_evidence.py evidence/phase-*/manifest.json` PASS (9/9); `scripts/release_evidence.py` default now binds to the final-matrix frozen commit/tree and reports `PASS`, missing `[]`, problems `[]`; owner decision `evidence/phase-8/owner-release-decision.json` is present, `signed_by: Burca Lucas`, `role: owner`, `decision: APPROVED`, matching frozen commit/tree. `scripts/acceptance/phase-8.sh` PASS; final Office matrix PASS **1,453 passed / 0 failed** at the frozen commit.
+- **Full repo-wide pytest: PASS** — 1,497 files, **20,000 passed / 0 failed / 391 skipped** (macOS/Windows platform-gated lanes) with `-j 6 --file-timeout 600 --file-retries 1` (`/tmp/repo_matrix_final6.log`).
+- **Full frontend Vitest: PASS** — 232 files, **1,726 passed** (`/tmp/full_vitest_final2.out`).
+- **Local CI all: PASS** — workflow-lint, lockfiles (isolated npm 11.17.0), runtime-smoke, frontend, bootstrap-tests, release-qualification (18/18 checks, reproducible build), install-e2e (`/tmp/local_ci_final2.json`).
+- **Live controls:** read-only audit on build `0daba820a`: **73 PASS / 0 FAIL / 1 GATED / 22 SKIP** over 96 controls; 0 non-GET requests; GATED is `/files` path policy; all 22 SKIP controls have scratch-WebUI browser coverage.
+- **Live voice:** `voice_commandability_e2e.py` PASS — 562 voice ops (521 real / 41 guard / 0 unresolved), `gaps: 0`, 54 examples; `voice_inventory_coverage.py --check` exits 0.
+- **Live parity:** 48 PASS / 0 FAIL / 0 OWNER / 0 SKIP / **2 ENV** — `ENV-GATEWAY` WhatsApp logged out and `ENV-CRON` WhatsApp-dependent delivery failures; `ENV-SERVICE`/`ENV-TUI` PASS.
+- **Oracle parity:** `parity_oracle_e2e.py` vs live `127.0.0.1:9119`: **PROBES_MATCH** — 36 PARITY / 5 QUBIT_ONLY / 0 MISSING / 0 GATED / 0 DIVERGED over 41 probes.
+- **Stable regression fixes:** full repo matrix failures eliminated (branding hashes, provenance/inventory baseline, pinned Hermes cache, ledger fixed point, stale manifest/review artifacts, chat abandoned-stream persistence, native ASR/TTS load in `status`, vendor concurrency flake, dead-code artifact-only registration); `gate_all.py --fast` PASS; doc citations OK.
+
+Still not a full `VERIFIED` verdict:
+- 18-gate harness remains **NOT_READY** because it includes live/operator/process gates that are structurally blocked: purged differential contract/byte manifest/full upstream comparison (gates 1/4), full reference inventory (3/6), full mutation-capable Playwright sweep (5/17), live provider/Brain4/model-switch/STT-TTS matrices (7–10), purged rebrand manifest (15), and retained independent-verifier gate record (18). Gate 15 timeout was corrected (600s) but the rebrand determinism test is intentionally slow (~350s).
+- Live ENV remaining: re-pair WhatsApp or disable/update the two WhatsApp-dependent cron delivery targets (`ENV-GATEWAY`/`ENV-CRON`).
+- Release signing: `config/release-signer.fingerprint`/GPG secret key absent; artifacts remain explicitly unsigned-policy approved (`--unsigned-ok`).
+- Operator/external items remain in `docs/OPEN_THREADS.md`: physical pairing/service ownership, real plugin OAuth/revocation, native macOS/Windows upgrade qualification, Office session/vault acceptance.
 
 ## Eight-agent verification pass merged and deployed at `d645cb8f6` — NOT VERIFIED (2026-12-21 20:10 EET)
 
