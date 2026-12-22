@@ -89,6 +89,11 @@ at temp dirs plus `HERMES_WEB_DIST` and a probe-only
 `HERMES_DASHBOARD_SESSION_TOKEN`, pass the same token as
 `QUBIT_PARITY_REF_TOKEN` to the harness, then terminate the process and remove
 the temp state. It is a measurement probe, not a replacement operator service.
+For a durable local probe, the same isolated snapshot can be kept under
+`~/.local/share/qubit-reference-oracle/` and supervised by the user unit
+`qubit-reference-oracle.service` on loopback `127.0.0.1:9119` (isolated
+`HOME`/`HERMES_HOME`/`XDG_*` and a probe-only session token); it still does
+not replace the standing `~/.hermes` reference install.
 
 **Per-capability voice coverage** (`scripts/voice_inventory_coverage.py`):
 
