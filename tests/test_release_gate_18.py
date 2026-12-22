@@ -395,3 +395,160 @@ def test_only_selection_reports_partial_without_claiming_verdict(rg):
     assert len(doc["gates"]) == 1
     assert doc["gates"][0]["id"] == 18
     assert doc["gates"][0]["status"] == "BLOCKED"
+
+
+def test_gate12_clean_install_and_gate13_artifact_scan_are_real_expensive_checks(rg):
+    gates = {g.id: g for g in rg.catalog()}
+    clean = {c.id: c for c in gates[12].checks}["clean_install_real"]
+    assert clean.kind == "expensive"
+    assert "--require-clean" in clean.command
+    assert any(code == "CLEAN_INSTALL_PREREQUISITE_UNAVAILABLE"
+               for _pat, code, _cls, _detail in clean.blocker_patterns)
+    scan = {c.id: c for c in gates[13].checks}["artifact_secret_scan"]
+    assert scan.kind == "expensive"
+    assert "scripts/release_qualify.py" in scan.command
+    assert "--build" in scan.command and "--unsigned-ok" in scan.command
+    assert scan.requires == ("frontend/qubit-dist/index.html",)
+    assert any(code == "RELEASE_ARTIFACT_BUILD_UNAVAILABLE"
+               for _pat, code, _cls, _detail in scan.blocker_patterns)
+
+
+def test_gate13_artifact_scan_blocks_without_dashboard_and_passes_when_built(rg, tmp_path):
+    gate = {g.id: g for g in rg.catalog()}[13]
+    spec = {c.id: c for c in gate.checks}["artifact_secret_scan"]
+
+    def runner(argv, timeout, env, cwd):
+        return rg.CommandResult(0, "PASS")
+
+    tmp = tmp_path / "tmp"
+    ctx = rg.RunContext(
+        root=tmp_path, python="/fake/python", tmp_root=tmp, log_dir=None,
+        include_expensive=True, plan_only=False, command_runner=runner,
+    )
+    r = rg.evaluate_check(spec, 13, ctx)
+    assert r["status"] == "BLOCKED"
+    assert r["blocker_code"] == "DASHBOARD_BUNDLE_ABSENT"
+
+    dist = tmp_path / "frontend" / "qubit-dist"
+    dist.mkdir(parents=True)
+    (dist / "index.html").write_text("<html></html>", encoding="utf-8")
+    r = rg.evaluate_check(spec, 13, ctx)
+    assert r["status"] == "PASS"
+
+    ctx.include_expensive = False
+    r = rg.evaluate_check(spec, 13, ctx)
+    assert r["status"] == "NOT_RUN"
+    assert r["blocker_code"] == "EXPENSIVE_CHECK_NOT_RUN"
+
+
+def test_gate13_artifact_build_failure_is_typed_operator_blocker(rg, tmp_path):
+    gate = {g.id: g for g in rg.catalog()}[13]
+    spec = {c.id: c for c in gate.checks}["artifact_secret_scan"]
+    dist = tmp_path / "frontend" / "qubit-dist"
+    dist.mkdir(parents=True)
+    (dist / "index.html").write_text("<html></html>", encoding="utf-8")
+
+    def runner(argv, timeout, env, cwd):
+        return rg.CommandResult(4, '{"verdict":"DEGRADED","detail":"build failed (network downstream)"}')
+
+    ctx = rg.RunContext(
+        root=tmp_path, python="/fake/python", tmp_root=tmp_path / "tmp",
+        log_dir=None, include_expensive=True, plan_only=False,
+        command_runner=runner,
+    )
+    r = rg.evaluate_check(spec, 13, ctx)
+    assert r["status"] == "BLOCKED"
+    assert r["blocker_code"] == "RELEASE_ARTIFACT_BUILD_UNAVAILABLE"
+    assert r["blocker_class"] == "operator_input"
+
+
+def test_gate15_checks_reflect_present_and_missing_inputs(rg, tmp_path):
+    gate = {g.id: g for g in rg.catalog()}[15]
+    checks = {c.id: c for c in gate.checks}
+    assert checks["generator_determinism_qubit_ledger"].kind == "determinism"
+    assert "scripts/rebuild_ledger_qubit.py" in checks["generator_determinism_qubit_ledger"].generator
+    assert "scripts/page_coverage.py" in checks["page_coverage_check"].command
+    assert "scripts/identifier_rename.py" in checks["identifier_rename_check"].command
+    assert "scripts/hermes_vendor_manifest.py" in checks["hermes_vendor_manifest_check"].command
+
+    calls = []
+
+    def runner(argv, timeout, env, cwd):
+        calls.append(argv)
+        return rg.CommandResult(0, "ok")
+
+    ctx = rg.RunContext(
+        root=tmp_path, python="/fake/python", tmp_root=tmp_path / "tmp",
+        log_dir=None, include_expensive=False, plan_only=False,
+        command_runner=runner,
+    )
+    page = rg.evaluate_check(checks["page_coverage_check"], 15, ctx)
+    assert page["status"] == "BLOCKED"
+    assert page["blocker_code"] == "OPENCLAW_UPGRADE_MANIFEST_ABSENT"
+    ident = rg.evaluate_check(checks["identifier_rename_check"], 15, ctx)
+    assert ident["status"] == "BLOCKED"
+    assert ident["blocker_code"] == "PURGED_REBRAND_MANIFEST_ABSENT"
+    assert calls == []
+
+    generated = tmp_path / "docs" / "generated"
+    generated.mkdir(parents=True)
+    (generated / "QUBIT_OPENCLAW_UPGRADE_MANIFEST.json").write_text("{}", encoding="utf-8")
+    page = rg.evaluate_check(checks["page_coverage_check"], 15, ctx)
+    assert page["status"] == "PASS"
+    ledger = tmp_path / "docs" / "archive" / "2026-09-21"
+    ledger.mkdir(parents=True)
+    (ledger / "QUBIT_REBRAND_MANIFEST.json").write_text("{}", encoding="utf-8")
+    ident = rg.evaluate_check(checks["identifier_rename_check"], 15, ctx)
+    assert ident["status"] == "PASS"
+
+
+def test_gate15_vendor_manifest_missing_pins_is_operator_blocker(rg, tmp_path):
+    gate = {g.id: g for g in rg.catalog()}[15]
+    spec = {c.id: c for c in gate.checks}["hermes_vendor_manifest_check"]
+
+    def runner(argv, timeout, env, cwd):
+        return rg.CommandResult(1, "upstream pin not found: /tmp/opencode/pinned/hermes-agent")
+
+    ctx = rg.RunContext(
+        root=tmp_path, python="/fake/python", tmp_root=tmp_path / "tmp",
+        log_dir=None, include_expensive=False, plan_only=False,
+        command_runner=runner,
+    )
+    r = rg.evaluate_check(spec, 15, ctx)
+    assert r["status"] == "BLOCKED"
+    assert r["blocker_code"] == "PINNED_UPSTREAM_TREE_UNAVAILABLE"
+    assert r["blocker_class"] == "operator_input"
+
+
+def test_gate16_uses_canonical_runner_and_frontend_workdir(rg):
+    gate = {g.id: g for g in rg.catalog()}[16]
+    checks = {c.id: c for c in gate.checks}
+    pytest_check = checks["full_pytest_matrix"]
+    assert "scripts/run_tests.sh" in pytest_check.command
+    assert "-j" in pytest_check.command
+    vitest = checks["full_frontend_vitest"]
+    assert vitest.workdir == "frontend/qubit-web"
+    assert vitest.command == ("node_modules/.bin/vitest", "run")
+
+
+def test_workdir_is_used_for_command_and_hermes_python_is_dropped(rg, tmp_path, monkeypatch):
+    (tmp_path / "frontend" / "web").mkdir(parents=True)
+    seen = {}
+
+    def runner(argv, timeout, env, cwd):
+        seen["env"] = env
+        seen["cwd"] = cwd
+        return rg.CommandResult(0, "ok")
+
+    monkeypatch.setenv("HERMES_PYTHON", "/somewhere/else/bin/python")
+    ctx = rg.RunContext(
+        root=tmp_path, python="/fake/python", tmp_root=tmp_path / "tmp",
+        log_dir=None, include_expensive=False, plan_only=False,
+        command_runner=runner,
+    )
+    spec = rg.bcs("wd", "safe", command=("python", "x.py"),
+                  workdir="frontend/web")
+    resent = rg.evaluate_check(spec, 16, ctx)
+    assert resent["status"] == "PASS"
+    assert seen["cwd"] == (tmp_path / "frontend" / "web").resolve()
+    assert "HERMES_PYTHON" not in seen["env"]

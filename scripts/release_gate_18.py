@@ -68,6 +68,7 @@ class CheckSpec:
     required: bool = True
     command: tuple[str, ...] = ()
     scope: str = ""
+    workdir: str = ""
     timeout: int = DEFAULT_TIMEOUT
     blocker_code: str = ""
     blocker_class: str = "code"
@@ -108,6 +109,7 @@ def bcs(
     required: bool = True,
     command: Sequence[str] = (),
     scope: str = "",
+    workdir: str = "",
     timeout: int = DEFAULT_TIMEOUT,
     blocker_code: str = "",
     blocker_class: str = "code",
@@ -125,6 +127,7 @@ def bcs(
         required=required,
         command=tuple(command),
         scope=scope,
+        workdir=workdir,
         timeout=timeout,
         blocker_code=blocker_code,
         blocker_class=blocker_class,
@@ -713,6 +716,20 @@ def catalog() -> tuple[GateSpec, ...]:
                     blocker_detail="frontend/qubit-dist/index.html is absent; full clean-install artifact E2E requires a built dashboard bundle and network/dependency prerequisites",
                     owner_action="build frontend/qubit-dist and run artifact_install_e2e.py from a clean commit in a throwaway venv/HOME with network",
                     scope="builds the wheel and installs/starts it in a throwaway venv/HOME",
+                    blocker_patterns=(
+                        (
+                            r"wheel build failed|build backend|dashboard bundle .* is absent|no wheel builder available",
+                            "CLEAN_INSTALL_PREREQUISITE_UNAVAILABLE",
+                            "operator_input",
+                            "clean-install artifact E2E could not build/install because a build backend, network/dependency or dashboard bundle prerequisite was unavailable",
+                        ),
+                        (
+                            r"checkout is dirty and --require-clean was requested",
+                            "CLEAN_INSTALL_DIRTY_TREE",
+                            "code",
+                            "clean-install artifact E2E refused to build from a dirty checkout",
+                        ),
+                    ),
                 ),
             ),
             notes="Windows/macOS execution and signed artifacts remain manual per docs/V0.0.6-RELEASE-CHECKLIST.md; unsigned policy is explicit (--unsigned-ok).",
@@ -752,11 +769,43 @@ def catalog() -> tuple[GateSpec, ...]:
                 ),
                 bcs(
                     "artifact_secret_scan",
-                    "blocker",
-                    blocker_code="RELEASE_ARTIFACT_SECRET_SCAN_NOT_RUN",
-                    blocker_class="code",
-                    blocker_detail="release_qualify --static scans the source tree (vendored runtime exempt); built wheel/sdist artifact_content_scan has not run",
-                    owner_action="after building the release artifact (Gate 12), run release_qualify --build (or artifact_install_e2e on the wheel) and retain artifact secret/machine-path scan evidence",
+                    "expensive",
+                    requires=("frontend/qubit-dist/index.html",),
+                    command=(
+                        "python",
+                        "scripts/release_qualify.py",
+                        "--build",
+                        "--unsigned-ok",
+                        "--json",
+                        "--out",
+                        "{tmp}/release-qualify-artifacts",
+                    ),
+                    timeout=1800,
+                    blocker_code="DASHBOARD_BUNDLE_ABSENT",
+                    blocker_class="operator_input",
+                    blocker_detail="frontend/qubit-dist/index.html is absent; the built wheel/sdist artifact content scan requires a built dashboard bundle",
+                    owner_action="build frontend/qubit-dist with scripts/build_dashboard.sh, commit a clean tree, and rerun with --include-expensive (or run release_qualify.py --build --unsigned-ok in a clean environment)",
+                    scope="builds wheel/sdist and runs artifact member/content scans (secrets, machine paths, forbidden members, dashboard bundle, version identity) on the built artifacts",
+                    blocker_patterns=(
+                        (
+                            r"build failed|no wheel builder available|timed out|wheel or sdist not produced",
+                            "RELEASE_ARTIFACT_BUILD_UNAVAILABLE",
+                            "operator_input",
+                            "wheel/sdist build could not run (build backend or network prerequisite unavailable); artifact content scan did not run",
+                        ),
+                        (
+                            r"dirty tree|not a clean release",
+                            "RELEASE_ARTIFACT_DIRTY_TREE",
+                            "code",
+                            "release_qualify refused to build artifacts from a dirty checkout",
+                        ),
+                        (
+                            r"dashboard bundle missing|dashboard-less",
+                            "RELEASE_ARTIFACT_DASHBOARD_MISSING",
+                            "operator_input",
+                            "built artifact was missing the dashboard bundle; rebuild after scripts/build_dashboard.sh",
+                        ),
+                    ),
                 ),
             ),
         ),
@@ -843,6 +892,13 @@ def catalog() -> tuple[GateSpec, ...]:
                     scope="two independent generations of the voice-coverage report byte-compared",
                 ),
                 bcs(
+                    "generator_determinism_qubit_ledger",
+                    "determinism",
+                    generator=("python", "scripts/rebuild_ledger_qubit.py", "--out", "{out}"),
+                    timeout=120,
+                    scope="two independent generations of the Qubit gap-ledger section byte-compared",
+                ),
+                bcs(
                     "rebrand_engine_determinism_test",
                     "safe",
                     command=pytest_cmd("tests/test_rebrand_determinism.py"),
@@ -874,15 +930,70 @@ def catalog() -> tuple[GateSpec, ...]:
                     owner_action="supply the pinned OpenClaw tree and regenerate the upgrade manifest",
                 ),
                 bcs(
-                    "purged_rebrand_manifest_prerequisite",
-                    "blocker",
+                    "rebuild_ledger_qubit_check",
+                    "safe",
+                    requires=("docs/generated/QUBIT_GAP_LEDGER.qubit.json",),
+                    command=("python", "scripts/rebuild_ledger_qubit.py", "--check"),
+                    timeout=120,
+                    blocker_code="GENERATED_ARTIFACT_ABSENT",
+                    blocker_class="code",
+                    blocker_detail="docs/generated/QUBIT_GAP_LEDGER.qubit.json is absent; regenerate it with scripts/rebuild_ledger_qubit.py",
+                    scope="Qubit gap-ledger section matches a fresh source/evidence render",
+                ),
+                bcs(
+                    "page_coverage_check",
+                    "safe",
+                    requires=("docs/generated/QUBIT_OPENCLAW_UPGRADE_MANIFEST.json",),
+                    command=("python", "scripts/page_coverage.py", "--check"),
+                    timeout=120,
+                    blocker_code="OPENCLAW_UPGRADE_MANIFEST_ABSENT",
+                    blocker_class="operator_input",
+                    blocker_detail="docs/generated/QUBIT_OPENCLAW_UPGRADE_MANIFEST.json is absent; page_coverage.py needs the pinned OpenClaw manifest input",
+                    owner_action="supply the pinned OpenClaw tree, regenerate the upgrade manifest and page-coverage artifact, then rerun page_coverage.py --check",
+                    scope="page/control coverage artifact matches a fresh revision-independent render",
+                    blocker_patterns=((
+                        r"check FAILED: .* is absent",
+                        "GENERATED_ARTIFACT_ABSENT",
+                        "code",
+                        "docs/generated/QUBIT_PAGE_COVERAGE_2026-09-21.json is absent; regenerate it with scripts/page_coverage.py",
+                    ),),
+                ),
+                bcs(
+                    "identifier_rename_check",
+                    "safe",
+                    requires=("docs/archive/2026-09-21/QUBIT_REBRAND_MANIFEST.json",),
+                    command=("python", "scripts/identifier_rename.py", "--check"),
+                    timeout=120,
                     blocker_code="PURGED_REBRAND_MANIFEST_ABSENT",
                     blocker_class="operator_input",
                     blocker_detail="identifier_rename.py --check depends on a purged historical rebrand manifest; archived files must not be recreated and active generators must not read docs/archive",
                     owner_action="owner ruling required before any regenerated replacement provenance artifact is authored",
+                    scope="identifier/file-rename artifact matches the recovered historical ledger when that ledger is restored",
+                ),
+                bcs(
+                    "hermes_vendor_manifest_check",
+                    "safe",
+                    command=("python", "scripts/hermes_vendor_manifest.py", "--check"),
+                    timeout=180,
+                    scope="vendored-runtime provenance manifest matches the pinned upstream/openclaw trees",
+                    blocker_patterns=(
+                        (
+                            r"upstream .* pin not found|openclaw .* pin not found|pin not found",
+                            "PINNED_UPSTREAM_TREE_UNAVAILABLE",
+                            "operator_input",
+                            "hermes_vendor_manifest --check needs the pinned Hermes and OpenClaw trees (or their env/path overrides)",
+                        ),
+                        (
+                            r"REFUSING: .* revision .* != pinned|no .* clone at pin",
+                            "PINNED_UPSTREAM_TREE_MISMATCH",
+                            "operator_input",
+                            "supplied Hermes/OpenClaw tree revision does not match the provenance pin",
+                        ),
+                    ),
+                    owner_action="supply pinned Hermes/OpenClaw trees at the recorded revisions (or set QUBIT_PINNED_HERMES/QUBIT_PINNED_OPENCLAW) and rerun hermes_vendor_manifest.py --check",
                 ),
             ),
-            notes="Only generators with present, non-archived inputs were executed; missing artifact inputs and the full generated-artifact set keep this gate BLOCKED.",
+            notes="Generators with present local inputs are run twice for byte determinism and checked when their gitignored outputs exist; pinned-tree, OpenClaw-manifest and purged-ledger inputs keep this gate honestly blocked until supplied.",
         ),
         GateSpec(
             16,
@@ -893,7 +1004,7 @@ def catalog() -> tuple[GateSpec, ...]:
             "The complete automated suite passes.",
             "Zero failures and zero errors; skips enumerated and justified; a focused or partial run is not this gate.",
             (
-                "python -m pytest -q",
+                "bash scripts/run_tests.sh -j 6 --file-timeout 600 --file-retries 1",
                 "cd frontend/qubit-web && node_modules/.bin/vitest run",
                 "python scripts/run_local_ci.py --job all",
                 "python scripts/final_matrix.py --out <dir>",
@@ -907,15 +1018,25 @@ def catalog() -> tuple[GateSpec, ...]:
                 bcs(
                     "full_pytest_matrix",
                     "expensive",
-                    command=("python", "-m", "pytest", "-q", "-p", "no:cacheprovider"),
+                    command=(
+                        "bash",
+                        "scripts/run_tests.sh",
+                        "-j",
+                        "6",
+                        "--file-timeout",
+                        "600",
+                        "--file-retries",
+                        "1",
+                    ),
                     timeout=7200,
-                    scope="repo-wide pytest configured by pytest.ini; focused/partial runs do not count",
+                    scope="full repo-wide suite via the canonical per-file isolated test runner; focused/partial runs do not count",
                 ),
                 bcs(
                     "full_frontend_vitest",
                     "expensive",
                     requires=("frontend/qubit-web/node_modules/.bin/vitest",),
-                    command=("frontend/qubit-web/node_modules/.bin/vitest", "run"),
+                    command=("node_modules/.bin/vitest", "run"),
+                    workdir="frontend/qubit-web",
                     timeout=3600,
                     blocker_code="FRONTEND_TOOLCHAIN_UNAVAILABLE",
                     blocker_class="operator_input",
@@ -1024,7 +1145,7 @@ def git_identity(root: Path) -> dict[str, str]:
 
 def isolated_env(root: Path, home: Path) -> dict[str, str]:
     drop = {
-        "QUBIT_HOME", "HERMES_HOME", "QUBIT_PARITY_REF_HOME",
+        "QUBIT_HOME", "HERMES_HOME", "HERMES_PYTHON", "QUBIT_PARITY_REF_HOME",
         "QUBIT_SCRATCH_DIR", "VOICE_BRIDGE_QUALIFY",
         "QUBIT_LIVE_PARITY_E2E", "QUBIT_LIVE_PARITY_REQUIRE_GREEN",
     }
@@ -1102,9 +1223,10 @@ def _run_command(argv: list[str], spec: CheckSpec, ctx: RunContext,
     home = check_dir / "home"
     home.mkdir(parents=True, exist_ok=True)
     env = isolated_env(ctx.root, home)
+    cwd = (ctx.root / spec.workdir).resolve() if spec.workdir else ctx.root
     log_lines.append("$ " + " ".join(argv))
     try:
-        result = ctx.command_runner(argv, spec.timeout, env, ctx.root)
+        result = ctx.command_runner(argv, spec.timeout, env, cwd)
     except Exception as exc:
         result = CommandResult(125, f"{type(exc).__name__}: {exc}")
     log_lines.append(f"[exit {result.returncode}]")
