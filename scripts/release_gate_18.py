@@ -1035,7 +1035,7 @@ def catalog() -> tuple[GateSpec, ...]:
                     "full_frontend_vitest",
                     "expensive",
                     requires=("frontend/qubit-web/node_modules/.bin/vitest",),
-                    command=("node_modules/.bin/vitest", "run"),
+                    command=("npm", "test"),
                     workdir="frontend/qubit-web",
                     timeout=3600,
                     blocker_code="FRONTEND_TOOLCHAIN_UNAVAILABLE",

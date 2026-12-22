@@ -528,7 +528,7 @@ def test_gate16_uses_canonical_runner_and_frontend_workdir(rg):
     assert "-j" in pytest_check.command
     vitest = checks["full_frontend_vitest"]
     assert vitest.workdir == "frontend/qubit-web"
-    assert vitest.command == ("node_modules/.bin/vitest", "run")
+    assert vitest.command == ("npm", "test")
 
 
 def test_workdir_is_used_for_command_and_hermes_python_is_dropped(rg, tmp_path, monkeypatch):
