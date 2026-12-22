@@ -395,3 +395,122 @@ def test_only_selection_reports_partial_without_claiming_verdict(rg):
     assert len(doc["gates"]) == 1
     assert doc["gates"][0]["id"] == 18
     assert doc["gates"][0]["status"] == "BLOCKED"
+
+
+def _git_repo_with_purged_frozen(tmp_path, monkeypatch, rg):
+    """Create a tiny repo whose pre-purge commit carries frozen artifacts."""
+    import hashlib
+    import os
+
+    repo = tmp_path / "repo"
+    rel_contract = "docs/differential/INTERFACE.md"
+    rel_manifest = "docs/differential/byte_manifest/hermes/HERMES_BYTE_MANIFEST.json"
+    rel_sha = "docs/differential/byte_manifest/hermes/manifest.sha256"
+    (repo / "docs" / "differential" / "byte_manifest" / "hermes").mkdir(parents=True)
+    contract = (
+        "# FROZEN interface — scripts/differential_parity.py (v1)\n"
+        "## CLI\npython scripts/differential_parity.py selftest\n"
+        "## Normalizer allowlist (EXACT keys)\n"
+        "## Fail-closed gates\n"
+    )
+    (repo / rel_contract).write_text(contract, encoding="utf-8")
+    manifest_text = json.dumps({
+        "artifact": "HERMES_BYTE_MANIFEST",
+        "contract": {"pinned_commit": rg.HERMES_CONTRACT_PIN},
+        "manifest": [{"path": "x.py", "classification": "IDENTICAL"}],
+    }, indent=1) + "\n"
+    (repo / rel_manifest).write_text(manifest_text, encoding="utf-8")
+    digest = hashlib.sha256(manifest_text.encode("utf-8")).hexdigest()
+    (repo / rel_sha).write_text(
+        f"{digest}  {Path(rel_manifest).name}\n", encoding="utf-8")
+    env = dict(os.environ)
+    env.update({
+        "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
+    })
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True, env=env)
+    subprocess.run(["git", "add", "."], cwd=repo, check=True, env=env)
+    subprocess.run(["git", "commit", "-q", "-m", "pre-purge"], cwd=repo,
+                   check=True, env=env)
+    import shutil
+    shutil.rmtree(repo / "docs" / "differential")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True, env=env)
+    subprocess.run(["git", "commit", "-q", "-m", "purge"], cwd=repo,
+                   check=True, env=env)
+    monkeypatch.setattr(rg, "FROZEN_PRE_PURGE_REF", "HEAD^")
+    return repo, rel_contract, rel_manifest
+
+
+def test_frozen_prerequisite_recovers_readonly_without_recreating(rg, tmp_path, monkeypatch):
+    repo, rel_contract, rel_manifest = _git_repo_with_purged_frozen(
+        tmp_path, monkeypatch, rg)
+
+    def never(argv, timeout, env, cwd):
+        raise AssertionError("frozen prerequisite must not spawn a command")
+
+    ctx = rg.RunContext(
+        root=repo, python=sys.executable, tmp_root=tmp_path / "tmp",
+        log_dir=None, include_expensive=False, plan_only=False,
+        command_runner=never,
+    )
+    contract_spec = rg.bcs(
+        "contract", "frozen_prerequisite", requires=(rel_contract,),
+        artifact_kind="differential_contract",
+        blocker_code="CONTRACT_ABSENT", blocker_class="operator_input",
+    )
+    res = rg.evaluate_check(contract_spec, 1, ctx)
+    assert res["status"] == "PASS"
+    assert "verified read-only from git HEAD^" in res["detail"]
+    assert not (repo / rel_contract).exists(), "must not recreate purged file"
+
+    manifest_spec = rg.bcs(
+        "manifest", "frozen_prerequisite", requires=(rel_manifest,),
+        artifact_kind="byte_manifest",
+        blocker_code="MANIFEST_ABSENT", blocker_class="operator_input",
+    )
+    res = rg.evaluate_check(manifest_spec, 1, ctx)
+    assert res["status"] == "PASS"
+    assert "sha256=" in res["detail"]
+    assert not (repo / rel_manifest).exists()
+
+    missing_spec = rg.bcs(
+        "missing", "frozen_prerequisite",
+        requires=("docs/differential/byte_manifest/hermes/missing.json",),
+        artifact_kind="byte_manifest",
+        blocker_code="MANIFEST_ABSENT", blocker_class="operator_input",
+        blocker_detail="manifest absent from tree and history",
+        owner_action="supply it",
+    )
+    res = rg.evaluate_check(missing_spec, 1, ctx)
+    assert res["status"] == "BLOCKED"
+    assert res["blocker_code"] == "MANIFEST_ABSENT"
+    assert res["owner_action"] == "supply it"
+
+
+def test_frozen_prerequisite_fails_closed_on_invalid_in_tree_manifest(rg, tmp_path):
+    root = tmp_path / "root"
+    rel = "docs/differential/byte_manifest/hermes/HERMES_BYTE_MANIFEST.json"
+    (root / rel).parent.mkdir(parents=True)
+    (root / rel).write_text("{not json", encoding="utf-8")
+    ctx = rg.RunContext(
+        root=root, python=sys.executable, tmp_root=tmp_path / "tmp",
+        log_dir=None, include_expensive=False, plan_only=False,
+        command_runner=rg.default_command_runner,
+    )
+    spec = rg.bcs(
+        "manifest", "frozen_prerequisite", requires=(rel,),
+        artifact_kind="byte_manifest",
+        blocker_code="MANIFEST_ABSENT", blocker_class="operator_input",
+    )
+    res = rg.evaluate_check(spec, 1, ctx)
+    assert res["status"] == "FAIL"
+    assert res["blocker_code"] == "FROZEN_ARTIFACT_INVALID"
+
+
+def test_gate4_cli_diff_runs_the_read_only_cli_contract_coverage_check(rg):
+    gate4 = {g.id: g for g in rg.catalog()}[4]
+    by_id = {c.id: c for c in gate4.checks}
+    check = by_id["cli_full_coverage_diff"]
+    assert check.kind == "safe"
+    assert "scripts/cli_contract_coverage.py" in " ".join(check.command)
+    assert by_id["cli_contract_present"].kind == "frozen_prerequisite"

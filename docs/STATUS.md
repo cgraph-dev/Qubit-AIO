@@ -2,6 +2,44 @@
 
 Updated 2026-12-22. Replace stale entries here each session. Store long run logs with their evidence.
 
+## 18-gate core worktree `verify5/gates-core` (base `1e2dfdb1c`) — Gates 2-4 PASS, Gate 1 operator-blocked (2026-12-22)
+
+Worktree only (`/tmp/opencode/wt-agent5-gates-core`), no live restarts/mutations.
+`QUBIT_PINNED_HERMES=$HOME/.cache/qubit-pins/hermes-agent python scripts/release_gate_18.py --only 1,2,3,4 --json`
+→ **3 PASS / 1 BLOCKED**:
+- **Gate 1 BLOCKED (operator input only)**: self-check and tri-surface PASS; frozen
+  `docs/differential/INTERFACE.md` and `HERMES_BYTE_MANIFEST.json` pass new
+  read-only `eafb54e26^` recovery validation (nothing recreated in tree);
+  `differential_full_comparison` remains `DIFFERENTIAL_FULL_COMPARISON_NOT_RUN`
+  requiring the full analyst inventory and raw pinned-vs-latest logs.
+- **Gate 2 PASS**: `source_inventory.py --check` and
+  `hermes_vendor_manifest.py --check` pass with the pinned Hermes cache tree
+  (`scripts/hermes_byte_manifest.py` durable candidate too); generated source
+  inventory/omissions, vendor manifest and finish-line provenance refreshed from
+  the real pinned trees.
+- **Gate 3 PASS**: three `rebuild_ledger_*.py` generator outputs validate with
+  `gap_ledger.py --require-all --json` (2769 rows: 2472 IMPLEMENTED, 116
+  SAFE_EQUIVALENT, 66 OPERATOR_ONLY, 1 OPERATOR_ONLY_ARCHITECTURE, 53 MISSING,
+  61 UNVERIFIED); `docs/generated/parity_inventory.json` generated from the
+  read-only reference snapshot `088f657e` (1436 rows; 5 non-CLI MISSING remain
+  outside Gate 4).
+- **Gate 4 PASS**: new `scripts/cli_contract_coverage.py` recovers the frozen
+  interface read-only, verifies the runner CLI contract, and diffs reference CLI
+  rows: **386 rows = 377 PORTED / 9 GATED typed refusals / 0 MISSING**. Restored
+  the missing 1:1 `webapp` parser registration in `qubit_runtime/qubit_cli/main.py`
+  (`qubit agent webapp --help`), tracked in the regenerated vendor manifest.
+- Fixed `differential_parity.py --help` to exit 0 instead of 2; pinned-tree env
+  selectors added for source/vendor/byte/manifest and
+  `QUBIT_PARITY_REF_HOME`/`QUBIT_REFERENCE_HOME`; Qubit CLI subprocesses in
+  `parity_inventory.py` now use the worktree fork tree.
+
+Focused tests: `tests/test_gate_core_contracts.py` + `tests/test_release_gate_18.py`
++ `tests/test_generator_durable_source_wave25.py` → 38 passed; differential
+runner CLI slice 3 passed; source-inventory/provenance/vendor-runtime slice 32
+passed, 2 skipped; CLI family/parity/inventory slice 245 passed, 4 skipped.
+Still not a release `VERIFIED` verdict; Gate 1 full comparison plus Gates 5-18
+remain open.
+
 ## Final release-evidence PASS at frozen commit `0daba820a` — NOT fully VERIFIED (2026-12-22 02:00 EET)
 
 Frozen product/test commit `0daba820a365131684f687b27e839a9f639e98a3`, tree `8e463830dfa367f8391df798da0572cdcd1e19f5`. Evidence commits after it update only evidence/report records. Dashboard built at `0daba820a` (`source_dirty: false`); `qubit-voicebridge.service` and `qubit-gateway.service` restarted `READY`; isolated reference dashboard running on `127.0.0.1:9119` (pinned snapshot copy, isolated `HOME`/`HERMES_HOME`/`XDG`).
