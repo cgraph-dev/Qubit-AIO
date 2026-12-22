@@ -328,21 +328,31 @@ def qubit_path_for(path: str, kind: str) -> str:
 
 def build_probes(inventory_path: Optional[Path] = None
                  ) -> List[Dict[str, str]]:
-    """Return deterministic read-only probes (built-in + inventory GET routes)."""
+    """Return deterministic read-only probes (built-in + inventory GET routes).
+
+    Inventory rows may carry ``qubit_route_path`` for an intentional brand
+    rename (e.g. reference ``/api/hermes/update/check`` -> Qubit
+    ``/api/qubit/update/check``). The reference side is still probed at the
+    reference path; only the Qubit side uses the canonical renamed path.
+    """
     probes: List[Dict[str, str]] = []
     seen: set = set()
 
-    def add(path: str, kind: str, source: str) -> None:
-        key = (path, kind)
+    def add(path: str, kind: str, source: str,
+            qubit_path: str = "") -> None:
+        key = (path, kind, qubit_path)
         if key in seen:
             return
         seen.add(key)
-        probes.append({
+        entry = {
             "id": f"GET {path}",
             "path": path,
             "kind": kind,
             "source": source,
-        })
+        }
+        if qubit_path:
+            entry["qubit_path"] = qubit_path
+        probes.append(entry)
 
     for path, kind in DEFAULT_PAGE_PROBES:
         add(path, kind, "builtin")
@@ -364,9 +374,12 @@ def build_probes(inventory_path: Optional[Path] = None
             if not template.startswith("/"):
                 continue
             concrete = PATH_PARAM_RE.sub(SENTINEL_PATH_PARAM, template)
-            routes.append(concrete)
-        for concrete in sorted(set(routes)):
-            add(concrete, "api", "inventory")
+            canonical = str(row.get("qubit_route_path") or "").strip()
+            concrete_q = (PATH_PARAM_RE.sub(SENTINEL_PATH_PARAM, canonical)
+                          if canonical.startswith("/") else "")
+            routes.append((concrete, concrete_q))
+        for concrete, concrete_q in sorted(set(routes)):
+            add(concrete, "api", "inventory", concrete_q)
     return probes
 
 
@@ -450,10 +463,12 @@ def _normalize_probes(probes: Optional[Sequence[Any]]) -> List[Dict[str, str]]:
         return build_probes()
     out: List[Dict[str, str]] = []
     for item in probes:
+        qubit_path = ""
         if isinstance(item, dict):
             path = str(item.get("path") or "")
             kind = str(item.get("kind") or "api")
             source = str(item.get("source") or "custom")
+            qubit_path = str(item.get("qubit_path") or "")
         else:
             path, kind = item[0], item[1]
             path = str(path)
@@ -461,10 +476,14 @@ def _normalize_probes(probes: Optional[Sequence[Any]]) -> List[Dict[str, str]]:
             source = "custom"
         if not path.startswith("/"):
             path = "/" + path
-        out.append({
+        entry = {
             "id": f"GET {path}", "path": path, "kind": kind,
             "source": source,
-        })
+        }
+        if qubit_path:
+            entry["qubit_path"] = (qubit_path if qubit_path.startswith("/")
+                                   else "/" + qubit_path)
+        out.append(entry)
     return out
 
 
@@ -600,7 +619,8 @@ def run_oracle(*, qubit_base: str = DEFAULT_QUBIT,
         path = probe["path"]
         kind = probe["kind"]
         ref_resp = reference_client.get(path)
-        q_path = qubit_path_for(path, kind)
+        q_target = probe.get("qubit_path") or path
+        q_path = qubit_path_for(q_target, kind)
         q_resp = qubit_client.get(q_path)
         classification = classify_probe(kind, ref_resp, q_resp)
         counts[classification] = counts.get(classification, 0) + 1
