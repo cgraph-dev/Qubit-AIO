@@ -41,7 +41,7 @@ def _frozen_fixture(name: str) -> Path:
     with no regenerator in this repo; the canonical copy lives in
     ``docs/generated/`` and the archive copy is an explicit read-only fallback.
 
-    ``eafb54e26`` purged ``docs/archive/2026-09-21/`` (AGENTS.md forbids
+    ``c67424f29`` purged ``docs/archive/2026-09-21/`` (AGENTS.md forbids
     re-authoring it), so on a fresh checkout the archive copy is gone and this
     generator silently emitted empty OpenClaw rows. The frozen record is still
     retrievable read-only from the pre-purge tree, exactly as
@@ -58,7 +58,7 @@ def _frozen_fixture(name: str) -> Path:
 
 
 def _recover_from_history(name: str, dest: Path) -> Path:
-    """Materialize a purged frozen fixture from ``eafb54e26^`` into ``dest``.
+    """Materialize a purged frozen fixture from ``c67424f29^`` into ``dest``.
 
     Returns ``dest`` on success, or the (absent) archive path so the existing
     ``OSError`` guards in the callers degrade to a typed empty surface.
@@ -66,7 +66,7 @@ def _recover_from_history(name: str, dest: Path) -> Path:
     import subprocess
 
     out = subprocess.run(
-        ["git", "show", f"eafb54e26^:docs/archive/2026-09-21/{name}"],
+        ["git", "show", f"c67424f29^:docs/archive/2026-09-21/{name}"],
         cwd=REPO, capture_output=True,
     )
     if out.returncode != 0:

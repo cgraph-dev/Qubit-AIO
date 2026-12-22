@@ -24,7 +24,7 @@ from _purged_ledger import require_ledger  # noqa: E402
 
 
 def _surface():
-    # HERMES_SURFACE.json was purged in eafb54e26 (regenerate with
+    # HERMES_SURFACE.json was purged in c67424f29 (regenerate with
     # scripts/hermes_surface.py); require_ledger reads it read-only from
     # pre-purge history and fails loudly if it was never generated.
     return json.loads(require_ledger("docs/archive/2026-09-21/HERMES_SURFACE.json"))

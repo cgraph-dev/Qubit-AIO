@@ -127,10 +127,10 @@ def _byte_manifest_from_history(tmp_path_factory, request):
     """Make the purged Hermes byte manifest readable for this module.
 
     ``docs/differential/`` (the frozen v1 interface plus the byte manifest) was
-    purged in ``eafb54e26``. The runner's fail-closed ``byte_parity`` gate reads
+    purged in ``c67424f29``. The runner's fail-closed ``byte_parity`` gate reads
     that manifest, so without it two checks fail on absence rather than on
     content. The artifact is a real generator output that still exists verbatim
-    at ``eafb54e26^``; materialise it read-only in a temp dir and point the
+    at ``c67424f29^``; materialise it read-only in a temp dir and point the
     runner at it through ``QUBIT_DIFFERENTIAL_BYTE_MANIFEST`` (the runner's own
     documented override). Nothing is written into the tree and nothing is
     hand-authored — when history does not have it either, the gate stays

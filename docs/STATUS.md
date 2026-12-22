@@ -9,7 +9,7 @@ Worktree only (`/tmp/opencode/wt-agent5-gates-core`), no live restarts/mutations
 → **3 PASS / 1 BLOCKED**:
 - **Gate 1 BLOCKED (operator input only)**: self-check and tri-surface PASS; frozen
   `docs/differential/INTERFACE.md` and `HERMES_BYTE_MANIFEST.json` pass new
-  read-only `eafb54e26^` recovery validation (nothing recreated in tree);
+  read-only `c67424f29^` recovery validation (nothing recreated in tree);
   `differential_full_comparison` remains `DIFFERENTIAL_FULL_COMPARISON_NOT_RUN`
   requiring the full analyst inventory and raw pinned-vs-latest logs.
 - **Gate 2 PASS**: `source_inventory.py --check` and
@@ -47,7 +47,7 @@ Complete 14-page/96-control browser sweep run against a disposable isolated scra
 Changes:
 - `scripts/controls_e2e_audit.py`: new `--scratch` full mode boots/seeds/stops the disposable dashboard (fixtures: local stdio MCP echo server, disposable pairing roster, archived session restore fixture, project/skills/logs/checkpoints, webhooks enabled, env reference, analytics model row, active terminal profile, per-verb gateway supervisor status fixture), plus fixture flags (`--mcp-fixture`, `--pairing-*`, `--session-restore-id`) and `--verify-full` artifact validator. `sessions_restore_skip` now actually restores a designated archived fixture in scratch mode; MCP fixture accepts local stdio as well as loopback URL. Expected refusals that are the contractual control outcome (`files_path_policy`, channel offer/gateway deny confirmations) are `E2E_PASS` only after the refusal + untouched canonical state + approved-path reload / cancellation were verified; `--verify-full` requires all rows `E2E_PASS`, `browser: true`, loopback non-`:9119` target, and a build stamp.
 - `scripts/release_gate_18.py`: Gates 5 and 17 now verify the full controls artifact (`--verify-full`), and Gate 5 also runs `page_coverage.py --check` plus the restored OpenClaw manifest prerequisite. `python3 scripts/release_gate_18.py --only 5,17 --json` reports **Gate 5 PASS (4/4) and Gate 17 PASS (2/2)**; selected-gate summary PASS=2 / BLOCKED=0 / FAIL=0.
-- Restored generated inputs: `docs/generated/QUBIT_OPENCLAW_UPGRADE_MANIFEST.json` byte-for-byte from pre-purge history via `git show eafb54e26^:...` (read-only recovery, not re-authored; `docs/archive/` untouched) and regenerated `docs/generated/QUBIT_PAGE_COVERAGE_2026-09-21.json` (`page_coverage.py --check` OK; 3,961 rows, 548 source controls, OpenClaw 434/434 terminal).
+- Restored generated inputs: `docs/generated/QUBIT_OPENCLAW_UPGRADE_MANIFEST.json` byte-for-byte from pre-purge history via `git show c67424f29^:...` (read-only recovery, not re-authored; `docs/archive/` untouched) and regenerated `docs/generated/QUBIT_PAGE_COVERAGE_2026-09-21.json` (`page_coverage.py --check` OK; 3,961 rows, 548 source controls, OpenClaw 434/434 terminal).
 - Scratch UI regression: added explicit wait for the asynchronously loaded Skills heading/toggle in `test_skills_list_and_toggle_requires_confirmation`; focused scratch slice **19 passed / 37 deselected**. Unit/artifact/gate tests **39 passed / 1 deselected**.
 
 Evidence:

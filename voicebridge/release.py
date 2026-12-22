@@ -1040,7 +1040,7 @@ def operator_runbook_check(root: Optional[Path] = None) -> List[Dict[str, str]]:
     """Required operator documentation present and non-empty."""
     root = Path(root) if root else REPO
     # Live, authoritative operator docs. The 2026-09-21 archive markdown was
-    # purged (eafb54e26) and must NOT be re-created or required; the live
+    # purged (c67424f29) and must NOT be re-created or required; the live
     # replacements below are the docs AGENTS.md points at.
     required = [
         "README.md",

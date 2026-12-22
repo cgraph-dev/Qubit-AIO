@@ -3,7 +3,7 @@
 Required attributions for upstream-derived material shipped in this repository.
 Each record below carries its upstream repository, pinned commit, license, and
 the local divergence. The historical per-record ledger `docs/UPSTREAM_REUSE.md`
-was retired in `eafb54e26`; references to its `R<n>` record ids below are
+was retired in `c67424f29`; references to its `R<n>` record ids below are
 historical, and this file is the surviving attribution record.
 
 ## Inter and Rajdhani — dashboard webfonts

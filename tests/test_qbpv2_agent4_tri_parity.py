@@ -45,7 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _purged_ledger import require_ledger  # noqa: E402
 
 # The canonical generated location (finding N3) and its frozen archive fallback
-# were both purged in eafb54e26, so the section is read read-only from
+# were both purged in c67424f29, so the section is read read-only from
 # pre-purge history. Order preserved: canonical first, frozen record second.
 LEDGER = "docs/generated/QUBIT_GAP_LEDGER.openclaw.json"
 GEN = REPO_ROOT / "scripts" / "rebuild_ledger_openclaw.py"
@@ -367,7 +367,7 @@ def test_oc34_note_no_longer_claims_a_pending_cli_handoff():
 def test_oc68_voice_counts_match_the_live_registry():
     """The OC-68 row's voice counts must equal the live registry's counts.
 
-    The committed section was purged in eafb54e26 and is frozen at 554 entries,
+    The committed section was purged in c67424f29 and is frozen at 554 entries,
     so the frozen copy can never track a live registry. The row the generator
     renders today is what has to match, and the frozen copy must still be
     internally consistent with the registry size at freeze time.
@@ -398,7 +398,7 @@ def test_oc68_voice_counts_match_the_live_registry():
 def test_openclaw_ledger_regenerates_clean(tmp_path):
     """``--check`` passes on a freshly generated section and catches drift.
 
-    The canonical docs/generated/ section was purged in eafb54e26, so the check
+    The canonical docs/generated/ section was purged in c67424f29, so the check
     runs against a rendered copy in ``tmp_path`` (never under ``docs/``); drift
     is proven by a deliberately mutated copy.
     """

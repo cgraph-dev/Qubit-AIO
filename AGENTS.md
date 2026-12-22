@@ -25,11 +25,11 @@ Qubit and by voice. Typed refusals never satisfy a capability.
   progress. Follow the OPERATOR_ONLY split and ruling 5 in the decisions.
   M1 and M2 are progress markers. Only VERIFIED is a release verdict.
   Never claim a milestone, CODE_READY, completion or parity without gate evidence.
-- The purge at `eafb54e26` retired the planning and pre-reset contracts.
+- The purge at `c67424f29` retired the planning and pre-reset contracts.
   Mark missing records. Never recreate them from memory. Keep frozen data
   under `docs/archive/` untouched and outside active tests and generators.
   Recover the missing differential v1 interface read-only with
-  `git show eafb54e26^:docs/differential/INTERFACE.md`. Schema or frozen
+  `git show c67424f29^:docs/differential/INTERFACE.md`. Schema or frozen
   requirement changes need owner sign-off.
 - Before audio changes read `config/voice.example.yaml` and
   `docs/VOICE-BRIDGE-AUDIT.md`. Leave output device fields empty and

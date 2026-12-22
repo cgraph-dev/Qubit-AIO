@@ -18,7 +18,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from _purged_ledger import require_ledger  # noqa: E402
 
-#: Purged in eafb54e26 with the rest of docs/archive/2026-09-21/. AGENTS.md
+#: Purged in c67424f29 with the rest of docs/archive/2026-09-21/. AGENTS.md
 #: forbids re-authoring it, so the frozen manifest is read read-only from
 #: history; the row assertions below are unchanged.
 MANIFEST_REL = "docs/archive/2026-09-21/QUBIT_REBRAND_MANIFEST.json"

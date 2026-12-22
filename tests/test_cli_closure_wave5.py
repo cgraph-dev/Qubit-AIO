@@ -293,7 +293,7 @@ SAFE_EQUIVALENT_ROUTES = (
 
 
 def test_safe_equivalent_routes_are_declared_in_the_qubit_ledger():
-    # Purged in eafb54e26; read read-only from pre-purge history.
+    # Purged in c67424f29; read read-only from pre-purge history.
     section = json.loads(require_ledger(HERMES_LEDGER))
     rows = {r["id"]: r for r in section["rows"]}
     for qargv in SAFE_EQUIVALENT_ROUTES:
@@ -359,7 +359,7 @@ def test_wave5_confirm_targets_exist_in_fork_parser():
 
 
 def test_wave5_rows_are_in_the_qubit_ledger():
-    # Purged in eafb54e26; read read-only from pre-purge history.
+    # Purged in c67424f29; read read-only from pre-purge history.
     section = json.loads(require_ledger(HERMES_LEDGER))
     rows = {r["id"]: r for r in section["rows"]}
     for qargv in (

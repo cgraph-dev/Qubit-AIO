@@ -296,7 +296,7 @@ def test_matrix_complete_and_honest():
     companion = REPO_ROOT / "docs/archive/2026-09-21" / "MATRIX_8T_F.md"
     if not companion.is_file():
         # The companion markdown was purged with the archive markdown
-        # (eafb54e26) and must not be re-authored; the JSON record above is the
+        # (c67424f29) and must not be re-authored; the JSON record above is the
         # surviving authority.
         return
     companion_text = companion.read_text(encoding="utf-8")

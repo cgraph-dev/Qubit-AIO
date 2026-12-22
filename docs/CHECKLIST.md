@@ -4,7 +4,7 @@
 with the command and observed output that prove it, recorded in `docs/STATUS.md`.
 
 The previous `docs/CHECKLIST.md` — a hand-maintained master tick-list with then-current route and
-CLI counts — was deleted in `eafb54e26`. It is not re-created: a hand-edited list of hundreds of
+CLI counts — was deleted in `c67424f29`. It is not re-created: a hand-edited list of hundreds of
 items goes stale faster than anyone maintains it, and the counts it carried described a state that
 no longer exists.
 

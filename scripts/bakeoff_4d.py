@@ -30,9 +30,9 @@ import urllib.request
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-#: The commit that purged docs/archive/2026-09-21 markdown + ledgers (eafb54e26).
+#: The commit that purged docs/archive/2026-09-21 markdown + ledgers (c67424f29).
 #: Frozen evidence is read-only recoverable from ``PURGE_COMMIT^``.
-PURGE_COMMIT = "eafb54e26"
+PURGE_COMMIT = "c67424f29"
 sys.path.insert(0, str(REPO_ROOT))
 
 from voicebridge.benchmarking import harness as H  # noqa: E402
@@ -101,7 +101,7 @@ def _aligned_persona() -> str:
     """Winning persona from docs/archive/2026-09-21/ALIGN_4D_winner.json (acceptance-validated),
     falling back to the v2 inline persona when alignment output is absent.
 
-    ``ALIGN_4D_winner.json`` was purged from the tree in ``eafb54e26`` (it is
+    ``ALIGN_4D_winner.json`` was purged from the tree in ``c67424f29`` (it is
     frozen historical evidence, and AGENTS.md forbids re-authoring it). The
     acceptance-validated persona is still the source of the Modelfile's safety
     block, so it is recovered read-only from the pre-purge commit — the same

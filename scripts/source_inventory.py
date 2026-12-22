@@ -442,7 +442,7 @@ def _live_cli_surface(repo: Path) -> set[str]:
 
     The ledger is the wrong place to look for CLI coverage: the rows that used
     to carry ``cli:<command>`` ids were purged with the rest of the capability
-    ledger (``eafb54e26``), which left every ``qubit_cli_command`` inventory item
+    ledger (``c67424f29``), which left every ``qubit_cli_command`` inventory item
     unmatched and therefore reported MISSING no matter how many of them ship.
     The parser is the authority — if a command path exists there, the capability
     exists.  Returns an empty set on any import/build failure so a broken

@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _purged_ledger import require_ledger  # noqa: E402
 
-# The frozen v2026.9.4 source inventory was purged in eafb54e26; it is read
+# The frozen v2026.9.4 source inventory was purged in c67424f29; it is read
 # read-only from pre-purge history. (The post-purge docs/generated inventory is
 # a later regeneration against a different set and is not this contract.)
 INVENTORY_PATH = "docs/archive/2026-09-21/QUBIT_SOURCE_INVENTORY.json"

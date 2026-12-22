@@ -45,7 +45,7 @@ one of them. It is not "a fork"; upstream lineage is provenance (`docs/IDENTITY.
 
 ### 1.2 One product, one authority
 
-`8TF_SOURCE_OF_TRUTH` (recovered from `git show eafb54e26^:docs/archive/2026-09-21/8TF_SOURCE_OF_TRUTH.md`)
+`8TF_SOURCE_OF_TRUTH` (recovered from `git show c67424f29^:docs/archive/2026-09-21/8TF_SOURCE_OF_TRUTH.md`)
 defines the intended architecture:
 
 ```text
@@ -86,7 +86,7 @@ instrument; a route absence is a gap, not a neutral difference.
 ### 1.4 Capability, voice and authority contracts
 
 The pre-reset contracts (recoverable read-only from
-`git show eafb54e26^:docs/archive/2026-09-22-pre-reset/…`) are still the clearest statement of the
+`git show c67424f29^:docs/archive/2026-09-22-pre-reset/…`) are still the clearest statement of the
 product promise:
 
 - **Capability parity** (`QUBIT_CAPABILITY_PARITY_CONTRACT`): four dispositions only —
@@ -108,7 +108,7 @@ product promise:
   branding, deterministic artifacts, full tests, Playwright controls, independent read-only
   verifier. `VERIFIED` is forbidden while any applicable gate is open.
 - **Differential parity** (`docs/differential/INTERFACE.md`, purged; recover with
-  `git show eafb54e26^:docs/differential/INTERFACE.md`): a frozen v1 interface with a
+  `git show c67424f29^:docs/differential/INTERFACE.md`): a frozen v1 interface with a
   normalizer allowlist, row/fixture schemas, result hashing, and fail-closed gates. The contract
   is an **open loss**; the fixture tree survives. Do not re-author the contract from memory.
 
@@ -289,7 +289,7 @@ From `docs/PARITY_STATUS.md` (2026-11-08) and `docs/PARITY_LEDGER.json`:
   Windows remains out of scope by ruling 11.
 - The differential parity contract (`docs/differential/INTERFACE.md`) and its directory were purged;
   the fixture tree under `tests/fixtures/differential/` survives. Recover the contract read-only
-  with `git show eafb54e26^:docs/differential/INTERFACE.md`; do not invent schema fields.
+  with `git show c67424f29^:docs/differential/INTERFACE.md`; do not invent schema fields.
 
 ### 3.7 Docs and archives
 
@@ -300,7 +300,7 @@ From `docs/PARITY_STATUS.md` (2026-11-08) and `docs/PARITY_LEDGER.json`:
   module/subcommand/test counts, byte totals, `FACE_H`, `ROOM_W/H`, task-proposal header) and two
   red tests guarding the arrangement. `43-OPEN-ITEMS.md` records the rest.
 - The pre-reset contracts and the 2026-09-21 archive are **historical only**; they are recoverable
-  by content (`git show eafb54e26^:…`), not live paths. Do not re-create purged docs from memory.
+  by content (`git show c67424f29^:…`), not live paths. Do not re-create purged docs from memory.
 - The owner amendments that set the staged gates and rulings were purged; `docs/DECISIONS.md`
   carries the standing text and the retrieval command.
 

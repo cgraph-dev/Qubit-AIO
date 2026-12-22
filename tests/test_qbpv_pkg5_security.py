@@ -240,7 +240,7 @@ def test_project_license_metadata_does_not_relicense_upstream():
 
 
 def test_vendored_runtime_provenance_manifest_declares_the_pin():
-    # The manifest was purged in eafb54e26; read it through the ledger helper
+    # The manifest was purged in c67424f29; read it through the ledger helper
     # (in-tree when regenerated, else the pre-purge blob). Never re-author it.
     from _purged_ledger import require_ledger
 

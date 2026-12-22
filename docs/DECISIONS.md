@@ -31,9 +31,9 @@ does not add policy of its own.
 5. **`VERIFIED` is the sole release verdict.** `M1` / `M2` are implementation-progress markers
    only, never release claims, and a typed refusal is never a working capability.
    → Standing statement: `AGENTS.md` §"Documentation authority". The owner amendment that first
-   set the staged gates was purged in `eafb54e26`; its text is retrievable, not authoritative
+   set the staged gates was purged in `c67424f29`; its text is retrievable, not authoritative
    by path:
-   `git show eafb54e26^:docs/QUBIT_OWNER_AMENDMENT_2026-09-22_STAGED_GATES_AND_RULINGS.md`
+   `git show c67424f29^:docs/QUBIT_OWNER_AMENDMENT_2026-09-22_STAGED_GATES_AND_RULINGS.md`
 
 6. **The local reference dashboard is the behavioral oracle.** Everything that works at
    `http://127.0.0.1:9119/?profile=default` must work in Qubit and be commandable by voice; the
@@ -43,7 +43,7 @@ does not add policy of its own.
 7. **`docs/archive/` is historical-only.** Active tests and generators must never read or write
    it; they target live docs or `docs/generated/`.
    → Provenance: pre-purge `docs/README.md` (Owner Decision #6, 2026-09-23):
-   `git show eafb54e26^:docs/README.md`
+   `git show c67424f29^:docs/README.md`
    (Neither `docs/generated/` nor `docs/differential/` exists in the tree today; the ruling still
    forbids reading or writing `docs/archive/`.)
 
@@ -78,7 +78,7 @@ does not add policy of its own.
 ## Why this file is not the original
 
 The previous `docs/DECISIONS.md` (214 lines, including then-current `OPERATOR_ONLY` counts) was
-deleted in `eafb54e26` (owner English-only ruling). It is **not** restored: its numbers were
+deleted in `c67424f29` (owner English-only ruling). It is **not** restored: its numbers were
 measured against a state that no longer exists, and re-typing them would assert stale counts as
 current. This index carries only rulings that are still in force and still stated in a file you
 can open.
@@ -86,8 +86,8 @@ can open.
 Verify the purge and its scope:
 
 ```bash
-git show --no-patch --format='%h %ad%n%s%n%b' eafb54e26
-git show --diff-filter=D --name-only --format='' eafb54e26 | grep -c '^docs/'   # 340
+git show --no-patch --format='%h %ad%n%s%n%b' c67424f29
+git show --diff-filter=D --name-only --format='' c67424f29 | grep -c '^docs/'   # 340
 ```
 
 (The commit message says 341 files under `docs/`; the name-only deletion count is 340. Cite the

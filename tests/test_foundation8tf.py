@@ -238,7 +238,7 @@ def test_uninstall_preserves_state_by_default():
 
 
 def test_provenance_pins_match_matrix():
-    # Purged in eafb54e26; read read-only from pre-purge history.
+    # Purged in c67424f29; read read-only from pre-purge history.
     matrix = json.loads(require_ledger(FEATURE_MATRIX))
     for key in ("hermes-agent", "openclaw"):
         pin = matrix["upstreams"][key]["commit"]

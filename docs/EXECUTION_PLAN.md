@@ -3,7 +3,7 @@
 **Status:** process. **Contains no workstream status and no completion claims.**
 
 The previous `docs/EXECUTION_PLAN.md` defined sequenced workstreams `W0`–`W9` and was deleted in
-`eafb54e26`. **No current document defines what `W0`–`W9` meant**, and the identifiers now appear
+`c67424f29`. **No current document defines what `W0`–`W9` meant**, and the identifiers now appear
 only in `AGENTS.md`. Do not use them as task names — they resolve to nothing. Name work by the
 measured unit below instead.
 

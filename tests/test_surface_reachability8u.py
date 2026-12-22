@@ -285,7 +285,7 @@ def test_vendor_manifest_documents_eol_normalized_fork_files():
     assert counts["QUBIT_ADDED"] == len(manifest["extra_local"])
     # Upstream accounting: the pinned tree = covered local files + recorded real
     # product misses + reference-only intentional omissions + the files the
-    # English-only owner directive (eafb54e26) deleted on purpose.
+    # English-only owner directive (c67424f29) deleted on purpose.
     assert manifest["upstream_file_count"] == (
         manifest["file_count"] - counts["QUBIT_ADDED"]
         + counts["MISSING"] + counts["INTENTIONALLY_OMITTED"]

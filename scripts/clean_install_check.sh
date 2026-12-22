@@ -193,7 +193,7 @@ assert venv in pkg.parents, f"voicebridge not imported from install: {pkg}"
 # happened to be the same string. Two of these probe the wrong thing without a
 # fallback: the vendor manifest ships from docs/generated/ (its installed name
 # still says docs/archive/2026-09-21/, and that source path was purged in
-# eafb54e26), and the migration doc is installed as docs/MIGRATIONS.md from
+# c67424f29), and the migration doc is installed as docs/MIGRATIONS.md from
 # docs/MIGRATION.md, a rename voicebridge/portable.py already resolves both ways.
 # resource_path() never raises — it falls back to a checkout path that does not
 # exist — so a stale name here fails the whole rehearsal for every user while

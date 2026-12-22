@@ -31,19 +31,19 @@ For agent setup, run `python3 scripts/check_agent_context.py`.
 
 ## Doc set history (read this before "fixing" a missing doc)
 
-`eafb54e26` (2026-10-09) deleted the retired planning set under the owner's English-only ruling:
+`c67424f29` (2026-10-09) deleted the retired planning set under the owner's English-only ruling:
 `docs/README.md`, `PARITY.md`, `MIGRATION.md`, `PLAN.md`, `EXECUTION_PLAN.md`, `CHECKLIST.md`,
 `DECISIONS.md`, `ARCHITECTURE.md`, the owner-amendment files, and the 2026-09-21 archive markdown.
 `IDENTITY.md` was kept deliberately; `FROZEN_TARGET.md` and `BRAND.md` were re-authored later.
 
 The current files of those names are **re-authored from the worktree**, not restored: each one
 states where the truth now lives and cites commands. Their pre-purge text is still recoverable for
-reference (`git show eafb54e26^:docs/<name>.md`) and is stale by construction — do not present it
+reference (`git show c67424f29^:docs/<name>.md`) and is stale by construction — do not present it
 as current.
 
 ```bash
-git show --no-patch --format='%h %ad%n%s%n%b' eafb54e26
-git show --diff-filter=D --name-only --format='' eafb54e26 | grep -c '^docs/'   # 340
+git show --no-patch --format='%h %ad%n%s%n%b' c67424f29
+git show --diff-filter=D --name-only --format='' c67424f29 | grep -c '^docs/'   # 340
 ```
 
 ## Every markdown doc in `docs/`
@@ -146,7 +146,7 @@ git show --diff-filter=D --name-only --format='' eafb54e26 | grep -c '^docs/'   
 - `docs/superpowers/`
 - `docs/sync-w24/`
 - `docs/archive/2026-09-21/` holds **frozen `*.json` data records only** — the archive markdown
-  was retired in `eafb54e26`. Active tests and generators must never read or write `docs/archive/`.
+  was retired in `c67424f29`. Active tests and generators must never read or write `docs/archive/`.
 - `docs/differential/` does **not** exist in this tree (`INTERFACE.md` was purged). Do not cite it.
 
 ## Verify every path this file and `AGENTS.md` cite

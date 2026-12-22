@@ -1,11 +1,11 @@
 # 18-Gate Release Contract Mapping (Recovered Read-Only)
 
 **Status:** recovered mapping + harness guide. **Not a release verdict and not a
-`VERIFIED` claim.** The pre-reset contract was purged in `eafb54e26`; recover
+`VERIFIED` claim.** The pre-reset contract was purged in `c67424f29`; recover
 its text read-only with:
 
 ```bash
-git show eafb54e26^:docs/archive/2026-09-22-pre-reset/QUBIT_FINAL_VERIFICATION_AND_RELEASE_GATE_2026-09-21.md
+git show c67424f29^:docs/archive/2026-09-22-pre-reset/QUBIT_FINAL_VERIFICATION_AND_RELEASE_GATE_2026-09-21.md
 ```
 
 The archived file is historical-only and is never recreated or read by active
@@ -34,11 +34,11 @@ deterministic for the same inputs.
 
 | # | Gate | Automation | Current commands / evidence | Owner / blocker codes |
 | --- | --- | --- | --- | --- |
-| 1 | Direct comparison against pinned AND latest upstream source | code + operator input | `scripts/differential_parity.py self-check` / `inventory` / `run` / `verify`; `scripts/tri_surface_parity.py`; fixtures under `tests/fixtures/differential/` | The frozen `INTERFACE.md` and byte manifest are validated READ-ONLY from `eafb54e26^` (never recreated in the tree); `self-check` and tri-surface pass. The full pinned-vs-latest comparison still needs the operator-supplied full analyst inventory and retained raw logs. `DIFFERENTIAL_FULL_COMPARISON_NOT_RUN` (absent history keeps `DIFFERENTIAL_CONTRACT_ABSENT`/`DIFFERENTIAL_BYTE_MANIFEST_ABSENT`) |
+| 1 | Direct comparison against pinned AND latest upstream source | code + operator input | `scripts/differential_parity.py self-check` / `inventory` / `run` / `verify`; `scripts/tri_surface_parity.py`; fixtures under `tests/fixtures/differential/` | The frozen `INTERFACE.md` and byte manifest are validated READ-ONLY from `c67424f29^` (never recreated in the tree); `self-check` and tri-surface pass. The full pinned-vs-latest comparison still needs the operator-supplied full analyst inventory and retained raw logs. `DIFFERENTIAL_FULL_COMPARISON_NOT_RUN` (absent history keeps `DIFFERENTIAL_CONTRACT_ABSENT`/`DIFFERENTIAL_BYTE_MANIFEST_ABSENT`) |
 | 2 | Exact source/path/provenance manifests | code + operator input | `QUBIT_PINNED_HERMES=<pinned tree> python scripts/source_inventory.py --check`; `QUBIT_PINNED_HERMES=<pinned tree> python scripts/hermes_vendor_manifest.py --check`; `python scripts/validate_dependency_ledger.py --json`; `tests/test_source_inventory.py` | Pinned-tree resolution now accepts `QUBIT_PINNED_HERMES`/`QUBIT_REFERENCE_HOME` (and OpenClaw equivalents) before the durable `~/.cache/qubit-pins/hermes-agent` candidate. Generated `docs/generated/QUBIT_SOURCE_INVENTORY.json`, `QUBIT_SOURCE_OMISSIONS.md`, `QUBIT_HERMES_VENDOR_MANIFEST.json` and `QUBIT_HERMES_FINISH_LINE_PROVENANCE.json` are refreshed from the real pinned trees. `PINNED_UPSTREAM_TREE_UNAVAILABLE`; stale manifests are `FAIL` |
 | 3 | Complete capability inventory | code + operator input | `python scripts/gap_ledger.py --require-all --json`; `python scripts/parity_ledger.py --check`; `python scripts/audit_capability_gaps.py`; `python scripts/rebuild_ledger_{hermes,openclaw,qubit}.py --check`; `python scripts/parity_inventory.py --check` | Generate the gitignored per-surface ledgers with the three `rebuild_ledger_*.py` generators and the full reference inventory from the read-only reference snapshot (`QUBIT_PARITY_REF_HOME=<ref root> python scripts/parity_inventory.py`). `CAPABILITY_LEDGER_SECTIONS_MISSING`, `REFERENCE_PARITY_INVENTORY_ABSENT` |
 | 4 | Full CLI coverage | code + operator input | `python scripts/cli_contract_coverage.py --json`; `python scripts/parity_inventory.py --check`; `tests/test_cli_family_parity8u.py`, `test_cli_family_parity9u.py`, `test_cli_parity_wave1.py`; `docs/FROZEN_TARGET.md` | `scripts/cli_contract_coverage.py` recovers the frozen interface read-only, verifies its CLI contract against `scripts/differential_parity.py`, and diffs reference CLI rows in `docs/generated/parity_inventory.json` (zero MISSING; every GATED row names an exact typed refusal code). Restored the 1:1 `webapp` subcommand parser registration in the fork CLI. `CLI_CONTRACT_ABSENT`, `REFERENCE_PARITY_INVENTORY_ABSENT` |
-| 5 | Full dashboard/control coverage | operator/live | `scripts/page_coverage.py --check`; `scripts/controls_e2e_audit.py --scratch`; `scripts/controls_e2e_audit.py --verify-full`; stored `docs/generated/QUBIT_CONTROLS_E2E_2026-09-23.json` | **PASS on 2026-12-22**: full isolated scratch sweep 96/96 PASS (no SKIP/GATED/FAIL), all browser-exercised; `page_coverage.py --check` OK; pre-purge OpenClaw manifest recovered read-only from `git show eafb54e26^:...` into `docs/generated/`. Harness Gate 5 PASS in `verify5/controls-full`. |
+| 5 | Full dashboard/control coverage | operator/live | `scripts/page_coverage.py --check`; `scripts/controls_e2e_audit.py --scratch`; `scripts/controls_e2e_audit.py --verify-full`; stored `docs/generated/QUBIT_CONTROLS_E2E_2026-09-23.json` | **PASS on 2026-12-22**: full isolated scratch sweep 96/96 PASS (no SKIP/GATED/FAIL), all browser-exercised; `page_coverage.py --check` OK; pre-purge OpenClaw manifest recovered read-only from `git show c67424f29^:...` into `docs/generated/`. Harness Gate 5 PASS in `verify5/controls-full`. |
 | 6 | Full voice coverage | operator/live | `scripts/voice_inventory_coverage.py --check`; `scripts/parity_oracle_e2e.py --json`; `scripts/audio_qualify.py --all --live`; `tests/test_voice_inventory_coverage.py` | Static fallback covers Qubit controls only (`source_present=false`); live STT/TTS/realtime matrix needs devices/credentials and reference oracle. `REFERENCE_PARITY_INVENTORY_ABSENT`, `LIVE_VOICE_MATRIX_NOT_RUN` |
 | 7 | `/chat` terminal verification | operator/live | `tests/test_chat_terminal_parity9u.py` (supporting only); `scripts/hermes_latest_parity_e2e.py`; live `/chat` real-provider session log | Real provider session required; mock/HTTP shell does not pass. `LIVE_REAL_PROVIDER_CHAT_E2E_NOT_RUN` |
 | 8 | `/qubit-chat` Brain4 voice verification | operator/live | `tests/test_chat_voice_e2e9u.py`, `tests/test_qubitchat_parity_audit9u.py` (supporting only); live `/qubit-chat` voice log | Real speech-in/out through Brain4 with audio devices/providers. `LIVE_QUBITCHAT_BRAIN4_VOICE_E2E_NOT_RUN` |
@@ -88,9 +88,9 @@ QUBIT_PINNED_HERMES=$HOME/.cache/qubit-pins/hermes-agent \
 Observed **3 PASS / 1 BLOCKED**:
 - **Gate 1 BLOCKED (operator input only)**: `differential_self_check` PASS,
   `tri_surface_canonical_identity` PASS, `differential_contract_present` PASS
-  (read-only `git eafb54e26^:docs/differential/INTERFACE.md`),
+  (read-only `git c67424f29^:docs/differential/INTERFACE.md`),
   `differential_byte_manifest_present` PASS (read-only
-  `git eafb54e26^:docs/differential/byte_manifest/hermes/HERMES_BYTE_MANIFEST.json`),
+  `git c67424f29^:docs/differential/byte_manifest/hermes/HERMES_BYTE_MANIFEST.json`),
   `differential_full_comparison` BLOCKED
   (`DIFFERENTIAL_FULL_COMPARISON_NOT_RUN`: needs the full analyst inventory and
   raw pinned-vs-latest comparison logs).

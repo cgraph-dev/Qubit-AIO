@@ -271,7 +271,7 @@ def test_byte_diff_is_reported(inventory):
     # ``intentionally_omitted`` (owner policy). The recorded unported set is
     # therefore the union of the manifest's product misses and its omissions,
     # PLUS ``owner_purged``: the 297 upstream translation/i18n files deleted by
-    # the English-only owner directive (eafb54e26). Those are absent on purpose
+    # the English-only owner directive (c67424f29). Those are absent on purpose
     # and must never be re-created, but the raw diff still counts them unless
     # they are included here.
     missing = (set(manifest.get("missing_from_local") or [])
@@ -574,7 +574,7 @@ def test_achievements_plugin_represented_and_closed_in_ledger(inventory,
     # carries a real plugin:qubit-achievements row (the Qubit-owned identity
     # for the upstream hermes-achievements plugin) with a backend and an
     # on-disk proving test, and the inventory surfaces reconcile to it.
-    # docs/generated/ is gitignored and was emptied in eafb54e26, so the live
+    # docs/generated/ is gitignored and was emptied in c67424f29, so the live
     # path is absent in a fresh checkout; read the ledger read-only from
     # history rather than re-authoring it.
     qubit_rows = json.loads(

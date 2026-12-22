@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _purged_ledger import require_ledger  # noqa: E402
 
 PYPROJECT = REPO / "pyproject.toml"
-# Both docs were purged in eafb54e26; they are read read-only from pre-purge
+# Both docs were purged in c67424f29; they are read read-only from pre-purge
 # history, so they are named as paths rather than opened from the worktree.
 MIGRATIONS_DOC = "docs/archive/2026-09-21/MIGRATIONS.md"
 LIFECYCLE_DOC = "docs/archive/2026-09-21/LIFECYCLE_AUDIT_WAVE4.md"

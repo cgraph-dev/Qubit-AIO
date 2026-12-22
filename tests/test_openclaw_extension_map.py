@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _purged_ledger import require_ledger  # noqa: E402
 
-# Both artifacts were purged in eafb54e26 and are read read-only from
+# Both artifacts were purged in c67424f29 and are read read-only from
 # pre-purge history. The FROZEN inventory is the v2026.9.4 contract source this
 # gate pins; the post-purge docs/generated inventory has since been
 # regenerated against a different extension set, so it is NOT the authority

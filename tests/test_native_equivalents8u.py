@@ -6,7 +6,7 @@ dashboard Tier-1 catalog), and every cited test file exists. The MD
 companion lists every row id.
 
 The matrix itself was purged with the rest of the archive markdown
-(eafb54e26) and must not be re-authored, so it is read READ-ONLY from
+(c67424f29) and must not be re-authored, so it is read READ-ONLY from
 pre-purge history via ``_purged_ledger``. Every assertion below still runs —
 this checks the ledger's content, not merely that a path exists.
 """

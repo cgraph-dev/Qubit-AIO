@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _purged_ledger import require_ledger  # noqa: E402
 
 # The map survived the purge; the inventory it is cross-checked against was
-# purged in eafb54e26 and is read read-only from pre-purge history.
+# purged in c67424f29 and is read read-only from pre-purge history.
 MAP = REPO_ROOT / "docs/archive/2026-09-21" / "HERMES_FRONTEND_MAP.json"
 HERMES_INVENTORY = "docs/archive/2026-09-21/INVENTORY_HERMES.json"
 GEN = REPO_ROOT / "scripts" / "hermes_frontend_map.py"

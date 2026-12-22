@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _purged_ledger import require_ledger  # noqa: E402
 
-#: Purged in eafb54e26 with the rest of docs/archive/2026-09-21/. AGENTS.md
+#: Purged in c67424f29 with the rest of docs/archive/2026-09-21/. AGENTS.md
 #: forbids re-authoring it, so the manifest is read read-only from history and
 #: every assertion below still checks its CONTENT, not merely its existence.
 MANIFEST_REL = "docs/archive/2026-09-21/QUBIT_WS_DIALECT_DISPOSITION.json"

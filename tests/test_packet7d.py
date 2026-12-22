@@ -275,7 +275,7 @@ def _staged_repo(tmp_path: Path) -> Path:
                 shutil.copy2(p, out)
             except OSError:
                 continue
-    # AGENT_PROMPT_PACK.md was purged in eafb54e26 (frozen evidence, never
+    # AGENT_PROMPT_PACK.md was purged in c67424f29 (frozen evidence, never
     # re-authored), so it is absent from the live docs/ tree. It is still the
     # allowlisted HISTORICAL reference the brander must tolerate, so stage it
     # read-only from the pre-purge commit rather than silently dropping it —
@@ -399,7 +399,7 @@ def test_branding_cli_verify_succeeds_on_current_repository(tmp_path, capsys):
     out = json.loads(capsys.readouterr().out)
     assert rc == 0, out
     assert out["state"] == "VERIFIED", out
-    # The allowlisted historical file was purged in eafb54e26, so the LIVE tree
+    # The allowlisted historical file was purged in c67424f29, so the LIVE tree
     # carries no old-name reference to report. The invariant that matters here
     # is that a reportable historical reference is never HIDDEN when it exists:
     # if any allowlisted historical file is present it must appear in the
@@ -865,7 +865,7 @@ def test_api_profiles_upgrade_performs_real_upgrade(tmp_path, monkeypatch):
             license="MIT", checksum="", hardware="cpu", languages=["en"],
             vram_mib=0, ram_mib=0, latency_ms=250.0,
             # Live evidence docs. The pre-reset archive paths these used to
-            # name were purged in eafb54e26, so the evidence gate (correctly)
+            # name were purged in c67424f29, so the evidence gate (correctly)
             # FAILED them — the fixture cited files that no longer exist.
             quality_evidence="docs/VOICE-BRIDGE-AUDIT.md",
             safety_evidence="docs/DECISIONS.md",
@@ -891,7 +891,7 @@ def test_api_profiles_remove_non_default_real(tmp_path, monkeypatch):
             license="MIT", checksum="", hardware="cpu", languages=["en"],
             vram_mib=0, ram_mib=0, latency_ms=250.0,
             # Live evidence docs. The pre-reset archive paths these used to
-            # name were purged in eafb54e26, so the evidence gate (correctly)
+            # name were purged in c67424f29, so the evidence gate (correctly)
             # FAILED them — the fixture cited files that no longer exist.
             quality_evidence="docs/VOICE-BRIDGE-AUDIT.md",
             safety_evidence="docs/DECISIONS.md",

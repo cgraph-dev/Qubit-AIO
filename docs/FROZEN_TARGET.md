@@ -5,7 +5,7 @@ before hermes is retired. It is NOT "upstream's latest" — that moves. It is th
 line. The previous pin was `43faacfb8de7` (2026-10-16).
 
 > **History:** the previous `docs/FROZEN_TARGET.md` (pin `ad12263a5ed4`, frozen 2026-10-07)
-> was deleted in `eafb54e26` together with 673 other docs under the owner's English-only
+> was deleted in `c67424f29` together with 673 other docs under the owner's English-only
 > ruling. That deletion was meant to retire *reference material*, not the pin's own home,
 > and it left `scripts/frozen_target_progress.py` carrying a dangling pointer to this file.
 > This is the restored home, restated for the current pin. The single machine-readable

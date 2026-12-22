@@ -56,7 +56,7 @@ No count decreased. Both fixes are falsified (1-red without, green with).
 - `frozen_target_progress.py` frozen BASE dict measured at a third revision
   `ad12263a5ed4`; re-freezing it alongside the new BASELINE is an owner call.
 - `docs/FROZEN_TARGET.md` is referenced by two scripts but does not exist
-  (deleted by owner directive `eafb54e26`); `upstream_drift.py`'s last-resort
+  (deleted by owner directive `c67424f29`); `upstream_drift.py`'s last-resort
   pin source is dead.
 
 ## anon_auth-shape hunt

@@ -115,7 +115,7 @@ green after. Suite 4 → 5 passed.
   dict, so the two must be re-frozen together, by the owner, not by an audit
   lane. Left untouched.
 - `docs/FROZEN_TARGET.md` is **referenced but does not exist** (deleted by
-  `eafb54e26`, an owner directive; only its referencing scripts remain):
+  `c67424f29`, an owner directive; only its referencing scripts remain):
   `frozen_target_progress.py:5,29,63` and `upstream_drift.py:49,62,63,69` both
   cite it, and `upstream_drift.py`'s `pinned_rev()` fallback reads it. Its
   last-resort pin source is dead. Flagged for the owner.

@@ -144,7 +144,7 @@ def test_cli_contract_coverage_recovers_frozen_interface_readonly():
     assert recovered is not None
     text, source, digest = recovered
     if not (REPO / cc.FROZEN_INTERFACE_REL).exists():
-        assert source.startswith("git eafb54e26^:")
+        assert source.startswith("git c67424f29^:")
     assert len(digest) == 64
     specs = cc.parse_contract_cli(text)
     subs = {s["subcommand"] for s in specs if s["subcommand"]}

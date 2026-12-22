@@ -38,7 +38,7 @@ SECTION_FILES = (
     "docs/generated/QUBIT_GAP_LEDGER.qubit.json",
 )
 #: The audit doc is absent from a fresh checkout for the same reason as the
-#: ledgers below: eafb54e26 removed it, and docs/generated/ is gitignored.
+#: ledgers below: c67424f29 removed it, and docs/generated/ is gitignored.
 AUDIT_DOC_CANDIDATES = (
     "docs/generated/QUBIT_SAFE_EQUIVALENTS.md",
     "docs/archive/2026-09-21/QUBIT_SAFE_EQUIVALENTS.md",
@@ -126,7 +126,7 @@ def _live_gate_rows() -> list[dict]:
 
 
 def _sections() -> list[dict]:
-    # docs/generated/ ledgers were removed in eafb54e26 and the path is
+    # docs/generated/ ledgers were removed in c67424f29 and the path is
     # gitignored, so they are absent from a fresh checkout. AGENTS.md forbids
     # re-authoring them; read them read-only from history instead. The row
     # assertions below are unchanged.
@@ -418,7 +418,7 @@ _STATUS_WORDS = frozenset({
 
 #: Refusal codes the FROZEN ledger still names but production deliberately
 #: retired, mapped to the code that replaced them. The ledger is read-only
-#: history (eafb54e26) and must not be edited, so the drift is recorded here
+#: history (c67424f29) and must not be edited, so the drift is recorded here
 #: with its successor rather than hidden: ``MOA_SUPERSEDED`` was the old
 #: always-empty refusal; the MoA read-only lane replaced it with
 #: ``MOA_READ_ONLY`` (docs/STATUS.md, 2026-11-05) because Qubit really does
@@ -428,14 +428,14 @@ _STATUS_WORDS = frozenset({
 RETIRED_CODES = {"MOA_SUPERSEDED": "MOA_READ_ONLY"}
 
 #: Live refusal codes with NO audit-doc entry, because the doc that would carry
-#: them (``QUBIT_SAFE_EQUIVALENTS.md``) was purged in eafb54e26 and AGENTS.md
+#: them (``QUBIT_SAFE_EQUIVALENTS.md``) was purged in c67424f29 and AGENTS.md
 #: forbids re-authoring it. Reported here — not silently dropped — so the gap is
 #: visible and fails if the set grows. Remove an entry once the doc is restored.
 #: ``MOA_READ_ONLY``: introduced by the MoA read-only lane (docs/STATUS.md,
 #: 2026-11-05) AFTER the audit doc was frozen; the frozen doc still carries only
 #: its predecessor ``MOA_SUPERSEDED``.
 #: Refusal codes that are live in the ledger but have NO honest home in the audit
-#: doc, which was purged (eafb54e26) and must never be re-authored. Each entry is
+#: doc, which was purged (c67424f29) and must never be re-authored. Each entry is
 #: asserted to still exist in the ledger and to still be absent from the doc, so
 #: this cannot silently rot into a blanket allowlist.
 #:   MOA_READ_ONLY            -- recorded when the MoA surface narrowed.

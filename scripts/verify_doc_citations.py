@@ -4,12 +4,12 @@
 Two classes of citation are checked, because the docs make two different claims:
 
   live        a plain `docs/...` path. Must exist in the working tree.
-  historical  a path appearing immediately after `git show eafb54e26^:`. It is
+  historical  a path appearing immediately after `git show c67424f29^:`. It is
               expected to be ABSENT from the tree (it was purged) and must be
               retrievable from that commit instead.
 
 Exit code 0 only when every live path exists and every historical ref is
-retrievable from `eafb54e26^`. No network, no writes.
+retrievable from `c67424f29^`. No network, no writes.
 """
 from __future__ import annotations
 
@@ -19,12 +19,12 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BASE = "eafb54e26^"
+BASE = "c67424f29^"
 
 # `docs/<...>` possibly wrapped in backticks/parens and followed by punctuation.
 LIVE_RE = re.compile(r"(?<![\w/.-])(docs/[A-Za-z0-9_./-]*)")
-# A git-show ref to the pre-purge tree, e.g. `git show eafb54e26^:docs/x/y.md`
-HIST_RE = re.compile(r"git show\s+eafb54e26\^:([A-Za-z0-9_./-]+)")
+# A git-show ref to the pre-purge tree, e.g. `git show c67424f29^:docs/x/y.md`
+HIST_RE = re.compile(r"git show\s+c67424f29\^:([A-Za-z0-9_./-]+)")
 
 
 def strip_tail(path: str) -> str:

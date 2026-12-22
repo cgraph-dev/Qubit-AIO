@@ -46,7 +46,7 @@ def _load_module(name: str, filename: str):
 rebuild = _load_module("rebuild_ledger_qubit", "rebuild_ledger_qubit.py")
 gap_ledger = _load_module("gap_ledger", "gap_ledger.py")
 
-#: ``eafb54e26`` purged ``docs/generated``, this section included. AGENTS.md
+#: ``c67424f29`` purged ``docs/generated``, this section included. AGENTS.md
 #: forbids re-authoring a purged doc, so the gates read the recorded ledger
 #: from pre-purge history (read-only) and still assert its CONTENT.
 SECTION_REL = "docs/generated/QUBIT_GAP_LEDGER.qubit.json"
@@ -390,7 +390,7 @@ def test_missing_registry_entry_is_flagged_not_fatal() -> None:
 
 
 def test_all_sections_merge_without_schema_violation() -> None:
-    # eafb54e26 purged docs/generated, so no section is on disk any more.
+    # c67424f29 purged docs/generated, so no section is on disk any more.
     # Re-authoring them is forbidden (AGENTS.md); recover each recorded section
     # read-only from pre-purge history and assert the merge over those, which is
     # the same content load_sections would have read.

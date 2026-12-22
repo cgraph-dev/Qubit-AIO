@@ -309,7 +309,7 @@ def test_minimal_frontend_pages_are_qubit_branded():
 
 
 def test_support_docs_are_qubit_branded():
-    # AUDIO_SETUP / VOICE_BRIDGE_SYSTEM / HowTo were purged in eafb54e26 and
+    # AUDIO_SETUP / VOICE_BRIDGE_SYSTEM / HowTo were purged in c67424f29 and
     # must not be re-authored (AGENTS.md), so read them from history — the
     # branding invariant is still checked on their real content.
     from tests._purged_ledger import require_ledger

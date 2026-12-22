@@ -103,7 +103,7 @@ def test_docs_api_index_and_fetch(tmp_path):
         ids = [d["id"] for d in index["docs"]]
         assert ids == ["howto", "audio", "system", "migration"], ids
         # The user-guide markdown lived under docs/archive/2026-09-21/ and was
-        # purged in eafb54e26; it is not restorable as a path (AGENTS.md). The
+        # purged in c67424f29; it is not restorable as a path (AGENTS.md). The
         # API therefore reports the honest state instead of serving content it
         # does not have: the index says UNAVAILABLE and each fetch is a typed
         # 503, never a fabricated body.
@@ -162,9 +162,9 @@ def test_user_docs_allowlist_matches_shipped_files():
                                           "migration"]
     for _, _, filename in W.USER_DOCS:
         # The user-guide markdown lived under docs/archive/2026-09-21/ and was
-        # purged in eafb54e26 on purpose (AGENTS.md: never re-create it). The
+        # purged in c67424f29 on purpose (AGENTS.md: never re-create it). The
         # allowlist must still name real, historically retrievable documents —
-        # require_ledger reads them read-only from eafb54e26^ and fails loudly
+        # require_ledger reads them read-only from c67424f29^ and fails loudly
         # if one was never there, which is the property this test guards.
         rel = f"docs/archive/2026-09-21/{filename}"
         assert require_ledger(rel).strip(), filename

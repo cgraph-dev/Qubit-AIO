@@ -29,7 +29,7 @@ from _purged_ledger import require_ledger  # noqa: E402
 PIN = "3a9d69db306cd7f081e06254cb89c4bcc14a7107"
 TAG = "v2026.9.4"
 PIN_TREE = Path("/tmp/opencode/pinned/openclaw")
-# Purged in eafb54e26; read read-only from pre-purge history.
+# Purged in c67424f29; read read-only from pre-purge history.
 LEDGER = "docs/archive/2026-09-21/QUBIT_GAP_LEDGER.openclaw.json"
 GEN = REPO / "scripts" / "rebuild_ledger_openclaw.py"
 
@@ -112,7 +112,7 @@ def test_no_ledger_row_is_left_open() -> None:
 def test_generator_check_is_clean(tmp_path) -> None:
     """``--check`` is clean against the section it owns.
 
-    The committed section was purged in eafb54e26, so it is recovered read-only
+    The committed section was purged in c67424f29, so it is recovered read-only
     from pre-purge history. A whole-file byte compare against that frozen copy
     cannot hold: the schema moved on after it was frozen (``gate_class`` and the
     ``OPERATOR_ONLY_ARCHITECTURE`` status were added, and the ``OC-68`` voice row

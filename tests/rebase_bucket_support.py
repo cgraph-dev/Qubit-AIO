@@ -24,7 +24,7 @@ RUNTIME = REPO / "qubit_runtime"
 AUDIT_REL = "docs/generated/audit/V0_21_5_MERGE.json"
 AUDIT = REPO / AUDIT_REL
 
-#: ``eafb54e26`` purged the generated docs tree, this audit included.  Re-authoring
+#: ``c67424f29`` purged the generated docs tree, this audit included.  Re-authoring
 #: it is forbidden (AGENTS.md), so the gate reads the recorded audit from history
 #: through ``_purged_ledger`` and still asserts its CONTENT.
 from _purged_ledger import require_ledger  # noqa: E402

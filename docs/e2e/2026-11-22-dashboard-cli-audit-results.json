@@ -19316,7 +19316,7 @@
       "MCP echo fixture accepts a designated local stdio fixture in addition to a loopback URL fixture."
     ],
     "restored_generated_inputs": [
-      "docs/generated/QUBIT_OPENCLAW_UPGRADE_MANIFEST.json recovered byte-for-byte from pre-purge git history at eafb54e26^ (read-only git show; never re-authored from memory; docs/archive untouched).",
+      "docs/generated/QUBIT_OPENCLAW_UPGRADE_MANIFEST.json recovered byte-for-byte from pre-purge git history at c67424f29^ (read-only git show; never re-authored from memory; docs/archive untouched).",
       "docs/generated/QUBIT_PAGE_COVERAGE_2026-09-21.json regenerated with scripts/page_coverage.py from current worktree sources."
     ],
     "residual_blockers": [

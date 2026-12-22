@@ -3,10 +3,10 @@
 ``scripts/identifier_rename.py`` reproduces
 ``docs/archive/2026-09-21/QUBIT_IDENTIFIER_RENAME.json`` from the worktree.
 
-Both files it reads and writes were purged in ``eafb54e26`` along with the rest
+Both files it reads and writes were purged in ``c67424f29`` along with the rest
 of the archive's markdown/ledgers; they are never re-created in the tree.
 Instead the generator is pointed at read-only copies recovered from
-``eafb54e26^`` (via ``tests/_purged_ledger.py``) staged in ``tmp_path``, so the
+``c67424f29^`` (via ``tests/_purged_ledger.py``) staged in ``tmp_path``, so the
 assertions below still compare against the REAL archived ledger rather than a
 hand-written stub:
 

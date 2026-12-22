@@ -111,7 +111,7 @@ def test_plan_is_deterministic_and_executes_nothing(rg):
     assert "plan only" in " ".join(doc["verdict_reasons"])
     assert "generated_at" not in doc
     assert doc["contract"]["archive_read_or_modified"] is False
-    assert "eafb54e26^:docs/archive" in doc["contract"]["recovery_command"]
+    assert "c67424f29^:docs/archive" in doc["contract"]["recovery_command"]
     assert doc["scope"]["complete_catalog"] is True
     assert len(doc["gates"]) == 18
     assert doc["summary"]["NOT_RUN"] == 18

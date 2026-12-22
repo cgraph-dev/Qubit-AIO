@@ -17,7 +17,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-# The upgrade manifest was purged in eafb54e26; read it read-only from
+# The upgrade manifest was purged in c67424f29; read it read-only from
 # pre-purge history (AGENTS.md: a lost ledger is marked, never re-authored).
 ARCHIVE_DIR = "docs/archive/2026-09-21"
 sys.path.insert(0, str(Path(__file__).resolve().parent))

@@ -72,7 +72,7 @@ def test_no_foreign_assistant_entry_points():
 # Inventories complete
 # ---------------------------------------------------------------------------
 def _load_inventory(name):
-    # The inventories were purged in eafb54e26; read them read-only from
+    # The inventories were purged in c67424f29; read them read-only from
     # pre-purge history (require_ledger fails loudly if the name was never
     # generated, rather than silently treating a stale path as absent).
     return json.loads(require_ledger(f"docs/archive/2026-09-21/{name}"))

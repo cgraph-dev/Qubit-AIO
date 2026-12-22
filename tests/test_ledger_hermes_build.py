@@ -36,7 +36,7 @@ gap_ledger = _load_module("gap_ledger", "gap_ledger.py")
 
 from voicebridge import qubit_compat as HC  # noqa: E402
 
-#: ``eafb54e26`` purged ``docs/generated``, this section included. AGENTS.md
+#: ``c67424f29`` purged ``docs/generated``, this section included. AGENTS.md
 #: forbids re-authoring a purged doc, so the gates read the recorded ledger
 #: from pre-purge history (read-only) and still assert its CONTENT.
 SECTION_REL = "docs/generated/QUBIT_GAP_LEDGER.hermes.json"
@@ -48,7 +48,7 @@ _HANDLER_RE = re.compile(r"^voicebridge/qubit_compat\.py:(\w+)$")
 def _live_section() -> dict:
     """The section the CURRENT code produces, built once per process.
 
-    The recorded section is purged (``eafb54e26``) and frozen at 595 rows; the
+    The recorded section is purged (``c67424f29``) and frozen at 595 rows; the
     code has since grown to 626, so pairing a live-regenerated row against a
     frozen snapshot reports drift that is really just elapsed time. The rules
     these gates encode ("never claim IMPLEMENTED without proof", "status follows

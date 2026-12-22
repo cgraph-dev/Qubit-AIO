@@ -1,7 +1,7 @@
 """The purged-ledger helper must distinguish "deleted on purpose" from "never existed".
 
 Tests that used to read a machine-readable ledger under docs/archive/2026-09-21/ now
-have to work without the file, because eafb54e26 purged it and AGENTS.md forbids
+have to work without the file, because c67424f29 purged it and AGENTS.md forbids
 re-creating it. The helper recovers the ledger read-only from pre-purge history —
 which is only honest if it still FAILS for a path that was never there. That
 distinction is the whole contract, so it is pinned here.

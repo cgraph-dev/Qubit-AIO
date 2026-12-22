@@ -87,7 +87,7 @@ def test_sbom_license_is_not_fabricated_when_pyproject_absent(tmp_path):
 
 def test_docs_and_notices_exist_and_are_referenced():
     # The archive licensing docs (UPSTREAM_REUSE.md / LICENSING.md) were
-    # deliberately purged with the rest of the archive markdown (eafb54e26)
+    # deliberately purged with the rest of the archive markdown (c67424f29)
     # and have no live replacement; requiring them would demand re-authoring
     # deleted material. Assert the surviving legal boundary instead: the root
     # LICENSE, the third-party notices, and the canonical pyproject statement.

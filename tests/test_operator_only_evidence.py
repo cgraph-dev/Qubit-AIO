@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _purged_ledger import require_ledger  # noqa: E402
 
-# Every artifact this module asserts on was purged in eafb54e26. They are read
+# Every artifact this module asserts on was purged in c67424f29. They are read
 # read-only from pre-purge history through ``_purged_ledger``; nothing is
 # re-authored and nothing is written under ``docs/``.
 DOCS = "docs/archive/2026-09-21"

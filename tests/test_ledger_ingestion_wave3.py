@@ -50,7 +50,7 @@ SECTION_PATH = REPO_ROOT / "docs/generated" / "QUBIT_GAP_LEDGER.qubit.json"
 #: The per-source ledger sections ``load_sections`` expects. Only the Qubit
 #: section has an in-repo generator (``scripts/rebuild_ledger_qubit.py``); the
 #: hermes/openclaw sections were generated from the pinned upstream trees that
-#: are not part of this checkout and were purged in ``eafb54e26``.
+#: are not part of this checkout and were purged in ``c67424f29``.
 LEDGER_SECTION_NAMES = ("hermes", "openclaw", "qubit")
 
 
@@ -58,7 +58,7 @@ def _load_ledger_sections(docs_dir: Path):
     """``gap_ledger.load_sections`` with live-or-history-recovered sections.
 
     A section that is on disk is used as-is (the normal case). A section that is
-    absent is read back from ``eafb54e26^`` so the completeness/status assertions
+    absent is read back from ``c67424f29^`` so the completeness/status assertions
     still see the REAL recorded rows rather than a stub. Sections that are in
     neither place stay in ``missing``, which is what those assertions check.
     """
@@ -468,7 +468,7 @@ def _read_inventory() -> dict:
     ``docs/generated/`` is gitignored and ``scripts/source_inventory.py`` needs
     pinned upstream checkouts (``--hermes``/``--openclaw``) absent from this repo,
     so a clean checkout has no inventory to reconcile. The pre-purge copy is read
-    back from ``eafb54e26^`` instead of hand-writing one. That copy was reconciled
+    back from ``c67424f29^`` instead of hand-writing one. That copy was reconciled
     against an older working tree, so tests that compare it to the CURRENT ledger
     still refuse rather than silently passing on a stale snapshot.
     """
@@ -680,7 +680,7 @@ def test_committed_ledgers_carry_the_documented_open_row() -> None:
         row["id"] for section in sections for row in section["rows"]
         if row["status"] not in gap_ledger.TERMINAL_STATUSES)
     #: The documented grace applies to the frozen Qubit section recovered from
-    #: ``eafb54e26^`` — the audited artifact these owners ruled on. A live section
+    #: ``c67424f29^`` — the audited artifact these owners ruled on. A live section
     #: re-derived from the current worktree cannot be silently excluded: it is the
     #: very artifact whose extra open rows this assertion exists to catch.
     live_qubit_sections = [s for s in sections

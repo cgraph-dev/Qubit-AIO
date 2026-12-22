@@ -5,7 +5,7 @@ A date, milestone, or percentage invented here would be a second, unsourced auth
 exactly the failure this file replaces.
 
 The previous `docs/PLAN.md` (two owner-phased milestones, 2026-09-22) was deleted in
-`eafb54e26`. Its milestone framing is not restated: it was written against a pre-reset state, and
+`c67424f29`. Its milestone framing is not restated: it was written against a pre-reset state, and
 `M1`/`M2` are implementation-progress markers only, never release verdicts.
 
 ## Where the plan actually is

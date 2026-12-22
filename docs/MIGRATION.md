@@ -4,7 +4,7 @@
 surface for each kind of migration and does not assert that any of them has been fully exercised
 against live state.
 
-The previous `docs/MIGRATION.md` was deleted in `eafb54e26`. It described a 2026-09-22 coverage
+The previous `docs/MIGRATION.md` was deleted in `c67424f29`. It described a 2026-09-22 coverage
 table for importing the reference home, with counts measured then. Those counts are not restated
 here: they were true of a state that no longer exists.
 

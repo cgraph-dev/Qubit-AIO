@@ -2,7 +2,7 @@
 """Recovered 18-gate release harness with honest scoped evidence.
 
 The pre-reset ``QUBIT_FINAL_VERIFICATION_AND_RELEASE_GATE_2026-09-21.md``
-contract was purged in ``eafb54e26``.  This script recovers the gate
+contract was purged in ``c67424f29``.  This script recovers the gate
 definitions in memory (archived files are never read or recreated), maps each
 gate to current concrete commands/artifacts/owners, runs safe hermetic checks
 by default, and reports ``PASS`` / ``FAIL`` / ``BLOCKED`` / ``NOT_RUN`` without
@@ -10,7 +10,7 @@ weakening a gate or turning a partial check into a pass.
 
 Recovery command (read-only, recorded only; never run by this script)::
 
-    git show eafb54e26^:docs/archive/2026-09-22-pre-reset/QUBIT_FINAL_VERIFICATION_AND_RELEASE_GATE_2026-09-21.md
+    git show c67424f29^:docs/archive/2026-09-22-pre-reset/QUBIT_FINAL_VERIFICATION_AND_RELEASE_GATE_2026-09-21.md
 
 Usage::
 
@@ -44,10 +44,10 @@ CONTRACT_SOURCE = (
     "(pre-reset; historical-only, recovered read-only)"
 )
 CONTRACT_RECOVERY = (
-    "git show eafb54e26^:docs/archive/2026-09-22-pre-reset/"
+    "git show c67424f29^:docs/archive/2026-09-22-pre-reset/"
     "QUBIT_FINAL_VERIFICATION_AND_RELEASE_GATE_2026-09-21.md"
 )
-FROZEN_PRE_PURGE_REF = "eafb54e26^"
+FROZEN_PRE_PURGE_REF = "c67424f29^"
 HERMES_CONTRACT_PIN = "69948c005791d4d0e51670ca015238c2c7663749"
 GATE_STATUSES = ("PASS", "FAIL", "BLOCKED", "NOT_RUN")
 VERDICTS = ("VERIFIED", "CODE_READY_OPERATOR_ACTIONS_REMAIN", "NOT_READY")
@@ -201,8 +201,8 @@ def catalog() -> tuple[GateSpec, ...]:
                     artifact_kind="differential_contract",
                     blocker_code="DIFFERENTIAL_CONTRACT_ABSENT",
                     blocker_class="operator_input",
-                    blocker_detail="frozen differential contract is absent from the tree and not retrievable read-only from eafb54e26^; recover it read-only without recreating archived files",
-                    owner_action="recover the frozen differential contract read-only (git show eafb54e26^:docs/differential/INTERFACE.md); schema changes require owner sign-off",
+                    blocker_detail="frozen differential contract is absent from the tree and not retrievable read-only from c67424f29^; recover it read-only without recreating archived files",
+                    owner_action="recover the frozen differential contract read-only (git show c67424f29^:docs/differential/INTERFACE.md); schema changes require owner sign-off",
                 ),
                 bcs(
                     "differential_byte_manifest_present",
@@ -211,7 +211,7 @@ def catalog() -> tuple[GateSpec, ...]:
                     artifact_kind="byte_manifest",
                     blocker_code="DIFFERENTIAL_BYTE_MANIFEST_ABSENT",
                     blocker_class="operator_input",
-                    blocker_detail="canonical pinned upstream byte manifest is absent from the tree and not retrievable read-only from eafb54e26^; it can also be regenerated from the pinned source with scripts/hermes_byte_manifest.py",
+                    blocker_detail="canonical pinned upstream byte manifest is absent from the tree and not retrievable read-only from c67424f29^; it can also be regenerated from the pinned source with scripts/hermes_byte_manifest.py",
                     owner_action="supply/regenerate the pinned upstream byte manifest and set QUBIT_DIFFERENTIAL_BYTE_MANIFEST for the full comparison",
                 ),
                 bcs(
@@ -370,8 +370,8 @@ def catalog() -> tuple[GateSpec, ...]:
                     artifact_kind="differential_contract",
                     blocker_code="CLI_CONTRACT_ABSENT",
                     blocker_class="operator_input",
-                    blocker_detail="contractual CLI set frozen in the purged differential interface is absent from the tree and not retrievable read-only from eafb54e26^; recover read-only without inventing commands",
-                    owner_action="recover the frozen differential interface read-only (git show eafb54e26^:docs/differential/INTERFACE.md) and supply the read-only reference CLI oracle",
+                    blocker_detail="contractual CLI set frozen in the purged differential interface is absent from the tree and not retrievable read-only from c67424f29^; recover read-only without inventing commands",
+                    owner_action="recover the frozen differential interface read-only (git show c67424f29^:docs/differential/INTERFACE.md) and supply the read-only reference CLI oracle",
                 ),
                 bcs(
                     "cli_full_coverage_diff",
@@ -384,7 +384,7 @@ def catalog() -> tuple[GateSpec, ...]:
                             r"FROZEN_DIFFERENTIAL_CONTRACT_UNAVAILABLE",
                             "CLI_CONTRACT_ABSENT",
                             "operator_input",
-                            "frozen differential interface cannot be recovered read-only from eafb54e26^",
+                            "frozen differential interface cannot be recovered read-only from c67424f29^",
                         ),
                         (
                             r"REFERENCE_PARITY_INVENTORY_ABSENT",

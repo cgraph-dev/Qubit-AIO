@@ -33,7 +33,7 @@ def _load_module(name: str, filename: str):
 rebuild = _load_module("rebuild_ledger_openclaw", "rebuild_ledger_openclaw.py")
 gap_ledger = _load_module("gap_ledger", "gap_ledger.py")
 
-#: ``eafb54e26`` purged ``docs/generated``, this section included. AGENTS.md
+#: ``c67424f29`` purged ``docs/generated``, this section included. AGENTS.md
 #: forbids re-authoring a purged doc, so the gates read the recorded ledger
 #: from pre-purge history (read-only) and still assert its CONTENT.
 SECTION_REL = "docs/generated/QUBIT_GAP_LEDGER.openclaw.json"

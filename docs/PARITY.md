@@ -3,7 +3,7 @@
 **Status:** method + pointer index. **Not a verdict, and not a completion claim.** Nothing here
 asserts parity; parity is whatever the instruments below measure on the day you run them.
 
-This file replaces the purged `docs/PARITY.md` (deleted in `eafb54e26`). It states no counts of
+This file replaces the purged `docs/PARITY.md` (deleted in `c67424f29`). It states no counts of
 its own — every number lives in the doc that measured it, next to the command that produced it.
 
 ## Two parity axes

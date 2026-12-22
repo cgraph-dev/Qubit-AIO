@@ -173,7 +173,7 @@ _OPENCLAW_OVERLAY: set[str] = set()
 # Upstream files deliberately not vendored into the runtime (none at present).
 _INTENTIONAL_OMISSIONS: dict[str, str] = {}
 #: Upstream paths removed by an OWNER DIRECTIVE, not by a vendoring decision.
-#: ``eafb54e26`` "delete all non-English content; keep English only" deleted the
+#: ``c67424f29`` "delete all non-English content; keep English only" deleted the
 #: zh-Hans docs tree and the translated top-level docs. They are recorded as
 #: MISSING (they really are absent) but are not a sync gap, so the audit can
 #: distinguish "we forgot to vendor this" from "the owner deleted it on purpose".
@@ -1743,7 +1743,7 @@ def build_vendor_manifest(upstream: Path, local: Path, local_label: str) -> dict
         "missing_from_local": sorted(missing),
         "intentionally_omitted": sorted(omitted),
         # Subset of missing_from_local deleted by the English-only owner
-        # directive (eafb54e26), not a vendoring gap. Never re-create these.
+        # directive (c67424f29), not a vendoring gap. Never re-create these.
         "owner_purged": sorted(owner_purged),
         "classification_counts": counts,
         "eol_normalized": eol_normalized,

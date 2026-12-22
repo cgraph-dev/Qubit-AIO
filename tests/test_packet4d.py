@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _purged_ledger import require_ledger  # noqa: E402
 
-# Purged in eafb54e26; read read-only from pre-purge history.
+# Purged in c67424f29; read read-only from pre-purge history.
 ALIGN_WINNER = "docs/archive/2026-09-21/ALIGN_4D_winner.json"
 
 from voicebridge.planner import (  # noqa: E402

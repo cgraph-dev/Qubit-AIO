@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _purged_ledger import require_ledger  # noqa: E402
 
-# The canonical manifest under docs/generated/ was purged in eafb54e26 along
+# The canonical manifest under docs/generated/ was purged in c67424f29 along
 # with the archive; it is read read-only from pre-purge history.
 MANIFEST = "docs/generated/QUBIT_OPENCLAW_UPGRADE_MANIFEST.json"
 SCRIPT = REPO_ROOT / "scripts/qubit_upgrade_manifest.py"

@@ -143,7 +143,7 @@ plus one read-only verifier. Every lane commits as it goes.
 
 ## Known follow-ups outside this wave
 
-- **`docs/FROZEN_TARGET.md` was deleted** in `eafb54e26` (English-only doc cull) while still
+- **`docs/FROZEN_TARGET.md` was deleted** in `c67424f29` (English-only doc cull) while still
   holding the pin's only prose home; restored 2026-10-19 for the current pin.
 - **1,794 test symbols / 901 absent test files** remain. Non-blocking for retirement, but
   they are real coverage for ported production code — schedule a test wave after the

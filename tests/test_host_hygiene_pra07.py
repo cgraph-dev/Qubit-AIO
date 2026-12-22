@@ -71,7 +71,7 @@ def test_external_qubit_home_is_rejected_as_backend_home(tmp_path,
 
 
 def test_operator_hygiene_record_has_exact_commands():
-    # Purged in eafb54e26; read read-only from pre-purge history.
+    # Purged in c67424f29; read read-only from pre-purge history.
     text = require_ledger(
         "docs/archive/2026-09-21/QUBIT_OPERATOR_HYGIENE_2026-09-19.md")
     for needle in (

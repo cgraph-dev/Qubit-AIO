@@ -67,7 +67,7 @@ def test_inventory_sections_present_and_pinned():
                 "plugins", "plugin_apis", "assets", "state_files", "i18n",
                 "workflows"):
         assert key in inv, key
-    # INVENTORY_HERMES.json was purged in eafb54e26; require_ledger reads it
+    # INVENTORY_HERMES.json was purged in c67424f29; require_ledger reads it
     # read-only from the pre-purge tree and fails loudly if the revision
     # drifted. Never re-create the file (AGENTS.md).
     assert json.loads(require_ledger("docs/archive/2026-09-21/INVENTORY_HERMES.json")

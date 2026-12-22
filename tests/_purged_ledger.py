@@ -1,6 +1,6 @@
 """Helpers for tests that assert on evidence ledgers, some of which were purged.
 
-``eafb54e26`` deleted 340 files under ``docs/``, including the machine-readable
+``c67424f29`` deleted 340 files under ``docs/``, including the machine-readable
 ledgers under ``docs/archive/2026-09-21/``. ``AGENTS.md`` forbids re-creating them:
 a lost doc must be MARKED as lost, never re-authored from memory.
 
@@ -9,7 +9,7 @@ re-reading the file — and must not be deleted either, or the coverage it provi
 (that the ledger was generated, reconciled, and consistent) disappears silently.
 
 The rule this module encodes is the one ``scripts/verify_doc_citations.py`` already
-uses: a purged path is *historically retrievable* from ``eafb54e26^`` and is
+uses: a purged path is *historically retrievable* from ``c67424f29^`` and is
 *expected to be absent* from the tree. So a test can still check the ledger by
 reading it from git history, read-only, and fail loudly if it was never there.
 """
@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Optional
 
 #: The commit that purged the archive markdown and ledgers.
-PURGE_COMMIT = "eafb54e26"
+PURGE_COMMIT = "c67424f29"
 
 #: The tree as it stood immediately BEFORE the purge.
 PRE_PURGE_REF = f"{PURGE_COMMIT}^"

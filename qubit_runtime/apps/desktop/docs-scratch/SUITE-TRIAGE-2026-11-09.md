@@ -39,7 +39,7 @@ from our own module still raises under `filterwarnings = error`.
 | Count | Class | Proof |
 |---|---|---|
 | 111 | lark / `pkg_resources` recursion | fixed; 111→6 files, survivors pre-existing |
-| 50 | purged `docs/` paths | see below; absent from tree, recoverable from `eafb54e26^` |
+| 50 | purged `docs/` paths | see below; absent from tree, recoverable from `c67424f29^` |
 | 44 | teardown `unclosed database` / fd ResourceWarning | tests pass, teardown fails; pre-existing |
 | ~170 | assertion failures | pre-existing at cdd8e2b0d |
 | 19 | "regressions" | **all environment** — see below |
@@ -80,7 +80,7 @@ was a premature kill, not a hang.
 ## Purged-docs class — the remedy
 
 66 absent doc paths cited by ~45 test files. They are **not lost**: every one used in a test
-is recoverable from `eafb54e26^`, and regenerators exist (`scripts/rebuild_ledger_*.py`,
+is recoverable from `c67424f29^`, and regenerators exist (`scripts/rebuild_ledger_*.py`,
 `scripts/gap_ledger.py`, `scripts/parity_ledger.py`). A helper already encodes the honest
 pattern: `tests/_purged_ledger.py` (read from git history, fail loudly if never there).
 

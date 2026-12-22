@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """CLI contract + reference CLI coverage diff for 18-gate Gate 4 (read-only).
 
-The frozen differential interface was purged in ``eafb54e26``.  This tool
-recovers it READ-ONLY from ``eafb54e26^`` (or reads it if an owner ever
+The frozen differential interface was purged in ``c67424f29``.  This tool
+recovers it READ-ONLY from ``c67424f29^`` (or reads it if an owner ever
 restores it in-tree), extracts the contractual CLI invocations, and verifies
 the live ``scripts/differential_parity.py`` runner registers every one of them.
 It then diffs the read-only reference CLI rows in
@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-PURGE_COMMIT = "eafb54e26"
+PURGE_COMMIT = "c67424f29"
 PRE_PURGE_REF = f"{PURGE_COMMIT}^"
 FROZEN_INTERFACE_REL = "docs/differential/INTERFACE.md"
 FROZEN_README_REL = "docs/differential/README.md"

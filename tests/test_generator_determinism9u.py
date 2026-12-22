@@ -44,7 +44,7 @@ UPGRADE_MANIFEST_ARTIFACT = (
     REPO / "docs" / "generated" / "QUBIT_OPENCLAW_UPGRADE_MANIFEST.json")
 METHOD_INVENTORY_ARTIFACT = (
     REPO / "docs" / "generated" / "QUBIT_OPENCLAW_METHOD_INVENTORY.json")
-#: Input ledger for ``scripts/identifier_rename.py`` (purged in ``eafb54e26``).
+#: Input ledger for ``scripts/identifier_rename.py`` (purged in ``c67424f29``).
 LEDGER = REPO / "docs" / "archive" / "2026-09-21" / "QUBIT_REBRAND_MANIFEST.json"
 
 
@@ -85,7 +85,7 @@ def _require_identifier_rename_inputs(tmp_path: Path) -> Path:
     """The rebrand rename ledger ``scripts/identifier_rename.py`` reads.
 
     ``QUBIT_REBRAND_MANIFEST.json`` was purged from ``docs/archive/2026-09-21/``
-    (``eafb54e26``); it is recovered read-only from ``eafb54e26^`` so the
+    (``c67424f29``); it is recovered read-only from ``c67424f29^`` so the
     generator renders its real ledger, never a stub. The live path is the
     governance ledger and is never touched; a recovered copy goes to ``tmp_path``.
     """
@@ -234,7 +234,7 @@ def test_identifier_rename_check_matches_on_disk_artifact(tmp_path):
     """The rendered ledger matches the archived one, which was purged.
 
     ``QUBIT_IDENTIFIER_RENAME.json`` is a frozen record deleted in
-    ``eafb54e26``; it is read back from ``eafb54e26^`` (read-only) and compared
+    ``c67424f29``; it is read back from ``c67424f29^`` (read-only) and compared
     against a fresh render from the equally-purged rebrand ledger, both
     recovered. Nothing is re-authored and nothing is written under ``docs/``.
     """

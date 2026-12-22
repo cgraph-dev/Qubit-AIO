@@ -9,7 +9,7 @@ followed by the command that produced it. If a number here disagrees with a fres
 command, the command wins and this file is stale.
 
 > **Why this file was re-written, not restored.** The previous `docs/ARCHITECTURE.md` was
-> deleted in `eafb54e26` (owner English-only ruling, "Qubit will author its own doc set"). The
+> deleted in `c67424f29` (owner English-only ruling, "Qubit will author its own doc set"). The
 > surviving current docs do not carry its content, so this is a new document sourced from the
 > worktree, not a resurrection of the deleted one.
 
@@ -97,7 +97,7 @@ runtime imports `voicebridge` from specific call sites (deferred, inside functio
 assume a clean one-way boundary when moving code between them.
 
 The pipeline (`config/voice.*.yaml`, `voicebridge/` helpers) and its roadmaps were documented in
-`docs/archive/` material retired in `eafb54e26`; the surviving authority for audio/voice work is
+`docs/archive/` material retired in `c67424f29`; the surviving authority for audio/voice work is
 in-tree config plus the `qubit-voice-mode` skill.
 
 ```bash
