@@ -366,6 +366,7 @@ _REFUSAL_MARKERS = (
     "moderation", "refusal", "blocked_by_policy", "policy_violation",
     "safety_system", "responsible_ai",
 )
+_REFUSAL_FINISH_REASONS = ("content_filter", "content-filter")
 
 
 def _http_error_result(provider: str, model: str, status: int,
@@ -408,9 +409,41 @@ def _http_error_result(provider: str, model: str, status: int,
 
 
 def _looks_like_refusal(body: Dict[str, Any]) -> bool:
-    """True when an error body signals a provider content-policy refusal."""
+    """True when a body signals a provider content-policy refusal.
+
+    Error envelopes are inspected only through their error/status fields. A
+    successful completion is NEVER classified from the assistant's visible
+    text or reasoning (normal answers can discuss refusals/moderation), and a
+    null ``message.refusal`` key — present in every OpenAI-shaped response —
+    is not a refusal; only a non-empty ``refusal`` string or a content-filter
+    finish reason is.
+    """
+    if not isinstance(body, dict):
+        return False
+    choices = body.get("choices")
+    if isinstance(choices, list) and choices:
+        choice = choices[0] if isinstance(choices[0], dict) else {}
+        fr = str(choice.get("finish_reason") or "").strip().lower()
+        if fr in _REFUSAL_FINISH_REASONS:
+            return True
+        msg = choice.get("message")
+        if isinstance(msg, dict):
+            refusal = msg.get("refusal")
+            if isinstance(refusal, str) and refusal.strip():
+                return True
+    candidates: List[Any] = []
+    err = body.get("error")
+    if err is not None:
+        candidates.append(err)
+    for key in ("type", "code", "error_code", "detail", "reason", "message",
+                "status"):
+        value = body.get(key)
+        if isinstance(value, str):
+            candidates.append(value)
+    if not candidates:
+        return False
     try:
-        hay = json.dumps(body)[:2000].lower()
+        hay = json.dumps(candidates, default=str)[:2000].lower()
     except Exception:
         return False
     return any(m in hay for m in _REFUSAL_MARKERS)
@@ -893,6 +926,12 @@ class FrontierClient:
                     return self._streamed_result(whole, pt, ct, ms, est_cost,
                                                  streamed=False)
             if not text:
+                if finish_reason.strip().lower() in _REFUSAL_FINISH_REASONS:
+                    return ProviderResult(
+                        ok=False, code="CONTENT_REFUSED",
+                        message=f"provider ended with finish_reason={finish_reason!r}",
+                        provider=self.provider, model=self.model,
+                        identity=f"{self.provider}/{self.model}")
                 if finish_reason == "length":
                     return ProviderResult(
                         ok=False, code="OUTPUT_TRUNCATED",
